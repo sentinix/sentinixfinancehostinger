@@ -1,0 +1,675 @@
+// Finance: clients, finance transactions (loans), interest, collections, dues, the dashboard, follow-ups, expenses and settings.
+// Every figure is worked out on the server from the posted records (services/financeBook.js); the browser only shows it.
+// Reading needs any Finance permission; each change names the permission it needs in routes/index.js.
+const { FinClient, FinLoan, FinAccrual, FinAdjustment, FinPayment, FinExpense, FinFollowUp, Setting } = require('../models');
+const I = require('../services/financeInterest');
+const B = require('../services/financeBook');
+const S = require('../services/financeStore');
+const { readClient, readLoan, readPaymentMeta, readSettings, reasonOf, text, settingsOf } = require('../services/financeInput');
+const { toPaise, formatINR } = require('../services/money');
+const { normalizePhone } = require('../services/phone');
+const { today } = require('../utils/dates');
+const { fail } = require('../utils/http');
+
+const has = (req, k) => req.user.permissions.includes(k);
+const strip = ({ _id, tenantId, createdAt, updatedAt, lock, ...rest }) => rest;
+const client404 = async id => (await FinClient.findOne({ id: String(id || '') }).lean()) || fail('No such client', 404);
+const loan404 = async id => (await FinLoan.findOne({ id: String(id || '') }).lean()) || fail('No such finance transaction', 404);
+const amountOf = (v, what = 'the amount') => { try { const p = toPaise(v); if (!(p > 0)) throw new Error(); return p; } catch (e) { return fail(`Enter ${what} as an amount of money, more than zero`); } };
+const clientShort = c => (c ? { id: c.id, clientNo: c.clientNo, name: c.name, shopNo: c.shopNo, phone: c.phone, status: c.status } : null);
+const stamp = () => new Date().toISOString();
+
+// Every loan matching `filter`, with its figures today. Interest due by today is posted first, so the figures are complete.
+async function portfolio(filter = {}) {
+  const t = today();
+  await S.syncAll(t, filter.clientId ? { clientId: filter.clientId } : {});
+  const [loans, settings] = await Promise.all([FinLoan.find(filter).sort({ _id: 1 }).lean(), S.financeSettings()]);
+  const recs = await S.recordsOf(loans.map(l => l.id));
+  const clients = new Map((await FinClient.find({ id: { $in: [...new Set(loans.map(l => l.clientId))] } }).lean()).map(c => [c.id, c]));
+  return { t, settings, recs, clients, views: loans.map(l => S.loanView(l, recs.get(l.id), t, settings, clients.get(l.clientId))) };
+}
+async function oneLoan(id) {
+  const t = today(), loan = await loan404(id);
+  if (loan.status === 'active') await S.syncLoan(loan.id, t);
+  const fresh = await loan404(id), records = await S.recordsOf(fresh.id), settings = await S.financeSettings();
+  const client = await FinClient.findOne({ id: fresh.clientId }).lean();
+  return { t, loan: fresh, records, settings, client, view: S.loanView(fresh, records, t, settings, client) };
+}
+
+// ---------------- Clients
+
+const clientExists = c => fail('A client with this phone number already exists.', 409, { code: 'client_exists', existing: clientShort(c) });
+
+// GET /finance/clients?q=&status=active|inactive: every client with their finance figures.
+exports.listClients = async (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase(), status = String(req.query.status || '');
+  let clients = await FinClient.find({ mergedInto: '' }).sort({ name: 1, _id: 1 }).lean();
+  if (status === 'active' || status === 'inactive') clients = clients.filter(c => c.status === status);
+  if (q) { const digits = q.replace(/\D/g, ''); clients = clients.filter(c => c.name.toLowerCase().includes(q) || c.shopNo.toLowerCase().includes(q) || c.clientNo.toLowerCase().includes(q) || (digits && c.phone.includes(digits))); }
+  const { views } = await portfolio({ clientId: { $in: clients.map(c => c.id) } });
+  const by = new Map();
+  for (const v of views) { if (!by.has(v.clientId)) by.set(v.clientId, []); by.get(v.clientId).push(v); }
+  res.json({ clients: clients.map(c => {
+    const vs = (by.get(c.id) || []).filter(v => v.status === 'active' || v.status === 'closed'), act = vs.filter(v => v.status === 'active');
+    const s = k => vs.reduce((t, v) => t + v.balances[k], 0);
+    return { ...strip(c), history: undefined, phoneKey: undefined, loans: (by.get(c.id) || []).length, activeLoans: act.length,
+      activeFinancePaise: act.reduce((t, v) => t + v.principalPaise, 0), principalOutPaise: s('principalOutPaise'), interestPendingPaise: s('interestPendingPaise'),
+      advancePaise: s('advancePaise'), totalPendingPaise: s('totalPendingPaise'), overduePaise: vs.reduce((t, v) => t + v.overdue.overduePaise, 0) };
+  }) });
+};
+
+// GET /finance/clients/check?phone=&except=: is the number already a client's? (the form warns before saving)
+exports.checkPhone = async (req, res) => {
+  const key = normalizePhone(req.query.phone);
+  if (!/^\d{10}$/.test(key)) return res.json({ existing: null });
+  const c = await FinClient.findOne({ phoneKey: key, mergedInto: '', id: { $ne: String(req.query.except || '') } }).lean();
+  res.json({ existing: clientShort(c) });
+};
+
+// POST /finance/clients { name, shopNo, phone, status?, allowDuplicate?, reason? }
+exports.createClient = async (req, res) => {
+  const b = req.body, { value, errors } = readClient(b);
+  if (errors.length) fail(errors[0], 400, { errors });
+  const dup = await FinClient.findOne({ phoneKey: value.phoneKey, mergedInto: '' }).sort({ _id: 1 }).lean();
+  let dupOf = '', dupReason = '';
+  if (dup) {
+    if (!b.allowDuplicate) clientExists(dup);
+    if (!has(req, 'financeapprove')) fail('Only an approver can add a second client with the same phone number', 403);
+    dupReason = reasonOf(b) || fail('Give a reason (at least 5 letters) for adding a second client with this phone number');
+    dupOf = dup.id;
+  }
+  const settings = await S.financeSettings();
+  const status = b.status === 'inactive' ? 'inactive' : 'active';
+  let c;
+  try { c = await FinClient.create({ ...value, status, dupOf, dupReason, clientNo: await S.nextNo('finClientSeq', settings.clientPrefix), createdBy: req.user.username }); }
+  catch (e) { if (e.code === 11000 && /phoneKey/.test(e.message)) clientExists(await FinClient.findOne({ phoneKey: value.phoneKey, mergedInto: '' }).lean()); throw e; }
+  res.locals.audit = { entityId: c.id, next: { clientNo: c.clientNo, name: c.name, shopNo: c.shopNo, phone: c.phone, status }, reason: dupReason };
+  res.status(201).json(clientShort(c.toObject()));
+};
+
+// GET /finance/clients/:id: the client, their finance transactions with figures, totals, collections and follow-ups.
+exports.getClient = async (req, res) => {
+  const c = await client404(req.params.id);
+  const { views } = await portfolio({ clientId: c.id });
+  const live = views.filter(v => v.status === 'active' || v.status === 'closed');
+  const s = k => live.reduce((t, v) => t + v.balances[k], 0);
+  const payments = await FinPayment.find({ clientId: c.id, kind: { $in: ['receipt', 'refund'] } }).sort({ date: -1, seq: -1 }).lean();
+  const nextDue = live.filter(v => v.nextDue).map(v => v.nextDue.dueDate).sort()[0] || '';
+  const followUps = await FinFollowUp.find({ clientId: c.id }).sort({ date: -1, _id: -1 }).limit(50).lean();
+  const merged = await FinClient.find({ mergedInto: c.id }).select('id clientNo name phone').lean();
+  res.json({ client: { ...strip(c), phoneKey: undefined }, loans: views.map(v => ({ ...v, client: undefined })), payments: payments.map(strip), followUps: followUps.map(strip), merged: merged.map(strip),
+    summary: { loans: views.length, activeLoans: live.filter(v => v.status === 'active').length, givenPaise: s('disbursedPaise'), principalRepaidPaise: s('principalRepaidPaise'),
+      principalOutPaise: s('principalOutPaise'), interestChargedPaise: s('interestChargedPaise'), interestPaidPaise: s('interestPaidPaise'), interestPendingPaise: s('interestPendingPaise'),
+      chargesPendingPaise: s('chargesPendingPaise'), advancePaise: s('advancePaise'), totalPendingPaise: s('totalPendingPaise'), overduePaise: live.reduce((t, v) => t + v.overdue.overduePaise, 0),
+      lastPaymentDate: live.map(v => v.balances.lastPaymentDate).sort().pop() || '', nextDueDate: nextDue } });
+};
+
+// PUT /finance/clients/:id { name, shopNo, phone, reason? }
+exports.updateClient = async (req, res) => {
+  const was = await client404(req.params.id), { value, errors } = readClient(req.body);
+  if (errors.length) fail(errors[0], 400, { errors });
+  if (was.mergedInto) fail('This record was merged into another client; change that client instead');
+  if (value.phoneKey !== was.phoneKey) {
+    const dup = await FinClient.findOne({ phoneKey: value.phoneKey, mergedInto: '', id: { $ne: was.id } }).lean();
+    if (dup) clientExists(dup);
+  }
+  const changes = ['name', 'shopNo', 'phone'].filter(k => value[k] !== was[k]).map(k => ({ field: k, from: was[k], to: value[k] }));
+  if (!changes.length) return res.json(clientShort(was));
+  try { await FinClient.updateOne({ id: was.id }, { $set: value, $push: { history: { at: stamp(), by: req.user.username, reason: text(req.body.reason, 300), changes } } }); }
+  catch (e) { if (e.code === 11000) clientExists(await FinClient.findOne({ phoneKey: value.phoneKey, mergedInto: '' }).lean()); throw e; }
+  res.locals.audit = { entityId: was.id, previous: Object.fromEntries(changes.map(c => [c.field, c.from])), next: Object.fromEntries(changes.map(c => [c.field, c.to])) };
+  res.json(clientShort(await client404(was.id)));
+};
+
+// POST /finance/clients/:id/status { status: active|inactive, reason? }. An inactive client keeps their finance transactions and can still pay; no new ones start.
+exports.setClientStatus = async (req, res) => {
+  const was = await client404(req.params.id), status = req.body.status;
+  if (!['active', 'inactive'].includes(status)) fail('Choose Active or Inactive');
+  if (was.mergedInto) fail('This record was merged into another client');
+  if (status !== was.status) {
+    await FinClient.updateOne({ id: was.id }, { $set: { status }, $push: { history: { at: stamp(), by: req.user.username, reason: text(req.body.reason, 300), changes: [{ field: 'status', from: was.status, to: status }] } } });
+    res.locals.audit = { entityId: was.id, previous: { status: was.status }, next: { status } };
+  }
+  res.json(clientShort(await client404(was.id)));
+};
+
+// POST /finance/clients/:id/merge { intoId, reason }: two records of the same person. Everything of this client (finance transactions, payments,
+// interest, adjustments, follow-ups) moves to the other; this record stays, inactive, marked as merged. Approvers only.
+exports.mergeClient = async (req, res) => {
+  const from = await client404(req.params.id), into = await client404(req.body.intoId);
+  const reason = reasonOf(req.body) || fail('Give a reason for the merge (at least 5 letters)');
+  if (from.id === into.id) fail('Choose a different client to merge into');
+  if (from.mergedInto || into.mergedInto) fail('One of these records is already merged');
+  const q = { clientId: from.id }, set = { $set: { clientId: into.id } };
+  const moved = { loans: (await FinLoan.updateMany(q, set)).modifiedCount };
+  for (const [k, M] of [['payments', FinPayment], ['accruals', FinAccrual], ['adjustments', FinAdjustment], ['followUps', FinFollowUp]]) moved[k] = (await M.updateMany(q, set)).modifiedCount;
+  await FinClient.updateOne({ id: from.id }, { $set: { status: 'inactive', mergedInto: into.id }, $push: { history: { at: stamp(), by: req.user.username, reason, changes: [{ field: 'mergedInto', from: '', to: into.clientNo }] } } });
+  res.locals.audit = { entityId: from.id, previous: { clientNo: from.clientNo, name: from.name }, next: { mergedInto: into.id, clientNo: into.clientNo, moved }, reason };
+  res.json({ ok: true, into: clientShort(into), moved });
+};
+
+// ---------------- Finance transactions
+
+// POST /finance/loans/preview (the form, before saving): the terms read back, the maturity, and the first interest periods.
+exports.previewLoan = async (req, res) => {
+  const settings = await S.financeSettings(), { value, errors } = readLoan({ clientId: 'preview', ...req.body }, settings);
+  if (errors.length) return res.status(400).json({ error: errors[0], errors });
+  const t = S.termsOf(value), ev = [{ date: value.dateGiven, deltaPaise: value.principalPaise }];
+  const count = value.tenureMonths ? Math.min(value.tenureMonths + 1, 24) : 6;
+  const periods = I.schedule(t, ev, count).filter(p => !value.maturityDate || p.from < value.maturityDate);
+  const toMaturity = value.maturityDate ? periods.filter(p => p.from < value.maturityDate) : [];
+  const full = I.interestFor({ ...t, interestStartDate: I.periodOf(t, 1).to, dueDay: t.dueDay || Number(t.interestStartDate.slice(8)) }, ev, 1);
+  res.json({ terms: value, schedule: periods, monthlyInterestPaise: full.amountPaise, firstDueDate: periods[0] ? periods[0].dueDate : '',
+    interestToMaturityPaise: value.maturityDate ? toMaturity.reduce((s, p) => s + p.amountPaise, 0) : null,
+    dueAtMaturityPaise: value.maturityDate ? value.principalPaise + toMaturity.reduce((s, p) => s + p.amountPaise, 0) : null,
+    note: 'An estimate on the full amount with no repayment. Interest is charged on each due date from the payments actually recorded.' });
+};
+
+const canDisburse = (req, settings) => has(req, 'financeapprove') || (!settings.requireApproval && has(req, 'finance'));
+function checkDisburse(req, loan, settings) {
+  if (!canDisburse(req, settings)) fail('Giving the money needs an approver (Finance: approve)', 403);
+  if (loan.dateGiven > today()) fail(`The amount is to be given on ${loan.dateGiven}; confirm it on or after that day`);
+  return { date: loan.dateGiven, mode: ['cash', 'upi', 'bank', 'other'].includes(req.body.disbursementMode) ? req.body.disbursementMode : 'cash',
+    reference: text(req.body.disbursementReference, 80), by: req.user.username, at: stamp(), reversedDate: '', reverseReason: '', reversedBy: '' };
+}
+
+// GET /finance/loans?status=&clientId=&q=
+exports.listLoans = async (req, res) => {
+  const f = {}, st = String(req.query.status || '');
+  if (['draft', 'pending', 'active', 'closed', 'cancelled'].includes(st)) f.status = st;
+  if (req.query.clientId) f.clientId = String(req.query.clientId);
+  let { views } = await portfolio(f);
+  if (st === 'overdue') views = views.filter(v => v.displayStatus === 'overdue');
+  const q = String(req.query.q || '').trim().toLowerCase();
+  if (q) { const d = q.replace(/\D/g, ''); views = views.filter(v => v.loanNo.toLowerCase().includes(q) || (v.client && (v.client.name.toLowerCase().includes(q) || v.client.shopNo.toLowerCase().includes(q) || (d && v.client.phone.includes(d))))); }
+  res.json({ loans: views.reverse() });
+};
+
+// POST /finance/loans { …the form, action: draft | submit | disburse, disbursementMode?, disbursementReference? }
+exports.createLoan = async (req, res) => {
+  const settings = await S.financeSettings(), { value, errors } = readLoan(req.body, settings);
+  if (errors.length) fail(errors[0], 400, { errors });
+  const client = await client404(value.clientId);
+  if (client.mergedInto) fail('This client record was merged into another; choose that client');
+  if (client.status !== 'active') fail(`${client.name} is inactive. Make the client active before giving a new finance amount.`);
+  const action = ['draft', 'submit', 'disburse'].includes(req.body.action) ? req.body.action : 'draft';
+  const doc = { ...value, status: action === 'draft' ? 'draft' : action === 'submit' ? 'pending' : 'active', createdBy: req.user.username, submittedBy: action === 'draft' ? '' : req.user.username };
+  if (action === 'disburse') doc.disbursement = checkDisburse(req, doc, settings);
+  const loan = await FinLoan.create({ ...doc, loanNo: await S.nextNo('finLoanSeq', settings.loanPrefix) });
+  res.locals.audit = { entityId: loan.id, next: { loanNo: loan.loanNo, clientId: client.id, principalPaise: loan.principalPaise, rates: loan.rates, method: loan.method, status: loan.status } };
+  res.status(201).json((await oneLoan(loan.id)).view);
+};
+
+// GET /finance/loans/:id: the loan, its figures, schedule (charged periods and the next ones as estimates), payments, adjustments,
+// follow-ups, term changes and what a full settlement today would take.
+exports.getLoan = async (req, res) => {
+  const { t, loan, records, view } = await oneLoan(req.params.id);
+  const terms = S.termsOf(loan), events = B.principalEvents(loan, records.payments);
+  let upcoming = [];
+  if (loan.status === 'active' || loan.status === 'draft' || loan.status === 'pending') {
+    const start = loan.status === 'active' ? Math.max(1, I.periodAt(terms, t)) : 1;
+    const ev = loan.status === 'active' ? events : [{ date: loan.dateGiven, deltaPaise: loan.principalPaise }];
+    upcoming = I.schedule(terms, ev, 6, start).filter(p => p.coveredDays > 0);
+  }
+  const followUps = await FinFollowUp.find({ loanId: loan.id }).sort({ date: -1, _id: -1 }).lean();
+  res.json({ loan: view, termHistory: loan.termHistory || [], accruals: records.accruals.map(strip), adjustments: records.adjustments.map(strip), payments: records.payments.map(strip),
+    upcoming, followUps: followUps.map(strip), settlement: loan.status === 'active' ? S.settlementQuote(loan, records, t, t) : null });
+};
+
+// PUT /finance/loans/:id: a draft or one waiting for approval can still be changed freely. Changes are kept in its history.
+exports.updateLoan = async (req, res) => {
+  const was = await loan404(req.params.id);
+  if (!['draft', 'pending'].includes(was.status)) fail('The money has been given: change the terms with “Change terms” (with a reason) instead');
+  const settings = await S.financeSettings(), { value, errors } = readLoan({ clientId: was.clientId, ...req.body }, settings);
+  if (errors.length) fail(errors[0], 400, { errors });
+  const c = await client404(value.clientId);
+  if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active client`);
+  const show = v => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+  const changes = Object.keys(value).filter(k => show(value[k]) !== show(was[k])).map(k => ({ field: k, from: show(was[k]), to: show(value[k]) }));
+  if (changes.length) {
+    await FinLoan.updateOne({ id: was.id }, { $set: value, $push: { termHistory: { at: stamp(), by: req.user.username, reason: 'Edited before the money was given', changes } } });
+    res.locals.audit = { entityId: was.id, previous: Object.fromEntries(changes.map(c2 => [c2.field, c2.from])), next: Object.fromEntries(changes.map(c2 => [c2.field, c2.to])) };
+  }
+  res.json((await oneLoan(was.id)).view);
+};
+
+// POST /finance/loans/:id/submit: a draft is sent for approval.
+exports.submitLoan = async (req, res) => {
+  const r = await FinLoan.updateOne({ id: String(req.params.id), status: 'draft' }, { $set: { status: 'pending', submittedBy: req.user.username } });
+  if (!r.matchedCount) { await loan404(req.params.id); fail('Only a draft can be sent for approval'); }
+  res.locals.audit = { entityId: req.params.id, previous: { status: 'draft' }, next: { status: 'pending' } };
+  res.json((await oneLoan(req.params.id)).view);
+};
+
+// POST /finance/loans/:id/disburse { disbursementMode, disbursementReference }: the approver confirms the money was given. Only from now on
+// does it count as principal outstanding and earn interest.
+exports.disburseLoan = async (req, res) => {
+  const was = await loan404(req.params.id), settings = await S.financeSettings();
+  if (!['draft', 'pending'].includes(was.status)) fail('This finance transaction is not waiting to be given');
+  const c = await client404(was.clientId);
+  if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active client`);
+  const d = checkDisburse(req, was, settings);
+  const r = await FinLoan.updateOne({ id: was.id, status: was.status }, { $set: { status: 'active', disbursement: d } });
+  if (!r.modifiedCount) fail('Someone else changed this finance transaction just now. Open it again.', 409);
+  res.locals.audit = { entityId: was.id, previous: { status: was.status }, next: { status: 'active', disbursement: d }, approval: { by: req.user.username, permission: 'financeapprove' } };
+  res.json((await oneLoan(was.id)).view);
+};
+
+// POST /finance/loans/:id/cancel { reason }: a draft or one waiting for approval is cancelled (kept, never deleted).
+exports.cancelLoan = async (req, res) => {
+  const was = await loan404(req.params.id), reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  if (!['draft', 'pending'].includes(was.status)) fail('Only a draft or one waiting for approval can be cancelled. If the money was given by mistake, reverse the disbursement.');
+  if (!has(req, 'financeapprove') && was.createdBy !== req.user.username) fail('Only an approver can cancel someone else’s finance transaction', 403);
+  await FinLoan.updateOne({ id: was.id }, { $set: { status: 'cancelled', cancelReason: reason, cancelledBy: req.user.username } });
+  res.locals.audit = { entityId: was.id, previous: { status: was.status }, next: { status: 'cancelled' }, reason };
+  res.json((await oneLoan(was.id)).view);
+};
+
+// POST /finance/loans/:id/reverse-disbursement { reason }: the money was recorded as given by mistake. Only while no payment stands. The interest
+// charged on it is reversed with it; everything stays on record.
+exports.reverseDisbursement = async (req, res) => {
+  const reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  const out = await S.withLock(String(req.params.id), async loan => {
+    if (loan.status !== 'active') fail('Only a running finance transaction’s disbursement can be reversed');
+    if (await FinPayment.exists({ loanId: loan.id, status: 'posted', kind: { $in: ['receipt', 'refund'] } })) fail('Payments stand on this finance transaction. Reverse them first.');
+    const t = today(), set = { $set: { status: 'reversed', reversedDate: t, reverseReason: reason, reversedBy: req.user.username } };
+    await FinAccrual.updateMany({ loanId: loan.id, status: 'posted' }, set);
+    await FinAdjustment.updateMany({ loanId: loan.id, status: 'posted' }, set);
+    await FinPayment.updateMany({ loanId: loan.id, status: 'posted' }, set);
+    await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'cancelled', cancelReason: reason, cancelledBy: req.user.username, 'disbursement.reversedDate': t, 'disbursement.reverseReason': reason, 'disbursement.reversedBy': req.user.username } });
+    return loan;
+  });
+  res.locals.audit = { entityId: out.id, previous: { status: 'active' }, next: { status: 'cancelled' }, reason };
+  res.json((await oneLoan(out.id)).view);
+};
+
+// POST /finance/loans/:id/terms { ratePct?, ratePeriod?, graceDays?, maturityDate?, remarks?, reason }: after the money is given. A new rate counts from
+// the next interest period that has not started (never backwards); every change is kept with who, when and why.
+exports.changeTerms = async (req, res) => {
+  const reason = reasonOf(req.body) || fail('Give a reason for the change (at least 5 letters)'), b = req.body;
+  const out = await S.withLock(String(req.params.id), async loan => {
+    if (loan.status !== 'active') fail('Terms can be changed here only while the finance transaction is running');
+    const t = today(), terms = S.termsOf(loan), set = {}, changes = [];
+    if (b.ratePct !== undefined && b.ratePct !== '') {
+      let bp; try { bp = toPaise(b.ratePct); } catch (e) { fail('Enter the interest rate as a percentage (at most 2 decimals)'); }
+      if (bp < 0 || bp > 10000) fail('The interest rate must be between 0% and 100%');
+      const period = b.ratePeriod || I.rateFor(terms, 1).ratePeriod;
+      if (!I.RATE_PERIODS.includes(period)) fail('Choose a rate per month, year or day');
+      if (period === 'day' && loan.method !== 'daily') fail('A daily rate works only with the daily interest method');
+      const k = I.periodAt(terms, t), p = k ? I.periodOf(terms, k) : null;
+      const lastPosted = (await FinAccrual.find({ loanId: loan.id, status: 'posted' }).select('periodNo').lean()).reduce((m, a) => Math.max(m, a.periodNo), 0);
+      const fromPeriod = Math.max(lastPosted + 1, !k ? 1 : p.from === t ? k : k + 1);
+      const cur = I.rateFor(terms, fromPeriod);
+      if (cur.rateBp !== bp || cur.ratePeriod !== period) {
+        set.rates = [...loan.rates.filter(r => r.fromPeriod < fromPeriod), { fromPeriod, rateBp: bp, ratePeriod: period }];
+        changes.push({ field: 'rate', from: `${I.pctText(cur.rateBp)} a ${cur.ratePeriod}`, to: `${I.pctText(bp)} a ${period} from period ${fromPeriod} (${I.periodOf(terms, fromPeriod).from})` });
+      }
+    }
+    if (b.graceDays !== undefined && b.graceDays !== '') {
+      const g = Number(b.graceDays);
+      if (!Number.isInteger(g) || g < 0 || g > 365) fail('Grace days are 0 to 365');
+      if (g !== loan.graceDays) { set.graceDays = g; changes.push({ field: 'graceDays', from: String(loan.graceDays), to: String(g) }); }
+    }
+    if (b.maturityDate !== undefined && b.maturityDate !== loan.maturityDate) {
+      const m = text(b.maturityDate, 10);
+      if (m && (!I.isDate(m) || m < t || m <= loan.interestStartDate)) fail('The new maturity date must be today or later');
+      set.maturityDate = m; changes.push({ field: 'maturityDate', from: loan.maturityDate || 'none', to: m || 'none' });
+    }
+    if (b.remarks !== undefined && text(b.remarks, 300) !== loan.remarks) { set.remarks = text(b.remarks, 300); changes.push({ field: 'remarks', from: loan.remarks, to: set.remarks }); }
+    if (!changes.length) fail('Nothing was changed');
+    await FinLoan.updateOne({ id: loan.id }, { $set: set, $push: { termHistory: { at: stamp(), by: req.user.username, reason, changes } } });
+    return { loan, changes };
+  });
+  res.locals.audit = { entityId: out.loan.id, previous: Object.fromEntries(out.changes.map(c => [c.field, c.from])), next: Object.fromEntries(out.changes.map(c => [c.field, c.to])), reason, approval: { by: req.user.username, permission: 'financeapprove' } };
+  res.json((await oneLoan(out.loan.id)).view);
+};
+
+// GET /finance/loans/:id/ledger
+exports.loanLedger = async (req, res) => {
+  const { loan, records, view } = await oneLoan(req.params.id);
+  res.json({ loan: view, rows: B.ledgerRows(loan, records) });
+};
+
+// ---------------- Collections
+
+// The payment form's choices → what allocate() reads.
+function paymentPlan(b) {
+  const type = ['auto', 'interest', 'principal', 'manual', 'settlement'].includes(b.type) ? b.type : 'auto';
+  const part = k => { if (b[k] == null || b[k] === '') return 0; try { const p = toPaise(b[k]); if (p < 0) throw new Error(); return p; } catch (e) { return fail(`Enter the ${k} part as an amount of money`); } };
+  return { type, manual: type === 'manual' ? { principalPaise: part('principal'), interestPaise: part('interest'), chargesPaise: part('charges') } : {} };
+}
+function shareOut(loan, records, settings, amountPaise, plan, date, t) {
+  if (plan.type === 'settlement') {
+    const q = S.settlementQuote(loan, records, date, t);
+    if (q.error) fail(q.error);
+    if (q.payoffPaise <= 0) fail(q.advancePaise > 0 ? `Nothing is due; the client holds an advance of ${formatINR(q.advancePaise)}. Refund it, then close the finance transaction.` : 'Nothing is due on this finance transaction');
+    if (amountPaise !== q.payoffPaise) fail(`The full settlement on ${date} is ${formatINR(q.payoffPaise)}`, 400, { code: 'settlement_amount', payoffPaise: q.payoffPaise });
+    // The advance pays charges, interest and then principal; the money received pays the rest.
+    let adv = q.advancePaise;
+    const fromAdv = { charges: 0, interest: 0, principal: 0 };
+    for (const k of ['interest', 'charges', 'principal']) { const use = Math.min(adv, q[k + 'Paise']); fromAdv[k] = use; adv -= use; }
+    return { quote: q, fromAdv, allocation: { principalPaise: q.principalPaise - fromAdv.principal, interestPaise: q.interestPaise - fromAdv.interest, chargesPaise: q.chargesPaise - fromAdv.charges, advancePaise: 0, errors: [] } };
+  }
+  const bal = B.balances(loan, records);
+  const a = B.allocate(bal, amountPaise, { type: plan.type, manual: plan.manual, order: settings.allocationOrder, advanceTreatment: settings.advanceTreatment });
+  if (a.errors.length) fail(a.errors[0], 400, { errors: a.errors });
+  return { allocation: a };
+}
+const after = (bal, a) => ({ principalOutPaise: bal.principalOutPaise - a.principalPaise, interestPendingPaise: bal.interestPendingPaise - a.interestPaise,
+  chargesPendingPaise: bal.chargesPendingPaise - a.chargesPaise, advancePaise: bal.advancePaise + a.advancePaise,
+  totalPendingPaise: Math.max(0, bal.principalOutPaise - a.principalPaise + bal.interestPendingPaise - a.interestPaise + bal.chargesPendingPaise - a.chargesPaise - bal.advancePaise - a.advancePaise) });
+
+// POST /finance/loans/:id/allocate { amount, type, principal?, interest?, charges?, date? }: how a payment would be shared out, before it is saved.
+exports.allocatePreview = async (req, res) => {
+  const { t, loan, records, settings, view } = await oneLoan(req.params.id);
+  if (loan.status !== 'active') fail('Payments are taken only on a running finance transaction');
+  const date = text(req.body.date, 10) || t, plan = paymentPlan(req.body);
+  if (!I.isDate(date) || date > t) fail('Choose a payment date up to today');
+  const quote = S.settlementQuote(loan, records, date, t);
+  if (plan.type === 'settlement' && (req.body.amount == null || req.body.amount === '')) return res.json({ loan: view, settlement: quote });
+  const amount = amountOf(req.body.amount, 'the amount received');
+  const r = shareOut(loan, records, settings, amount, plan, date, t);
+  const bal = B.balances(loan, records);
+  const a = r.allocation, adjusted = r.quote ? { ...bal, interestPendingPaise: bal.interestPendingPaise + r.quote.earlyInterestPaise, advancePaise: 0 } : bal;
+  res.json({ loan: view, amountPaise: amount, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: after(adjusted, a), settlement: quote });
+};
+
+// POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId }
+exports.recordPayment = async (req, res) => {
+  const b = req.body, requestId = text(b.requestId, 64);
+  if (requestId) {
+    const seen = await FinPayment.findOne({ requestId }).lean();
+    if (seen) return res.json({ duplicate: true, payment: strip(seen), loan: (await oneLoan(seen.loanId)).view });
+  }
+  const t = today(), meta = readPaymentMeta(b, t);
+  if (meta.errors.length) fail(meta.errors[0]);
+  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), settings = await S.financeSettings();
+  let saved;
+  try {
+    saved = await S.withLock(String(req.params.id), async loan => {
+      if (loan.status !== 'active') fail(loan.status === 'closed' ? 'This finance transaction is closed' : 'Payments are taken only after the money is given');
+      if (meta.value.date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a payment cannot be earlier`);
+      await S.syncLocked(loan, t);
+      const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t), links = [];
+      if (r.quote) {
+        if (r.quote.early && r.quote.earlyInterestPaise > 0)
+          links.push((await FinAccrual.create(S.accrualDoc(loan, r.quote.early, { date: meta.value.date, early: true }))).id);
+        const used = r.fromAdv.interest + r.fromAdv.charges + r.fromAdv.principal;
+        if (used > 0) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'advance_applied', date: meta.value.date, amountPaise: 0, interestPaise: r.fromAdv.interest,
+          chargesPaise: r.fromAdv.charges, principalPaise: r.fromAdv.principal, advancePaise: -used, by: req.user.username, remarks: 'Advance used at full settlement' })).id);
+      }
+      const a = r.allocation;
+      const p = await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'receipt', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
+        amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise,
+        paymentType: plan.type, settlement: !!r.quote, links, mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, by: req.user.username });
+      if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.value.date, closedBy: req.user.username, closeNote: `Full settlement, receipt ${p.receiptNo}` } });
+      else await S.syncLocked(await loan404(loan.id), t);   // a backdated repayment: periods already charged are worked out again
+      return p.toObject();
+    });
+  } catch (e) {
+    if (e.code === 11000 && requestId) { const seen = await FinPayment.findOne({ requestId }).lean(); if (seen) return res.json({ duplicate: true, payment: strip(seen), loan: (await oneLoan(seen.loanId)).view }); }
+    throw e;
+  }
+  res.locals.audit = { entityId: saved.id, next: { receiptNo: saved.receiptNo, loanId: saved.loanId, amountPaise: saved.amountPaise, principalPaise: saved.principalPaise, interestPaise: saved.interestPaise,
+    chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, mode: saved.mode, settlement: saved.settlement } };
+  res.status(201).json({ payment: strip(saved), loan: (await oneLoan(saved.loanId)).view });
+};
+
+// POST /finance/payments/:id/reverse { reason }: a wrong payment stays on record, marked reversed with who, when and why, and stops counting.
+// A full settlement reopens the finance transaction. An advance it left that has since been used for interest is un-used with it.
+exports.reversePayment = async (req, res) => {
+  const reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  const p0 = (await FinPayment.findOne({ id: String(req.params.id) }).lean()) || fail('No such payment', 404);
+  if (!['receipt', 'refund'].includes(p0.kind)) fail('This entry is made by the system; reverse the payment it came from');
+  const t = today(), by = req.user.username, set = { status: 'reversed', reversedDate: t, reverseReason: reason, reversedBy: by };
+  const out = await S.withLock(p0.loanId, async loan => {
+    const r = await FinPayment.updateOne({ id: p0.id, status: 'posted' }, { $set: set });
+    if (!r.modifiedCount) fail('This payment is already reversed');
+    if (p0.links && p0.links.length) {
+      await FinAccrual.updateMany({ id: { $in: p0.links }, status: 'posted' }, { $set: set });
+      await FinPayment.updateMany({ id: { $in: p0.links }, status: 'posted' }, { $set: set });
+    }
+    const reopened = loan.status === 'closed';
+    if (reopened) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'active', closedDate: '', closedBy: '', closeNote: `Reopened: receipt ${p0.receiptNo} reversed` } });
+    // An advance cannot go below nothing: un-use the latest advance entries until it is back to zero or more.
+    let recs = await S.recordsOf(loan.id), adv = B.balances(loan, recs).advancePaise;
+    const undone = [];
+    for (const u of recs.payments.filter(x => x.kind === 'advance_applied' && x.status === 'posted').reverse()) {
+      if (adv >= 0) break;
+      await FinPayment.updateOne({ id: u.id }, { $set: { ...set, reverseReason: `Receipt ${p0.receiptNo} reversed: ${reason}` } });
+      adv += -u.advancePaise; undone.push(u.id);
+    }
+    await S.syncLocked(await loan404(loan.id), t);
+    return { reopened, undone };
+  });
+  res.locals.audit = { entityId: p0.id, previous: { status: 'posted', receiptNo: p0.receiptNo, amountPaise: p0.amountPaise }, next: { status: 'reversed', ...out }, reason };
+  res.json({ ok: true, ...out, loan: (await oneLoan(p0.loanId)).view });
+};
+
+// GET /finance/payments/:id/receipt: the receipt, with the balances right after it.
+exports.receipt = async (req, res) => {
+  const p = (await FinPayment.findOne({ id: String(req.params.id) }).lean()) || fail('No such payment', 404);
+  const loan = await loan404(p.loanId), client = await FinClient.findOne({ id: p.clientId }).lean(), records = await S.recordsOf(loan.id);
+  const rows = B.ledgerRows(loan, records), row = rows.find(x => x.kind === 'payment' && x.ref === p.receiptNo && x.date === p.date) || rows[rows.length - 1];
+  const s = await Setting.findOne().select('business').lean();
+  res.json({ business: s ? s.business : '', payment: strip(p), client: clientShort(client), loan: { id: loan.id, loanNo: loan.loanNo, principalPaise: loan.principalPaise, method: loan.method, rate: I.rateFor(S.termsOf(loan), 1) },
+    after: row ? { principalOutPaise: row.principalOutPaise, interestOutPaise: row.interestOutPaise, chargesOutPaise: row.chargesOutPaise, advanceBalPaise: row.advanceBalPaise, totalPendingPaise: row.totalPendingPaise } : null,
+    current: B.balances(loan, records) });
+};
+
+// GET /finance/payments?from=&to=&clientId=&loanId=&mode=&status=
+exports.listPayments = async (req, res) => {
+  const f = { kind: { $in: ['receipt', 'refund'] } }, q = req.query;
+  if (q.from || q.to) f.date = { ...(q.from ? { $gte: String(q.from) } : {}), ...(q.to ? { $lte: String(q.to) } : {}) };
+  for (const k of ['clientId', 'loanId', 'mode']) if (q[k]) f[k] = String(q[k]);
+  if (q.status === 'posted' || q.status === 'reversed') f.status = q.status;
+  const rows = await FinPayment.find(f).sort({ date: -1, seq: -1 }).limit(2000).lean();
+  const clients = new Map((await FinClient.find({ id: { $in: [...new Set(rows.map(r => r.clientId))] } }).lean()).map(c => [c.id, c]));
+  const loans = new Map((await FinLoan.find({ id: { $in: [...new Set(rows.map(r => r.loanId))] } }).select('id loanNo').lean()).map(l => [l.id, l]));
+  res.json({ payments: rows.map(r => ({ ...strip(r), client: clientShort(clients.get(r.clientId)), loanNo: (loans.get(r.loanId) || {}).loanNo || '' })) });
+};
+
+// POST /finance/loans/:id/refund { amount, mode, date, reason }: an advance the client holds is paid back (approvers).
+exports.refundAdvance = async (req, res) => {
+  const t = today(), meta = readPaymentMeta(req.body, t), reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  if (meta.errors.length) fail(meta.errors[0]);
+  const amount = amountOf(req.body.amount, 'the refund'), settings = await S.financeSettings();
+  const p = await S.withLock(String(req.params.id), async loan => {
+    if (!['active', 'closed'].includes(loan.status)) fail('Nothing to refund on this finance transaction');
+    await S.syncLocked(loan, t);
+    const b = B.balances(loan, await S.recordsOf(loan.id));
+    if (amount > b.advancePaise) fail(`The client holds an advance of ${formatINR(b.advancePaise)}; a refund cannot be more`);
+    return (await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'refund', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
+      amountPaise: -amount, advancePaise: -amount, mode: meta.value.mode, reference: meta.value.reference, remarks: reason, by: req.user.username })).toObject();
+  });
+  res.locals.audit = { entityId: p.id, next: { receiptNo: p.receiptNo, refundPaise: amount }, reason };
+  res.status(201).json({ payment: strip(p), loan: (await oneLoan(p.loanId)).view });
+};
+
+// POST /finance/loans/:id/close { note? }: a finance transaction with nothing left to pay (including the interest of the current period up to today).
+exports.closeLoan = async (req, res) => {
+  const t = today();
+  const loan = await S.withLock(String(req.params.id), async l => {
+    if (l.status !== 'active') fail('Only a running finance transaction can be closed');
+    await S.syncLocked(l, t);
+    const q = S.settlementQuote(l, await S.recordsOf(l.id), t, t);
+    if (q.payoffPaise > 0) fail(`${formatINR(q.payoffPaise)} is still to be paid (principal ${formatINR(q.principalPaise)}, interest to date ${formatINR(q.interestPaise)}${q.chargesPaise ? `, charges ${formatINR(q.chargesPaise)}` : ''}). Record it as a full settlement in Collections.`, 400, { code: 'not_settled', payoffPaise: q.payoffPaise });
+    if (q.advancePaise > 0) fail(`The client still holds an advance of ${formatINR(q.advancePaise)}. Refund it first.`);
+    await FinLoan.updateOne({ id: l.id }, { $set: { status: 'closed', closedDate: t, closedBy: req.user.username, closeNote: text(req.body.note, 200) || 'Closed: nothing left to pay' } });
+    return l;
+  });
+  res.locals.audit = { entityId: loan.id, previous: { status: 'active' }, next: { status: 'closed' }, approval: { by: req.user.username, permission: 'financeapprove' } };
+  res.json((await oneLoan(loan.id)).view);
+};
+
+// ---------------- Adjustments: charges, waivers, corrections
+
+// POST /finance/loans/:id/adjustments { kind: charge | waiver_interest | waiver_charge | interest_correction, amount, direction: add | reduce (corrections), reason }
+exports.addAdjustment = async (req, res) => {
+  const kind = req.body.kind, reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  if (!['charge', 'waiver_interest', 'waiver_charge', 'interest_correction'].includes(kind)) fail('Choose what to record');
+  const amount = amountOf(req.body.amount), settings = await S.financeSettings(), t = today();
+  if (kind === 'charge' && !settings.chargesEnabled) fail('Charges are switched off in Finance settings. Switch them on only if the agreement and the law allow them.');
+  const j = await S.withLock(String(req.params.id), async loan => {
+    if (loan.status !== 'active') fail('Adjustments are made only on a running finance transaction');
+    await S.syncLocked(loan, t);
+    const b = B.balances(loan, await S.recordsOf(loan.id));
+    const doc = { loanId: loan.id, clientId: loan.clientId, kind, date: t, reason, by: req.user.username };
+    if (kind === 'charge') doc.chargesPaise = amount;
+    if (kind === 'waiver_charge') { if (amount > b.chargesPendingPaise) fail(`Only ${formatINR(b.chargesPendingPaise)} of charges is pending`); doc.chargesPaise = -amount; }
+    if (kind === 'waiver_interest') { if (amount > b.interestPendingPaise) fail(`Only ${formatINR(b.interestPendingPaise)} of interest is pending`); doc.interestPaise = -amount; }
+    if (kind === 'interest_correction') {
+      const down = req.body.direction === 'reduce';
+      if (down && amount > b.interestPendingPaise) fail(`Only ${formatINR(b.interestPendingPaise)} of interest is pending`);
+      doc.interestPaise = down ? -amount : amount;
+    }
+    return (await FinAdjustment.create(doc)).toObject();
+  });
+  res.locals.audit = { entityId: j.id, next: { loanId: j.loanId, kind, interestPaise: j.interestPaise, chargesPaise: j.chargesPaise }, reason, approval: { by: req.user.username, permission: 'financeapprove' } };
+  res.status(201).json({ adjustment: strip(j), loan: (await oneLoan(j.loanId)).view });
+};
+
+// POST /finance/adjustments/:id/reverse { reason }
+exports.reverseAdjustment = async (req, res) => {
+  const reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  const j0 = (await FinAdjustment.findOne({ id: String(req.params.id) }).lean()) || fail('No such adjustment', 404);
+  if (j0.kind === 'interest_recalc') fail('A recalculation is made by the system from the payments; reverse the payment instead');
+  const t = today();
+  await S.withLock(j0.loanId, async loan => {
+    const recs = await S.recordsOf(loan.id), b = B.balances(loan, { ...recs, adjustments: recs.adjustments.filter(x => x.id !== j0.id) });
+    if (b.interestPendingPaise < 0 || b.chargesPendingPaise < 0) fail('This has already been paid; it cannot be reversed');
+    const r = await FinAdjustment.updateOne({ id: j0.id, status: 'posted' }, { $set: { status: 'reversed', reversedDate: t, reverseReason: reason, reversedBy: req.user.username } });
+    if (!r.modifiedCount) fail('This adjustment is already reversed');
+  });
+  res.locals.audit = { entityId: j0.id, previous: { status: 'posted', kind: j0.kind, interestPaise: j0.interestPaise, chargesPaise: j0.chargesPaise }, next: { status: 'reversed' }, reason };
+  res.json({ ok: true, loan: (await oneLoan(j0.loanId)).view });
+};
+
+// POST /finance/accruals/run { asOf? }: post the interest due on every running finance transaction up to a date (today by default). Safe to
+// run any number of times: a period is charged once.
+exports.runAccruals = async (req, res) => {
+  const t = today(), asOf = text(req.body.asOf, 10) || t;
+  if (!I.isDate(asOf) || asOf > t) fail('Choose a date up to today');
+  const r = await S.syncAll(asOf);
+  res.locals.audit = { next: { asOf, ...r } };
+  res.json({ ok: true, asOf, ...r });
+};
+
+// ---------------- Dues, dashboard
+
+const DUE_CATS = ['upcoming', 'due_today', 'overdue_interest', 'overdue_principal', 'maturing', 'closed'];
+// GET /finance/dues: every running (and closed) finance transaction with what is due, sorted by how overdue it is.
+exports.dues = async (req, res) => {
+  const { views } = await portfolio({ status: { $in: ['active', 'closed'] } });
+  const open = await FinFollowUp.find({ done: false }).sort({ remindOn: 1 }).lean();
+  const nextFollow = new Map();
+  for (const f of open) if (!nextFollow.has(f.loanId)) nextFollow.set(f.loanId, f);
+  const rows = views.map(v => ({ loanId: v.id, loanNo: v.loanNo, client: v.client, status: v.displayStatus, categories: v.categories,
+    dueDate: v.overdue.overdueSince || v.overdue.interestDueSince || (v.nextDue ? v.nextDue.dueDate : '') || v.maturityDate || '',
+    nextDueDate: v.nextDue ? v.nextDue.dueDate : '', nextDuePaise: v.nextDue ? v.nextDue.estimatePaise : 0, maturityDate: v.maturityDate,
+    interestPendingPaise: v.balances.interestPendingPaise, chargesPendingPaise: v.balances.chargesPendingPaise, principalOutPaise: v.balances.principalOutPaise,
+    advancePaise: v.balances.advancePaise, totalPendingPaise: v.balances.totalPendingPaise, overduePaise: v.overdue.overduePaise, interestOverduePaise: v.overdue.interestOverduePaise,
+    principalOverduePaise: v.overdue.principalOverduePaise, daysOverdue: v.overdue.daysOverdue, lastPaymentDate: v.balances.lastPaymentDate, closedDate: v.closedDate,
+    followUp: nextFollow.has(v.id) ? { note: nextFollow.get(v.id).note, remindOn: nextFollow.get(v.id).remindOn, id: nextFollow.get(v.id).id } : null }))
+    .sort((a, b) => b.daysOverdue - a.daysOverdue || b.overduePaise - a.overduePaise || (a.dueDate < b.dueDate ? -1 : 1));
+  res.json({ today: today(), counts: Object.fromEntries(DUE_CATS.map(c => [c, rows.filter(r => r.categories.includes(c)).length])), rows });
+};
+
+const monthOf = d => d.slice(0, 7);
+function monthsBack(to, n) { const out = []; let y = Number(to.slice(0, 4)), m = Number(to.slice(5, 7)); for (let i = 0; i < n; i++) { out.unshift(`${y}-${String(m).padStart(2, '0')}`); m--; if (!m) { m = 12; y--; } } return out; }
+// GET /finance/dashboard?from=&to=: money moved in the range (all time by default); balances as of today.
+exports.dashboard = async (req, res) => {
+  const { t, views, recs } = await portfolio({});
+  const from = I.isDate(req.query.from) ? req.query.from : '', to = I.isDate(req.query.to) && req.query.to <= t ? req.query.to : t;
+  const inRange = d => d && (!from || d >= from) && d <= to;
+  let financed = 0, principalRec = 0, accrued = 0, interestCol = 0, todayCol = 0, monthCol = 0, rangeCol = 0;
+  const months = monthsBack(to, 12), series = Object.fromEntries(months.map(m => [m, { month: m, collectedPaise: 0, interestCollectedPaise: 0, interestAccruedPaise: 0, disbursedPaise: 0 }]));
+  for (const v of views) {
+    const r = recs.get(v.id), on = B.disbursedOn(v);
+    if (on) { if (inRange(on)) financed += v.principalPaise; if (series[monthOf(on)] && on <= to) series[monthOf(on)].disbursedPaise += v.principalPaise; }
+    for (const a of r.accruals.filter(x => B.live(x, t))) { if (inRange(a.date)) accrued += a.amountPaise; if (series[monthOf(a.date)] && a.date <= to) series[monthOf(a.date)].interestAccruedPaise += a.amountPaise; }
+    for (const j of r.adjustments.filter(x => B.live(x, t))) { if (inRange(j.date)) accrued += j.interestPaise; if (series[monthOf(j.date)] && j.date <= to) series[monthOf(j.date)].interestAccruedPaise += j.interestPaise; }
+    for (const p of r.payments.filter(x => B.live(x, t))) {
+      if (inRange(p.date)) { principalRec += p.principalPaise; interestCol += p.interestPaise; }
+      if (p.kind === 'receipt') { if (p.date === t) todayCol += p.amountPaise; if (monthOf(p.date) === monthOf(t)) monthCol += p.amountPaise; if (inRange(p.date)) rangeCol += p.amountPaise; }
+      const s = series[monthOf(p.date)];
+      if (s && p.date <= to) { if (p.kind === 'receipt') s.collectedPaise += p.amountPaise; s.interestCollectedPaise += p.interestPaise; }
+    }
+  }
+  const active = views.filter(v => v.status === 'active'), sumOf = (list, f) => list.reduce((s, v) => s + f(v), 0);
+  const buckets = [['1–30 days', 1, 30], ['31–60 days', 31, 60], ['61–90 days', 61, 90], ['Over 90 days', 91, 1e9]].map(([label, lo, hi]) => {
+    const list = active.filter(v => v.overdue.overduePaise > 0 && v.overdue.daysOverdue >= lo && v.overdue.daysOverdue <= hi);
+    return { label, count: list.length, amountPaise: sumOf(list, v => v.overdue.overduePaise) };
+  });
+  res.json({ today: t, from, to,
+    cards: { activeClients: await FinClient.countDocuments({ status: 'active', mergedInto: '' }), financedPaise: financed, principalOutPaise: sumOf(active, v => v.balances.principalOutPaise),
+      principalRecoveredPaise: principalRec, interestAccruedPaise: accrued, interestCollectedPaise: interestCol, interestPendingPaise: sumOf(active, v => v.balances.interestPendingPaise),
+      advancePaise: sumOf(active, v => v.balances.advancePaise), todayCollectionsPaise: todayCol, monthCollectionsPaise: monthCol, rangeCollectionsPaise: rangeCol,
+      overduePaise: sumOf(active, v => v.overdue.overduePaise), activeLoans: active.length, overdueLoans: active.filter(v => v.overdue.overduePaise > 0).length,
+      closedLoans: views.filter(v => v.status === 'closed').length, pendingApproval: views.filter(v => v.status === 'pending').length, drafts: views.filter(v => v.status === 'draft').length },
+    trend: months.map(m => series[m]), overdueBuckets: buckets });
+};
+
+// ---------------- Follow-ups
+
+exports.listFollowUps = async (req, res) => {
+  const f = {};
+  if (req.query.loanId) f.loanId = String(req.query.loanId);
+  if (req.query.open === '1') f.done = false;
+  res.json({ followUps: (await FinFollowUp.find(f).sort({ date: -1, _id: -1 }).limit(500).lean()).map(strip) });
+};
+// POST /finance/loans/:id/followups { note, remindOn? }
+exports.addFollowUp = async (req, res) => {
+  const loan = await loan404(req.params.id), note = text(req.body.note, 300), remindOn = text(req.body.remindOn, 10);
+  if (note.length < 2) fail('Write the follow-up note');
+  if (remindOn && !I.isDate(remindOn)) fail('Choose a valid follow-up date');
+  const f = await FinFollowUp.create({ loanId: loan.id, clientId: loan.clientId, date: today(), note, remindOn, by: req.user.username });
+  res.locals.audit = { entityId: f.id, next: { loanId: loan.id, note, remindOn } };
+  res.status(201).json(strip(f.toObject()));
+};
+exports.doneFollowUp = async (req, res) => {
+  const r = await FinFollowUp.findOneAndUpdate({ id: String(req.params.id), done: false }, { $set: { done: true, doneBy: req.user.username, doneDate: today() } }, { new: true }).lean();
+  if (!r) fail('No such open follow-up', 404);
+  res.json(strip(r));
+};
+
+// ---------------- Expenses
+
+exports.listExpenses = async (req, res) => {
+  const f = {};
+  if (req.query.from || req.query.to) f.date = { ...(req.query.from ? { $gte: String(req.query.from) } : {}), ...(req.query.to ? { $lte: String(req.query.to) } : {}) };
+  res.json({ expenses: (await FinExpense.find(f).sort({ date: -1, _id: -1 }).limit(2000).lean()).map(strip) });
+};
+// POST /finance/expenses { date, category, amount, mode: cash | bank, payee?, note? }
+exports.createExpense = async (req, res) => {
+  const b = req.body, t = today(), date = text(b.date, 10) || t, category = text(b.category, 40);
+  if (!I.isDate(date) || date > t) fail('Choose the date it was spent (not in the future)');
+  if (category.length < 2) fail('Enter what it was for (rent, salary…)');
+  const x = await FinExpense.create({ date, category, amountPaise: amountOf(b.amount), mode: b.mode === 'bank' ? 'bank' : 'cash', payee: text(b.payee), note: text(b.note, 200), by: req.user.username });
+  res.locals.audit = { entityId: x.id, next: { date, category, amountPaise: x.amountPaise, mode: x.mode } };
+  res.status(201).json(strip(x.toObject()));
+};
+exports.reverseExpense = async (req, res) => {
+  const reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
+  const r = await FinExpense.findOneAndUpdate({ id: String(req.params.id), status: 'posted' }, { $set: { status: 'reversed', reversedDate: today(), reverseReason: reason, reversedBy: req.user.username } }, { new: true }).lean();
+  if (!r) fail('No such expense, or it is already reversed', 404);
+  res.locals.audit = { entityId: r.id, previous: { status: 'posted', amountPaise: r.amountPaise }, next: { status: 'reversed' }, reason };
+  res.json(strip(r));
+};
+
+// ---------------- Settings
+
+exports.getSettings = async (req, res) => res.json({ settings: await S.financeSettings() });
+// PUT /finance/settings: only the defaults for new finance transactions and the screens change; existing transactions keep their own terms.
+exports.updateSettings = async (req, res) => {
+  const cur = await S.financeSettings(), { value, errors } = readSettings(req.body, cur);
+  if (errors.length) fail(errors[0], 400, { errors });
+  const changed = Object.keys(value).filter(k => value[k] !== cur[k]);
+  if (changed.length) {
+    await Setting.updateOne({}, { $set: Object.fromEntries(changed.map(k => ['finance.' + k, value[k]])) });
+    res.locals.audit = { previous: Object.fromEntries(changed.map(k => [k, cur[k]])), next: Object.fromEntries(changed.map(k => [k, value[k]])) };
+  }
+  res.json({ settings: settingsOf({ ...cur, ...value }) });
+};
+
+exports.portfolio = portfolio;

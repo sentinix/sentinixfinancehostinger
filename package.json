@@ -1,0 +1,16 @@
+{
+  "name": "sentinixfinance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sentinix Finance (Nellai Fruits) - website and API deployed as one Node.js app",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "npm --prefix frontend install --include=dev && npm --prefix frontend run build && npm --prefix backend install --omit=dev",
+    "start": "node server.js",
+    "reset-admin": "npm --prefix backend run reset-admin",
+    "backup": "npm --prefix backend run backup",
+    "restore": "npm --prefix backend run restore",
+    "import-json": "npm --prefix backend run import-json"
+  }
+}

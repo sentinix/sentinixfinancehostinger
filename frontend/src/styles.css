@@ -1,0 +1,1228 @@
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+/* Layout: dark banana-leaf rail on the left, working ledger on the right; on phones the rail becomes a bottom tab strip for one-hand use in the market lanes. */
+:root{
+  --bg:#c9e6d2; --surface:#ffffff; --sunk:#d4ecd9; --ink:#14301f; --muted:#4d6b58; --line:#bfdcc7;
+  --brand:#14663a; --brand-ink:#ffffff; --rail:#1d6b43; --rail-ink:#eaf7ee; --rail-mute:#a9d3b8;
+  --gold:#d99a0b; --gold-soft:#fbefcf; --gold-ink:#5c4000;
+  --good:#1b8551; --good-soft:#dff3e7; --bad:#bf352e; --bad-soft:#fbe3e1; --warn:#b86e00;
+  --display:"Bricolage Grotesque","Noto Sans Tamil",system-ui,sans-serif;
+  --body:"Instrument Sans","Noto Sans Tamil",system-ui,sans-serif;
+  --r:10px; color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--rail);color:var(--rail-ink);padding:22px 14px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px}
+.mark{width:36px;height:36px;border-radius:50%;background:var(--gold);display:grid;place-items:center;font-family:var(--display);font-weight:700;color:#3a2800;flex:none}
+.brand b{font-family:var(--display);font-size:17px;line-height:1.1;display:block}
+.brand small{color:var(--rail-mute);font-size:12px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--rail-ink);text-decoration:none;padding:9px 12px;border-radius:8px;font-weight:500;white-space:nowrap}
+nav a:hover{background:rgba(255,255,255,.08)}
+nav a[aria-current]{background:var(--gold);color:#2e2000;font-weight:600}
+.rail .foot{margin-top:auto;font-size:12px;color:var(--rail-mute);padding:0 8px}
+main{padding:26px clamp(16px,3vw,36px) 60px;min-width:0;display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--display);font-size:clamp(24px,3vw,32px);margin:0;line-height:1.1;text-wrap:balance}
+h2{font-family:var(--display);font-size:17px;margin:0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sub{color:var(--muted);font-size:13.5px;margin:4px 0 0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.chip.gold{background:var(--gold-soft);color:var(--gold-ink)} .chip.good{background:var(--good-soft);color:var(--good)} .chip.bad{background:var(--bad-soft);color:var(--bad)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.grid{display:grid;gap:16px} .g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))} .g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.num{font-variant-numeric:tabular-nums}
+.hero{background:var(--rail);color:var(--rail-ink);border-radius:14px;padding:22px;display:grid;gap:14px}
+.hero .big{font-family:var(--display);font-size:clamp(34px,6vw,52px);font-weight:700;line-height:1;color:var(--rail-ink)}
+.hero .of{color:var(--rail-mute)}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.bar.lt{background:var(--sunk)} .bar.lt i{background:var(--brand)}
+.split{display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px} .split b{color:var(--rail-ink);font-size:16px}
+.stat small{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.stat b{display:block;font-family:var(--display);font-size:24px;margin-top:2px}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row:first-child{border-top:0}
+.row .who{flex:1 1 180px;min-width:0} .row .who b{display:block} .row .who span{color:var(--muted);font-size:13px}
+.shop{font-family:var(--display);font-weight:700;font-size:13px;background:var(--sunk);border-radius:6px;padding:6px 8px;min-width:62px;text-align:center;flex:none}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--brand)} .btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.btn.sm{padding:5px 10px;font-size:13px} .btn.ghost{border-color:transparent;color:var(--muted)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters button{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 14px;cursor:pointer;font-weight:500}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input:not([type]),input[type=text],input[type=number],input[type=search],input[type=tel],input[type=email],input[type=date],input[type=month],select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 12px;width:100%;min-width:0}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--sunk)}
+.plan b.v{font-family:var(--display);font-size:28px;display:block}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed var(--line);font-size:14px} .kv span{color:var(--muted)}
+.ov{position:fixed;inset:0;background:rgba(5,15,10,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.sheet{background:var(--surface);border-radius:14px;padding:22px;width:min(520px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.step{display:flex;align-items:center;gap:12px} .step button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--sunk);font-size:20px;cursor:pointer}
+.step b{font-family:var(--display);font-size:22px;min-width:90px;text-align:center}
+.slip{border:1px dashed var(--muted);border-radius:8px;padding:16px;font-variant-numeric:tabular-nums}
+.slip h3{font-family:var(--display);margin:0 0 2px;font-size:17px}
+.book{display:grid;grid-template-columns:repeat(20,1fr);gap:3px}
+.book i{aspect-ratio:1;border-radius:3px;background:var(--sunk)} .book i.p{background:var(--good)} .book i.m{background:var(--bad)}
+.cals{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.calh{font-weight:600;font-size:13px;margin-bottom:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:11px;text-align:center;font-variant-numeric:tabular-nums}
+.cal b{color:var(--muted);font-weight:600} .cal i{font-style:normal;padding:4px 0;border-radius:4px}
+.cal i.p{background:var(--good-soft);color:var(--good);font-weight:600} .cal i.m{background:var(--bad-soft);color:var(--bad);font-weight:600} .cal i.u{background:var(--sunk)} .cal i.x{color:var(--muted);opacity:.45} .cal i.t{outline:2px solid var(--gold)}
+.check{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)} .check:first-child{border-top:0}
+.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--brand);flex:none}
+.check small{display:block;color:var(--muted)}
+.note{background:var(--gold-soft);color:var(--gold-ink);border-radius:var(--r);padding:14px 16px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;z-index:30;font-size:14px}
+svg text{fill:var(--muted);font-size:9px;font-family:var(--body)}
+@media (max-width:760px){
+  .app{display:block}
+  .rail{position:static;height:auto;padding:14px 16px;gap:0}
+  .rail .foot{display:none}
+  nav{position:fixed;left:0;right:0;bottom:0;flex-direction:row;overflow-x:auto;background:var(--rail);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));z-index:10;gap:4px}
+  nav a{padding:8px 13px;font-size:13.5px}
+  main{padding-bottom:90px}
+}
+@media (prefers-reduced-motion:no-preference){ .bar i{transition:width .4s} }
+.err{padding:40px 20px;text-align:center}
+.sheet h3{margin:0;font-family:var(--display)}
+/* ---- Signed-in user in the rail */
+.me{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.12)}
+.me-link{display:flex;gap:10px;align-items:center;color:var(--rail-ink);text-decoration:none;border-radius:8px;padding:6px;margin:-6px}
+.me-link:hover,.me-link[aria-current]{background:rgba(255,255,255,.08)}
+.me-link b{display:block;font-size:14px;line-height:1.2} .me-link small{color:var(--rail-mute);font-size:12px}
+.avatar{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.me .btn.ghost{color:var(--rail-mute);align-self:flex-start;padding-left:0}
+.me .btn.ghost:hover{color:var(--rail-ink);border-color:transparent}
+nav a.nav-me{display:none}
+/* ---- Sign-in screens */
+.auth{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;min-height:100vh}
+.auth-side{background:var(--rail);color:var(--rail-ink);padding:32px clamp(20px,4vw,48px);display:flex;flex-direction:column;gap:28px;position:relative;overflow:hidden}
+.auth-side::after{display:none;content:"";position:absolute;right:-120px;bottom:-120px;width:340px;height:340px;border-radius:50%;border:56px solid var(--gold);opacity:.13}
+.auth-side .brand{padding:0}
+.auth-pitch{margin-top:auto;max-width:420px;position:relative;z-index:1}
+.auth-pitch h1{color:var(--rail-ink);font-size:clamp(28px,3.4vw,42px)}
+.auth-pitch p{color:var(--rail-mute);margin:12px 0 0;font-size:16px}
+.auth-side .foot{font-size:12px;color:var(--rail-mute);position:relative;z-index:1}
+.auth-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;gap:18px;position:relative}
+.auth-lang{position:absolute;top:20px;right:20px}
+.auth-card{width:min(400px,100%);display:flex;flex-direction:column;gap:18px}
+.auth-title{font-size:28px}
+.btn.big{padding:12px 16px;font-size:16px}
+.btn:disabled{opacity:.6;cursor:default}
+.alert{background:var(--bad-soft);color:var(--bad);border-radius:var(--r);padding:12px 14px;font-size:14px;font-weight:500}
+input[type=password]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 12px;width:100%;min-width:0}
+.pw{display:flex;position:relative}
+.pw input{padding-right:64px}
+.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-weight:600;font-size:13px;padding:6px 8px;cursor:pointer;border-radius:6px}
+.pw button:hover{color:var(--ink);background:var(--sunk)}
+.field small{font-weight:400;font-size:12px}
+.perms{border:1px solid var(--line);border-radius:var(--r);padding:4px 14px;margin:0}
+.perms legend{font-size:13px;color:var(--muted);font-weight:600;padding:0 4px}
+.check input:disabled+span{opacity:.55}
+@media (max-width:760px){
+  .auth{grid-template-columns:1fr;align-content:start}
+  .auth-side{padding:20px 16px;gap:16px}
+  .auth-side::after,.auth-side .foot{display:none}
+  .auth-pitch{margin-top:0} .auth-pitch h1{font-size:24px} .auth-pitch p{font-size:14px;margin-top:6px}
+  .auth-main{justify-content:flex-start;padding-top:64px}
+  .auth-lang{top:14px;right:16px}
+  .me{display:none}
+  nav a.nav-me{display:block}
+}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center} a.btn.pri{color:var(--brand-ink)}
+.me .btn.ghost{background:transparent}
+td .acts{flex-wrap:nowrap;white-space:nowrap}
+@media (max-width:760px){ .auth-lang{position:static;align-self:flex-end;width:min(400px,100%);justify-content:flex-end} .auth-main{padding-top:16px} }
+
+/* ---- Auction chit tracker (scoped to .ac so it does not touch the Thandal pages) */
+.ac .panel{display:flex;flex-direction:column;gap:14px;margin-bottom:14px;min-width:0}
+.ac .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:0;border:0}
+.ac .row label{display:flex;flex-direction:column;gap:3px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);min-width:0}
+.ac .scroll{overflow-x:auto;min-width:0}
+.ac table{min-width:0;font-variant-numeric:tabular-nums}
+.ac th,.ac td{padding:8px 10px;text-align:right;white-space:nowrap}
+.ac th:first-child,.ac td:first-child,.ac .l{text-align:left}
+.ac td input,.ac td select{width:7.5em;text-align:right}
+.ac td select{width:auto;text-align:left}
+.ac td input.small{width:4.5em} .ac td input.text{width:13em;text-align:left} .ac input.mid{width:7em}
+.ac td.key{background:var(--gold-soft);color:var(--gold-ink);font-weight:600}
+.ac .pos{color:var(--good);font-weight:600} .ac .neg{color:var(--bad);font-weight:600}
+.ac .facts{display:flex;flex-wrap:wrap;gap:8px 28px}
+.ac .facts div{display:flex;flex-direction:column} .ac .facts b{font-family:var(--display);font-size:20px}
+.ac .facts span{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ac .note{background:none;color:var(--muted);padding:0;font-size:13.5px;margin:0;max-width:75ch}
+.ac .tag{display:inline-block;background:var(--gold-soft);color:var(--gold-ink);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:4px;padding:1px 7px}
+.ac button:not(.btn):not([role=tab]){font:inherit;font-weight:600;cursor:pointer;border-radius:8px;padding:8px 14px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink)}
+.ac button.ghost{background:transparent;color:var(--brand)}
+.ac .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+.ac .modal{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.ac .modal:has(.bid-form){width:min(640px,100%)} .sheet:has(.vpatti-edit){width:min(960px,100%)}   /* Edit Patti: the rows table (kg, rate, bags, boxes, value) fits */ .ac .modal:has(.member-profile){width:min(920px,100%)}
+.ac .bid-form{display:flex;flex-direction:column;gap:14px}
+.ac .bid-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ac .bid-grid label{display:flex;flex-direction:column;gap:3px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ac .bid-grid input{width:100%} .ac .bid-grid input[readonly]{background:var(--sunk);color:var(--muted)}
+.ac .bid-head{display:flex;justify-content:space-between;align-items:center;background:#2bb3d6;color:#fff;border-radius:8px 8px 0 0;padding:8px 12px;font-weight:600}
+.ac .bid-cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px}
+.ac .bid-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}
+.ac .bid-cell:nth-child(3n){border-right:0} .ac .bid-cell:nth-last-child(-n+3){border-bottom:0}
+.ac .bid-cell span{font-size:12px;color:var(--muted)} .ac .bid-cell b{font-family:var(--display);font-size:18px}
+.ac .bid-cell b.key{color:var(--gold-ink)} .ac .bid-cell b.neg{color:var(--bad)}
+.ac .bid-bars{display:flex;gap:18px;align-items:flex-end;height:150px;padding:20px 6px 0;border-bottom:1px solid var(--line)}
+.ac .bid-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative;min-width:0}
+.ac .bid-bar i{display:block;width:70%;border-radius:3px 3px 0 0} .ac .bid-bar em{font-style:normal;font-size:12px;margin-bottom:3px}
+.ac .bid-bar span{position:absolute;top:100%;margin-top:4px;font-size:12px;color:var(--muted);white-space:nowrap}
+.ac .bar-a{background:#2fb34f} .ac .bar-b{background:#e8b800} .ac .bar-c{background:#e0383e}
+.ac .bid-form .scroll{margin-top:18px}
+.ac .group-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.ac .group-card{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--surface)}
+.ac .group-card.sel{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.ac .group-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px} .ac .group-card h3{margin:0;font-size:18px}
+.ac .group-card-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ac .group-card-stats div{display:flex;flex-direction:column} .ac .group-card-stats b{font-family:var(--display);font-size:18px}
+.ac .group-card-stats span{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ac .bid-over{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.ac .bid-over label.check{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)}
+.ac .bid-over input[type=checkbox]{width:auto}
+.ac fieldset.ro{border:0;padding:0;margin:0;min-width:0} .ac fieldset.ro:disabled{opacity:.75}
+.ac .alert-note{background:var(--sunk);color:var(--ink);border-radius:var(--r);padding:12px 14px;font-size:14px;margin:6px 0 14px}
+.ac button:disabled{opacity:.5;cursor:not-allowed}
+.ac .ac-danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.ac td select,.ac .row select{width:auto}
+
+
+
+
+/* ---- Businesses. Thandal, Chit and Expenses are separate businesses:
+   the switcher picks one, the menu shows its screens, then the screens common to all.
+   Each business has its own colour for its dot, the selected menu item and the tag above the page. */
+.app{--biz:var(--gold);--biz-ink:#2e2000}
+.app[data-biz="auction"]{--biz:#7fa8ff;--biz-ink:#0b1a3a}
+.app[data-biz="expenses"]{--biz:#e9788a;--biz-ink:#3a0b14}
+.app[data-biz="chit"]{--biz:#44c088;--biz-ink:#06140d}
+.rail{overflow-y:auto}
+nav a[aria-current]{background:var(--biz);color:var(--biz-ink)}
+.rail-label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--rail-mute);font-weight:600;padding:8px 12px 4px}
+.rail-label.common{margin-top:12px;border-top:1px solid rgba(255,255,255,.12);padding-top:14px}
+.biz-switch{display:flex;flex-direction:column;gap:5px}
+.biz-switch .rail-label{padding-top:0}
+.biz-switch button{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:var(--rail-ink);border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;text-align:left;white-space:nowrap}
+.biz-switch button:hover{background:rgba(255,255,255,.1)}
+.biz-switch button i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dot)}
+.biz-daily{--dot:var(--gold)} .biz-auction{--dot:#7fa8ff}
+.biz-switch button[aria-pressed="true"]{background:rgba(255,255,255,.15);border-color:var(--dot);box-shadow:inset 4px 0 0 var(--dot)}
+.biz-tag{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+.biz-tag i{width:9px;height:9px;border-radius:50%;background:var(--biz);flex:none}
+.biz-tag.common i{background:var(--muted)}
+@media (max-width:760px){
+  .rail{overflow:visible}
+  .biz-switch{flex-direction:row;overflow-x:auto;margin:12px -16px 0;padding:0 16px 2px}
+  .biz-switch .rail-label{display:none}
+  .biz-switch button{padding:7px 12px;font-size:13.5px;flex:none}
+  nav .rail-label{display:none}
+  nav .rail-label.common{display:block;flex:none;width:1px;padding:0;margin:4px 6px;border:0;background:rgba(255,255,255,.22);overflow:hidden;font-size:0;color:transparent}
+}
+
+/* ---- Today: the dashboard for every business. Its link sits above the business switcher (in the bottom strip on phones). */
+.home-link{display:flex;flex-direction:column;gap:1px;color:var(--rail-ink);text-decoration:none;padding:9px 12px;border-radius:10px;font-weight:600;border:1px solid rgba(255,255,255,.12)}
+.home-link small{color:var(--rail-mute);font-weight:500;font-size:12px}
+.home-link:hover{background:rgba(255,255,255,.08)}
+.home-link[aria-current]{background:var(--rail-ink);color:var(--rail);border-color:var(--rail-ink)} .home-link[aria-current] small{color:var(--rail);opacity:.75}
+nav a.nav-home{display:none}
+.dash-head h2 i{width:10px;height:10px;border-radius:50%;background:var(--dot);flex:none}
+.dash{display:flex;flex-direction:column;gap:16px}
+.dash-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:16px;border-top:3px solid var(--dot)}
+.dash-head h2{display:flex;align-items:center;gap:10px;margin:0;font-size:20px}
+@media (max-width:760px){
+  .home-link{display:none}
+  nav a.nav-home{display:block}
+}
+
+/* ---- Reports: tabs per business with their colour dot, the date range, and a clean printout. */
+.biz-overall{--dot:var(--muted)} .biz-cashflow{--dot:#6fcf97} .biz-expenses{--dot:#e9788a} .biz-chit{--dot:#44c088}
+.report-tabs button{display:inline-flex;align-items:center;gap:8px}
+.report-tabs button i{width:9px;height:9px;border-radius:50%;background:var(--dot);flex:none}
+.range-in{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+.range-in input{width:auto}
+.reports{display:flex;flex-direction:column;gap:16px}
+.report-pair{display:flex;flex-direction:column;gap:16px}
+.report tfoot td{border-top:2px solid var(--line);border-bottom:0}
+@media print{
+  .rail,.biz-tag,.no-print,.toast{display:none!important}
+  .app{display:block} main{padding:0} body{background:#fff}
+  .panel{break-inside:avoid;border-color:#bbb} .report .scroll{overflow:visible}
+}
+
+
+/* ---- Thandal: + button beside the customer picker, and missed days you can tap on the calendar */
+.plus{width:40px;height:40px;padding:0;border-radius:50%;font-size:22px;line-height:1;flex:none}
+.cal i.pick{cursor:pointer} .cal i.pick:hover,.cal i.pick:focus-visible{outline:2px solid var(--bad);outline-offset:1px}
+
+.ac tr.sel td{background:var(--sunk)} .ac tr.sel td.key{background:var(--gold-soft)}
+.ac .ac-pay{scroll-margin-top:16px}
+/* Auction chit payments: reversed receipts stay listed, struck through */
+.ac tr.reversed td{color:var(--muted)} .ac tr.reversed td:nth-child(4){text-decoration:line-through}
+.ac .tag.rev{background:var(--bad-soft);color:var(--bad)} .ac .tag.ok{background:var(--good-soft);color:var(--good)}
+.ac .rev-form{display:flex;gap:4px;align-items:center} .ac .rev-form input{width:12em;text-align:left}
+.ac .check-inline{flex-direction:row !important;align-items:center;gap:6px;text-transform:none !important;letter-spacing:0 !important;font-size:13.5px !important}
+.ac .wide-note{display:flex;flex-direction:column;gap:3px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)} .ac .wide-note input{width:100%;text-align:left}
+.ac .ac-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+.ac .ac-modal{background:var(--surface,#fff);border-radius:14px;padding:20px;width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.ac .ac-collect{display:flex;flex-direction:column;gap:14px}
+.ac .ac-receipt{margin:0;padding:14px;border:1px dashed var(--line);border-radius:8px;white-space:pre-wrap;font:inherit;line-height:1.6}
+.ac .tag.st-paid,.ac .tag.st-advance{background:var(--good-soft);color:var(--good)}
+.ac .tag.st-overdue{background:var(--bad-soft);color:var(--bad)}
+.ac .tag.st-unpaid,.ac .tag.st-pending{background:var(--line);color:var(--muted)}
+.ac button.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff;font-weight:600}
+.ac .reversed td,.ac tr.reversed td{color:var(--muted);text-decoration:line-through} .ac td .reversed{color:var(--muted);text-decoration:line-through}
+.ac .ac-months{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin:0;min-width:0}
+.ac .ac-months legend{font-weight:600;padding:0 6px}
+.dp-ov{z-index:60}
+
+/* ---- Chit design pass: one clear in-page menu, calm cards, readable forms and tables (scoped to .ac so Thandal and Expenses are untouched) */
+.ac{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ac a:not(.btn){color:var(--brand);text-decoration:none;font-weight:600} .ac a:not(.btn):hover{text-decoration:underline}
+.ac .head{align-items:center}
+.ac h1{font-size:clamp(24px,3vw,30px)}
+.ac h3{font-family:var(--display);font-size:17px;margin:0}
+.ac .panel{margin:0;padding:20px;border-radius:14px;box-shadow:0 1px 2px rgba(15,40,28,.04)}
+.ac .panel>h2,.ac .panel>h3,.ac .panel>.head h3{margin:0}
+.ac .panel>.note,.ac .panel .note{background:none}
+/* in-page menu: Set up / Every month / Reports */
+.chit-nav{display:flex;flex-wrap:wrap;gap:6px 22px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;position:static}
+.chit-nav-group{display:flex;flex-direction:column;gap:5px;min-width:0}
+.chit-nav-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.chit-nav-items{display:flex;flex-wrap:wrap;gap:4px}
+.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]){border:0;background:transparent;border-radius:8px;padding:6px 11px;font-weight:600;font-size:13.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]):hover{background:var(--sunk);color:var(--ink)}
+.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab])[aria-current]{background:var(--brand);color:var(--brand-ink)}
+/* forms: every field looks the same */
+.ac input:not([type=checkbox]):not([type=radio]):not([type=file]),.ac select,.ac textarea{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:10px 12px;min-width:0;font:inherit}
+.ac input:not([type=checkbox]):not([type=radio]):not([type=file]),.ac textarea{width:100%}
+.ac input:focus,.ac select:focus,.ac textarea:focus{outline:2px solid var(--brand);outline-offset:0;border-color:var(--brand)}
+.ac input::placeholder{color:var(--muted);opacity:.7}
+.ac input[type=file]{font:inherit;font-size:13.5px;color:var(--muted)}
+.ac input[type=file]::file-selector-button{border:1px solid var(--line);background:var(--sunk);border-radius:8px;padding:7px 12px;margin-right:10px;font-weight:600;cursor:pointer}
+.ac label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ac label.check,.ac label.check-inline{flex-direction:row;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);font-weight:500}
+.ac label.check input{width:18px;height:18px;padding:0;accent-color:var(--brand)}
+.ac .bid-grid{gap:14px 16px}
+.ac .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.ac .toolbar .grow{flex:1 1 260px;max-width:420px}
+.ac .toolbar-end{display:flex;align-items:center}
+.ac .row{align-items:center}
+/* buttons */
+.ac .btn,.ac button.btn{border-radius:9px;padding:9px 16px;font-weight:600;transition:background .15s,border-color .15s}
+.ac .btn.sm{padding:6px 12px}
+.ac .btn:hover:not(:disabled){background:var(--sunk)} .ac .btn.pri:hover:not(:disabled){background:var(--brand);filter:brightness(1.12)}
+.ac .plus{width:40px;height:40px;padding:0;border-radius:50%;font-size:22px}
+/* tables */
+.ac .scroll{border:1px solid var(--line);border-radius:12px}
+.ac table{width:100%;border-collapse:separate;border-spacing:0}
+.ac th{background:var(--sunk);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+.ac td{padding:11px 12px;border-bottom:1px solid var(--line)}
+.ac tbody tr:last-child td{border-bottom:0}
+.ac tbody tr:hover td{background:color-mix(in srgb,var(--sunk) 55%,transparent)}
+.ac th:first-child{border-top-left-radius:11px} .ac th:last-child{border-top-right-radius:11px}
+/* group cards */
+.ac .group-cards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.ac .group-card{padding:18px;border-radius:16px;gap:14px;transition:box-shadow .15s,border-color .15s}
+.ac .group-card:hover{border-color:var(--brand);box-shadow:0 6px 18px rgba(15,60,40,.1)}
+.ac .group-card h3{font-size:19px} .ac .group-card h3 a{color:var(--ink)}
+.ac .group-card-value{font-family:var(--display);font-size:26px;font-weight:700;line-height:1} .ac .group-card-value span{font-family:var(--body);font-size:12px;font-weight:500;color:var(--muted)}
+.ac .group-card-progress{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.ac .group-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.ac .group-card-actions .btn{flex:1 1 auto;justify-content:center}
+.ac .bar.lt{height:8px}
+/* alerts and notes */
+.ac .alert{border-radius:12px}
+.ac .alert-note,.ac .note{border-radius:10px}
+.ac details summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
+.ac .modal,.ac .ac-modal{border-radius:16px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+@media (max-width:760px){
+  .chit-nav{flex-wrap:nowrap;overflow-x:auto;gap:18px;padding:10px 12px;margin:0 -4px;-webkit-overflow-scrolling:touch}
+  .chit-nav-group{flex:none}
+  .chit-nav-items{flex-wrap:nowrap}
+  .ac .panel{padding:14px}
+  .ac .group-cards{grid-template-columns:1fr}
+  .ac .bid-grid{grid-template-columns:1fr}
+  .ac .toolbar .grow{max-width:none}
+  .ac .head .acts,.ac .head>.row{width:100%}
+}
+
+/* ---- Chit figures, day pickers, nested boxes and segmented filters */
+.ac .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:4px 0 8px}
+.ac .tile{display:flex;flex-direction:column;gap:4px;background:var(--sunk);border-radius:12px;padding:12px 14px;min-width:0}
+.ac .tile span{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.ac .tile b{font-family:var(--display);font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ac .tile b.neg{color:var(--bad)} .ac .tile b.pos{color:var(--good)}
+.ac .full-tiles .tiles{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))} .ac .full-tiles .tile b{font-size:19px}
+.ac .daybar{gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--sunk);border-radius:12px;margin:2px 0 6px}
+.ac .daybar input[type=date],.ac .daybar input[type=month]{width:auto;max-width:170px}
+.ac .daybar .check-inline,.ac .daybar span.row{margin-left:auto}
+.ac .box{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ac .box h3{margin:0 0 2px;font-size:15px}
+.ac .box table{min-width:0}
+.ac .panel .panel{box-shadow:none;border-radius:12px;padding:14px}
+.ac .filters{gap:6px;background:var(--sunk);padding:4px;border-radius:12px;display:inline-flex;max-width:100%;overflow-x:auto}
+.ac .filters button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.ac .filters button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ac tfoot th,.ac tfoot td{background:var(--sunk);color:var(--ink);font-size:13.5px;text-transform:none;letter-spacing:0}
+.ac .neg{color:var(--bad)} .ac .pos{color:var(--good)} .ac .sub{color:var(--muted)}
+.ac details>summary{list-style-position:inside}
+@media (max-width:760px){
+  .ac .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ac .tile b{font-size:18px}
+  .ac .daybar .check-inline,.ac .daybar span.row{margin-left:0;width:100%}
+}
+.ac input[type=checkbox]{accent-color:var(--brand);width:17px;height:17px}
+
+/* ---- Chit auction and collection screens */
+.ac .picker-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.ac details.help{border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--surface)}
+.ac details.help .note{margin:6px 0 8px}
+.ac form.entry-card{background:var(--sunk);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ac form.entry-card .bid-grid input,.ac form.entry-card .bid-grid select{background:var(--surface)}
+.ac form.entry-card .row{margin-top:2px}
+.ac .row+.scroll,.ac .toolbar-end+.scroll{margin-top:10px}
+.ac .scroll+.note,.ac .scroll+.row{margin-top:12px}
+.ac .scroll table{font-size:13.5px}
+.ac .scroll th{white-space:normal;line-height:1.25}
+.ac td .btn+.btn{margin-left:4px}
+.ac .panel .head{margin-bottom:6px}
+@media (max-width:760px){ .ac .picker-row .btn{width:100%} }
+.ac .scroll td,.ac .scroll th{padding-left:8px;padding-right:8px}
+.ac .scroll td:last-child{white-space:normal}
+.ac .scroll td:last-child .btn{margin:2px 2px 2px 0}
+.ac tr.open-row>td{padding:0;background:var(--sunk);border-bottom:1px solid var(--line)}
+.ac tr.open-row:hover>td,.ac tbody tr.open-row:hover td{background:var(--sunk)}
+.ac .open-panel{padding:14px 16px;text-align:left;white-space:normal;display:flex;flex-direction:column;gap:10px}
+.ac .open-panel .bid-grid{margin-top:6px}
+.ac .open-panel td,.ac .open-panel th{white-space:normal}
+
+/* ---- Chit members and group detail */
+.ac details.fold{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(15,40,28,.04)}
+.ac details.fold>summary{cursor:pointer;padding:14px 18px;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px;list-style:none}
+.ac details.fold>summary::-webkit-details-marker{display:none}
+.ac details.fold>summary::before{content:"▸";color:var(--brand);font-size:13px;width:14px;transition:transform .15s}
+.ac details.fold[open]>summary::before{transform:rotate(90deg)}
+.ac details.fold[open]>summary{border-bottom:1px solid var(--line)}
+.ac .fold-body{padding:16px 18px}
+.ac .fold-body>.panel,.ac .panel>.head+.panel{border:0;box-shadow:none;padding:0;background:none}
+.ac .fold-body>.panel>h3:first-child,.ac .fold-body>.panel>h2:first-child,.ac .panel>.head+.panel>h3:first-child{display:none}
+.ac .group-top .tiles{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+.ac label.inline{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:13px}
+.ac label.inline select{width:auto;max-width:240px}
+.ac .head .row{gap:8px}
+.ac form{display:flex;flex-direction:column;gap:12px}
+
+/* ---- Reports: segmented tabs and presets, one tidy range bar, tables that keep amounts on one line */
+.reports{gap:14px}
+.reports .filters.seg{display:inline-flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;max-width:100%;overflow-x:auto;align-self:flex-start}
+.reports .filters.seg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.reports .filters.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.range-bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.range-dates{display:flex;gap:12px;flex-wrap:wrap}
+.range-actions{display:flex;gap:8px;margin-left:auto}
+.range-in input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.reports td.num,.reports td.r{white-space:nowrap}
+.reports .panel.report{padding:20px;border-radius:14px}
+.reports .report table{min-width:0}
+.reports .report th{background:var(--sunk);padding:10px 12px}
+.reports .report td{padding:11px 12px}
+.reports .report tfoot td{background:var(--sunk)}
+.reports .report .scroll{border:1px solid var(--line);border-radius:12px}
+.reports .stat{border-radius:14px;background:var(--sunk);border:0}
+.reports .stat b{font-size:24px}
+@media (max-width:760px){ .range-actions{margin-left:0;width:100%} .range-bar{padding:10px} .reports .filters.seg{width:100%} }
+.reports .filters.seg button{padding:7px 11px}
+.reports .report td:last-child:not(.num):not(.r){min-width:240px}
+.reports .report td:first-child{min-width:90px}
+
+/* ---- Sign-in card and the Today dashboard */
+.auth-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 10px 30px rgba(15,60,40,.08)}
+.auth-card .btn.big{margin-top:4px}
+.auth-card input:focus-visible{outline:2px solid var(--brand);outline-offset:0}
+.dash a:not(.btn){color:var(--brand);text-decoration:none;font-weight:600} .dash a:not(.btn):hover{text-decoration:underline}
+.dash .panel{border-radius:14px;padding:18px}
+.dash .panel h2{margin-bottom:6px}
+.dash .panel .note{background:none;color:var(--muted);padding:0;font-size:13.5px}
+.dash table{min-width:0}
+.dash td{padding:10px 8px;border-bottom:1px solid var(--line)} .dash tr:last-child td{border-bottom:0}
+.dash td.l{text-align:left} .dash td{text-align:right}
+.dash .stat{background:var(--sunk);border:0}
+.dash .neg{color:var(--bad)} .dash .pos{color:var(--good)}
+.hero{border-radius:16px}
+@media (max-width:760px){ .auth-card{padding:20px} }
+
+/* ---- Expenses, Options, Activity and other plain pages: even form rows, one-line filters, segmented tabs */
+.form{align-items:start}
+input[type=date],input[type=month]{min-height:42px}
+.filters select{width:auto;min-width:160px}
+.filters>div input[type=search]{width:100%}
+.filters[role=tablist]{display:inline-flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;align-self:flex-start;max-width:100%;overflow-x:auto}
+.filters[role=tablist] button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.filters[role=tablist] button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+main .panel{border-radius:14px}
+main .panel>h2:first-child{margin-bottom:4px}
+.field small{display:block;margin-top:2px}
+@media (max-width:760px){ .filters select{width:100%} }
+.filters.seg{display:inline-flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;max-width:100%;overflow-x:auto}
+.filters.seg button{border:0;background:transparent;border-radius:9px;padding:7px 11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.filters.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.panel>.range-bar{border:0;padding:0;margin-bottom:10px}
+.panel.report td:first-child{min-width:96px}
+.panel.report td.num,.panel.report td.r{white-space:nowrap}
+
+/* ---- Audit trail filters: fields and the CSV button share one baseline */
+.filters:has(>.field){align-items:flex-end;gap:10px 12px}
+.filters>.field{flex:0 1 180px}
+.filters>.field input,.filters>.field select{width:100%}
+.filters>.btn{padding:9px 16px}
+
+/* ---- Auction reminders */
+.ac .group-card .ac-receipt{margin:0;max-height:220px;overflow:auto;font-size:13.5px}
+.ac details.fold .group-cards{margin-top:12px}
+
+/* ---- Keying in past months */
+.ac .catch-up{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--gold-soft);color:var(--gold-ink);border-radius:12px;padding:12px 14px;font-size:14px}
+.ac .catch-up .btn{background:var(--surface)} .ac .catch-up .btn.pri{background:var(--brand)}
+
+/* ---- Phones: a table marked "stack" shows each row as a small card, so its buttons are not hidden off to the right */
+@media (max-width:760px){
+  table.stack{min-width:0}
+  table.stack thead{display:none}
+  table.stack tbody tr,table.stack tfoot tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  table.stack td{display:block;padding:0;border:0;background:none;text-align:left;white-space:normal}
+  .ac table.stack td{text-align:left;padding:0;border:0;background:none}
+  table.stack td:first-child,table.stack td:last-child{flex:1 1 100%}
+  table.stack td .acts,table.stack td .row{flex-wrap:wrap!important;justify-content:flex-start!important}
+  table.stack tr:last-child{border-bottom:0}
+}
+
+/* ---- Drop-down you can type in */
+.ss{position:relative;display:block;min-width:0}
+.ss input[type=text]{width:100%;padding-right:28px!important;text-overflow:ellipsis;cursor:pointer}
+.ss input[type=text]::placeholder{color:var(--ink);opacity:.8}
+.ss input[type=text][aria-expanded="true"]::placeholder{color:var(--muted);opacity:.7}
+.ss-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted);font-size:12px}
+.ss-list{position:fixed;z-index:80;margin:0;padding:4px;list-style:none;overflow-y:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);text-transform:none;letter-spacing:0;font-size:14px;font-weight:500}
+.ss-list li{padding:8px 10px;border-radius:7px;cursor:pointer;white-space:normal}
+.ss-list li.on{background:var(--sunk)} .ss-list li.cur{font-weight:700;color:var(--brand)}
+.ss-list li.none{color:var(--muted);cursor:default}
+.vthumb{width:40px;height:40px;object-fit:cover;border-radius:8px;display:block;background:var(--sunk)}
+.vthumb.none{display:grid;place-items:center;color:var(--muted);font-size:18px}
+.vpic{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.vpic img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--sunk)}
+.vpic .vpic-empty{width:120px;height:120px;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:6px}
+.vpic-big{max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto}
+td .ss{min-width:170px}
+.filters .ss{min-width:200px}
+.ss input[type=text]{text-align:left!important}
+td .ss{display:inline-block;vertical-align:middle;width:210px}
+@media (max-width:760px){ td .ss{width:100%;max-width:260px} }
+
+/* ---- Long menu names (Tamil especially) wrap inside the side menu instead of being cut off */
+.rail nav a{white-space:normal;line-height:1.3}
+@media (max-width:760px){ nav a{white-space:nowrap} }
+
+/* ---- Finance: its own colour, menu icons, and the pieces its screens share (tables that turn into cards on phones, badges, figures, forms). */
+.app[data-biz="finance"]{--biz:#f5c518;--biz-ink:#2b2100}
+.biz-finance{--dot:#f5c518}
+/* Each business's own pages wear its colour: Finance yellow, Chit green (App.jsx marks <main data-in="finance|chit">). */
+main[data-in]{background:var(--bg)}
+main[data-in="finance"]{--bg:#c9e6d2;--sunk:#d4ecd9;--line:#bfdcc7;--yel:#f5c518;--yel-edge:#e2b100;--yel-ink:#2b2100}
+main[data-in="finance"] .btn.pri,main[data-in="finance"] a.btn.pri{background:var(--yel);border-color:var(--yel-edge);color:var(--yel-ink)}
+main[data-in="finance"] .btn.pri:hover:not(:disabled){filter:brightness(1.05)}
+main[data-in="chit"]{--bg:#c9e6d2;--sunk:#d4ecd9;--line:#bfdcc7;--gold-soft:#d9f0e1;--gold-ink:#0f5a3c}
+nav a{display:flex;align-items:center;gap:9px}
+.nav-ic{flex:none;opacity:.85}
+.fin{display:flex;flex-direction:column;gap:16px;min-width:0;
+  --s1:#2a78d6;--s2:#eb6834}
+.fin .fhead h1{font-size:clamp(22px,2.6vw,30px)}
+.fin .fback{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:600;align-self:flex-start;margin-top:-8px}
+.fin .fback:hover{color:var(--brand)}
+.fin a{color:var(--brand)} .fin a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center} .fin a.btn.pri{color:var(--brand-ink)}
+.fin .btn.big{padding:12px 18px;font-size:16px}
+.fin .fdanger,.btn.fdanger{background:var(--bad);border-color:var(--bad);color:#fff}
+.fin .pos{color:var(--good)} .fin .neg{color:var(--bad)}
+.fin .panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fin .panel h3{margin:4px 0 0;font-size:15px;font-family:var(--display)}
+.fin .fsec{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:6px 0 -6px}
+.fbadge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.fbadge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.fbadge.good{background:var(--good-soft);color:var(--good)} .fbadge.bad{background:var(--bad-soft);color:var(--bad)} .fbadge.gold{background:var(--gold-soft);color:var(--gold-ink)}
+.fbadge.info{background:var(--sunk);color:var(--brand);border-color:var(--line)} .fbadge.mute{background:var(--sunk);color:var(--muted)}
+.fin .fbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.fin .fbar .field{min-width:150px} .fin .fbar .fwide{flex:1;min-width:240px}
+.fin .fsearch{max-width:420px;flex:1 1 260px} .fin .fsearch.big,.fin input.big{font-size:18px;padding:12px 14px;max-width:none}
+.fin .field>.fsearch{flex:none}
+.fin .fstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.fstat{display:flex;flex-direction:column;gap:3px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;color:var(--ink);text-decoration:none;min-width:0}
+.fstat span{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.fstat b{font-family:var(--display);font-size:22px;line-height:1.15;overflow-wrap:anywhere} .fstat small{color:var(--muted);font-size:12px}
+.fin a.fstat{color:var(--ink)} .fstat.link:hover{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)} .fstat.link::after{content:attr(data-more);font-size:12px;color:var(--brand);font-weight:600;margin-top:2px}
+.ffigs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 18px}
+.ffigs div{display:flex;flex-direction:column;min-width:0} .ffigs span{font-size:12px;color:var(--muted);font-weight:600}
+.ffigs b{font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ftabs{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;align-self:flex-start;max-width:100%;overflow-x:auto}
+.ftabs button{border:0;background:transparent;border-radius:9px;padding:7px 13px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.ftabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ftabs em{font-style:normal;font-size:11.5px;background:var(--line);border-radius:99px;padding:0 7px;min-width:20px;text-align:center}
+.ftabs button[aria-selected="true"] em{background:var(--brand);color:var(--brand-ink)}
+.ftable{display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px 6px}
+.fin table{min-width:0;font-variant-numeric:tabular-nums}
+.fin th{padding:8px 10px} .fin td{padding:9px 10px}
+.fin th.r,.fin td.r{text-align:right}
+.fsort{border:0;background:none;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;padding:0;font-weight:600}
+.fin tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+.fin tr.reversed td{color:var(--muted)} .fin tr.reversed td:first-child{text-decoration:line-through}
+.fin .facts{display:inline-flex;gap:6px;flex-wrap:wrap}
+.fpager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px}
+.fempty{border:1px dashed var(--line);border-radius:var(--r);padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:4px;background:var(--surface)}
+.fmini{width:100%} .fmini td,.fmini th{padding:5px 8px;font-size:13.5px} .fmini tr.ftotal td,.freceipt tr.ftotal td{font-weight:700;border-top:2px solid var(--ink)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px;align-items:start}
+.fform{gap:12px}
+.frow{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end} .frow>.field{flex:1 1 160px}
+.fin .field input,.fin .field select{width:100%}
+.fin input[type=tel]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 12px;width:100%}
+.fin .req{font-style:normal;font-size:11px;color:var(--bad);font-weight:600;margin-left:4px}
+.ferr{color:var(--bad);font-weight:600} .fin input[aria-invalid="true"]{border-color:var(--bad)}
+.fradio,.fpills{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.fradio legend,.fpills legend{font-size:13px;color:var(--muted);font-weight:500;margin-bottom:6px;padding:0}
+.fradio label{flex:1 1 200px;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.fradio label.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)} .fradio small{display:block;color:var(--muted)} .fradio input{margin-top:3px;accent-color:var(--brand)}
+.fpills label{border:1px solid var(--line);border-radius:99px;padding:7px 14px;cursor:pointer;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.fpills label.on{background:var(--ink);color:var(--bg);border-color:var(--ink)} .fpills input{position:absolute;opacity:0;width:1px;height:1px}
+.fpills label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.fconfirm{background:var(--sunk);border-radius:8px;padding:10px 12px;font-size:14px}
+.fconfirmbox{border:2px solid var(--brand);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.fok{background:var(--good-soft);color:var(--good);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.fok span{color:var(--ink);font-size:14px}
+.fsheet{display:flex;flex-direction:column;gap:12px} .fcol{flex-direction:column;align-items:stretch}
+.fcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.fcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--surface);text-align:left;font:inherit;color:inherit}
+.fcard.pick{cursor:pointer} .fcard.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.fcard-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fpicklist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fpicklist button{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:0;border-top:1px solid var(--line);background:var(--surface);font:inherit;color:inherit;cursor:pointer;text-align:left}
+.fpicklist button:first-child{border-top:0} .fpicklist button:hover{background:var(--sunk)} .fpicklist small{display:block;color:var(--muted)} .fpicklist .r{text-align:right}
+.fwho{flex-direction:row!important;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.flist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.fmore{background:var(--sunk);border-radius:var(--r);padding:8px 12px}
+.flink{border:0;background:none;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;padding:3px 0;text-align:left}
+.frepcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px} .frepcats ul{margin:0;padding-left:18px}
+.fin details summary{cursor:pointer;font-weight:600}
+.fset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:16px;min-width:0}
+.fpick{display:block}
+/* Charts: thin bars from the baseline, a legend for two series, a tooltip on hover or focus, and a table view. */
+.fchart-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.flegend{display:flex;gap:14px;font-size:13px;color:var(--muted)} .flegend span{display:inline-flex;gap:6px;align-items:center} .flegend i{width:10px;height:10px;border-radius:3px}
+.fin .s1{background:var(--s1)} .fin .s2{background:var(--s2)}
+.fbars{display:flex;gap:6px;align-items:stretch;height:170px;border-bottom:1px solid var(--line);padding-top:8px}
+.fbar-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;position:relative;min-width:0;outline:none}
+.fbar-stack{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center}
+.fbar-stack i{display:block;width:min(14px,40%);border-radius:4px 4px 0 0}
+.fbar-col:hover .fbar-stack,.fbar-col:focus .fbar-stack{background:var(--sunk);border-radius:4px}
+.fbar-x{font-size:11px;color:var(--muted);text-align:center;margin-top:4px;white-space:nowrap;overflow:hidden}
+.ftip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:8px;font-size:12px;white-space:nowrap;display:flex;flex-direction:column;z-index:3;pointer-events:none}
+.fhbars{display:flex;flex-direction:column;gap:10px}
+.fhbar{display:grid;grid-template-columns:100px 1fr auto;gap:10px;align-items:center;font-size:13.5px}
+.fhbar>div{background:var(--sunk);border-radius:4px;height:12px} .fhbar i{display:block;height:100%;border-radius:0 4px 4px 0;min-width:2px}
+/* Receipt */
+.freceipt{background:#fff;color:#111;border:1px dashed #999;border-radius:10px;padding:22px;max-width:560px}
+.freceipt h2{font-size:20px} .freceipt td{padding:6px 4px;border-bottom:1px solid #ddd} .freceipt td:last-child{text-align:right}
+.fsign{margin-top:36px;text-align:right}
+@media print{ .fin .fback,.fin .ftabs,.fin .fbar .filters{display:none!important} .freceipt{border:0;max-width:none} }
+/* Phones: every table row becomes a card with its labels, so nothing needs sideways scrolling. */
+@media (max-width:760px){
+  .fin .ftable{background:none;border:0;padding:0}
+  .fin .ftable table,.fin .ftable tbody,.fin .ftable tr,.fin .ftable td{display:block;width:100%}
+  .fin .ftable thead{display:none}
+  .fin .ftable tbody tr{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+  .fin .ftable td{border:0;padding:4px 0;display:flex;justify-content:space-between;gap:12px;text-align:right}
+  .fin .ftable td::before{content:attr(data-label);color:var(--muted);font-size:12.5px;font-weight:600;text-align:left;flex:none;max-width:45%}
+  .fin .ftable td:first-child{font-size:15.5px}
+  .fin .ftable tfoot{display:block} .fin .ftable tfoot tr{display:block;border:2px solid var(--line);border-radius:12px;padding:8px 12px}
+  .fin .ftable tfoot td{display:flex;justify-content:space-between}
+  .fin .ftable tfoot td:empty{display:none}
+  .fin .fhead .acts{width:100%} .fin .fhead .acts>*{flex:1 1 auto;justify-content:center}
+  .fhbar{grid-template-columns:80px 1fr auto}
+}
+.fin th{white-space:normal;vertical-align:bottom;line-height:1.25}
+.fin .facts{flex-wrap:nowrap} .fin .facts .btn.sm{white-space:nowrap;padding:4px 9px}
+.fin td .sub{font-size:12.5px;margin:0}
+.fin td.fdate{white-space:nowrap}
+.fin tr.freverse td{color:var(--muted);font-style:italic}
+@media (max-width:760px){
+  .fin .ftable .fcell{min-width:0;text-align:right}
+  .fin .ftable .facts{flex-wrap:wrap;justify-content:flex-end}
+  .fin .ftable td:has(.facts){flex-direction:column;align-items:stretch} .fin .ftable td:has(.facts)::before{max-width:none}
+}
+.fin td[data-label="Working"]{min-width:260px;font-size:13px}
+/* Chit → Month sheet: a wide grid with the date column kept in view while scrolling sideways. */
+.ac .sheet-title{display:flex;flex-direction:column;gap:2px} .ac .sheet-title b{font-family:var(--display);font-size:18px} .ac .sheet-title span{color:var(--muted);font-size:13px}
+.ac .sheet-grid table{font-size:13px} .ac .sheet-grid th,.ac .sheet-grid td{padding:5px 8px}
+.ac .sheet-grid thead th{vertical-align:bottom;white-space:normal;min-width:84px;text-transform:none;letter-spacing:0}
+.ac .sheet-grid thead th.won{background:var(--good-soft)}
+.ac .sheet-grid .sheet-no{display:block;font-size:11px;color:var(--muted)} .ac .sheet-grid .sheet-name{display:block;color:var(--ink);font-weight:600}
+.ac .sheet-grid th:first-child,.ac .sheet-grid td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+.ac .sheet-grid tr.sheet-extra td{font-style:italic;background:var(--sunk)}
+.ac .sheet-grid tfoot th{border-top:2px solid var(--line);text-align:right} .ac .sheet-grid tfoot th:first-child{text-align:left}
+.ac .sheet-grid tfoot th,.ac .sheet-grid td{white-space:nowrap}
+/* Vegetables: carrot orange, its own business colour (App.jsx marks <main data-in="veg">). */
+.app[data-biz="veg"]{--biz:#f08a24;--biz-ink:#2a1400}
+.biz-veg{--dot:#f08a24}
+main[data-in="veg"]{--bg:#c9e6d2;--sunk:#d4ecd9;--line:#bfdcc7}
+main[data-in="veg"] .btn.pri,main[data-in="veg"] a.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.fsheet input.big{font-size:18px;padding:12px 14px}
+/* Vegetables wholesale screens: entry rows (Patti, invoice, delivery), charges, inline "+ Add Customer", the printable invoice. Inputs are
+   big enough to use with a thumb, and Enter moves along a row. */
+.veg input,.veg select{font-size:15.5px}
+.veg .vrows{display:flex;flex-direction:column;gap:8px}
+.veg .vrow{display:grid;grid-template-columns:minmax(150px,3fr) minmax(64px,.8fr) repeat(3,minmax(80px,1fr)) minmax(130px,1.6fr) minmax(90px,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.veg .vsell .vrow{grid-template-columns:minmax(150px,2.4fr) minmax(150px,2.2fr) repeat(3,minmax(80px,1fr)) minmax(100px,1.1fr) auto}
+.veg .vsell .vrow.vplain{grid-template-columns:minmax(150px,2.4fr) minmax(150px,2.2fr) minmax(90px,1fr) minmax(70px,.8fr) auto}
+.veg .vrow.vhead{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0;border:0}
+.veg .vrow>*{min-width:0}
+.veg .vins{display:flex;flex-direction:column;gap:6px}
+.veg .vamt{display:flex;flex-direction:column;align-items:flex-end;padding-top:8px} .veg .vamt b{font-size:16px} .veg .vamt small{color:var(--muted);font-size:12px;text-align:right}
+.veg .vstick{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 -4px 16px rgba(0,0,0,.06)} .veg .vstick .acts{margin:0}
+.veg .vcharge{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(90px,1fr) auto;gap:8px;align-items:end}
+.veg .vcharge.vcharge2{grid-template-columns:minmax(0,3fr) minmax(90px,1fr) auto}
+.veg .vcharge.vdeliver{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.vparty{display:flex;flex-direction:column;gap:6px;min-width:0} .vparty .vadd{align-self:flex-start}
+.vinline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--sunk)}
+.vinline .acts{display:flex;gap:6px}
+.veg .vrates{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.veg .vcount{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.vinspect{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.veg .vtodo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px} .veg .vtodo li{padding:6px 0;border-bottom:1px dashed var(--line)}
+.veg .vinvoice{max-width:820px}
+.veg .vinv-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap} .veg .vinv-top .r{text-align:right} .veg .vinv-top h2{margin:0}
+.veg .vinvoice tfoot td{font-weight:500;border-top:0;padding:6px 10px} .veg .vinvoice tfoot th{text-align:left;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink);border-top:2px solid var(--line);padding:9px 10px} .veg .vinvoice tfoot th.r{text-align:right}
+.veg .vfoot{text-align:center;border-top:1px dashed var(--line);padding-top:8px}
+.veg .strike{text-decoration:line-through;color:var(--muted)}
+@media (max-width:760px){
+  .veg .vrow,.veg .vsell .vrow,.veg .vsell .vrow.vplain{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .veg .vrow>:first-child,.veg .vsell .vrow>:nth-child(2){grid-column:1 / -1}
+  .veg .vrow.vhead{display:none}
+  .veg .vstick{bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:8px 10px} .veg .vstick .acts{width:100%} .veg .vstick .acts .btn{flex:1}
+  .veg .vamt{align-items:flex-start}
+  .veg .vcharge,.veg .vcharge.vcharge2{grid-template-columns:1fr 1fr} .veg .vcharge>:first-child{grid-column:1 / -1}
+  .veg .vcharge.vdeliver{grid-template-columns:1fr 1fr} .veg .vcharge.vdeliver>:first-child{grid-column:1 / -1}
+  .vinline{grid-template-columns:1fr 1fr} .vinline>:first-child,.vinline .acts{grid-column:1 / -1}
+}
+@media print{
+  .rail,.biz-tag,.veg .fhead .acts,.veg .fback,.veg .no-print,.veg .ftabs{display:none!important}
+  .veg .vinvoice{border:0;max-width:none;padding:0;background:#fff;color:#111}
+}
+.veg .vlines{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.veg .vline{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.veg .vline .field b{font-size:17px;padding:8px 0}
+.veg .linkish{background:none;border:0;padding:0;font:inherit;color:var(--brand);text-decoration:underline;cursor:pointer}
+@media (max-width:720px){ .veg .vline{grid-template-columns:1fr 1fr} .veg .vline .vlot{grid-column:1 / -1} }
+@media print{ .veg .no-print{display:none!important} }
+/* Big amounts shrink to fit their tile instead of breaking across two lines (₹8,66,16,200.00). */
+.ac .tile{container-type:inline-size} @supports (font-size:1cqi){.ac .tile b{font-size:clamp(14px,10.5cqi,22px);overflow-wrap:normal;white-space:nowrap}}
+
+/* The Patti printed for the farmer: heading, party and number, the vegetable table, deductions, amount, paid and balance. */
+.veg .panel.vpatti{background:#fff;color:#111;border:2px solid #111;padding:14px;max-width:760px;margin:0 auto}
+.veg .vpatti .vp-head{text-align:center;border-bottom:2px solid #111;padding-bottom:8px}.veg .vpatti .vp-head h2{margin:0 0 4px;font-size:22px}.veg .vpatti .vp-head p{margin:2px 0}
+.veg .vpatti .vp-meta{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:2px solid #111}
+.veg .vpatti .vp-table{width:100%;border-collapse:collapse}.veg .vpatti .vp-table th,.veg .vpatti .vp-table td{border:1px solid #111;padding:5px 8px;text-align:left}.veg .vpatti .vp-table .r{text-align:right}
+.veg .vpatti .vp-fill td{height:180px;border-top:0}.veg .vpatti .vp-table tfoot td{border-top:2px solid #111;font-size:16px}
+.veg .vpatti .vp-sum{display:grid;grid-template-columns:1fr 1fr;border:1px solid #111;border-top:0}.veg .vpatti .vp-sum>div{padding:8px}.veg .vpatti .vp-sum>div>div{display:flex;justify-content:space-between;padding:3px 0}
+.veg .vpatti .vp-ded{border-right:1px solid #111}.veg .vpatti .vp-tot{border-top:2px solid #111;margin-top:6px;font-weight:700}.veg .vpatti .vp-for{text-align:right;margin:10px 0 0}
+@media print{.veg .panel.vpatti{border:2px solid #000;max-width:none}.veg .vp-bulk>.vp-holder{margin-bottom:0}.veg .vp-bulk>.vp-holder:not(:last-child){break-after:page;page-break-after:always}.veg .vi-bulk>.vi-holder{page:bill;margin:0;padding:0;transform:none}.veg .vi-bulk>.vi-holder:not(:last-child){break-after:page;page-break-after:always}.veg .vi-holder>.panel.vinvoice{margin-bottom:0}}
+@media screen{.veg .vp-bulk>.vp-holder{margin-bottom:18px}.veg .vi-bulk>.vi-holder{margin-bottom:18px}}
+/* An invoice prints nothing outside the bill: the page behind it is white (the app's green would be printed past the end of the small bill paper). The Patti is not changed. */
+@media print{html:has(.veg .panel.vinvoice),body:has(.veg .panel.vinvoice),main:has(.veg .panel.vinvoice){background:#fff!important}}
+/* The Patti form has no inspection column: vegetable, quality, vendor kg, received kg, rate, amount. */
+.veg .vrow.vp2{grid-template-columns:minmax(150px,3fr) minmax(64px,.8fr) repeat(3,minmax(80px,1fr)) minmax(90px,1fr) auto}
+/* Receive load and Sales entry rows. */
+.veg .vrow.vload{grid-template-columns:minmax(170px,3fr) minmax(64px,.8fr) repeat(3,minmax(80px,1fr)) auto}
+.veg .vrow.vsale{grid-template-columns:minmax(150px,2.4fr) minmax(200px,3fr) minmax(70px,.8fr) minmax(80px,.9fr) minmax(80px,.9fr) minmax(60px,.7fr) minmax(90px,1fr) auto}
+@media (max-width:760px){
+  .veg .vrow.vp2,.veg .vrow.vload,.veg .vrow.vsale{grid-template-columns:1fr 1fr}
+  .veg .vrow.vsale>:nth-child(2){grid-column:1 / -1}
+  .veg .vrow.vhead{display:none}
+}
+/* The farmer's Patti made from sales: the deduction boxes in a row of their own. */
+.veg .vpsum .vded{max-width:220px}
+.vhist{list-style:none;margin:0;padding:0}.vhist>li{padding:8px 0;border-top:1px solid var(--line)}.vhist>li:first-child{border-top:0}.vhist ul{margin:4px 0 0;padding-left:18px;font-size:13.5px}
+.varrival input:disabled,.varrival select:disabled{background:var(--sunk);color:var(--ink);opacity:1;cursor:default}
+.vbill td{vertical-align:top}.vbill tr.off td{opacity:.5}.vbill input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
+
+/* The printed bill, like the shop's paper bill. */
+.veg .panel.vinvoice{background:#fff;color:#111;border:2px solid #111;padding:0;max-width:640px;margin:0 auto}
+.veg .vbill{font-size:15px}
+.veg .vb-head{display:grid;grid-template-columns:200px 1fr;gap:12px;padding:10px;border-bottom:2px solid #111;align-items:center}
+.veg .vb-logo{width:200px;height:170px;object-fit:contain}
+.veg .vb-name{text-align:center;line-height:1.35}
+.veg .vb-bless{font-size:13px;color:#4a2a7a}.veg .vb-title{font-size:26px;font-weight:700;color:#6a1b5a}.veg .vb-sub{font-weight:600;color:#6a1b5a}
+.veg .vb-tag{font-weight:600;color:#2e7d32;font-size:17px}.veg .vb-line{font-weight:500}
+.veg .vb-prop{margin-top:4px}.veg .vb-prop span{background:#ffe600;padding:0 6px;font-weight:700;color:#c2410c}.veg .vb-prop b{background:#ffe600;padding:0 8px;color:#6a1b5a;font-size:18px}
+.veg .vb-meta{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:2px solid #111}
+.veg .vb-buyer{font-weight:700;font-size:17px}
+.veg .vb-no div{display:flex;gap:18px;justify-content:space-between;font-size:16px}.veg .vb-no span{font-weight:600}
+.veg .vb-table{width:100%;border-collapse:collapse}
+.veg .vb-table th{border-bottom:2px solid #111;border-left:1px solid #111;padding:6px 10px;text-align:left;font-size:18px;text-transform:none;letter-spacing:0;color:#111;background:#fff}
+.veg .vb-table td{border-left:1px solid #111;padding:4px 10px;height:30px;border-bottom:0}.veg .vb-table th:first-child,.veg .vb-table td:first-child{border-left:0}
+.veg .vb-table .r{text-align:right}.veg .vb-table th.r{text-align:right}
+.veg .vb-table tbody tr:last-child td{border-bottom:2px solid #111}
+.veg .vb-foot{display:grid;grid-template-columns:1fr 1.5fr;border-bottom:2px solid #111}
+.veg .vb-less{padding:10px 12px;display:flex;flex-direction:column;gap:6px;justify-content:center}.veg .vb-less span{font-weight:700;font-size:17px}
+.veg .vb-sums{border-left:1px solid #111}
+.veg .vb-row{display:grid;grid-template-columns:70px 1fr 120px;gap:6px;padding:4px 10px;align-items:baseline}.veg .vb-row span:nth-child(2){font-weight:700;font-size:17px}.veg .vb-row>:last-child{text-align:right}
+.veg .vb-net>:last-child{font-size:20px;border-top:2px solid #111}
+.veg .vb-note{padding:4px 12px;margin:0;font-size:13px}
+@media (max-width:560px){ .veg .vb-head{grid-template-columns:110px 1fr}.veg .vb-logo{width:110px;height:100px}.veg .vb-title{font-size:20px} }
+/* The invoice with the KK logo at the top right too (as the Farmer Patti): shop logo left, the words in the middle, KK right. */
+.veg .vinvoice .vb-head.vb-two{grid-template-columns:104px 1fr 104px;gap:8px;padding:8px}.veg .vinvoice .vb-two .vb-logo{width:104px;height:120px}
+.veg .vinvoice .vb-two .vb-name{line-height:1.25}.veg .vinvoice .vb-two .vb-title{font-size:22px;white-space:nowrap}.veg .vinvoice .vb-two .vb-tag{font-size:14px}.veg .vinvoice .vb-two .vb-line,.veg .vinvoice .vb-two .vb-sub{font-size:12px}.veg .vinvoice .vb-two .vb-bless{font-size:12px}.veg .vinvoice .vb-two .vb-prop b{font-size:15px}
+@media (max-width:560px){ .veg .vinvoice .vb-head.vb-two{grid-template-columns:64px 1fr 64px;gap:4px}.veg .vinvoice .vb-two .vb-logo{width:64px;height:76px}.veg .vinvoice .vb-two .vb-title{font-size:16px;white-space:normal} }
+@media print{ .veg .panel.vinvoice{border:2px solid #111;max-width:none;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact} }
+
+/* Print sizes: the invoice bill is 4.2 in wide and 6 in high; the Patti paper is 147.5 mm wide and 210 mm high (5.81 × 8.27 in; the Patti prints portrait or landscape on it). */
+/* The printer feeds every page as A4, with the small paper in its tray at the top centre (guides set to it). So the page is A4 with no margin, and the bill or Patti is
+   drawn at the top centre of it, exactly where the small paper sits. A page of the small paper's own size is enlarged by the printer to A4 (about 1.4 times), so only
+   its top-centre part lands on the paper. No margin: Chrome has no room for its own title and date at the top. */
+@page bill{size:A4 portrait;margin:0}
+@page patti{size:A4 portrait;margin:0}
+@media print{
+  .veg .panel.vinvoice{page:bill;width:3.96in;margin:0 auto;transform:translateY(.12in);box-sizing:border-box;break-inside:avoid}
+  .veg .vbill{font-size:9.5px;line-height:1.25}
+  .veg .vb-head{grid-template-columns:100px 1fr;gap:6px;padding:5px}
+  .veg .vb-logo{width:100px;height:90px}
+  .veg .vinvoice .vb-head.vb-two{grid-template-columns:58px 1fr 58px;gap:3px;padding:4px}.veg .vinvoice .vb-two .vb-logo{width:58px;height:70px}
+  .veg .vinvoice .vb-two .vb-title{font-size:13px}.veg .vinvoice .vb-two .vb-tag{font-size:8.5px}.veg .vinvoice .vb-two .vb-line,.veg .vinvoice .vb-two .vb-sub{font-size:7.5px}.veg .vinvoice .vb-two .vb-bless{font-size:7.5px}.veg .vinvoice .vb-two .vb-prop b{font-size:10px}.veg .vinvoice .vb-two .vb-prop span{font-size:8px}
+  .veg .vb-bless{font-size:8px}.veg .vb-title{font-size:15px}.veg .vb-sub{font-size:9px}.veg .vb-tag{font-size:10px}.veg .vb-prop b{font-size:11px}
+  .veg .vb-meta{padding:4px 6px}.veg .vb-buyer{font-size:10.5px}.veg .vb-no div{font-size:10px;gap:10px}
+  .veg .vb-table th{font-size:10.5px;padding:3px 5px}.veg .vb-table td{padding:1px 5px;height:17px;font-size:10px}
+  .veg .vb-less{padding:5px 6px}.veg .vb-less span{font-size:10px}
+  .veg .vb-row{grid-template-columns:34px 1fr 62px;padding:2px 5px}.veg .vb-row span:nth-child(2){font-size:10px}.veg .vb-net>:last-child{font-size:12px}
+  .veg .vb-note{padding:2px 6px;font-size:8px}
+  /* The Patti prints portrait or landscape (chosen on the Patti, next to Print) on its paper, 147.5 × 210 mm, at the top centre of the A4 page (x 1.23–7.04 in,
+     y 0–8.27 in). The sheet keeps its screen size (5.57 × 8.03 in, its letters set to fit) and sits 0.12 in in from the paper's edges: portrait as it is, landscape
+     turned a quarter left onto the paper (read it with the paper turned clockwise). */
+  .veg .vp-holder{page:patti;height:auto!important;overflow:visible!important;padding:0!important;margin:0!important;transform:none!important}
+  .veg .vp-view.port{margin:0 auto!important;transform:translateY(.12in)!important}
+  .veg .vp-view.land{margin:0!important;transform-origin:top left;transform:translate(1.35in,8.15in) rotate(-90deg)!important}
+  .veg .panel.vpatti.paper{margin:0;box-shadow:none}
+}
+.veg .vb-table,.veg .vpatti .vp-table{min-width:0;width:100%;border-collapse:collapse;border-spacing:0}
+.print-only{display:none}@media print{.print-only{display:block}}
+/* Arrival entry: one compact row per vegetable (line 1: vegetable, kg, price, value, buyer, quality; line 2: trays, returns, rejected, remarks); the empty row at the end is lighter. */
+.varrival .varows{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:0;container-type:inline-size}
+.varrival .varow{min-width:0}
+.varrival .varow{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:0 10px;padding:10px 0;border-top:1px solid var(--line)}
+.varrival .varow:first-child{border-top:0}
+.varrival .vedit-hit{position:absolute;inset:0;z-index:1;background:transparent;border:0;padding:0;cursor:pointer}
+.varrival .vedit-hit:focus-visible{outline:2px solid var(--green,#1d6b45);outline-offset:-2px}
+.varrival .varows a{position:relative;z-index:2}
+.varrival .varow .vno{grid-row:span 2;font-weight:700;display:grid;gap:4px;justify-items:start;align-content:start;padding-top:24px}
+.varrival .varow .vdel{grid-row:span 2;padding-top:20px}
+.varrival .vno .vno-tags{display:none}.varrival .va-b .vtags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;align-self:center}
+.varrival .va-a,.varrival .va-b{display:grid;gap:6px 10px;align-items:end;grid-column:2}
+.varrival .va-a{grid-template-columns:minmax(150px,2fr) minmax(140px,2fr) minmax(52px,.5fr) minmax(52px,.5fr) minmax(64px,.6fr) minmax(70px,.7fr) minmax(70px,.7fr) minmax(104px,1fr)}
+.varrival .varow.noprice .va-a{grid-template-columns:minmax(150px,2fr) minmax(140px,2fr) minmax(52px,.5fr) minmax(52px,.5fr) minmax(64px,.6fr) minmax(104px,1fr)}
+.varrival .va-b{grid-template-columns:minmax(64px,.6fr) minmax(64px,.6fr) minmax(80px,.7fr) minmax(150px,1.4fr) minmax(0,3fr);margin-top:6px}
+.varrival .varow .field{font-size:12.5px;margin:0}
+.varrival .vpick{display:flex;gap:4px;align-items:stretch}
+.varrival .vpick>:first-child{flex:1 1 auto;min-width:0}
+.varrival .vplus{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--brand);font-weight:700;font-size:16px;line-height:1;border-radius:8px;padding:0 9px;cursor:pointer}
+.varrival .vplus:hover{background:var(--sunk)}
+.varrival .varow .field input,.varrival .varow .field select{padding:7px 9px}
+.varrival .varow.vnext{opacity:.72}
+.varrival .varow.vnext:focus-within{opacity:1}
+/* Fast billing on a wide screen: one line per vegetable, like a billing grid (vegetable, kg, price, value, buyer, quality, trays, returns, rejected, remarks), the
+   labels only above the first row. Enter moves to the next box in this order and on to the next row. Phones keep the stacked layout below. */
+@container (min-width:800px) and (max-width:1229px){
+  .varrival .varow.vmulti .va-a{grid-template-columns:minmax(120px,1.5fr) minmax(120px,1.6fr) minmax(46px,.45fr) minmax(46px,.45fr) minmax(54px,.6fr) minmax(60px,.7fr) minmax(120px,1.5fr) minmax(64px,.7fr) minmax(90px,1fr)}
+}
+@container (max-width:799px){.varrival .va-a,.varrival .varow.noprice .va-a,.varrival .varow.vmulti .va-a{grid-template-columns:1fr 1fr}.varrival .va-a .vitem,.varrival .va-a .vbuyer{grid-column:span 2}.varrival .va-b{grid-template-columns:1fr 1fr 1fr}.varrival .va-b .vremark{grid-column:span 3}}
+@container (min-width:1230px){
+  .varrival .varow{grid-template-columns:34px minmax(150px,1.8fr) minmax(170px,2.2fr) minmax(50px,.5fr) minmax(50px,.5fr) minmax(60px,.6fr) minmax(66px,.7fr) minmax(80px,.8fr) minmax(104px,1fr) minmax(56px,.5fr) minmax(56px,.5fr) minmax(66px,.6fr) minmax(150px,1.3fr) 30px;gap:0 8px;align-items:end;padding:5px 0}
+  .varrival .varow.vmulti{grid-template-columns:34px minmax(130px,1.6fr) minmax(150px,2fr) minmax(48px,.5fr) minmax(48px,.5fr) minmax(58px,.6fr) minmax(62px,.7fr) minmax(140px,1.6fr) minmax(72px,.8fr) minmax(100px,1fr) minmax(56px,.5fr) minmax(56px,.5fr) minmax(62px,.6fr) minmax(150px,1.3fr) 30px}
+  .varrival .va-a,.varrival .va-b{display:contents}
+  .varrival .va-b .vtags{grid-column:2 / -1;justify-self:start;padding-top:2px}   /* the bill and Patti of a line: a small line under it */
+  .varrival .varow .vno,.varrival .varow .vdel{grid-row:auto;padding-top:0;align-self:center;align-content:center}
+  .varrival .varow .field{align-self:end}
+  .varrival .varow:not(:first-child) .field{font-size:0;line-height:0}
+  .varrival .varow:not(:first-child) .field *{font-size:14px;line-height:1.3}
+  .varrival .varow .vbuyer{position:relative}
+}
+@media (max-width:760px){.varrival .va-a,.varrival .varow.noprice .va-a{grid-template-columns:1fr 1fr}.varrival .va-a .vitem,.varrival .va-a .vbuyer{grid-column:span 2}.varrival .va-b{grid-template-columns:1fr 1fr 1fr}.varrival .va-b .vremark{grid-column:span 3}}
+
+.vbill .vb-farmer{font-size:.78em;font-weight:400;opacity:.75;white-space:nowrap}
+
+/* Patti rate fixing, printed exactly as the list on screen: the shop heading, then the same table (every row and column: Sold whole, Loose kg, Unsold,
+   Returned and Load stock rows, Patti weight / rate 1 and 2, amount, value, the total) and the By vegetable table. The boxes print as plain figures: what was
+   typed, else what the box shows (the kg sold, the average rate). */
+@media print{
+  .vfix .vfix-head{text-align:center;margin:0 0 6px}.vfix .vfix-name{font-size:20px;font-weight:800}
+  .vfix .vfix-title{font-size:14px;margin:6px 0}
+  .veg:has(.vfix) .fhead,.veg:has(.vfix) .fbar{display:none!important} .vfix{border:0!important;background:none!important;padding:0!important}
+  .vfix .scroll{overflow:visible!important;border:0!important}
+  .vfix table{border-collapse:collapse;width:100%;table-layout:auto}
+  .vfix :is(th,td){border:1px solid #111;padding:3px 4px;font-size:10.5px!important;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .vfix thead th{white-space:normal}
+  .vfix tr{break-inside:avoid} .vfix thead{display:table-header-group}
+  .vfix input:is(.vfx-in,#_vfx){width:100%!important;min-width:0;min-height:0;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;font:inherit!important;font-size:10.5px!important;color:#111!important}
+  .vfix input:is(.vfx-in,#_vfx)::placeholder{color:#111!important;opacity:1}
+  .vfix :is(td,th) :is(small,.sub){font-size:9.5px!important}
+  .vfix .fbadge{font-size:9px;padding:0 4px}
+  .vfix .vfix-ls .vls{margin-right:10px}
+}
+/* A table on screen that looks like its print: plain rows, light lines, a shaded heading and a ruled TOTAL row. */
+.ac table.asprint td,.ac table.asprint th{font-weight:400;border-bottom:1px solid var(--line)}
+.ac table.asprint thead th{background:var(--sunk);font-weight:700;color:var(--ink)}
+.ac table.asprint tfoot th{font-weight:700;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+/* Top header bar of each page: darker green banner with light text (not the small headers inside panels/folds). */
+.head:not(.panel .head):not(details .head){background:var(--rail);color:var(--rail-ink);border-radius:var(--r);padding:16px 20px;align-items:center}
+.head:not(.panel .head):not(details .head) h1{color:var(--rail-ink)}
+.head:not(.panel .head):not(details .head) .sub{color:var(--rail-mute)}
+.head:not(.panel .head):not(details .head) .btn{color:var(--ink)}
+.head:not(.panel .head):not(details .head) input,.head:not(.panel .head):not(details .head) select{color:var(--ink)}
+.head:not(.panel .head):not(details .head) .btn.ghost{color:var(--rail-ink)}
+.head:not(.panel .head):not(details .head) .btn.pri{background:var(--gold);border-color:var(--gold);color:#2e2000}
+@media print{.head:not(.panel .head):not(details .head){background:none;color:inherit;padding:0}.head:not(.panel .head):not(details .head) h1{color:inherit}.head:not(.panel .head):not(details .head) .sub{color:var(--muted)}}
+/* Buttons: solid green with bold white text everywhere (delete stays red; sidebar sign-out stays light on the rail). */
+.btn:not(.fdanger):not(.me .btn),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item){background:var(--brand)!important;border-color:var(--brand)!important;color:#fff!important;font-weight:700!important}
+.btn:not(.fdanger):not(.me .btn):hover:not(:disabled),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item):hover:not(:disabled){filter:brightness(1.15)}
+.ac button.wa,.btn.fdanger,.fin .fdanger{color:#fff;font-weight:700}
+.me .btn.ghost{font-weight:700}
+.head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:rgba(255,255,255,.55)!important}
+/* Table headers: darker green with light text (not invoices/receipts/print-only tables, nor the highlighted "won" column). */
+main table:not(.asprint):not(.vb-table):not(.vp-table):not(.fmini):not(.vfix-ptable) thead th:not(.won){background:var(--rail)!important;color:var(--rail-ink)!important;border-bottom-color:var(--rail)}
+@media print{main table:not(.vfix-ptable) thead th:not(.won){background:var(--sunk)!important;color:var(--ink)!important}}
+/* Input boxes: light green (read-only/disabled keep their grey-green, invalid keeps its red border). */
+:root{--field:#d3efdb;--field-line:#86c79c}
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([readonly]):not(:disabled),select:not(:disabled),textarea:not(:disabled){background:var(--field)!important}
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([aria-invalid="true"]),select,textarea{border-color:var(--field-line)!important}
+@media print{input,select,textarea{background:transparent!important;border-color:var(--line)!important}}
+/* Cards: light green (invoices/receipts stay white; dialogs stay white). Inputs are a touch deeper so they stay visible on cards. */
+:root{--card:#d9f1e0;--field:#c6e9d1;--field-line:#6fb98a}
+.panel:not(.vpatti):not(.vinvoice):not(.freceipt),.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.auth-card,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.veg .vstick,.veg .vrow,.ac .sheet-grid td:first-child{background:var(--card)!important}
+@media print{.panel,.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
+/* Sidebar menu: bold white text (the active item and the highlighted Home keep dark text on their light/accent fill). */
+nav a:not([aria-current]),.biz-switch button,.home-link:not([aria-current]),.me-link b{color:#fff;font-weight:700}
+nav a[aria-current],.home-link[aria-current]{font-weight:700}
+/* Table headers: bold white text. */
+main table:not(.asprint):not(.vb-table):not(.vp-table):not(.fmini):not(.vfix-ptable) thead th:not(.won){color:#fff!important;font-weight:700!important}
+@media print{main table:not(.vfix-ptable) thead th:not(.won){color:var(--ink)!important}}
+/* Page headings: bigger (page title in the top bar, and section headings inside cards). */
+.head h1,.ac .head h1,.fin .fhead h1{font-size:clamp(30px,3.8vw,42px)}
+.panel h2:not(.freceipt h2):not(.vinvoice h2):not(.vpatti h2){font-size:21px}
+/* Buttons: bigger. */
+.btn,.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item){font-size:16.5px!important;padding:11px 20px!important}
+.btn.sm{font-size:14.5px!important;padding:8px 14px!important}
+.btn.big{font-size:18px!important;padding:14px 24px!important}
+/* Sidebar (and the phone bottom bar): an even darker green than the header bar and table headers. */
+:root{--sidebar:#0d4128}
+.rail{background:var(--sidebar)}
+@media (max-width:760px){nav{background:var(--sidebar)}}
+/* Sidebar text (desktop): a comfortable size with compact rows so the menu fits without scrolling; long names wrap. The phone bottom bar keeps its own compact size. */
+@media (min-width:761px){
+  .app{grid-template-columns:270px minmax(0,1fr)}
+  .rail{gap:14px;padding:18px 12px}
+  nav a{font-size:18px;line-height:1.2;white-space:normal;padding:7px 12px}
+  .biz-switch button{font-size:17px;padding:8px 12px}
+  .home-link{font-size:17px;padding:8px 12px} .home-link small{font-size:13px}
+  .me-link b{font-size:16px} .me-link small{font-size:13px}
+  .rail-label{font-size:12px;padding:6px 12px 3px}
+  .brand b{font-size:19px} .brand small{font-size:13px}
+}
+/* Chit screen chips: each group (Every day, Reports, More) has its own color. */
+.chit-nav-group:nth-child(1){--gc:#14663a}
+.chit-nav-group:nth-child(2){--gc:#1c5f9e}
+.chit-nav-group:nth-child(3){--gc:#b3560b}
+.chit-nav-group:nth-child(4){--gc:#6b3fa0}
+.chit-nav-group:nth-child(5){--gc:#8a5a00}
+.chit-nav-group .chit-nav-label{color:var(--gc)}
+.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]){background:var(--gc);color:#fff;font-weight:700;font-size:16.5px;padding:11px 20px;border-radius:8px}
+.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]):hover{background:var(--gc);color:#fff;filter:brightness(1.18)}
+.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab])[aria-current]{background:var(--gc);color:#fff;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--gc)}
+
+/* Approvals: a highlighted box at the top of the menu, under Today: one link per business (Chit, Vegetables), each with the number waiting. */
+.appr-box{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px;padding:8px;border-radius:10px;background:#ffd43b;border:1px solid #f5b800}
+.appr-title{display:flex;align-items:baseline;gap:8px;padding:0 4px;font-weight:800;color:#3b2a00} .appr-title small{color:#5a4600;font-weight:600;font-size:12px}
+.appr-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;text-decoration:none;font-weight:800;color:#3b2a00;background:#fff3bf}
+.appr-link:hover{background:#fff9db}
+.appr-link[aria-current]{background:#3b2a00;color:#ffd43b}
+.appr-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#c92a2a;color:#fff;font-size:13px;font-weight:800}
+.appr-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.appr-tab{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:10px;text-decoration:none;font-weight:800;background:#fff3bf;color:#3b2a00;border:1px solid #f5b800}
+.appr-tab[aria-selected="true"]{background:#ffd43b}
+@media (max-width:760px){ .appr-box{display:none} nav a.nav-appr{background:#ffd43b;color:#3b2a00 !important;border-radius:8px;margin-top:4px} }
+
+/* Vegetables → Retail bill (the old FrmRetail screen): lines on the left, the figures on the right, the bill amount in yellow. */
+.vretail-top{display:grid;grid-template-columns:10em 12em 1fr;gap:12px;align-items:end;margin-bottom:10px}
+.vretail-body{display:grid;grid-template-columns:1fr 17em;gap:14px;align-items:start}
+.vretail-grid td .ss{min-width:140px;width:100%} .vretail-grid td{padding:4px 3px} .vretail-grid input{padding:6px 6px} .vretail-grid th{padding-left:3px;padding-right:3px}
+.vretail-side{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--sunk,#eef4ef)}
+.vretail-fig{display:flex;justify-content:space-between;gap:8px} .vretail-fig span{color:var(--muted,#5a6a60);font-size:13px}
+.vretail-bill{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:#ffe600;color:#1a1a00;font-size:18px} .vretail-bill b{font-size:22px}
+.vretail-print{display:none}
+@media print{ .vretail-print{display:block} }
+@media (max-width:900px){ .vretail-top,.vretail-body{grid-template-columns:1fr} }
+
+/* Patti rate fixing print, like the paper: Tamil headings, plain amounts, the total sales amount under the table. */
+.vfix-paper table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-top:6px;display:table}
+.vfix-paper th{background:none!important;color:#000!important;text-transform:none;letter-spacing:0;font-size:12px}
+.vfix-paper td,.vfix-paper th{overflow-wrap:anywhere;padding:3px 4px}
+@media print{ .veg:has(.vfix-paper) .fhead,.veg:has(.vfix-paper) .fbar{display:none!important} .vfix{border:0!important;background:none!important;padding:0!important} }
+.vfix-paper th,.vfix-paper td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
+.vfix-paper th{font-weight:700} .vfix-paper td.n{text-align:right;white-space:nowrap}
+.vfix-paper td:not(.n){overflow-wrap:break-word;word-break:normal}   /* farmer and vegetable names wrap between words, never cut mid-word */
+.vfix-total{display:flex;gap:40px;margin:8px 0 0 160px;font-size:14px} .vfix-total b{font-size:15px}
+.vfix-paper th,.vfix-paper td{display:table-cell!important}   /* every column prints (the Vegetables print hides a table's last, action, column) */
+.fin.veg .vfix-paper table thead th,.veg .vfix-paper th{background:#fff!important;color:#000!important;border:1px solid #000!important}
+
+/* Sidebar sections (MENU_GROUPS in App.jsx): a header that opens and closes its sub-menus; the section of the page open stays open. */
+.menu-group{margin-top:6px}
+.menu-head{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.12);color:var(--rail-mute);cursor:pointer;
+  font:inherit;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:12px 12px 6px;text-align:left}
+.menu-head span{flex:1} .menu-head small{font-size:11px;opacity:.7;letter-spacing:0} .menu-head i{font-style:normal;font-size:12px}
+.menu-head:hover{color:#fff}
+.menu-group.here .menu-head{color:#fff}
+.menu-items{display:flex;flex-direction:column}
+.menu-items a{padding-left:22px}
+
+/* Property management: a rainbow. --dot stays a solid violet for borders; dots, the active menu item and the page tag wear the gradient. */
+:root{--rainbow:linear-gradient(90deg,#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#5e35b1,#8e24aa)}
+.app[data-biz="property"]{--biz:#7c5ce0;--biz-ink:#fff}
+.biz-property{--dot:#7c5ce0}
+.biz-switch button.biz-property i,.report-tabs button.biz-property i,.app[data-biz="property"] .biz-tag:not(.common) i{background:conic-gradient(#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#5e35b1,#8e24aa,#e53935)}
+@media screen{.app[data-biz="property"] .fhead{background-image:linear-gradient(90deg,#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#5e35b1,#8e24aa)!important;background-size:100% 6px!important;background-position:bottom!important;background-repeat:no-repeat!important}}
+.biz-switch button.biz-property[aria-pressed="true"]{border-color:transparent;box-shadow:none;
+  background:linear-gradient(180deg,#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#5e35b1,#8e24aa) left/4px 100% no-repeat,rgba(255,255,255,.15)}
+.app[data-biz="property"] nav a[aria-current]{background:var(--rainbow);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.65)}
+.app[data-biz="property"] .dash-head{border-top:3px solid;border-image:var(--rainbow) 1}
+
+/* Choice buttons (Rent / Advance, Cash / UPI…): the one chosen is filled with a tick, the others are plain, so it is clear what will be saved. */
+.btn.choice.choice:not(.fdanger):not(.me .btn){background:var(--surface)!important;color:var(--ink,#16261c)!important;border:2px solid var(--line)!important;font-weight:600!important}
+.btn.choice.choice[aria-pressed="true"]:not(.fdanger):not(.me .btn){background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important;font-weight:800!important;box-shadow:0 0 0 3px rgba(31,107,69,.25)}
+.btn.choice[aria-pressed="true"]::before{content:"✓ "}
+/* Property pages: a soft pastel rainbow behind the page (screen only; cards and tables keep their own background so text stays easy to read). */
+@media screen{main[data-in="property"]{background:linear-gradient(135deg,#ffd9d9 0%,#ffe6cc 17%,#fff5c2 33%,#d9f5d6 50%,#d3e9ff 67%,#e2dbff 83%,#f6d9f3 100%) fixed}}
+
+.veg .vb-less .vb-tot{font-weight:600;font-size:14px}@media print{.veg .vb-less .vb-tot{font-size:9px}}
+.veg .vpatti .vp-ta{font-size:.92em;font-weight:600}
+
+.veg .vb-traysno{font-weight:800}.veg .vb-traysno span,.veg .vb-traysno b{font-weight:800}.veg .vb-traysno b{font-size:1.15em}
+
+.veg .vpatti .vp-area{color:#1b7f3b;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* The farmer's name in bold and a size larger; the advance under it; the Remaining Balance highlighted (a tinted band with a border, kept in print). */
+.veg .vpatti .vp-party{font-weight:800;font-size:1.15em}
+.veg .vpatti .vp-advline{margin-top:.2em}
+.veg .vpatti .vp-sum .vp-net>div.vp-rem{background:#fff3b0;border:1.5px solid #111;padding:.2em .4em;margin:.25em -.4em;font-size:1.12em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.veg .vpatti .vp-sum .vp-net>div.vp-rem b{font-weight:800}
+
+/* Arrival register: an arrival's vegetables kept short (a total by vegetable, the first lines, Show all for a small table). */
+.valines{display:grid;gap:3px;min-width:320px;max-width:640px}
+.valines .valine{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.valines .valine small{margin-left:2px}
+.valines>button{justify-self:start;margin-top:2px}
+.valines-t{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.valines-t table{width:100%;border-collapse:collapse;font-size:13px}
+.valines-t th,.valines-t td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.valines-t th{position:sticky;top:0;background:var(--sunk);font-size:12px}
+.valines-t .r{text-align:right}
+@media (max-width:760px){.valines{min-width:0}.valines .valine{white-space:normal}}
+
+/* The printed Patti sheet (Purchase · Patti and Farmer Patti). On screen it is shown at its size on the 14.75 × 21 cm paper with no margin (portrait 5.57 × 8.03 in,
+   landscape turned); in print it fills the page's printed area (see the print rules). The holder (.vp-view) is a size container and the sheet's letter size is a share of
+   it (--fh of its height, --fw of its width, set by fitPatti to the largest that keeps everything on the one sheet), so every size inside, all in em, follows the room. */
+.veg .vp-view{container-type:size;position:relative;margin:0 auto}
+.veg .vp-view.port{width:5.57in;height:8.03in}
+.veg .vp-view.land{width:8.03in;height:5.57in}
+.veg .panel.vpatti.paper{box-sizing:border-box;max-width:none;padding:6px;margin:0;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;line-height:1.3;background:#fff;color:#111;border:2px solid #111;
+  font-size:min(calc(var(--fh,1.37) * 1cqh),calc(var(--fw,1.97) * 1cqw))}
+.veg .panel.vpatti.paper.land{line-height:1.25}
+.veg .vpatti.paper .vb-head{grid-template-columns:11.6em 1fr;gap:.7em;padding:.5em;align-items:center}
+.veg .vpatti.paper .vb-logo{width:11.6em;height:10.2em}
+.veg .vpatti.paper.land .vb-head{grid-template-columns:10.6em 1fr}.veg .vpatti.paper.land .vb-logo{width:10.6em;height:9.1em}
+.veg .vpatti.paper .vb-bless{font-size:.9em}.veg .vpatti.paper .vb-title{font-size:1.8em}.veg .vpatti.paper .vb-sub{font-size:1em}.veg .vpatti.paper .vb-tag{font-size:1.1em}
+.veg .vpatti.paper .vb-line{font-size:1em}.veg .vpatti.paper .vb-prop{margin-top:.3em}.veg .vpatti.paper .vb-prop b{font-size:1.2em}
+/* Farmer Patti with the KK logo at the top right: three columns, the same height (the logos no taller than before), the words in the middle smaller */
+.veg .vpatti.paper .vb-head.vb-two{grid-template-columns:9.6em 1fr 9.6em;gap:.5em}
+.veg .vpatti.paper .vb-two .vb-logo{width:9.6em;height:9.6em}
+.veg .vpatti.paper.land .vb-head.vb-two{grid-template-columns:8.8em 1fr 8.8em}.veg .vpatti.paper.land .vb-two .vb-logo{width:8.8em;height:8.8em}
+.veg .vpatti.paper .vb-two .vb-name{line-height:1.25}
+.veg .vpatti.paper .vb-two .vb-bless{font-size:.8em}.veg .vpatti.paper .vb-two .vb-title{font-size:1.5em}.veg .vpatti.paper .vb-two .vb-sub{font-size:.9em}.veg .vpatti.paper .vb-two .vb-tag{font-size:.95em}
+.veg .vpatti.paper .vb-two .vb-line{font-size:.85em}.veg .vpatti.paper .vb-two .vb-prop b{font-size:1.05em}.veg .vpatti.paper .vb-two .vb-prop span{font-size:.9em}
+.veg .vpatti.paper .vp-meta{padding:.5em 0;gap:1em}
+.veg .vpatti.paper .vp-tw{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.veg .vpatti.paper .vp-tw>.vp-table{flex:1 1 auto}
+.veg .vpatti.paper .vp-table th,.veg .vpatti.paper .vp-table td{padding:.3em .55em;font-size:1em}
+.veg .vpatti.paper .vp-table th{text-transform:uppercase;font-size:.9em}
+.veg .vpatti.paper .vp-table .vp-fill{height:100%}.veg .vpatti.paper .vp-table .vp-fill td{height:auto;padding:0;border-top:0}
+.veg .vpatti.paper .vp-table tfoot td{font-size:1.25em}
+.veg .vpatti.paper .vp-sum,.veg .vpatti.paper .vp-for{flex:0 0 auto}
+.veg .vpatti.paper .vp-sum>div{padding:.5em .75em}.veg .vpatti.paper .vp-sum>div>div{padding:.15em 0}
+.veg .vpatti.paper .vp-tot{margin-top:.4em}.veg .vpatti.paper .vp-for{margin:.6em 0 0}
+.veg .vpatti.paper.vp-inline .vp-ta{display:inline;margin-left:.5em}
+/* While the letter size is being worked out: the sheet at its natural height. */
+.veg .vpatti.paper.vp-measure{height:auto!important}
+.veg .vpatti.paper.vp-measure .vp-tw,.veg .vpatti.paper.vp-measure .vp-tw>.vp-table{flex:none}
+.veg .vpatti.paper.vp-measure .vp-table .vp-fill{height:0}
+/* On screen the sheet sits in a holder that scrolls sideways on a phone and shows it larger on a wide screen. */
+@media screen{
+  .veg .vp-holder{overflow-x:auto;padding:4px 0}
+}
+@media screen and (min-width:1100px){
+  .veg .vp-holder.port{height:calc(8.03in * 1.3 + 8px);overflow:visible}
+  .veg .vp-holder.port>.vp-view{transform:scale(1.3);transform-origin:top center}
+}
+
+/* The printed bill: the vegetable's Tamil name after its name, on the same line (the row keeps its height). */
+.veg .vbill .vb-ta{font-weight:400}
+
+/* Every Vegetables page (lists and reports): the small table text is 14px on screen (was 12–12.5px): the column headings and sort buttons, the details under
+   a line, the badges. The rows themselves stay 15px. */
+@media screen{
+  .veg.varr-big table th,.veg.varr-big table th .fsort,.veg.varr-big table .fsort{font-size:14px}
+  .veg.varr-big table .sub,.veg.varr-big table small,.veg.varr-big table .fbadge,.veg.varr-big table .sub b{font-size:14px}
+}
+/* A day's total line in a day-by-day report (Farmer-wise vegetable arrivals). */
+.ftable tr.vday-total td { font-weight: 700; background: var(--panel2, rgba(0, 0, 0, .05)); border-top: 2px solid var(--line, #c9d6cc); }
+
+/* Load stock of an earlier day still unsold: sell it first */
+.ftable tr.vold td{background:var(--gold-soft,#fff4d6)}
+.varrival .varow .field input.over,.vretail-grid input.over{box-shadow:inset 0 0 0 999px #fde8e8;outline:2px solid #b42318;outline-offset:-1px;color:#b42318}
+.ftable tr.vdue td{background:var(--bad-soft,#fde8e8)}
+/* An option to notice (e.g. yesterday's load stock): red, below today's */
+.ss-list li.old{color:#b42318;background:#fdecec;margin-top:2px} .ss-list li.old.on{background:#fbd5d5}
+
+/* A report row to act on now (Credit stopped buying: owes, no bill for days and nothing paid since): highlighted red. */
+.ftable tr.vrow-high td{background:rgba(180,35,24,.12);color:inherit}
+.ftable tr.vrow-high td:first-child{box-shadow:inset 4px 0 0 #b42318;font-weight:700}
+
+/* Sent to the printer: the Patti and the bills print dark — black text a little bolder, black lines, the colours and the yellow kept (not washed out by the printer's "save ink"). */
+@media print{
+  .veg .panel.vpatti,.veg .panel.vinvoice,.veg .panel.vpatti *,.veg .panel.vinvoice *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .veg .panel.vpatti,.veg .panel.vinvoice{color:#000!important;font-weight:600}
+  .veg .vpatti th,.veg .vpatti td,.veg .vinvoice th,.veg .vinvoice td{color:#000!important;border-color:#000!important}
+  .veg .vpatti th,.veg .vinvoice th{font-weight:800}
+  .veg .vpatti b,.veg .vinvoice b{font-weight:800}
+  .veg .vpatti .vp-meta,.veg .vpatti .vp-sum,.veg .vpatti .vp-ded,.veg .vpatti .vp-tot,.veg .vpatti .vb-head,.veg .vinvoice .vb-head{border-color:#000!important}
+  .veg .vb-title,.veg .vb-sub{color:#4a0d3f!important}.veg .vb-bless{color:#2e1556!important}.veg .vb-tag,.veg .vpatti .vp-area{color:#145a2a!important}
+  .veg .vb-logo{filter:contrast(1.15) saturate(1.2)}
+}
+
+/* Farmer Patti: the picture on the left (Murugar) back to its full size, as tall as the heading was before the KK logo; the KK logo on the right stays smaller. */
+.veg .vpatti.paper .vb-head.vb-two{grid-template-columns:11.6em 1fr 9.6em}
+.veg .vpatti.paper .vb-two .vb-logo:not(.vb-logo-r){width:11.6em;height:10.2em}
+.veg .vpatti.paper.land .vb-head.vb-two{grid-template-columns:10.6em 1fr 8.8em}
+.veg .vpatti.paper.land .vb-two .vb-logo:not(.vb-logo-r){width:10.6em;height:9.1em}
+
+/* Farmer Patti: the Murugar picture (a tall picture) fills the whole width of its box, the same height: it is not stretched; a little of its top and bottom is left out. */
+.veg .vpatti.paper .vb-two .vb-logo:not(.vb-logo-r){object-fit:cover;object-position:50% 45%}
+
+/* Farmer Patti: the shop's Tamil name in a bold lettering (Mukta Malar) with a soft gold shadow; the proprietor's name (Saravanan) highlighted:
+   bold (Baloo Thambi 2), deep red on bright yellow, in a rounded box with a red border. */
+.veg .vpatti.paper .vb-title{font-family:'Mukta Malar','Noto Sans Tamil',sans-serif;font-weight:800;letter-spacing:.02em;line-height:1.3;margin-bottom:.1em;text-shadow:1px 1px 0 #f5c542,2px 2px 0 rgba(0,0,0,.18)}
+.veg .vpatti.paper .vb-prop{margin-top:.35em}
+.veg .vpatti.paper .vb-prop b,.veg .vpatti.paper .vb-two .vb-prop b{font-family:'Baloo Thambi 2','Noto Sans Tamil',sans-serif;font-weight:800;font-size:1.35em;color:#fff7d6;background:linear-gradient(180deg,#a3001b,#5c0012);
+  border:2px solid #d4a017;border-radius:999px;padding:0 .8em;box-shadow:0 0 0 1.5px #fff,0 0 0 3px #d4a017;text-shadow:0 1px 0 #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{.veg .vpatti.paper .vb-prop b{color:#fff7d6!important}}   /* the maroon badge with a gold double border (style A) */
+
+/* Farmer Patti: the shop's name (Tamil and English) in green, on screen and in print. */
+.veg .vpatti.paper .vb-title,.veg .vpatti.paper .vb-sub{color:#1b6b2a}
+@media print{.veg .vpatti.paper .vb-title,.veg .vpatti.paper .vb-sub{color:#14561f!important}}
+
+/* Farmer Patti: the proprietor's badge takes its own room (inline-block) so it never covers the mobile number line above it. */
+.veg .vpatti.paper .vb-prop{margin-top:.45em;line-height:1.2}
+.veg .vpatti.paper .vb-prop b,.veg .vpatti.paper .vb-two .vb-prop b{display:inline-block;vertical-align:middle;line-height:1.25;font-size:1.15em;padding:.05em .8em}
+.veg .vpatti.paper .vb-prop span{vertical-align:middle}
+
+.fin td.fwide-cell{min-width:260px}   /* a long text column (a reason, "Why"): room so the rows stay short */
+
+/* Double bills (same customer, same date) in the invoice list */
+tr.dup-bill td{background:#fff3c4} tr.dup-bill.click:hover td{background:#ffe9a0} .dup-note{background:#fff3c4;border-radius:var(--r);padding:8px 12px;gap:10px;align-items:center}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) tr.dup-bill td{background:#4a3d0a} :root:not([data-theme="light"]) .dup-note{background:#4a3d0a}}
+
+/* Every printed page's tables are set in 13 px (the bill, the Patti, the invoice and the receipt keep their own fixed designs). */
+@media print{ main :is(td,th):not(:is(.vinvoice,.vpatti,.vi-holder,.vp-holder,.vfix-paper,.vfix,.vretail-print,.paper,.freceipt,.vbill-sheet) *):not(.vb-table *) { font-size: 13px !important; } }
+
+/* Patti rate fixing: the farmers' stock left (not sold) in red, on the screen and on the paper (the printer prints the colour). */
+.veg td.vfix-left,.veg .vfix-paper td.vfix-left{color:#c62828!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.veg .vfix-paper th.vfix-left,.fin.veg .vfix-paper table thead th.vfix-left,.fin.veg .vfix-paper table td.vfix-left{color:#c62828!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* Colourful side menu: each section has its colour (band on the left, title, light tint); each item an icon on a coloured tile. */
+.rail nav a .nav-ic{box-sizing:content-box;padding:4px;border-radius:7px;background:var(--ic,rgba(255,255,255,.18));color:#0d1a12;opacity:1;stroke-width:2.2;box-shadow:0 0 0 1px rgba(255,255,255,.25),0 2px 8px color-mix(in srgb,var(--ic,#fff) 45%,transparent)}
+.rail .menu-group{border-left:4px solid var(--mc,#9ccc65);border-radius:6px;background:color-mix(in srgb,var(--mc,#9ccc65) 8%,transparent);margin:10px 0 4px;padding-bottom:4px}
+.rail .menu-group .menu-head{color:var(--mc,#9ccc65);border-top:0;padding-top:9px;font-size:13px;font-weight:800;text-shadow:0 0 10px color-mix(in srgb,var(--mc,#9ccc65) 45%,transparent)}
+.rail .menu-group .menu-head::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mc,#9ccc65);flex:none}
+.rail .menu-group.here{background:color-mix(in srgb,var(--mc,#9ccc65) 12%,transparent)}
+.rail .menu-group .menu-head:hover{filter:brightness(1.15)}
+.rail .menu-items a{padding-left:14px}
+
+/* Patti rate fixing: the weight / rate boxes. Blank: the kg sold / average shown in dark grey. Typed: white, bold, green edge. The owner's (from the link): gold.
+   :is(#_vfx) lifts these over the theme's field colours above (input:not(…)…{background:var(--field)!important}). */
+input:is(.vfx-in,#_vfx){background:#fff!important;border:1.5px solid #9fbfa9!important;color:#14231a!important;font-size:15px}
+input:is(.vfx-in,#_vfx)::placeholder{color:#5f7266!important;opacity:1}
+input:is(.vfx-set,#_vfx){border:2px solid #1f7a4d!important;font-weight:800;background:#e3f7e9!important}
+input:is(.vfx-own,#_vfx){border:2px solid #c88a00!important;font-weight:800;background:#ffe9a8!important;color:#5a3d00!important}
+input:is(.vfx-in,#_vfx):focus{outline:3px solid #1f7a4d55;outline-offset:1px}
+input:is(.vfx-in,#_vfx):disabled{background:#eef2ef!important;border-color:#d5dfd8!important}
+
+/* Daily summary: the figures at a glance (tiles, each in its section's colour) and the sections below with their totals on a coloured band. */
+.vds-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 14px}
+.vds-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid color-mix(in srgb,var(--vc) 30%,transparent);border-top:5px solid var(--vc);color:var(--ink,#14231a);text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.vds-tile:hover{box-shadow:0 4px 14px color-mix(in srgb,var(--vc) 30%,transparent)}
+.vds-tile-l{font-size:13px;font-weight:700;color:var(--vc);text-transform:uppercase;letter-spacing:.04em}
+.vds-tile-v{font-size:26px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.vds-tile-s{font-size:12.5px;color:#55655b}
+.vds-alert{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff4d6;border:1px solid #e0b040;border-left:5px solid #c88a00;border-radius:10px;padding:10px 14px;margin:0 0 14px;color:#4a3500}
+.vds-card{border-top:5px solid var(--vc)!important;background:#fff!important}
+.vds-card h2{color:var(--vc)}
+.vds-card .vds-total{background:color-mix(in srgb,var(--vc) 10%,transparent);border-radius:8px}
+@media print{.vds-tile,.vds-card{box-shadow:none;background:#fff!important}.vds-tiles{grid-template-columns:repeat(4,1fr)}}
+
+/* Daily summary statement: one table, line by line. Section headings in their colour, deductions ("Less:") in red brackets, results in the right column. */
+.vds-st{padding:6px 18px 14px;max-width:980px}
+.vds-st table{width:100%;border-collapse:collapse;font-size:15.5px}
+.vds-st thead th{text-align:right;padding:10px 8px}.vds-st thead th.l{text-align:left}
+.vds-st td{padding:7px 8px;border-bottom:1px solid rgba(0,0,0,.06);vertical-align:top}
+.vds-st td.num{text-align:right;white-space:nowrap;width:150px;font-variant-numeric:tabular-nums}
+.vds-st td.num:last-child{font-weight:700}
+.vds-st .vds-sec td{padding:18px 8px 6px;border-bottom:2px solid var(--vc);color:var(--vc);font-weight:800;font-size:17px}
+.vds-st .vds-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--vc);color:#fff;font-size:13px;margin-right:8px}
+.vds-st .vds-less td{color:#a1281b}.vds-st .vds-less td.l{padding-left:26px}.vds-st .vds-lesslbl{font-weight:700}
+.vds-st .vds-memo td{font-size:13.5px;color:#5b6b60;font-style:italic;padding-top:3px;padding-bottom:3px}.vds-st .vds-memo td.l{padding-left:40px}
+.vds-st .vds-band td{background:rgba(31,111,209,.06);font-weight:800;border-bottom:2px solid rgba(0,0,0,.12)}
+.vds-st .vds-big td{font-size:18.5px}
+@media (max-width:600px){.vds-st{padding:4px 8px}.vds-st td.num{width:auto}.vds-st table{font-size:14px}}
+
+/* Patti rate fixing: the load stock line under a farmer's vegetable (sold whole, opened, pending whole, opened pending). */
+.vfix-ls td{background:rgba(31,111,209,.05);border-bottom:2px solid rgba(0,0,0,.08)}
+.vfix-ls .vls{display:inline-block;margin:2px 14px 2px 0;white-space:nowrap}
+/* Farmer Patti: the farmer's load leftover (unsold and written off) stands out in red — the whole panel: red edge, light red ground, red heading and table header. */
+main .veg .panel.vleftover.vleftover,.veg .panel.vleftover.vleftover.vleftover{border:2px solid #c62828!important;background:#fdecea!important}
+.veg .panel.vleftover h3{color:#b42318}
+.veg .panel.vleftover .sub{color:#8a1c12}
+main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){background:#c62828!important;color:#fff!important;border-color:#c62828!important}
+.veg .panel.vleftover table td{color:#8a1c12;border-color:#f3b8b2}
+.veg .panel.vleftover tr.off{opacity:.85}
+.veg .panel.vleftover input{background:#fff!important;border-color:#e4a39c!important}
+
+/* Cash Management: its own colour in the business switch and the menu. */
+.app[data-biz="cash"]{--biz:#2bb3a3;--biz-ink:#03201c}
+.biz-cash{--dot:#2bb3a3}
+
+/* Patti rate fixing: the sold kg and sale value marked in red on yellow, the figure only (not the whole cell). */
+.veg .vfix-sold{color:#b42318;background:#fff3a3;font-weight:800;padding:1px 6px;border-radius:5px;white-space:nowrap}

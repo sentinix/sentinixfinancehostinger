@@ -1,0 +1,167 @@
+// Finance: reading and writing a loan's records. The figures themselves come from the pure engine (financeInterest.js) and book
+// (financeBook.js); this file loads records, numbers them, keeps one change at a time on a loan, and posts interest as it falls due.
+//
+// Interest is posted automatically: whenever a loan is read or paid, every interest period whose due date has come is posted once
+// (a unique index per loan and period makes a second run do nothing). If the principal of a period already charged changes afterwards
+// (a backdated repayment, a reversal), the difference is posted as an `interest_recalc` adjustment dated the day it was found, so the
+// original charge is never rewritten and every change can be traced. An advance held by the client pays new interest as it is posted.
+'use strict';
+const crypto = require('crypto');
+const { Setting, FinLoan, FinAccrual, FinAdjustment, FinPayment } = require('../models');
+const I = require('./financeInterest');
+const B = require('./financeBook');
+const { settingsOf } = require('./financeInput');
+const { fail } = require('../utils/http');
+
+const financeSettings = async () => settingsOf(((await Setting.findOne().select('finance').lean()) || {}).finance);
+
+// The next number of a kind: CL-0001, FN-0001, FR-0001… One atomic step, so two people never get the same number.
+async function nextNo(field, prefix) {
+  const s = await Setting.findOneAndUpdate({}, { $inc: { [field]: 1 } }, { new: true }).select(field).lean();
+  if (!s) fail('Settings are missing. Restart the server to set up the database.', 500);
+  return `${prefix}-${String(s[field]).padStart(4, '0')}`;
+}
+
+// The loan's terms in the shape the interest engine reads.
+const termsOf = l => ({ principalPaise: l.principalPaise, interestStartDate: l.interestStartDate, dueDay: l.dueDay || 0, method: l.method, rates: l.rates,
+  dayCount: l.dayCount, partialMonth: l.partialMonth, rounding: l.rounding, precision: l.precision, maturityDate: l.maturityDate || '', accrueAfterMaturity: l.accrueAfterMaturity !== false });
+
+const bySeq = (a, b) => (a.seq || 0) - (b.seq || 0);
+// { accruals, adjustments, payments } of one loan, or a Map of them for many.
+async function recordsOf(loanIds) {
+  const ids = [].concat(loanIds), q = { loanId: { $in: ids } };
+  const [A, J, P] = await Promise.all([FinAccrual.find(q).lean(), FinAdjustment.find(q).lean(), FinPayment.find(q).lean()]);
+  const map = new Map(ids.map(id => [id, { accruals: [], adjustments: [], payments: [] }]));
+  for (const a of A.sort(bySeq)) map.get(a.loanId).accruals.push(a);
+  for (const j of J.sort(bySeq)) map.get(j.loanId).adjustments.push(j);
+  for (const p of P.sort(bySeq)) map.get(p.loanId).payments.push(p);
+  return Array.isArray(loanIds) ? map : map.get(loanIds);
+}
+
+// One change at a time on a loan: payments, interest posting, adjustments and reversals all hold this while they work, so two people
+// recording at once can never both use the same interest or principal. A lock older than 30 seconds (a crashed request) is taken over.
+async function withLock(loanId, fn) {
+  const token = crypto.randomBytes(8).toString('hex');
+  for (let i = 0; i < 60; i++) {
+    const now = Date.now();
+    const got = await FinLoan.findOneAndUpdate({ id: loanId, $or: [{ 'lock.token': '' }, { 'lock.token': { $exists: false } }, { 'lock.at': { $lt: now - 30000 } }] },
+      { $set: { 'lock.token': token, 'lock.at': now } }, { new: true }).lean();
+    if (got) {
+      try { return await fn(got); } finally { await FinLoan.updateOne({ id: loanId, 'lock.token': token }, { $set: { 'lock.token': '', 'lock.at': 0 } }); }
+    }
+    if (!(await FinLoan.exists({ id: loanId }))) fail('No such finance transaction', 404);
+    await new Promise(r => setTimeout(r, 100));
+  }
+  fail('Someone else is saving on this finance transaction. Try again in a moment.', 409);
+}
+
+// What posting interest up to asOf would do: new accruals for periods not yet charged, and recalculations for periods already charged.
+function planSync(loan, records, asOf) {
+  if (loan.status !== 'active') return { accruals: [], recalcs: [] };
+  const due = I.duePeriods(termsOf(loan), B.principalEvents(loan, records.payments), asOf);
+  const posted = new Map(records.accruals.filter(a => a.status === 'posted').map(a => [a.periodNo, a]));
+  const recalc = new Map();
+  for (const j of records.adjustments) if (j.kind === 'interest_recalc' && j.status === 'posted') recalc.set(j.periodNo, (recalc.get(j.periodNo) || 0) + j.interestPaise);
+  const out = { accruals: [], recalcs: [] };
+  for (const p of due) {
+    const a = posted.get(p.periodNo);
+    if (!a) { if (p.amountPaise > 0) out.accruals.push(p); continue; }
+    const net = a.amountPaise + (recalc.get(p.periodNo) || 0);
+    if (net !== p.amountPaise) out.recalcs.push({ period: p, deltaPaise: p.amountPaise - net });
+  }
+  return out;
+}
+const accrualDoc = (loan, p, extra = {}) => ({ loanId: loan.id, clientId: loan.clientId, periodNo: p.periodNo, from: p.from, to: p.to, date: p.to, days: p.days, monthDays: p.monthDays,
+  coveredDays: p.coveredDays, basePaise: p.basePaise, rateBp: p.rateBp, ratePeriod: p.ratePeriod, method: p.method, amountPaise: p.amountPaise, formula: p.formula, ...extra });
+
+// Uses an advance the client holds for interest that has just been charged. Dated the later of the charge and the payment that made the advance.
+async function useAdvance(loan, accrual) {
+  const r = await recordsOf(loan.id), b = B.balances(loan, r), use = Math.min(b.advancePaise, b.interestPendingPaise, accrual.amountPaise);
+  if (!(use > 0)) return null;
+  const lastAdv = r.payments.filter(p => p.status === 'posted' && p.advancePaise > 0).reduce((m, p) => (p.date > m ? p.date : m), '');
+  try {
+    return await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'advance_applied', date: lastAdv > accrual.date ? lastAdv : accrual.date, amountPaise: 0,
+      interestPaise: use, advancePaise: -use, accrualId: accrual.id, by: 'system', remarks: `Advance used for interest, period ${accrual.periodNo}` });
+  } catch (e) { if (e.code === 11000) return null; throw e; }
+}
+
+// Posts what planSync found. Call it while holding the loan's lock.
+async function syncLocked(loan, asOf) {
+  const records = await recordsOf(loan.id), plan = planSync(loan, records, asOf);
+  const made = [];
+  for (const p of plan.accruals) {
+    try { made.push((await FinAccrual.create(accrualDoc(loan, p))).toObject()); } catch (e) { if (e.code !== 11000) throw e; }
+  }
+  for (const r of plan.recalcs)
+    await FinAdjustment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'interest_recalc', date: asOf, periodNo: r.period.periodNo, interestPaise: r.deltaPaise, by: 'system',
+      reason: `Period ${r.period.periodNo} (${r.period.from} to ${r.period.to}) worked out again after a change to the principal: ${r.period.formula}` });
+  for (const a of made) await useAdvance(loan, a);
+  return { accruals: made.length, recalcs: plan.recalcs.length };
+}
+const syncLoan = (loanId, asOf) => withLock(loanId, l => syncLocked(l, asOf));
+
+// Every active loan, up to asOf. Records are read once; only loans with something to post are locked and written.
+async function syncAll(asOf, filter = {}) {
+  const loans = await FinLoan.find({ ...filter, status: 'active' }).lean();
+  if (!loans.length) return { loans: 0, accruals: 0, recalcs: 0 };
+  const recs = await recordsOf(loans.map(l => l.id)), out = { loans: loans.length, accruals: 0, recalcs: 0 };
+  for (const l of loans) {
+    const plan = planSync(l, recs.get(l.id), asOf);
+    if (!plan.accruals.length && !plan.recalcs.length) continue;
+    const r = await syncLoan(l.id, asOf);
+    out.accruals += r.accruals; out.recalcs += r.recalcs;
+  }
+  return out;
+}
+
+// What settling a loan on `date` takes: everything pending, plus the interest of the current period up to that date. A settlement can be
+// dated in the current interest period only (earlier periods are already charged on the principal as it stood).
+function settlementQuote(loan, records, date, today) {
+  const t = termsOf(loan), b = B.balances(loan, records);
+  const k = I.periodAt(t, date), kNow = I.periodAt(t, today);
+  if (k !== kNow) {
+    const p = I.periodOf(t, Math.max(1, kNow));
+    return { error: `A full settlement can be dated from ${p.from} (the start of the current interest period) to today` };
+  }
+  let early = null;
+  if (k && !records.accruals.some(a => a.status === 'posted' && a.periodNo === k)) {
+    const ev = [...B.principalEvents(loan, records.payments), { date, deltaPaise: -b.principalOutPaise }];
+    early = I.interestFor(t, ev, k);
+    if (!early.amountPaise) early = { ...early, amountPaise: 0 };
+  }
+  const earlyPaise = early ? early.amountPaise : 0;
+  const payoff = b.principalOutPaise + b.interestPendingPaise + b.chargesPendingPaise + earlyPaise - b.advancePaise;
+  return { periodNo: k, early, earlyInterestPaise: earlyPaise, principalPaise: b.principalOutPaise, interestPaise: b.interestPendingPaise + earlyPaise, chargesPaise: b.chargesPendingPaise,
+    advancePaise: b.advancePaise, payoffPaise: payoff, balances: b };
+}
+
+// Everything a screen shows about one loan today.
+function loanView(loan, records, today, settings, client) {
+  const t = termsOf(loan), events = B.principalEvents(loan, records.payments);
+  const bal = B.balances(loan, records), od = B.overdue(loan, records, today, loan.graceDays || 0);
+  let next = null, soFar = null;
+  if (loan.status === 'active') {
+    const k = Math.max(1, I.periodAt(t, today)), i = I.interestFor(t, events, k);
+    if (i.coveredDays > 0) next = { periodNo: k, from: i.from, dueDate: i.to, estimatePaise: i.amountPaise, formula: i.formula };
+    if (today > i.from) {
+      const cut = !t.maturityDate || today < t.maturityDate || t.accrueAfterMaturity ? today : t.maturityDate;
+      soFar = I.interestFor({ ...t, partialMonth: 'prorate', maturityDate: cut, accrueAfterMaturity: false }, events, k).amountPaise;
+    }
+  }
+  const pendingNow = bal.interestPendingPaise + bal.chargesPendingPaise - bal.advancePaise;
+  const cats = [];
+  if (loan.status === 'closed') cats.push('closed');
+  if (loan.status === 'active') {
+    if (od.interestOverduePaise + od.chargesOverduePaise > 0) cats.push('overdue_interest');
+    if (od.principalOverduePaise > 0) cats.push('overdue_principal');
+    if (pendingNow > 0 && od.interestOverduePaise + od.chargesOverduePaise === 0) cats.push('due_today');
+    if (!cats.length && next && I.diffDays(today, next.dueDate) <= settings.upcomingDays) cats.push('upcoming');
+    if (loan.maturityDate && bal.principalOutPaise > 0 && loan.maturityDate >= today && I.diffDays(today, loan.maturityDate) <= settings.maturingDays) cats.push('maturing');
+  }
+  const { lock, termHistory, ...plain } = loan;
+  return { ...plain, client: client ? { id: client.id, clientNo: client.clientNo, name: client.name, shopNo: client.shopNo, phone: client.phone, status: client.status } : null,
+    displayStatus: B.displayStatus(loan, od), balances: bal, overdue: od, nextDue: next, interestSoFarPaise: soFar, categories: cats,
+    rate: t.rates && t.rates.length ? [...t.rates].sort((a, b) => b.fromPeriod - a.fromPeriod)[0] : null };
+}
+
+module.exports = { financeSettings, nextNo, termsOf, recordsOf, withLock, planSync, syncLocked, syncLoan, syncAll, settlementQuote, loanView, accrualDoc, useAdvance };

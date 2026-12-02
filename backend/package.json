@@ -1,0 +1,26 @@
+{
+  "name": "nellai-fruits-backend",
+  "version": "3.2.0",
+  "private": true,
+  "description": "Nellai Fruits daily chit collection API (Express + MongoDB/Mongoose)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "import-json": "node src/scripts/import-json.js",
+    "reset-admin": "node src/scripts/reset-admin.js",
+    "backup": "node src/scripts/backup.js",
+    "restore": "node src/scripts/restore.js",
+    "pending-pattis": "node src/scripts/pending-pattis.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.0"
+  }
+}

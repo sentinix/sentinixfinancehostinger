@@ -1,0 +1,20 @@
+const { Schema, model } = require('mongoose');
+const { withOptions, DATE } = require('./options');
+const { newId } = require('../utils/ids');
+const { tenantPlugin } = require('../services/tenancy');
+
+// Money the business spent (rent, salaries, electricity…): not a chit payout, which has its own screens.
+const expenseSchema = new Schema({
+  id: { type: String, required: true, unique: true, default: () => newId('x') },
+  date: { type: String, required: true, match: DATE, index: true },
+  category: { type: String, required: true, trim: true, maxlength: 40 },
+  amount: { type: Number, required: true, min: 0.01 },
+  mode: { type: String, default: '', trim: true, maxlength: 40 },
+  payee: { type: String, default: '', trim: true, maxlength: 80 },     // who was paid
+  note: { type: String, default: '', trim: true, maxlength: 200 },
+  by: { type: String, default: '' }                                   // username that recorded it
+}, withOptions());
+
+expenseSchema.plugin(tenantPlugin);
+
+module.exports = model('Expense', expenseSchema, 'expenses');
