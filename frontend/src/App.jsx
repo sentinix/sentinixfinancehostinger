@@ -113,6 +113,9 @@ const NOT_IN_MENU = ['/veg/loads', '/veg/distribution', '/veg/sales-from-load', 
 const GROUP_COLORS = { arrivals: '#ffab40', sales: '#40c4ff', patti: '#ff80ab', stock: '#ea80fc', money: '#ffd740', reports: '#18ffff', masters: '#b2ff59',
   daily: '#ffab40', groups: '#40c4ff', dues: '#ff80ab', company: '#ea80fc', more: '#b2ff59' };
 const ICON_COLORS = ['#ff7d47', '#33c3ff', '#ffd740', '#4ee08a', '#ff4f8b', '#d667ff', '#2fe0c8', '#8c9eff', '#ffab40', '#ff5a5a', '#a5f04a', '#4d9dff'];   // bright tiles on the dark menu
+// Businesses hidden from the side menu (the business buttons and Approvals); their pages still open by address. Empty the list to show them again.
+// A login whose only business is a hidden one still sees it, so nobody is left without a menu.
+const HIDDEN_BUSINESSES = ['veg'];
 const MENU_GROUPS = {
   veg: [
     ['arrivals', 'Arrivals', 'வரவு', ['/veg/load-invoices', '/veg/load-stock', '/veg/load-invoice-report', '/veg/arrival-entry', '/veg/arrival-register', '/veg/arrival-report', '/veg/recent-arrivals', '/veg/arrival-billing', '/veg/change-requests']],
@@ -279,12 +282,15 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
   // Approvals (past dates of Chit and Vegetables): the Super Admin answers, the business admins ask. waiting: requests still to be answered (for the Super Admin, everyone's).
   const canApprovals = !!(user && (user.isAdmin || ['auction', 'veg', 'vegapprove', 'vegsuperedit'].some(can)));
   const businesses = BUSINESSES.map(b => ({ ...b, pages: b.pages.filter(allowedPage) })).filter(b => b.pages.length);
+  const shown = businesses.filter(b => !HIDDEN_BUSINESSES.includes(b.key));
+  const menuBusinesses = shown.length ? shown : businesses;
   const common = COMMON.filter(p => p[0] !== '/account' && allowedPage(p));
   // The business being worked on: the one the page belongs to, or on a common page the last one used.
   const here = BUSINESS_OF[location.pathname] || (location.pathname.startsWith('/chit/') ? 'chit' : location.pathname.startsWith('/finance/') ? 'finance' : location.pathname.startsWith('/veg/') ? 'veg' : location.pathname.startsWith('/property/') ? 'property' : undefined);
   // No business open (an employee outside office hours with no home menus, or a role with no business pages): an empty one, so the screen still has
   // its rail, Account and Sign out, and the Access denied notice.
-  const biz = businesses.find(b => b.key === (here || lastBiz)) || businesses[0] || { key: 'none', en: 'No menus open', ta: 'பகுதிகள் இல்லை', hint: '', pages: [] };
+  const biz = businesses.find(b => b.key === here) || menuBusinesses.find(b => b.key === lastBiz) || menuBusinesses[0] || { key: 'none', en: 'No menus open', ta: 'பகுதிகள் இல்லை', hint: '', pages: [] };
+  const menuApprovals = canApprovals ? apprBiz(user).filter(b => !shown.length || !HIDDEN_BUSINESSES.includes(b)) : [];
   const ctx = { data, ...lookups(data), reload, act, toast, lang, setLang, L, navigate, openSheet: setSheet, closeSheet: () => setSheet(null), user, setUser, can, signOut };
   const overlays = <>
     {sheet && <div className="ov" onClick={e => { if (e.target === e.currentTarget) setSheet(null); }}><div className="sheet" role="dialog" aria-modal="true">{sheet}</div></div>}
@@ -308,11 +314,11 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
             <div><b>{name}</b><small>{L(biz.en, biz.ta)}</small></div>
           </div>
           {!deskOnly && <NavLink to="/" end className="home-link">{L('Today', 'இன்று')}<small>{L('All businesses at a glance', 'அனைத்து தொழில்களும் ஒரே பார்வையில்')}</small></NavLink>}
-          {canApprovals && <div className="appr-box"><span className="appr-title">{L('Approvals', 'அனுமதிகள்')}<small>{L('Past dates', 'பழைய தேதிகள்')}</small></span>
-            {apprBiz(user).map(b => <NavLink key={b} to={'/approvals/' + b} className={'appr-link biz-' + b}>{L(APPR[b][0], APPR[b][1])}{waiting[b] > 0 && <span className="appr-count" aria-label={L(`${waiting[b]} waiting`, `${waiting[b]} காத்திருக்கிறது`)}>{waiting[b]}</span>}</NavLink>)}</div>}
-          {businesses.length > 1 && <div className="biz-switch" role="group" aria-label={L('Business', 'தொழில்')}>
+          {menuApprovals.length > 0 && <div className="appr-box"><span className="appr-title">{L('Approvals', 'அனுமதிகள்')}<small>{L('Past dates', 'பழைய தேதிகள்')}</small></span>
+            {menuApprovals.map(b => <NavLink key={b} to={'/approvals/' + b} className={'appr-link biz-' + b}>{L(APPR[b][0], APPR[b][1])}{waiting[b] > 0 && <span className="appr-count" aria-label={L(`${waiting[b]} waiting`, `${waiting[b]} காத்திருக்கிறது`)}>{waiting[b]}</span>}</NavLink>)}</div>}
+          {menuBusinesses.length > 1 && <div className="biz-switch" role="group" aria-label={L('Business', 'தொழில்')}>
             <span className="rail-label">{L('Business', 'தொழில்')}</span>
-            {businesses.map(b => (
+            {menuBusinesses.map(b => (
               <button key={b.key} className={'biz-' + b.key} aria-pressed={b.key === biz.key} title={b.hint}
                 onClick={() => { if (b.key !== biz.key || here !== b.key) navigate(b.pages[0][0]); }}>
                 <i aria-hidden="true" /><span>{L(b.en, b.ta)}</span>
@@ -321,7 +327,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
           </div>}
           <nav aria-label={L(biz.en, biz.ta)}>
             {!deskOnly && <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>}
-            {canApprovals && apprBiz(user).map(b => <NavLink key={b} to={'/approvals/' + b} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</NavLink>)}
+            {menuApprovals.map(b => <NavLink key={b} to={'/approvals/' + b} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</NavLink>)}
             <span className="rail-label">{L(biz.en, biz.ta)}</span>
             {MENU_GROUPS[biz.key] ? <>
               {biz.pages.filter(p => !NOT_IN_MENU.includes(p[0]) && !MENU_GROUPS[biz.key].some(g => g[3].includes(p[0]))).map(link)}
