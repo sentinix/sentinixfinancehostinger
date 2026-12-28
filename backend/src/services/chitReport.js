@@ -148,7 +148,7 @@ function dailySummary({ groups, date }) {
     for (const x of a.filter(x => x.status === 'held')) {
       const paid = outs.filter(p => p.auctionId === x.id && p.status === 'held').reduce((t, p) => t + p.amountPaise, 0);
       if (x.type === 'company') company.push({ groupId: g.id, groupName: g.name, month: x.month, winnerName: x.winnerName, netPayablePaise: x.netPayablePaise, paidOutPaise: paid });
-      if (x.netPayablePaise > paid) toPay.push({ groupId: g.id, groupName: g.name, month: x.month, winnerName: x.winnerName, toPayPaise: x.netPayablePaise - paid });
+      if (x.netPayablePaise > paid) toPay.push({ auctionId: x.id, groupId: g.id, groupName: g.name, month: x.month, winnerName: x.winnerName, toPayPaise: x.netPayablePaise - paid });
     }
   }
   balance.sort((x, y) => x.date.localeCompare(y.date) || x.groupName.localeCompare(y.groupName));

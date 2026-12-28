@@ -1226,3 +1226,40 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 
 /* Patti rate fixing: the sold kg and sale value marked in red on yellow, the figure only (not the whole cell). */
 .veg .vfix-sold{color:#b42318;background:#fff3a3;font-weight:800;padding:1px 6px;border-radius:5px;white-space:nowrap}
+
+/* ---- Chit: the everyday jobs in one short row, work lists with one button a line, and the screens of one group side by side */
+.chit-quick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chit-quick a,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+.chit-quick a:hover,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]):hover{border-color:var(--brand);text-decoration:none}
+.ac .chit-quick a[aria-current]{background:var(--brand);border-color:var(--brand);color:#fff}
+.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){margin-left:auto}
+.ac .task-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ac .task-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 18px;padding:12px 0;border-top:1px solid var(--line)}
+.ac .task-row:first-child{border-top:0}
+.ac .task-what{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere} .ac .task-what b{font-size:17px}
+.ac .task-status{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ac .task-do .btn{min-width:104px;text-align:center;justify-content:center}
+.ac .task-open{padding:0 0 12px}
+.collect-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ac .collect-switch a{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+.collect-switch b{font-size:17px} .collect-switch span{font-size:13.5px;font-weight:500;opacity:.8}
+.ac .collect-switch a[aria-current]{background:var(--brand);border-color:var(--brand);color:#fff}
+.group-tabs{display:flex;gap:2px 18px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.ac .group-tabs a{padding:9px 2px;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;text-decoration:none;white-space:nowrap}
+.ac .group-tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--brand)}
+.nav-phone{display:none}
+@media (max-width:760px){
+  .chit-quick{display:grid;grid-template-columns:1fr 1fr} .ac .chit-quick a.on-bar{display:none}   /* already on the bottom bar */
+  .chit-quick a,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){justify-content:center;text-align:center;padding:0 8px;font-size:15px;margin:0}
+  .ac .chit-nav{flex-direction:column;overflow:visible;gap:12px;margin:0}
+  .ac .chit-nav .chit-nav-items{flex-wrap:wrap}
+  .ac .task-row{grid-template-columns:minmax(0,1fr) auto}
+  .ac .task-status{grid-column:1} .ac .task-do{grid-column:2;grid-row:1 / span 2}
+  .group-tabs{flex-wrap:nowrap;overflow-x:auto}
+  /* The Chit bottom bar: six fixed buttons. The menu sections stay on the computer's side menu; on a phone they are under All screens. */
+  .app[data-biz=chit] nav[data-quick]>:not(.nav-phone){display:none}
+  .app[data-biz=chit] nav[data-quick]{overflow:visible;gap:2px;padding-left:4px;padding-right:4px}
+  .app[data-biz=chit] nav[data-quick] .nav-phone{display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;min-height:46px;padding:4px 2px;font-size:12.5px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+  .ac h1{overflow-wrap:anywhere} .ac .box{overflow-x:auto} .ac .box td.l{white-space:normal}   /* long Tamil titles and labels stay inside the phone's width */
+}
+@media print{.chit-quick,.collect-switch,.group-tabs{display:none!important}}
