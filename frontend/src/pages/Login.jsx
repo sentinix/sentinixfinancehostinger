@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, setToken } from '../api/client.js';
 import { ThemeChoice } from '../components/ThemeSwitch.jsx';
-import kkLogo from '../assets/kk-logo.webp';   // the shop's KK logo (as on the Farmer Patti)
-import murugan from '../assets/murugan.jpg';   // Lord Murugan: the picture behind the sign-in page's left side
+import wealth from '../assets/login-wealth.webp';   // a gold treasure pot and ₹ coins: the picture on the sign-in page
 
 // Password box with a show/hide button. Used on sign-in, change password and the Users screen.
 export function PasswordInput({ label, hideLabel = 'Hide', showLabel = 'Show', ...props }) {
@@ -21,20 +20,12 @@ export function PasswordInput({ label, hideLabel = 'Hide', showLabel = 'Show', .
 export function AuthFrame({ business, shop, L, lang, setLang, children }) {
   return (
     <div className="auth">
-      <section className="auth-side" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 50%, rgba(0,0,0,.8) 100%), url(${murugan})`, backgroundSize: 'cover', backgroundPosition: 'center top', textShadow: '0 1px 4px rgba(0,0,0,.7)' }}>
-        <div className="brand" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          {/* <img src={kkLogo} alt="" style={{ width: 96, height: 96, objectFit: 'contain', borderRadius: 12, background: '#fff' }} /> */}
-          <b style={{ fontSize: 16 }}>SENTINIX FINANCE</b></div>
-        {/* The shop's Tamil name only, as the owner asked. */}
-        <div className="auth-pitch" style={{ maxWidth: 460, background: 'rgba(0,0,0,.6)', padding: '14px 18px', borderRadius: 14 }}>
-          <h1 style={{ margin: 0, fontSize: 'clamp(26px,2.8vw,36px)' }}>SENTINIX FINANCE</h1>
-        </div>
-        {/* The tech partner: a badge that stands out over the picture (gold edge, large name). */}
-        <div className="foot auth-partner" style={{ display: 'block', position: 'relative', zIndex: 1, maxWidth: 460, padding: '12px 16px', borderRadius: 14, color: '#fff', textShadow: 'none',
-          background: 'rgba(15,23,42,.92)', border: '2px solid #F59E0B', boxShadow: '0 6px 24px rgba(0,0,0,.45)' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.18em', textTransform: 'uppercase', color: '#F59E0B' }}>★ {L('Technology partner', 'தொழில்நுட்ப கூட்டாளர்')}</div>
-          <div style={{ fontSize: 'clamp(17px,1.7vw,21px)', fontWeight: 800, lineHeight: 1.25, marginTop: 4, background: 'linear-gradient(90deg,#F8FAFC,#FBBF24)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Sentinix Tech Solutions Private Limited</div>
-          <div style={{ fontSize: 13, marginTop: 3, color: 'rgba(255,255,255,.85)' }}>a brand of <b style={{ color: '#fff' }}>Thill AI Academy (OPC) Private Limited</b></div>
+      <section className="auth-side" style={{ '--auth-picture': `url(${wealth})` }}>
+        <h1 className="auth-name"><span>SENTINIX</span> FINANCE</h1>
+        <div className="auth-partner">
+          <small>{L('Technology partner', 'தொழில்நுட்ப கூட்டாளர்')}</small>
+          <b>Sentinix Tech Solutions Private Limited</b>
+          <span>a brand of <strong>Thill AI Academy (OPC) Private Limited</strong></span>
         </div>
       </section>
       <section className="auth-main">
