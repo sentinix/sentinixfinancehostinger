@@ -1072,13 +1072,16 @@ exports.allDues = async (req, res) => {
   }
   const held = await ChitWallet.aggregate([{ $match: { status: 'held' } }, { $group: { _id: '$memberId', paise: { $sum: '$amountPaise' } } }]);
   for (const h of held) if (people[h._id]) people[h._id].walletPaise = h.paise;
+  // Every old amount not in any chit, whoever holds it: company seats and people in no group too, who have no row of their own above.
+  const owners = held.filter(h => h.paise > 0), named = new Map((await ChitMember.find({ id: { $in: owners.map(h => h._id) } }).select('id name').lean()).map(m => [m.id, m.name]));
+  const oldAmounts = owners.map(h => ({ memberId: h._id, name: named.get(h._id) || '', paise: h.paise })).sort((a, b) => b.paise - a.paise || a.name.localeCompare(b.name));
   const rows = Object.values(people).map(({ _holderId, _forId, ...p }) => ({ ...p, walletPaise: p.walletPaise || 0 })).sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name));
   // The company's own member (Is company) and the places the company took over (seats) are the company's: never members' dues. They stay in rows (flagged
   // isCompany, so Collect from member can still take money for them) and are left out of the totals and of the dues lists; their amount is given apart (company).
   const isCo = r => !!r.isCompany || r.kind === 'seat';
   for (const r of rows) r.isCompany = isCo(r);
   const members = rows.filter(r => !r.isCompany), sum = k => members.reduce((s, r) => s + r[k], 0), co = rows.filter(r => r.isCompany);
-  res.json({ today: t, rows, totals: { ...Object.fromEntries(FIGURE_KEYS.map(k => [k, sum(k)])), shortPaise: sum('shortPaise'), aheadPaise: sum('aheadPaise'), walletPaise: sum('walletPaise'), overdueMonths: sum('overdueMonths'), auctionPendingMonths: sum('auctionPendingMonths'), members: members.filter(r => r.shortPaise > 0).length },
+  res.json({ today: t, rows, oldAmounts, totals: { ...Object.fromEntries(FIGURE_KEYS.map(k => [k, sum(k)])), shortPaise: sum('shortPaise'), aheadPaise: sum('aheadPaise'), walletPaise: sum('walletPaise'), overdueMonths: sum('overdueMonths'), auctionPendingMonths: sum('auctionPendingMonths'), members: members.filter(r => r.shortPaise > 0).length },
     company: { members: co.length, shortPaise: co.reduce((s, r) => s + r.shortPaise, 0), aheadPaise: co.reduce((s, r) => s + r.aheadPaise, 0) } });
 };
 

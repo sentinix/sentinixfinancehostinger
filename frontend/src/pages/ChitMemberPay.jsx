@@ -33,12 +33,22 @@ const tone = p => (p > 0 ? 'pos' : p < 0 ? 'neg' : 'sub');
 // canCollect: may record payments (Chit, or a collector's 'Chit: record collections'); canEdit: may also reverse them.
 export function MemberCollect({ members, canEdit, canCollect = canEdit, toast, memberId, onPick, L = (en) => en, links = true }) {
   const people = members.filter(m => m.kind !== 'seat' && (m.groups || []).length);
-  const chosen = people.find(m => m.id === memberId);
+  // Someone not on the list of people (a place the company took over, or a person in no group with an old amount) is opened from a link: found by id.
+  const listed = people.find(m => m.id === memberId), [other, setOther] = useState(null), [otherError, setOtherError] = useState('');
+  const chosen = listed || (other && other.id === memberId ? other : null);
+  useEffect(() => {
+    setOtherError('');
+    if (!memberId || listed) return undefined;
+    let on = true;
+    api(`/chit/members/${memberId}/dues`).then(r => on && setOther(r.member)).catch(e => on && setOtherError(e.message));
+    return () => { on = false; };
+  }, [memberId, !listed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState(''), [dues, setDues] = useState(null);
   useEffect(() => { if (!chosen) api('/chit/dues').then(r => setDues(Object.fromEntries(r.rows.map(x => [x.memberId, x])))).catch(() => setDues({})); }, [chosen]);
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div className="panel">
+        {otherError && !chosen && <p className="neg" role="alert">{otherError}</p>}
         <MemberPicker members={people} value={chosen ? chosen.id : ''} onPick={onPick} onQuery={setQ} label={L('Member', 'உறுப்பினர்')} L={L} autoFocus={!chosen} suggestEmpty={false} />
         {!people.length && <p className="note">{L('Nobody is in a group yet.', 'இன்னும் யாரும் குழுவில் இல்லை.')}</p>}
         {chosen && <p className="note" style={{ marginTop: 8 }}><button type="button" className="btn sm" onClick={() => onPick('')}>{L('← All members', '← எல்லா உறுப்பினர்கள்')}</button></p>}
@@ -205,7 +215,7 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
   useEffect(() => { api('/chit/dues').then(setR).catch(e => setError(e.message)); }, []);
   if (error) return <div className="alert" role="alert">{error}</div>;
   if (!r) return <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>;
-  const rows = r.rows.filter(x => !x.isCompany && x.kind !== 'seat' && (!onlyShort || x.shortPaise > 0) && matchMember(x, q)), T = r.totals, old = r.rows.filter(x => x.walletPaise > 0), oldPaise = old.reduce((t, x) => t + x.walletPaise, 0);   // the company's own member and its seats are not members' dues
+  const rows = r.rows.filter(x => !x.isCompany && x.kind !== 'seat' && (!onlyShort || x.shortPaise > 0) && matchMember(x, q)), T = r.totals, old = r.oldAmounts || [], oldPaise = old.reduce((t, x) => t + x.paise, 0);   // the company's own member and its seats are not members' dues
   return (
     <div className="panel">
       <div className="toolbar-end"><button type="button" className="btn sm pri" disabled={!rows.length} onClick={() => copyText(duesListText(r, rows), toast, L, L('List copied: paste it in WhatsApp', 'பட்டியல் நகலெடுக்கப்பட்டது'))}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} /></div>
@@ -218,7 +228,7 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
         <Tile label={L('Auction Pending months', 'ஏலம் பதிவாகாத மாதங்கள்')} value={T.auctionPendingMonths || 0} />
       </Tiles>
       {oldPaise > 0 && <div className="note" style={{ margin: '8px 0' }}><b>{L(`Old amounts not in any chit: ${paiseINR(oldPaise)}.`, `எந்த சீட்டிலும் இல்லாத பழைய தொகைகள்: ${paiseINR(oldPaise)}.`)}</b> {L('Open the member to put it in a chit:', 'சீட்டில் சேர்க்க உறுப்பினரைத் திறக்கவும்:')}
-        <div className="row" style={{ gap: 6, marginTop: 6 }}>{old.map(x => <button type="button" key={x.memberId} className="btn sm" onClick={() => onCollect(x.memberId)}>{x.name} · {paiseINR(x.walletPaise)}</button>)}</div></div>}
+        <div className="row" style={{ gap: 6, marginTop: 6 }}>{old.map(x => <button type="button" key={x.memberId} className="btn sm" onClick={() => onCollect(x.memberId)}>{x.name} · {paiseINR(x.paise)}</button>)}</div></div>}
       <div className="row" style={{ margin: '6px 0' }}>
         <input aria-label={L('Search', 'தேடு')} value={q} onChange={e => setQ(e.target.value)} placeholder={L('Name or phone', 'பெயர் அல்லது போன்')} style={{ maxWidth: 260 }} />
         <span className="row" style={{ gap: 6 }}><input id="only-short" type="checkbox" checked={onlyShort} onChange={e => setOnlyShort(e.target.checked)} /><label htmlFor="only-short" style={{ margin: 0, textTransform: 'none' }}>{L('Only members who are short', 'நிலுவை உள்ள உறுப்பினர்கள் மட்டும்')}</label></span>
