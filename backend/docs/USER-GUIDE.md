@@ -101,6 +101,8 @@ Payments report shows each group's months, members, grid, history, payouts and p
 4. At the end of the day, count the cash and enter it. The screen shows the surplus or shortage. An approver explains any difference and approves the day; the next day opens with that count.
 5. An approved day never changes by itself. If something was missed, reopen the day with a reason, then count and approve again. The earlier count stays in the history.
 
+**Agent cash handover** is for the evening counter. It lists everyone who collected chit money on the day. Choose the agent, enter how many notes of each kind there are, and approve with your own sign-in password. A shortage or extra needs a reason. An agent can count and send their own cash from their phone (**Hand over cash**), but nobody can approve their own. Approving does not add to the office cash: each cash receipt is counted there when it is saved.
+
 **Daily cash transactions** lists every move (filter cash, UPI, bank, to verify); **Cash reconciliation history** shows each day with opening, receipts, payments, expected, counted, difference, who counted and who approved, and a month-by-month summary with each scheme's cash.
 
 ## Finance (monthly interest)

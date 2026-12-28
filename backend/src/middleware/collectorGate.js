@@ -13,7 +13,8 @@ const BY_BUSINESS = {
     route('GET', '/chit/members/:id/dues'),         // one member's dues, group by group
     route('GET', '/chit/members/:id/passbook'),     // one member's passbook: months, dividends, receipts, auction taken or not
     route('POST', '/chit/members/:id/collect'),     // take the payment
-    route('GET', '/chit/collections/:id/receipt'), route('GET', '/chit/wallet/:id/receipt')
+    route('GET', '/chit/collections/:id/receipt'), route('GET', '/chit/wallet/:id/receipt'),
+    route('GET', '/cash/handover'), route('POST', '/cash/handover/send')   // their own cash for the day, and sending its count to the cashier
   ],
   finance: [
     route('GET', '/finance/clients'), route('GET', '/finance/clients/:id'), route('GET', '/finance/dues'),

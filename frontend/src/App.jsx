@@ -45,6 +45,7 @@ const Property = lazyPage(() => import('./pages/Property.jsx'));   // property m
 const PROP_VIEW = ['property', 'propertyview'];
 const PastDates = lazyPage(() => import('./pages/PastDates.jsx'));
 const Cash = lazyPage(() => import('./pages/Cash.jsx'));   // Cash Management: actual physical cash in hand, separate from the Final report
+const AgentHandover = lazyPage(() => import('./pages/AgentHandover.jsx'));   // the cash an agent collected, counted and signed for
 const APPR = { chit: ['Chit', 'சீட்டு'], veg: ['Vegetables', 'காய்கறி'] };
 const apprBiz = u => (u.isAdmin ? ['chit', 'veg'] : [...((u.permissions || []).includes('auction') ? ['chit'] : []), ...(['veg', 'vegapprove', 'vegsuperedit'].some(k => (u.permissions || []).includes(k)) ? ['veg'] : [])]);   // past-date approvals (Chit and Vegetables)
 const CollectorApp = lazyPage(() => import('./pages/CollectorApp.jsx'));   // a Field Collector's own login: collect and dues only
@@ -52,6 +53,7 @@ import Login, { AuthFrame } from './pages/Login.jsx';
 import { ChangePasswordForm } from './pages/Account.jsx';
 import { CHIT_VIEW } from './chit/shared.js';
 import { CASH_VIEW } from './cash/cashView.js';
+import { HANDOVER_VIEW } from './cash/handoverView.js';
 import { FIN_VIEW } from './finance/fin.js';
 import { VEG_VIEW, VEG_REPORTS } from './veg/veg.js';
 import { NavIcon } from './finance/icons.jsx';
@@ -102,7 +104,7 @@ const BUSINESSES = [
   // Cash Management: the physical cash actually in the office, from real cash receipts and payments only (not the Final report's total).
   { key: 'cash', en: 'Cash Management', ta: 'பண நிர்வாகம்', hint: 'Actual physical cash in hand', pages: [
     ['/cash', 'Actual Cash in Hand', 'உண்மையான கையிருப்பு ரொக்கம்', Cash, CASH_VIEW], ['/cash/transactions', 'Daily Cash Transactions', 'தினசரி ரொக்கப் பரிவர்த்தனைகள்', Cash, CASH_VIEW],
-    ['/cash/history', 'Cash Reconciliation History', 'ரொக்கச் சரிபார்ப்பு வரலாறு', Cash, CASH_VIEW], ['/cash/dues-report', 'Dues & Advance Report', 'நிலுவை & முன்பண அறிக்கை', Cash, CASH_VIEW]] },
+    ['/cash/handover', 'Agent Cash Handover', 'முகவர் ரொக்க ஒப்படைப்பு', AgentHandover, HANDOVER_VIEW], ['/cash/history', 'Cash Reconciliation History', 'ரொக்கச் சரிபார்ப்பு வரலாறு', Cash, CASH_VIEW], ['/cash/dues-report', 'Dues & Advance Report', 'நிலுவை & முன்பண அறிக்கை', Cash, CASH_VIEW]] },
   { key: 'expenses', en: 'Expenses', ta: 'செலவுகள்', hint: 'What the business spends', pages: [
     ['/expenses', 'Expenses', 'செலவுகள்', Expenses, ['expenses']]] }
 ];
