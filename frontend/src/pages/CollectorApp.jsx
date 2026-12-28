@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { MemberCollect, ChitDues, memberCollectPath } from './ChitMemberPay.jsx';
+import ChitPassbook from './ChitPassbook.jsx';
+import { passbookPath } from '../chit/passbook.js';
 import FinCollect from '../finance/FinCollect.jsx';
 import FinDues from '../finance/FinDues.jsx';
 import FinReceipt from '../finance/FinReceipt.jsx';
@@ -17,11 +19,13 @@ import { COLLECTOR_PAGES, collectorBusinesses } from '../utils/collector.js';
 
 // A Field Collector's own login: nothing but taking payments and seeing dues (and, for Vegetables, writing Load invoices and their reports), for the businesses chosen on their user (Chit, Finance, Vegetables).
 // The server allows only these screens' calls for such a login (middleware/collectorGate.js); this shell simply shows nothing else.
-function ChitCollect({ ctx }) {
+function ChitCollect({ ctx, passbook = false }) {
   const [members, setMembers] = useState(null), [error, setError] = useState(''), [sp] = useSearchParams();
   useEffect(() => { api('/chit/members').then(r => setMembers(r.members)).catch(e => setError(e.message)); }, []);
   if (error) return <div className="alert" role="alert">{error}</div>;
   if (!members) return <p className="sub">{ctx.L('Loading…', 'ஏற்றுகிறது…')}</p>;
+  if (passbook) return <ChitPassbook L={ctx.L} members={members} canCollect fieldLogin business={ctx.data.settings.business} toast={ctx.toast} memberId={sp.get('m') || ''} groupId={sp.get('g') || ''}
+    onPick={(id, g) => ctx.navigate(passbookPath(id, g), { replace: !!sp.get('m') })} />;
   return <MemberCollect L={ctx.L} members={members} canEdit={false} canCollect toast={ctx.toast} links={false} memberId={sp.get('m') || ''}
     onPick={id => ctx.navigate(memberCollectPath(id), { replace: true })} />;
 }
@@ -61,6 +65,7 @@ export default function CollectorApp({ data, ctx }) {
           {mine.includes('chit') && <>
             <Route path="/chit/collect" element={<div className="ac"><ChitCollect ctx={c} /></div>} />
             <Route path="/chit/handover" element={<AgentHandover ctx={c} />} />
+            <Route path="/chit/passbook" element={<div className="ac"><ChitCollect ctx={c} passbook /></div>} />
             <Route path="/chit/dues" element={<div className="ac"><ChitDues L={L} links={false} toast={ctx.toast} onCollect={id => navigate(memberCollectPath(id))} /></div>} />
           </>}
           {mine.includes('finance') && <>

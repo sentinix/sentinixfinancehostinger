@@ -174,6 +174,7 @@ r.post('/chit/bulk-moves/:bulkId/undo', chitWrite, chitBook.undoBulkMove);   // 
 r.get('/chit/payments/:pid/linked', chitWrite, chitBook.paymentLinked);   // what a delete takes with it
 r.get('/chit/payments/:pid/receipt', chitRead, chitBook.receipt);
 r.get('/chit/members/:id/dues', chitRead, chitBook.memberDuesView);
+r.get('/chit/members/:id/passbook', chitRead, chitBook.memberPassbook);   // staff lookup: months, dividends, receipts and auction standing
 r.post('/chit/members/:id/collect', chitCollect, bodyDate('chit', 'Collections'), chitBook.collectFromMember);
 r.post('/chit/wallet/:wid/reverse', chitWrite, chitBook.reverseWallet);
 r.get('/chit/wallet/:wid/linked', chitWrite, chitBook.walletLinked);

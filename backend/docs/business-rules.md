@@ -326,10 +326,10 @@ Rates, methods, charges and their limits are the company's to set per agreement.
 - A **Field Collector** is a user with the fixed role *Field Collector* and a choice of businesses (`User.collectFor`: Chit, Finance, Vegetables; at least one). Users → **Add collector** creates one with their own username and temporary password.
 - Their permissions are only the collect permission of each business chosen (`chitcollect`, `financecollect`, `vegcollect`); the role's own list is not used, and the role cannot be edited. An admin can give only the businesses they collect for themselves (the Finance & Chit Admin: Chit and Finance; the Vegetable Admin: Vegetables; the Super Admin: all), and sees only those collectors.
 - The login reaches nothing but these, whatever else the permissions would open (everything else answers 403):
-  - **Chit:** find the member, every member's dues, one member's dues group by group, take the payment (`POST /chit/members/:id/collect`), print its receipt.
+  - **Chit:** find the member, every member's dues, one member's dues group by group, one member's passbook (`GET /chit/members/:id/passbook`: months, dividends, receipts, auction taken or not; read only), take the payment (`POST /chit/members/:id/collect`), print its receipt.
   - **Finance:** the client list and one client's running finance, Pending Dues, how a payment would be shared out, record the payment, print its receipt.
   - **Vegetables:** customers only (with what they owe) and the customer dues (what we owe vendors and transport is left out), and only money received from a customer.
-- No reports, no editing, no reversing, no other screens: the app shows them only Collect and Dues for their businesses and My account.
+- No reports, no editing, no reversing, no other screens: the app shows them only Collect and Dues (and, for Chit, the member passbook) for their businesses and My account.
 
 ## Vegetables: the day's sales sheet (`controllers/vegDaySheetController.js`, `VegDaySale`)
 
