@@ -33,7 +33,7 @@ Each business has its own colour for its dot, its open menu item, its chosen tab
 
 No group has to be opened first. The row at the top of every Chit screen (the bottom bar on a phone) opens each job:
 
-* **Chit home:** the auctions to record (today's, the late ones and the next 7 days) and the winners to pay, each with a button that opens its form.
+* **Chit home:** the pool value, today's collection and what is pending; the next auction with the days left; the auctions to record and the winners to pay, each with a button that opens its form; the active groups; and every member's base due, dividend, net payable and status for the latest auctioned month, with Collect or Receipt. Tap a group to see only its members.
 * **Collect money:** **By member** takes one payment and shares it over the member's groups (**Fill the full dues** enters everything owed); **By group** lists every group with what is pending.
 * **Auction:** **Record auction** opens the entry form on the right group and month.
 * **Pay winners:** every payout still to make, in all groups; **Pay** opens the payout form in the list.

@@ -1,14 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { paiseINR } from '../chit/shared.js';
-import { dateText, localToday } from '../chit/chitBook.js';
+import { dateText, localToday, phoneText, auctionPath, collectionPath, groupPath } from '../chit/chitBook.js';
 import { dayPath } from '../chit/dayReport.js';
-import { groupDuesPath, groupDuesLink } from '../chit/groupDues.js';
-import { upcomingAuctions, inDaysText } from '../chit/chitHome.js';
-import { topPending, AGE_LABELS, ageLink } from '../chit/chitInsights.js';
-import { daysSince } from '../chit/groupDues.js';
+import { groupDuesPath } from '../chit/groupDues.js';
+import { homeGroups, ledgerRows, filterLedger } from '../chit/chitHome.js';
+import { memberCollectPath } from '../chit/memberPay.js';
 import { payoutsPath } from '../chit/tasks.js';
+import { printReceipt } from '../chit/receipt.js';
 import { AuctionTasks, TaskRow } from '../chit/TaskLists.jsx';
 
 // One figure that has to load on its own: a slow or failed report never blanks the rest of the page.
@@ -17,75 +17,116 @@ function useJson(path) {
   useEffect(() => { let live = true; api(path).then(data => live && setState({ data, error: '' }), e => live && setState({ data: null, error: e.message })); return () => { live = false; }; }, [path]);
   return state;
 }
-const card = { display: 'flex', flexDirection: 'column', gap: 4, padding: '14px 16px', background: 'var(--sunk)', borderRadius: 14, textDecoration: 'none', color: 'inherit', minWidth: 0, border: '1px solid var(--line)' };
-const big = { fontSize: 26, fontWeight: 700, lineHeight: 1.15 };
+const whole = p => paiseINR(p).replace(/\.00$/, '');
+const CARDS = 6, ROWS = window.matchMedia && window.matchMedia('(max-width:760px)').matches ? 8 : 25;   // a phone shows fewer members before Show all
 
-function HomeTile({ to, label, value, tone, state, children, L }) {
+function Kpi({ to, label, value, tone = '', state = { data: true }, sub, L }) {
+  return <Link to={to} className="ch-kpi"><span className="ch-label">{label}</span>
+    {state.error ? <span className="neg">{state.error}</span> : !state.data ? <span className="sub">{L('Loading…', 'ஏற்றுகிறது…')}</span> : <><b className={tone}>{value}</b><span className="sub">{sub}</span></>}</Link>;
+}
+
+// The next auction to hold, with the days left to its date (the app keeps an auction's date, not a time), or how late it is.
+function NextAuction({ L, x, dues, canEdit }) {
+  if (!x) return <div className="ch-next"><h2>{L('No auction is waiting', 'காத்திருக்கும் ஏலம் இல்லை')}</h2></div>;
+  const { group: g, next: n } = x, late = n.inDays < 0, bp = dues && dues.cycle.commissionBp;
+  const people = dues ? dues.members.filter(m => !m.cycle.spare) : [], free = people.filter(m => !m.cycle.won).length;
   return (
-    <Link to={to} style={card} className="home-tile">
-      <span className="sub" style={{ textTransform: 'uppercase', letterSpacing: '.06em', fontSize: 12, fontWeight: 600 }}>{label}</span>
-      {state.error ? <span className="neg">{state.error}</span> : !state.data ? <span className="sub">{L('Loading…', 'ஏற்றுகிறது…')}</span> : <><b className={tone} style={big}>{value}</b>{children}</>}
-      <span className="sub" style={{ marginTop: 'auto', paddingTop: 6 }}>{L('Open the report →', 'அறிக்கையைத் திற →')}</span>
-    </Link>
+    <div className="ch-next">
+      <div className="ch-next-top"><div>
+        <span className="ch-flag">{late ? L('Auction late', 'ஏலம் தாமதம்') : L('Next auction', 'அடுத்த ஏலம்')} · {L(`Month ${n.month}`, `மாதம் ${n.month}`)}</span>
+        <h2>{g.name} <span>({g.number})</span></h2>
+        <p>{L('Pool', 'சீட்டு மதிப்பு')} {whole(g.valuePaise)} · {dateText(n.date)}{bp != null && <> · {L(`Last commission ${bp / 100}%`, `கடைசி கமிஷன் ${bp / 100}%`)}</>}</p></div>
+        <div className="ch-count">{n.inDays === 0 ? <b>{L('Today', 'இன்று')}</b> : <><b>{Math.abs(n.inDays)}</b><span>{late ? L(n.inDays === -1 ? 'day late' : 'days late', 'நாள் தாமதம்') : L(n.inDays === 1 ? 'day left' : 'days left', 'நாள் உள்ளது')}</span></>}</div></div>
+      <div className="ch-next-foot"><span>{dues ? L(`${free} of ${people.length} members have not won yet`, `${people.length} உறுப்பினர்களில் ${free} பேர் இன்னும் எடுக்கவில்லை`) : ''}</span>
+        <Link className="btn collect" to={auctionPath(g.id, n.month)}>{canEdit ? L('Record auction →', 'ஏலத்தைப் பதிவு செய் →') : L('View auction →', 'ஏலத்தைப் பார் →')}</Link></div>
+    </div>
   );
 }
 
-// Chit home: the auctions to record and the winners to pay, each opening its own form, then the figures of the day and who has the most pending.
-export default function ChitHome({ groups, canEdit, onCollect, L = en => en }) {
-  const today = localToday(), day = useJson(`/chit/day?date=${today}`), dues = useJson('/chit/groups-dues'), summary = useJson(`/chit/summary?date=${today}`);
-  const auctions = upcomingAuctions(groups || [], today, 7), D = day.data, G = dues.data, S = summary.data;
-  const owing = G ? G.groups.filter(g => g.shortPaise > 0) : [], withPending = owing.length, worst = owing.slice(0, 5), people = G ? topPending(G.groups, 10) : [], buckets = G ? G.totals.ageBuckets || [] : [];
+function GroupCard({ L, x, dues, on, onPick, canCollect }) {
+  const { group: g, next: n } = x, c = dues && dues.cycle, done = (g.heldMonths || []).length, at = n ? n.month : g.months;
+  const [tone, text] = !n ? ['good', L('Auctions done', 'ஏலங்கள் முடிந்தன')] : n.inDays === 0 ? ['gold', L('Auction today', 'இன்று ஏலம்')] : n.inDays < 0 ? ['bad', L('Auction late', 'ஏலம் தாமதம்')]
+    : g.status === 'upcoming' && !done ? ['', L('Not started', 'தொடங்கவில்லை')] : dues && dues.shortPaise > 0 ? ['good', L('Collecting', 'வசூல் நடக்கிறது')] : ['good', L('Active', 'நடப்பில்')];
+  const pick = () => onPick(on ? '' : g.id);
   return (
-    <div className="grid" style={{ gap: 14 }}>
+    <div className={'ch-group' + (on ? ' on' : '')}>
+      <div className="ch-pick" role="button" tabIndex={0} aria-pressed={on} onClick={pick} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }}>
+        <div className="ch-group-top"><div><span className="sub">{g.number}</span><h3>{g.name}</h3></div><span className={'chip ' + tone}>{text}</span></div>
+        <dl><div><dt>{L('Chit value', 'சீட்டு மதிப்பு')}</dt><dd>{whole(g.valuePaise)}</dd></div>
+          <div><dt>{L('Installment', 'தவணை')}</dt><dd>{whole(Math.floor(g.valuePaise / g.months))}</dd></div>
+          <div><dt>{L('Last dividend', 'கடைசி தள்ளுபடி')}</dt><dd className="pos">{c && c.isDue ? whole(c.dividendPaise) : '—'}</dd></div></dl>
+        <div className="ch-prog"><b>{L(`Month ${at} of ${g.months}`, `மாதம் ${at} / ${g.months}`)}</b><span className="sub">{n ? <>{L('Next:', 'அடுத்து:')} {dateText(n.date)}</> : L('All recorded', 'எல்லாம் பதிவானது')}</span></div>
+        <div className="ch-bar"><i style={{ width: `${Math.round(done / g.months * 100)}%` }} /></div>
+      </div>
+      <div className="ch-links"><Link to={auctionPath(g.id, n ? n.month : undefined)}>{L('Auction', 'ஏலம்')}</Link><Link to={collectionPath(g.id)}>{canCollect ? L('Collect', 'வசூல்') : L('Collection', 'வசூல்')}</Link><Link to={groupPath(g.id)}>{L('Members', 'உறுப்பினர்கள்')}</Link></div>
+    </div>
+  );
+}
+
+function Ledger({ L, rows, groupName, groupId, onAll, canCollect }) {
+  const [q, setQ] = useState(''), [state, setState] = useState(''), [all, setAll] = useState(false), [error, setError] = useState('');
+  useEffect(() => { setAll(false); }, [groupId, state, q]);
+  const list = filterLedger(rows, { groupId, state, q }), shown = all ? list : list.slice(0, ROWS);
+  const pill = { overdue: ['bad', L('Overdue', 'தாமதம்')], pending: ['gold', L('Pending', 'நிலுவை')], paid: ['good', L('Paid', 'செலுத்தியது')], not_due: ['', L('Not due yet', 'தவணை வரவில்லை')] };
+  const print = async r => { setError(''); try { printReceipt(await api(r.linkId ? `/chit/collections/${r.linkId}/receipt` : `/chit/payments/${r.id}/receipt`)); } catch (e) { setError(e.message); } };
+  return (
+    <div className="panel ch-ledger">
+      <div className="ch-ledger-top"><div><h3>{L('Member installment ledger', 'உறுப்பினர் தவணை பேரேடு')}{groupName && ` · ${groupName}`}</h3>
+        <p className="sub">{L("Each group's latest auctioned month: net payable after the dividend.", 'ஒவ்வொரு குழுவின் கடைசியாக ஏலம் நடந்த மாதம்: தள்ளுபடி கழித்து செலுத்த வேண்டியது.')}</p></div>
+        <div className="ch-filters">{groupId && <button type="button" className="btn sm" onClick={onAll}>{L('Show all groups', 'எல்லா குழுக்களும்')}</button>}
+          <select aria-label={L('Status', 'நிலை')} value={state} onChange={e => setState(e.target.value)}><option value="">{L('Everyone', 'அனைவரும்')}</option><option value="owing">{L('Still to pay', 'செலுத்த வேண்டியவர்கள்')}</option><option value="overdue">{L('Overdue', 'தாமதம்')}</option><option value="paid">{L('Paid', 'செலுத்தியது')}</option></select>
+          <input type="search" aria-label={L('Search member or phone', 'பெயர் அல்லது போன்')} placeholder={L('Search member or phone', 'பெயர் அல்லது போன்')} value={q} onChange={e => setQ(e.target.value)} /></div></div>
+      {error && <p className="neg" role="alert">{error}</p>}
+      {!list.length ? <p className="note">{L('No member matches.', 'பொருந்தும் உறுப்பினர் இல்லை.')}</p> : <div className="scroll"><table>
+        <thead><tr><th className="l">{L('Member', 'உறுப்பினர்')}</th><th className="l">{L('Group', 'குழு')}</th><th>{L('Base due', 'அடிப்படை தவணை')}</th><th>{L('Dividend (−)', 'தள்ளுபடி (−)')}</th><th>{L('Net payable', 'நிகர தவணை')}</th><th className="l">{L('Status', 'நிலை')}</th><th>{L('Action', 'செயல்')}</th></tr></thead>
+        <tbody>{shown.map(r => <tr key={r.key}>
+          <td className="l ch-who"><b>{r.name}</b>{r.won && <span className="ch-won">{L('Prized', 'சீட்டு எடுத்தவர்')}</span>}<div className="sub">{phoneText(r.phone)}</div></td>
+          <td className="l ch-grp">{r.groupName}<div className="sub">{L(`Month ${r.month}`, `மாதம் ${r.month}`)}</div></td>
+          <td className="ch-base" data-label={L('Base due', 'அடிப்படை தவணை')}>{whole(r.basePaise)}</td><td className="ch-div" data-label={L('Dividend (−)', 'தள்ளுபடி (−)')}><span className={r.dividendPaise ? 'pos' : 'sub'}>{r.isDue ? whole(r.dividendPaise) : '—'}</span></td>
+          <td className="ch-net" data-label={L('Net payable', 'நிகர தவணை')}><b>{whole(r.netPaise)}</b>{!r.isDue && <div className="sub">{L('estimate', 'மதிப்பீடு')}</div>}</td>
+          <td className="l ch-state"><span className={'chip ' + pill[r.state][0]}>{pill[r.state][1]}</span>{r.toPayPaise > 0 && <div className="neg">{whole(r.toPayPaise)} {L('to pay', 'பாக்கி')}</div>}</td>
+          <td className="ch-act">{r.toPayPaise > 0 && canCollect ? <Link className="btn sm collect" to={memberCollectPath(r.memberId)}>{L('Collect', 'வசூல் செய்')}</Link>
+            : r.receipt ? <button type="button" className="btn sm quiet" title={r.receipt.no} onClick={() => print(r.receipt)}>{L('Receipt', 'ரசீது')}</button> : <Link className="btn sm quiet" to={collectionPath(r.groupId, r.month)}>{L('View', 'பார்')}</Link>}</td></tr>)}</tbody></table></div>}
+      {shown.length < list.length && <button type="button" className="btn sm" style={{ marginTop: 12 }} onClick={() => setAll(true)}>{L(`Show all ${list.length}`, `அனைத்தும் காட்டு (${list.length})`)}</button>}
+    </div>
+  );
+}
+
+// Chit home: the day's figures beside the next auction, the auctions to record and the winners to pay (each opening its own form), the active groups, and what every member
+// has to pay for the month. Tapping a group shows only its members.
+export default function ChitHome({ groups, canEdit, canCollect = canEdit, L = en => en }) {
+  const today = localToday(), day = useJson(`/chit/day?date=${today}`), dues = useJson('/chit/groups-dues'), summary = useJson(`/chit/summary?date=${today}`);
+  const [picked, setPicked] = useState(''), [allCards, setAllCards] = useState(false), D = day.data, G = dues.data, S = summary.data;
+  const cards = useMemo(() => homeGroups(groups, today), [groups, today]), byId = useMemo(() => new Map((G ? G.groups : []).map(g => [g.id, g])), [G]);
+  const rows = useMemo(() => ledgerRows(G && G.groups, new Set(cards.map(x => x.group.id))), [G, cards]);
+  const waiting = cards.filter(x => x.next), chosen = cards.find(x => x.group.id === picked), short = new Set(rows.filter(r => r.toPayPaise > 0).map(r => r.memberId)).size;
+  const receipts = D ? D.rows.reduce((t, r) => t + (r.receipts || []).length, 0) : 0, shownCards = allCards ? cards : cards.slice(0, CARDS), places = cards.reduce((t, x) => t + x.group.memberCount, 0);
+  return (
+    <div className="grid ch-home" style={{ gap: 16 }}>
+      <div className="ch-top">
+        <div className="ch-kpis">
+          <Kpi L={L} to="/chit" label={L('Active pool value', 'நடப்பு சீட்டுகளின் மதிப்பு')} value={whole(cards.reduce((t, x) => t + x.group.valuePaise, 0))} sub={L(`${cards.length} active group${cards.length === 1 ? '' : 's'} · ${places} places`, `${cards.length} நடப்பு குழுக்கள் · ${places} இடங்கள்`)} />
+          <Kpi L={L} to={dayPath(today)} label={L("Today's collection", 'இன்றைய வசூல்')} state={day} tone="pos" value={D && whole(D.totals.totalPaise)} sub={L(`${receipts} receipt${receipts === 1 ? '' : 's'}`, `${receipts} ரசீதுகள்`)} />
+          <Kpi L={L} to={groupDuesPath} label={L('Pending / overdue', 'நிலுவை / தாமதம்')} state={dues} tone={G && G.totals.shortPaise ? 'neg' : 'pos'} value={G && whole(G.totals.shortPaise)} sub={L(`${short} member${short === 1 ? '' : 's'} to pay`, `${short} உறுப்பினர்கள் செலுத்த வேண்டும்`)} />
+        </div>
+        <NextAuction L={L} x={waiting[0]} dues={waiting[0] && byId.get(waiting[0].group.id)} canEdit={canEdit} />
+      </div>
       <div className="grid g2">
-        <div className="panel"><h3>{L('Auctions to record', 'பதிவு செய்ய வேண்டிய ஏலங்கள்')}</h3><AuctionTasks L={L} groups={groups || []} canEdit={canEdit} limit={5} /></div>
+        <div className="panel"><h3>{L('Auctions to record', 'பதிவு செய்ய வேண்டிய ஏலங்கள்')}</h3><AuctionTasks L={L} groups={groups || []} canEdit={canEdit} limit={3} /></div>
         <div className="panel"><h3>{L('Winners to pay', 'வழங்க வேண்டிய வெற்றியாளர்கள்')}</h3>
           {summary.error ? <p className="neg">{summary.error}</p> : !S ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : !S.toPay.length ? <p className="note">{L('Every winner has been paid.', 'எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது.')}</p> : <>
-            <ul className="task-list">{[...S.toPay].sort((a, b) => b.toPayPaise - a.toPayPaise).slice(0, 5).map(p => <TaskRow key={p.auctionId} title={p.winnerName} sub={<>{p.groupName} · {L(`Month ${p.month}`, `மாதம் ${p.month}`)}</>} status={paiseINR(p.toPayPaise)} tone="neg">
+            <ul className="task-list">{[...S.toPay].sort((a, b) => b.toPayPaise - a.toPayPaise).slice(0, 3).map(p => <TaskRow key={p.auctionId} title={p.winnerName} sub={<>{p.groupName} · {L(`Month ${p.month}`, `மாதம் ${p.month}`)}</>} status={paiseINR(p.toPayPaise)} tone="neg">
               <Link className="btn sm pri" to={payoutsPath(p.auctionId)}>{canEdit ? L('Pay', 'வழங்கு') : L('View', 'பார்')}</Link></TaskRow>)}</ul>
-            {S.toPay.length > 5 && <div className="row"><Link className="btn sm" to={payoutsPath()}>{L(`Show all ${S.toPay.length}`, `அனைத்தும் காட்டு (${S.toPay.length})`)}</Link></div>}</>}
+            {S.toPay.length > 3 && <div className="row"><Link className="btn sm" to={payoutsPath()}>{L(`Show all ${S.toPay.length}`, `அனைத்தும் காட்டு (${S.toPay.length})`)}</Link></div>}</>}
         </div>
       </div>
-      <div className="panel">
-        <p className="note">{L(`Today, ${dateText(today)}. Tap a figure to open its report.`, `இன்று, ${dateText(today)}. ஒரு தொகையைத் தொட்டால் அதன் அறிக்கை திறக்கும்.`)}</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
-          <HomeTile L={L} to={dayPath(today)} label={L('Received today', 'இன்று பெற்றது')} state={day} value={D && paiseINR(D.totals.totalPaise)} tone="pos">
-            {D && <span className="sub">{L('Cash', 'ரொக்கம்')} {paiseINR(D.totals.cashPaise)} · {L('Account', 'கணக்கு')} {paiseINR(D.totals.accountPaise)}<br />{L(`${D.totals.members} member${D.totals.members === 1 ? '' : 's'} paid`, `${D.totals.members} உறுப்பினர்கள் செலுத்தினர்`)}</span>}
-          </HomeTile>
-          <HomeTile L={L} to={groupDuesPath} label={L('Gross overdue in total', 'மொத்த தாமதம்')} state={dues} value={G && paiseINR(G.totals.shortPaise)} tone={G && G.totals.shortPaise ? 'neg' : 'pos'}>
-            {G && <span className="sub">{L(`${G.totals.membersShort} member${G.totals.membersShort === 1 ? '' : 's'} · ${withPending} group${withPending === 1 ? '' : 's'} with pending`, `${G.totals.membersShort} உறுப்பினர்கள் · ${withPending} குழுக்களில் நிலுவை`)}<br />{L('Advances', 'முன்பணம்')} {paiseINR(G.totals.advanceBalancePaise || 0)} · {L('net outstanding', 'நிகர நிலுவை')} {paiseINR(G.totals.netOutstandingPaise || 0)}{G.totals.auctionPendingMonths > 0 ? <><br />{L(`${G.totals.auctionPendingMonths} month(s) Auction Pending: not counted`, `${G.totals.auctionPendingMonths} மாதம் ஏலம் பதிவாகவில்லை: கணக்கில் இல்லை`)}</> : null}</span>}
-          </HomeTile>
-          <HomeTile L={L} to="/chit/auction" label={L('Auctions in the next 7 days', 'அடுத்த 7 நாட்களில் ஏலங்கள்')} state={{ data: true, error: '' }} value={auctions.length}>
-            <span className="sub">{auctions.length ? auctions.slice(0, 3).map(a => <span key={a.groupId + a.month} style={{ display: 'block' }}>{a.name} · {dateText(a.date)} · {inDaysText(a.inDays)}</span>) : L('None scheduled', 'எதுவும் இல்லை')}{auctions.length > 3 ? L(`+ ${auctions.length - 3} more`, `+ ${auctions.length - 3} மேலும்`) : ''}</span>
-          </HomeTile>
-          <HomeTile L={L} to={payoutsPath()} label={L('Payouts owed to winners', 'வெற்றியாளர்களுக்கு தர வேண்டியது')} state={summary} value={S && paiseINR(S.totals.toPayPaise)} tone={S && S.totals.toPayPaise ? 'neg' : 'pos'}>
-            {S && <span className="sub">{S.toPay.length ? S.toPay.slice(0, 3).map(p => <span key={p.groupId + p.month + p.winnerName} style={{ display: 'block' }}>{p.winnerName} · {paiseINR(p.toPayPaise)}</span>) : L('Nothing left to pay', 'தர வேண்டியது எதுவும் இல்லை')}{S.toPay.length > 3 ? L(`+ ${S.toPay.length - 3} more`, `+ ${S.toPay.length - 3} மேலும்`) : ''}</span>}
-          </HomeTile>
-        </div>
+      <div>
+        <div className="ch-title"><h2>{L('Active chit groups', 'நடப்பு சீட்டு குழுக்கள்')}</h2><span className="sub">{L('Tap a group to see only its members below', 'ஒரு குழுவைத் தொட்டால் அதன் உறுப்பினர்கள் மட்டும் கீழே வரும்')}</span></div>
+        {!cards.length ? <p className="note">{L('No active group.', 'நடப்பு குழு இல்லை.')}</p> : <div className="ch-groups">{shownCards.map(x => <GroupCard key={x.group.id} L={L} x={x} dues={byId.get(x.group.id)} on={picked === x.group.id} onPick={setPicked} canCollect={canCollect} />)}</div>}
+        {shownCards.length < cards.length && <button type="button" className="btn sm" style={{ marginTop: 12 }} onClick={() => setAllCards(true)}>{L(`Show all ${cards.length} groups`, `எல்லா ${cards.length} குழுக்களும்`)}</button>}
       </div>
-      {buckets.some(b => b.members > 0) && <div className="panel">
-        <h3 style={{ marginTop: 0 }}>{L('How far behind', 'எவ்வளவு பின்தங்கி உள்ளனர்')}</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
-          {buckets.map(b => <Link key={b.months} to={ageLink(b.months)} style={{ ...card, padding: '10px 14px' }}>
-            <span className="sub">{AGE_LABELS[b.months]}</span><b className={b.shortPaise ? 'neg' : ''} style={{ fontSize: 20 }}>{paiseINR(b.shortPaise)}</b>
-            <span className="sub">{L(`${b.members} member${b.members === 1 ? '' : 's'} in groups`, `${b.members} உறுப்பினர்கள்`)}</span></Link>)}
-        </div>
-      </div>}
-      {people.length > 0 && <div className="panel">
-        <h3 style={{ marginTop: 0 }}>{L('Top pending members, all groups together', 'அதிக நிலுவை உள்ள உறுப்பினர்கள், எல்லா குழுக்களும்')}</h3>
-        <div className="scroll"><table><tbody>{people.map((p, i) => <tr key={p.memberId}>
-          <td>{i + 1}</td>
-          <td className="l" style={{ whiteSpace: 'normal' }}><b>{p.name}</b>{p.kind === 'seat' ? <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span> : null}
-            <div className="sub">{p.groups.join(', ')} · {L(`up to ${p.maxMonths} month${p.maxMonths === 1 ? '' : 's'} behind`, `${p.maxMonths} மாதம் வரை நிலுவை`)} · {L(`oldest ${daysSince(G.today, p.oldestUnpaidDate)} days`, `பழையது ${daysSince(G.today, p.oldestUnpaidDate)} நாட்கள்`)}</div>
-            {p.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(p.memberId)}>{L('Collect', 'வசூல் செய்')}</button>}</td>
-          <td style={{ whiteSpace: 'nowrap' }}><b className="neg">{paiseINR(p.shortPaise)}</b></td></tr>)}</tbody></table></div>
-      </div>}
-      {worst.length > 0 && <div className="panel">
-        <h3 style={{ marginTop: 0 }}>{L('Groups with the most pending', 'அதிக நிலுவை உள்ள குழுக்கள்')}</h3>
-        <div className="scroll"><table><tbody>{worst.map(g => <tr key={g.id}>
-          <td className="l" style={{ whiteSpace: 'normal' }}><Link to={groupDuesLink(g.id)}><b>{g.name}</b></Link><div className="sub">{g.number} · {L(`${g.membersShort} member${g.membersShort === 1 ? '' : 's'} pending`, `${g.membersShort} உறுப்பினர்கள் நிலுவை`)}</div></td>
-          <td style={{ whiteSpace: 'nowrap' }}><b className="neg">{paiseINR(g.shortPaise)}</b><div className="sub">{L('received', 'பெற்றது')} {paiseINR(g.receivedPaise)}</div></td></tr>)}</tbody></table></div>
-      </div>}
+      {dues.error ? <div className="alert" role="alert">{dues.error}</div> : !G ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
+        : <Ledger L={L} rows={rows} groupId={picked} groupName={chosen ? chosen.group.name : ''} onAll={() => setPicked('')} canCollect={canCollect} />}
     </div>
   );
 }

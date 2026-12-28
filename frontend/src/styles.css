@@ -26,6 +26,8 @@ body{margin:0}
   --mod-ink:#FFFFFF;
   /* the sign-in picture: dark in both themes, so its text is always light */
   --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
+  /* Chit home's next-auction card: deep emerald with gold in both themes, so its text is always light */
+  --next-from:#0F5132; --next-to:#0A3622; --next-edge:#0F5132; --next-gold:#F59E0B; --next-gold-hover:#FBBF24; --next-gold-ink:#090D16; --next-box:rgba(0,0,0,.3); --next-line:rgba(255,255,255,.15);
   /* the short names the rules below use */
   --bg:var(--bg-canvas); --surface:var(--bg-surface); --card:var(--bg-surface); --sunk:var(--bg-canvas); --field:var(--bg-canvas); --field-line:var(--border-subtle);
   --line:var(--border-subtle); --ink:var(--text-primary); --muted:var(--text-secondary);
@@ -48,6 +50,7 @@ body{margin:0}
   --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635;
   --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-vegetables-hover:#BEF264;
   --mod-ink:#090D16;
+  --next-from:#04231A; --next-to:#111827; --next-edge:rgba(16,185,129,.4);
   --shadow:none; --shadow-lift:0 6px 18px rgba(0,0,0,.45); --shadow-pop:0 20px 50px rgba(0,0,0,.6);
   color-scheme:dark;
 }}
@@ -1283,6 +1286,55 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
   .ac h1{overflow-wrap:anywhere} .ac .box{overflow-x:auto} .ac .box td.l{white-space:normal}   /* long Tamil titles and labels stay inside the phone's width */
 }
 @media print{.chit-quick,.collect-switch,.group-tabs{display:none!important}}
+
+/* ---- Chit home: figures and the next auction, the group cards, and the members' ledger */
+.ac .ch-home :is(h2,h3,p,dl,dd){margin:0}
+.ch-home{grid-template-columns:minmax(0,1fr)} .ch-home>*{min-width:0}
+.ch-top{display:grid;grid-template-columns:7fr 5fr;gap:16px}
+.ch-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ac .ch-kpi{display:flex;flex-direction:column;gap:4px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;min-width:0}
+.ac .ch-kpi:hover{border-color:var(--brand);text-decoration:none}
+.ch-label{font-size:13px;font-weight:600;color:var(--muted)} .ch-kpi b{font-size:clamp(20px,1.75vw,26px);line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ch-next{display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:16px;border-radius:12px;border:1px solid var(--next-edge);background:linear-gradient(135deg,var(--next-from),var(--next-to));color:var(--pic-ink)}
+.ch-next-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ac .ch-next h2{font-size:19px;margin-top:8px;color:var(--pic-ink);overflow-wrap:anywhere} .ch-next h2 span{font-weight:500} .ch-next p,.ch-next-foot span{font-size:13.5px;color:var(--pic-mute);font-variant-numeric:tabular-nums}
+.ch-flag{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--next-gold);color:var(--next-gold-ink);font-size:12px;font-weight:700}
+.ch-count{flex:none;min-width:74px;padding:8px 12px;border-radius:10px;border:1px solid var(--next-line);background:var(--next-box);text-align:center;font-variant-numeric:tabular-nums}
+.ch-count b{display:block;font-size:22px;line-height:1.15;color:var(--next-gold-hover)} .ch-count span{font-size:11.5px;color:var(--pic-mute)}
+.ch-next-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--next-line)}
+.ch-next .btn.collect{--btn:var(--next-gold);--btn-hover:var(--next-gold-hover);--btn-ink:var(--next-gold-ink)}
+.ch-title{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-bottom:12px} .ac .ch-title h2{font-size:18px}
+.ch-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.ch-group{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:0} .ch-group:hover{border-color:var(--muted)}
+.ch-group.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.ch-pick{padding:16px 16px 12px;cursor:pointer;flex:1;border-radius:12px}
+.ch-group-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px} .ac .ch-group h3{font-size:16.5px;overflow-wrap:anywhere} .ch-group-top .chip{white-space:nowrap;flex:none}
+.ch-group dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0!important;padding-top:12px;border-top:1px solid var(--line)}
+.ch-group dt{font-size:12px;color:var(--muted)} .ch-group dd{font-weight:700;font-size:14.5px;font-variant-numeric:tabular-nums}
+.ch-prog{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:6px}
+.ch-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden} .ch-bar i{display:block;height:100%;background:var(--brand);border-radius:99px}
+.ch-links{display:flex;border-top:1px solid var(--line)} .ac .ch-links a{flex:1;padding:11px 2px;text-align:center;font-size:13.5px;font-weight:700;color:var(--brand);text-decoration:none} .ac .ch-links a+a{border-left:1px solid var(--line)} .ac .ch-links a:hover{text-decoration:underline}
+.ch-ledger-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ch-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center} .ac .ch-filters :is(input,select){width:auto;margin:0}
+.ch-won{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:5px;background:var(--live-bg);color:var(--live);font-size:11.5px;font-weight:700}
+.btn.sm.quiet{--btn:var(--card);--btn-hover:var(--sunk);--btn-ink:var(--ink)} .ac .btn.sm.quiet:not(.fdanger):not(.me .btn){border-color:var(--line)!important}
+.ac .ch-ledger td .btn{min-width:88px;justify-content:center;text-align:center}
+@media (min-width:761px){.ch-filters{flex-wrap:nowrap} .ac .ch-filters input{width:220px}}
+.ch-home .panel>.btn.sm{align-self:flex-start}
+@media (max-width:1180px){.ch-top{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .ch-kpis{grid-template-columns:1fr 1fr;gap:10px} .ch-kpi:first-child{grid-column:1 / -1}
+  /* the groups go side by side and are swiped, so the members below stay near */
+  .ch-groups{display:flex;overflow-x:auto;gap:12px;padding:3px 3px 8px;margin:0 -3px;scroll-snap-type:x proximity} .ch-group{flex:0 0 min(290px,84%);scroll-snap-align:start}
+  .ch-filters{width:100%} .ac .ch-filters input{flex:1;min-width:0}
+  /* each member is a small card: name and state, then the three amounts, then the button */
+  .ac .ch-ledger table,.ac .ch-ledger tbody{display:block} .ac .ch-ledger thead{display:none}
+  .ac .ch-ledger tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px;border-bottom:1px solid var(--line)} .ac .ch-ledger tr:last-child{border-bottom:0}
+  .ac .ch-ledger td{padding:0;border:0;white-space:normal;text-align:left;min-width:0;overflow-wrap:anywhere}
+  .ch-who{grid-column:1 / 3} .ch-state{grid-column:3;grid-row:1;text-align:right!important} .ch-grp{grid-column:1 / -1} .ch-grp div{display:inline} .ch-grp div::before{content:" · "}
+  .ch-ledger td[data-label]::before{content:attr(data-label);display:block;font-size:12px;color:var(--muted)}
+  .ch-act{grid-column:1 / -1} .ac .ch-ledger .ch-act .btn{width:100%;margin:0;min-height:42px}
+}
 
 /* ---- Light / dark: the round button beside the shop's name, and the three-way choice on the sign-in page and My account */
 .rail .brand>div:nth-child(2){flex:1;min-width:0}

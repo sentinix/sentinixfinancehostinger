@@ -1,25 +1,45 @@
-// Chit home: the figures the first screen needs from the groups already loaded (the scheduled auctions of the next few days), and the links between reports. Pure.
-import { datesOf } from './tasks.js';
+// Chit home: what the first screen shows, worked out from the groups already loaded and the group dues (GET /chit/groups-dues). Pure.
+import { auctionsToRecord } from './tasks.js';
 
-const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+// The groups that still have work: not settled, and not past their last month with every auction recorded.
+export const activeGroups = groups => (groups || []).filter(g => !g.settledAt && g.memberCount > 0 && !(g.status === 'completed' && (g.heldMonths || []).length >= g.months));
 
-// Every auction not held yet, scheduled from today to `days` days ahead (both days included) in the groups that have not finished, soonest first. { groupId, name, number, month, date, inDays }.
-export function upcomingAuctions(groups, today, days = 7) {
-  const to = addDays(today, days);
-  return groups.filter(g => g.status !== 'completed')
-    .flatMap(g => datesOf(g).map((date, i) => ({ groupId: g.id, name: g.name, number: g.number, month: i + 1, date })).filter(a => !(g.heldMonths || []).includes(a.month) && a.date >= today && a.date <= to))
-    .map(a => ({ ...a, inDays: daysBetween(today, a.date) }))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+// The active groups with their next auction, in the order the auctions need attention (today, late, then the soonest); those with every auction done come last.
+// { group, next } where next is an entry of auctionsToRecord or null.
+export function homeGroups(groups, today) {
+  const active = activeGroups(groups), next = auctionsToRecord(active, today, Infinity), has = new Set(next.map(x => x.group.id));
+  return [...next.map(x => ({ group: x.group, next: x })), ...active.filter(g => !has.has(g.id)).map(group => ({ group, next: null }))];
 }
-// "Today", "Tomorrow" or "in 5 days".
-export const inDaysText = n => (n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : `in ${n} days`);
 
+// A member's state in their group: overdue (a month before the latest one is unpaid, or the next month has begun), pending (only the latest month is unpaid),
+// not_due (no auction recorded yet, so the share is an estimate) or paid.
+export function memberState(cycle, m) {
+  if (m.shortPaise > m.cycle.shortPaise || (m.cycle.shortPaise > 0 && cycle.over)) return 'overdue';
+  if (m.cycle.shortPaise > 0) return 'pending';
+  return cycle.isDue ? 'paid' : 'not_due';
+}
+const ORDER = { overdue: 0, pending: 1, not_due: 2, paid: 3 };
+
+// Every member of the active groups with the group's latest auctioned month, those who owe first (the most first). From a finished group only those who still owe.
+export function ledgerRows(duesGroups, activeIds) {
+  return (duesGroups || []).flatMap(g => g.members.filter(m => (activeIds.has(g.id) && !m.cycle.spare) || m.shortPaise > 0)
+    .map(m => ({ key: g.id + '|' + m.memberId, groupId: g.id, groupName: g.name, month: g.cycle.month, isDue: g.cycle.isDue, memberId: m.memberId, name: m.name, phone: m.phone || '', won: m.cycle.won, receipt: m.cycle.receipt,
+      basePaise: m.cycle.spare ? 0 : g.cycle.basePaise, dividendPaise: m.cycle.spare ? 0 : g.cycle.dividendPaise, netPaise: m.cycle.duePaise, toPayPaise: m.shortPaise, state: memberState(g.cycle, m) })))
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.toPayPaise - a.toPayPaise || a.name.localeCompare(b.name));
+}
+
+// The rows for a chosen group ('' = all), a state ('' = all, 'owing' = still to pay) and what is typed: a part of the name, or digits of the phone.
+export function filterLedger(rows, { groupId = '', state = '', q = '' } = {}) {
+  const text = q.trim().toLowerCase(), digits = text.replace(/\D/g, '');
+  return rows.filter(r => (!groupId || r.groupId === groupId) && (!state || (state === 'owing' ? r.toPayPaise > 0 : r.state === state))
+    && (!text || r.name.toLowerCase().includes(text) || (digits && !/[a-z\u0b80-\u0bff]/.test(text) && r.phone.includes(digits))));
+}
+
+// The members money can be collected from (a company seat is not one).
+export const collectable = members => (members || []).filter(m => m.kind !== 'seat');
 // A group's id from its name, only when no other group has the same name (the Day report lists group names).
 export function groupIdByName(groups) {
   const seen = new Map();
   for (const g of groups || []) seen.set(g.name, seen.has(g.name) ? null : g.id);
   return new Map([...seen].filter(([, id]) => id));
 }
-// The members money can be collected from (a company seat is not one).
-export const collectable = members => (members || []).filter(m => m.kind !== 'seat');
