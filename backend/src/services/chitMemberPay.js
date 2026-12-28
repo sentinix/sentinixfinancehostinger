@@ -1,5 +1,5 @@
-// Collecting from one member across every Chit group they are in: the money received is split over group months, any part not split is held with the member as excess,
-// and held excess can be used for any month of any of their groups. Also what a member still owes, month by month. Pure (no database), integer paise.
+// Collecting from one member across every Chit group they are in: all the money received goes to group months (nothing is held
+// outside a chit any more); an old amount held from before that rule can still be put into any month of any of their groups. Also what a member still owes, month by month. Pure (no database), integer paise.
 'use strict';
 const { toPaise } = require('./money');
 const { isDate } = require('./chitBook');
@@ -11,11 +11,11 @@ const money = (v, what, errors) => {
   try { const p = toPaise(v); if (p < 0) throw new Error(); return p; } catch (e) { errors.push(`Enter the ${what} as an amount of money`); return 0; }
 };
 
-// body: { amount (₹ received now, may be 0 when only held excess is used), useExcess (₹ of held excess to use), mode, date, note, allocations: [{ groupId, month, amount }] }.
-// walletPaise: the member's held excess now; today: 'YYYY-MM-DD'. Answers { value, errors }.
+// body: { amount (₹ received now, may be 0 when only an old held amount is used), useExcess (₹ of the old held amount to use), mode, date, note, allocations: [{ groupId, month, amount }] }.
+// walletPaise: the member's old held amount now; today: 'YYYY-MM-DD'. Answers { value, errors }.
 function readMemberCollect(body = {}, { walletPaise = 0, today } = {}) {
   const b = body || {}, errors = [];
-  const cashPaise = money(b.amount, 'amount received', errors), excessPaise = money(b.useExcess, 'held excess to use', errors);
+  const cashPaise = money(b.amount, 'amount received', errors), excessPaise = money(b.useExcess, 'old amount to use', errors);
   const allocations = [], seen = new Set();
   for (const a of Array.isArray(b.allocations) ? b.allocations : []) {
     const amountPaise = money(a && a.amount, 'amount for each month', errors);
@@ -30,27 +30,26 @@ function readMemberCollect(body = {}, { walletPaise = 0, today } = {}) {
   const mode = String(b.mode || '').toLowerCase(), date = String(b.date || '').trim() || today, note = String(b.note || '').trim().slice(0, 200);
   const allocatedPaise = allocations.reduce((t, a) => t + a.amountPaise, 0);
   if (!errors.length) {
-    if (!cashPaise && !excessPaise) errors.push('Enter the amount received, or the held excess to use');
+    if (!cashPaise && !excessPaise) errors.push('Enter the amount received, or the old amount to use');
     else if (cashPaise && !MODES.includes(mode)) errors.push('Choose how it was paid: cash, UPI or bank');
     else if (!isDate(date)) errors.push('The date is not a valid date');
     else if (today && date > today) errors.push('The date cannot be in the future');
-    else if (excessPaise > walletPaise) errors.push(`Only ${(walletPaise / 100).toFixed(2)} of excess is held for this member`);
-    else if (excessPaise > allocatedPaise) errors.push('Split the held excess you use over the months it pays for');
-    else if (allocatedPaise > cashPaise + excessPaise) errors.push('The months add up to more than the amount received and the held excess used');
+    else if (excessPaise > walletPaise) errors.push(`Only ${(walletPaise / 100).toFixed(2)} of the old amount is left for this member`);
+    else if (allocatedPaise > cashPaise + excessPaise) errors.push('The months add up to more than the amount received');
+    else if (allocatedPaise < cashPaise + excessPaise) errors.push(`${((cashPaise + excessPaise - allocatedPaise) / 100).toFixed(2)} is not in any chit. Put the whole amount in the chits`);
   }
-  return { value: { cashPaise, excessPaise, allocations, allocatedPaise, mode: cashPaise ? mode : '', date, note, keepPaise: cashPaise + excessPaise - allocatedPaise }, errors };
+  return { value: { cashPaise, excessPaise, allocations, allocatedPaise, mode: cashPaise ? mode : '', date, note }, errors };
 }
 
-// The entries a collection makes: held excess pays for the months first, in the order given, then the money received; what is left of the money received is kept
-// with the member. Answers { parts: [{ groupId, month, creditPaise, cashPaise }], keepPaise }.
-function planCollect({ cashPaise, excessPaise, allocations }) {
-  let credit = excessPaise, cash = cashPaise;
+// The entries a collection makes: an old held amount pays for the months first, in the order given, then the money received.
+// Answers { parts: [{ groupId, month, creditPaise, cashPaise }] }.
+function planCollect({ excessPaise, allocations }) {
+  let credit = excessPaise;
   const parts = allocations.map(a => {
     const c = Math.min(credit, a.amountPaise); credit -= c;
-    const p = a.amountPaise - c; cash -= p;
-    return { groupId: a.groupId, month: a.month, creditPaise: c, cashPaise: p };
+    return { groupId: a.groupId, month: a.month, creditPaise: c, cashPaise: a.amountPaise - c };
   });
-  return { parts, keepPaise: cash };
+  return { parts };
 }
 
 // One member's months in each of their groups, from the central dues calculation (./chitDues). groups: [{ group (shaped: id, name, number, valuePaise, months, auctions[dates]),

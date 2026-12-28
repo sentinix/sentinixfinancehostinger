@@ -124,8 +124,6 @@ r.post('/chit/excess-paybacks/:pid/reverse', chitWrite, superAdmin, chitBook.rev
 r.post('/chit/groups/:id/settle', chitWrite, chitBook.settleGroup);
 r.post('/chit/groups/:id/unsettle', chitWrite, superAdmin, chitBook.unsettleGroup);
 r.get('/chit/corrections', chitRead, chitBook.corrections);
-r.get('/chit/maintenance/auto-excess', superAdmin, chitBook.autoExcessList);   // one-time clean-up: held excess the app applied by itself (rule reverted)
-r.post('/chit/maintenance/auto-excess/undo', superAdmin, chitBook.autoExcessUndo);
 r.post('/chit/groups', chitWrite, chitBook.createGroup);
 r.get('/chit/groups/:id', chitRead, chitBook.getGroup);
 r.put('/chit/groups/:id', chitWrite, superAdmin, chitBook.updateGroup);
