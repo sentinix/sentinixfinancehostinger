@@ -7,6 +7,7 @@ import { dayPath } from '../chit/dayReport.js';
 import { groupDuesPath } from '../chit/groupDues.js';
 import { homeGroups, ledgerRows, filterLedger } from '../chit/chitHome.js';
 import { memberCollectPath } from '../chit/memberPay.js';
+import { roomPath } from '../chit/auctionRoom.js';
 import { payoutsPath } from '../chit/tasks.js';
 import { printReceipt } from '../chit/receipt.js';
 import { AuctionTasks, TaskRow } from '../chit/TaskLists.jsx';
@@ -38,7 +39,7 @@ function NextAuction({ L, x, dues, canEdit }) {
         <p>{L('Pool', 'சீட்டு மதிப்பு')} {whole(g.valuePaise)} · {dateText(n.date)}{bp != null && <> · {L(`Last commission ${bp / 100}%`, `கடைசி கமிஷன் ${bp / 100}%`)}</>}</p></div>
         <div className="ch-count">{n.inDays === 0 ? <b>{L('Today', 'இன்று')}</b> : <><b>{Math.abs(n.inDays)}</b><span>{late ? L(n.inDays === -1 ? 'day late' : 'days late', 'நாள் தாமதம்') : L(n.inDays === 1 ? 'day left' : 'days left', 'நாள் உள்ளது')}</span></>}</div></div>
       <div className="ch-next-foot"><span>{dues ? L(`${free} of ${people.length} members have not won yet`, `${people.length} உறுப்பினர்களில் ${free} பேர் இன்னும் எடுக்கவில்லை`) : ''}</span>
-        <Link className="btn collect" to={auctionPath(g.id, n.month)}>{canEdit ? L('Record auction →', 'ஏலத்தைப் பதிவு செய் →') : L('View auction →', 'ஏலத்தைப் பார் →')}</Link></div>
+        <Link className="btn collect" to={canEdit ? roomPath(g.id, n.month) : auctionPath(g.id, n.month)}>{canEdit ? L('Enter auction room →', 'ஏல அறைக்குச் செல் →') : L('View auction →', 'ஏலத்தைப் பார் →')}</Link></div>
     </div>
   );
 }

@@ -115,4 +115,24 @@ function readAuction(body = {}, group) {
   return { value: { type, month, memberId, commissionBp, interestBp, date, ...(f.error ? { auctionPaise } : f) }, errors };
 }
 
-module.exports = { dividendAuction, extraWinnersPaise, figures, figuresFor, extraFigures, monthDue, collection, readAuction };
+// The bids of a bidding room sent with its auction: [{ memberId, amount (₹), at }], each above the one before, the last one the winner's and the auction amount.
+// names: { memberId: name } of the group. Answers { bids, error }.
+const MAX_BIDS = 500;
+function readBids(list, { memberId, auctionPaise, commissionPaise }, names) {
+  if (!Array.isArray(list) || !list.length) return { bids: undefined, error: '' };
+  if (list.length > MAX_BIDS) return { bids: undefined, error: `At most ${MAX_BIDS} bids can be kept with an auction` };
+  const bids = [];
+  for (const x of list) {
+    let amountPaise = 0;
+    try { amountPaise = toPaise(x && x.amount); } catch (e) { return { bids: undefined, error: 'A bid is not an amount of money' }; }
+    const id = String((x && x.memberId) || ''), at = new Date((x && x.at) || NaN);
+    if (!names[id]) return { bids: undefined, error: 'Every bid must be from a member of this group' };
+    if (bids.length ? amountPaise <= bids[bids.length - 1].amountPaise : amountPaise < commissionPaise) return { bids: undefined, error: 'Each bid must be higher than the one before, and the first at least the commission' };
+    bids.push({ memberId: id, name: names[id], amountPaise, at: Number.isNaN(at.getTime()) ? undefined : at });
+  }
+  const last = bids[bids.length - 1];
+  if (last.memberId !== memberId || last.amountPaise !== auctionPaise) return { bids: undefined, error: 'The highest bid must be the winner\'s and the auction amount' };
+  return { bids, error: '' };
+}
+
+module.exports = { readBids, dividendAuction, extraWinnersPaise, figures, figuresFor, extraFigures, monthDue, collection, readAuction };
