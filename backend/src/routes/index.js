@@ -181,6 +181,7 @@ r.get('/chit/wallet/:wid/receipt', chitRead, chitBook.walletReceipt);
 r.get('/chit/collections/:linkId/receipt', chitRead, chitBook.collectionReceipt);
 r.get('/chit/dues', chitRead, chitBook.allDues);
 r.get('/chit/day', chitRead, chitBook.dayReport);
+r.get('/chit/day-book', chitRead, require('../controllers/cashController').dayBook);   // the day collection and payout summary, group by group and entry by entry
 r.get('/chit/flow', chitRead, chitBook.flow);
 r.get('/chit/summary', chitRead, chitBook.dailySummary);
 r.get('/chit/full-report', chitRead, chitBook.fullReport);

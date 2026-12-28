@@ -1,8 +1,9 @@
 // Cash Management: Actual cash in hand, Daily cash transactions and Cash reconciliation history (services/cashInHand.js). It reads the existing records and keeps
 // its own entries (CashTxn) and day counts (CashDay); it never writes to a Chit record and never reads or changes the Final report.
-const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt, ChitPayout, ChitExit, ChitExcessPayback, ChitCompanyEntry, Expense, CashTxn, CashDay } = require('../models');
+const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt, ChitPayout, ChitExit, ChitExcessPayback, ChitCompanyEntry, Expense, CashTxn, CashDay, User } = require('../models');
 const C = require('../services/cashInHand');
-const { today, isDate } = require('../utils/dates');
+const B = require('../services/chitDayBook');
+const { today, isDate, diffDays, dayOf, timeOf } = require('../utils/dates');
 const { fail } = require('../utils/http');
 
 const text = (v, max = 300) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, max);
@@ -352,6 +353,36 @@ exports.checkReport = async (req, res) => {
   const sum = k => groups.reduce((t, g) => t + g[k], 0), grand = (final.totals || {}).grandPaise || 0, shortfall = sum('shortfallPaise');
   res.json({ date, groups, totals: { payoutPendingPaise: sum('payoutPendingPaise'), collectedMonthPaise: sum('collectedMonthPaise'), paidOutMonthPaise: sum('paidOutMonthPaise'), availablePaise: sum('availablePaise'),
     shortfallPaise: shortfall, stillToCollectPaise: sum('stillToCollectPaise'), grandPaise: grand, realCashPaise: grand - shortfall } });
+};
+
+// What the moves of a period do not carry: when each entry was made (the server's own time of saving), who made it and its chit month. Keyed as the moves are.
+// A bad debt collection and a refund keep who recorded them but no time, so none is given.
+async function aboutEntries(from, to) {
+  const date = { $gte: from, $lte: to }, held = { status: 'held', date }, pick = 'id month createdBy createdAt';
+  const [payments, deposits, badDebts, payouts, exits, paybacks, company] = await Promise.all([
+    ChitPayment.find({ ...held, kind: { $in: ['payment', 'advance'] } }).select(pick).lean(), ChitWallet.find({ ...held, kind: 'deposit' }).select(pick).lean(), ChitBadDebt.find({ 'entries.date': date }).select('id entries').lean(),
+    ChitPayout.find(held).select(pick).lean(), ChitExit.find({ status: 'held', refundStatus: 'paid', refundDate: date }).select('id refundBy').lean(), ChitExcessPayback.find(held).select(pick).lean(), ChitCompanyEntry.find(held).select(pick).lean()]);
+  const about = {}, put = (key, x) => { about[key] = { by: x.createdBy || '', month: x.month || 0, ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), enteredOn: dayOf(x.createdAt), time: timeOf(x.createdAt) } : {}) }; };
+  for (const [source, list] of [['chit_payment', payments], ['chit_wallet', deposits], ['chit_payout', payouts], ['chit_payout_kept', payouts], ['chit_payout_deduction', payouts], ['chit_payback', paybacks], ['chit_company', company]]) for (const x of list) put(`${source}:${x.id}`, x);
+  for (const b of badDebts) for (const e of b.entries || []) about[`chit_bad_debt:${b.id}:${e.id}`] = { by: e.by || '' };
+  for (const x of exits) about[`chit_refund:${x.id}`] = { by: x.refundBy || '' };
+  const users = await User.find({ username: { $in: [...new Set(Object.values(about).map(x => x.by).filter(Boolean))] } }).select('username name').lean(), names = Object.fromEntries(users.map(u => [u.username, u.name]));
+  for (const x of Object.values(about)) x.by = names[x.by] || x.by;
+  return about;
+}
+
+// GET /api/chit/day-book?from&to&groupId=: the day collection and payout summary (services/chitDayBook.js): the chits' money in and out, group by group and entry by
+// entry. The office cash (opening to closing) is Cash Management's, so it is given only to a login that may see that, for the whole company (never for one group).
+exports.dayBook = async (req, res) => {
+  const to = text(req.query.to, 10) || today(), from = text(req.query.from, 10) || to, groupId = text(req.query.groupId, 40);
+  range({ from, to });
+  if (diffDays(from, to) > 366) fail('Choose a period of one year or less');
+  const [data, about, inPeriod] = await Promise.all([load(to), aboutEntries(from, to), ChitAuction.find({ status: 'held', date: { $gte: from, $lte: to } }).select('groupId').lean()]);
+  if (groupId && !data.groups.some(g => g.id === groupId)) fail('No such chit group', 404);
+  const auctions = await ChitAuction.find({ status: 'held', groupId: { $in: [...new Set(inPeriod.map(a => a.groupId))] } }).select('id groupId month date status commissionPaise dividendPaise createdAt').lean();
+  const seesCash = can(req.user, 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect');
+  res.json({ from, to, today: today(), groupId, ...B.dayBook({ moves: data.moves, about, auctions, groups: data.groups, from, to, groupId }), seesCash, cashStart: seesCash && data.start ? data.start.date : '',
+    drawer: seesCash && !groupId ? B.drawerFigures({ rows: rowsOf(data, from, to), moves: data.moves, from, to }) : null });
 };
 
 // GET /api/chit/advance-report?date=&groupId=: (Chit module, near the Final report) the members who paid ahead on that day, group by group: each one's advance

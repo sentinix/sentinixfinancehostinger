@@ -37,6 +37,7 @@ No group has to be opened first. The row at the top of every Chit screen (the bo
 * **Collect money:** **By member** takes one payment and shares it over the member's groups (**Fill the full dues** enters everything owed); **By group** lists every group with what is pending.
 * **Auction:** **Record auction** opens the entry form on the right group and month.
 * **Pay winners:** every payout still to make, in all groups; **Pay** opens the payout form in the list.
+* **Day report:** the day's collections and payouts: cash and bank apart, each group, and every entry with its receipt number and who entered it. Tick **Several days** for a period; choose a group or a payment mode; **Print / PDF** gives a register with three signature lines. The members' list to submit is on the **Collection sheet** tab.
 * **All screens** lists every other Chit screen and report. Inside a group, the tabs switch between its auction, collection, members, month sheet and payments.
 
 ## The life of a chit group
