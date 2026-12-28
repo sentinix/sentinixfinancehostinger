@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, setToken } from '../api/client.js';
 import { ThemeChoice } from '../components/ThemeSwitch.jsx';
-import wealth from '../assets/login-wealth.webp';   // a gold treasure pot and ₹ coins: the picture on the sign-in page
+import growth from '../assets/login-growth.webp';   // rising columns, the tallest in gold: the picture on the sign-in page
 
 // Password box with a show/hide button. Used on sign-in, change password and the Users screen.
 export function PasswordInput({ label, hideLabel = 'Hide', showLabel = 'Show', ...props }) {
@@ -20,13 +20,9 @@ export function PasswordInput({ label, hideLabel = 'Hide', showLabel = 'Show', .
 export function AuthFrame({ business, shop, L, lang, setLang, children }) {
   return (
     <div className="auth">
-      <section className="auth-side" style={{ '--auth-picture': `url(${wealth})` }}>
-        <h1 className="auth-name"><span>SENTINIX</span> FINANCE</h1>
-        <div className="auth-partner">
-          <small>{L('Technology partner', 'தொழில்நுட்ப கூட்டாளர்')}</small>
-          <b>Sentinix Tech Solutions Private Limited</b>
-          <span>a brand of <strong>Thill AI Academy (OPC) Private Limited</strong></span>
-        </div>
+      <section className="auth-side" style={{ '--auth-picture': `url(${growth})` }}>
+        <h1 className="auth-name">Sentinix Finance</h1>
+        <p className="auth-owner"><b>Sentinix Tech Solutions Private Limited</b>a brand of Thill AI Academy (OPC) Private Limited</p>
       </section>
       <section className="auth-main">
         <div className="auth-lang filters">

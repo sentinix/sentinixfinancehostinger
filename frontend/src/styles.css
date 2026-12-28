@@ -20,8 +20,8 @@ body{margin:0}
   --shadow:0 1px 2px rgba(15,23,42,.05); --shadow-lift:0 6px 18px rgba(15,23,42,.10); --shadow-pop:0 20px 50px rgba(15,23,42,.25);
   /* the side menu: deep slate in light and in dark */
   --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-on:#10B981; --rail-on-bg:rgba(16,185,129,.16);
-  /* the sign-in picture: dark in both themes, so its text is always light and gold */
-  --pic-ink:#F8FAFC; --pic-mute:#CBD5E1; --pic-gold:#FBBF24; --pic-plate:rgba(9,13,22,.86); --pic-shade:rgba(9,13,22,.72); --pic-clear:rgba(9,13,22,0);
+  /* the sign-in picture: dark in both themes, so its text is always light */
+  --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
   /* the short names the rules below use */
   --bg:var(--bg-canvas); --surface:var(--bg-surface); --card:var(--bg-surface); --sunk:var(--bg-canvas); --field:var(--bg-canvas); --field-line:var(--border-subtle);
   --line:var(--border-subtle); --ink:var(--text-primary); --muted:var(--text-secondary);
@@ -147,17 +147,13 @@ svg text{fill:var(--muted);font-size:9px;font-family:var(--body)}
 .me .btn.ghost:hover{color:var(--rail-ink);border-color:transparent}
 nav a.nav-me{display:none}
 /* ---- Sign-in screens */
-.auth{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;min-height:100vh}
-.auth-side{background:linear-gradient(180deg,var(--pic-shade),var(--pic-clear) 30%,var(--pic-clear) 68%,var(--pic-shade)),var(--auth-picture) center 60%/cover var(--rail);color:var(--pic-ink);padding:44px clamp(20px,4vw,48px);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
-.auth-name{font-size:clamp(28px,3.3vw,46px);letter-spacing:.02em} .auth-name span{color:var(--pic-gold)}
-.auth-partner{max-width:460px;padding:14px 18px;border-radius:14px;background:var(--pic-plate);border:1px solid var(--pic-gold);display:grid;gap:3px}
-.auth-partner small{font-size:12px;font-weight:600;color:var(--pic-gold)}
-.auth-partner b{font-family:var(--display);font-size:clamp(17px,1.6vw,21px);line-height:1.25}
-.auth-partner span{font-size:13.5px;color:var(--pic-mute)} .auth-partner strong{color:var(--pic-ink);font-weight:600}
+.auth{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1fr);min-height:100vh}
+.auth-side{margin:16px 0 16px 16px;border-radius:24px;background:linear-gradient(180deg,var(--pic-clear) 62%,var(--pic-shade)),var(--auth-picture) 88% center/cover var(--rail);color:var(--pic-ink);padding:clamp(24px,3vw,44px);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.auth-name{font-size:clamp(28px,3.2vw,48px);font-weight:500;letter-spacing:-.025em}
+.auth-owner{margin:0;font-size:14px;color:var(--pic-mute)} .auth-owner b{display:block;font-size:16px;font-weight:600;color:var(--pic-ink)}
 .auth-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;gap:18px;position:relative}
 .auth-lang{position:absolute;top:20px;right:20px}
 .auth-card{width:min(400px,100%);display:flex;flex-direction:column;gap:18px}
-.auth-title{font-size:28px}
 .btn.big{padding:12px 16px;font-size:16px}
 .btn:disabled{opacity:.6;cursor:default}
 .alert{background:var(--bad-soft);color:var(--bad);border-radius:var(--r);padding:12px 14px;font-size:14px;font-weight:500}
@@ -172,9 +168,8 @@ input[type=password]{border:1px solid var(--line);background:var(--surface);bord
 .check input:disabled+span{opacity:.55}
 @media (max-width:760px){
   .auth{grid-template-columns:1fr;align-content:start}
-  .auth-side{min-height:240px;padding:18px 16px 14px;gap:16px;background-position:center,center 26%}
-  .auth-name{font-size:27px}
-  .auth-partner{padding:9px 14px;gap:1px} .auth-partner small{display:none} .auth-partner b{font-size:15.5px} .auth-partner span{font-size:12.5px}
+  .auth-side{margin:10px 10px 0;border-radius:20px;min-height:226px;padding:18px;--pic-shade:rgba(3,28,19,.94);background-image:linear-gradient(180deg,var(--pic-clear) 40%,var(--pic-shade) 82%),var(--auth-picture);background-position:center,center 27%}
+  .auth-name{font-size:26px} .auth-owner{font-size:12.5px} .auth-owner b{font-size:14px}
   .auth-main{justify-content:flex-start;padding-top:64px}
   .auth-lang{top:14px;right:16px}
   .me{display:none}
@@ -489,8 +484,11 @@ nav a.nav-home{display:none}
 .reports .report td:first-child{min-width:90px}
 
 /* ---- Sign-in card and the Today dashboard */
-.auth-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:var(--shadow-lift)}
-.auth-card .btn.big{margin-top:4px}
+.auth-title{font-size:clamp(30px,2.6vw,36px);font-weight:500;letter-spacing:-.02em}
+.auth-card input{min-height:52px;border-radius:12px;font-size:16px;padding-left:16px;--field:var(--bg-surface);--field-line:color-mix(in srgb,var(--muted) 45%,var(--line))}
+@media (min-width:761px) and (max-width:1000px){ .auth{grid-template-columns:5fr 7fr} }
+.auth-card .sub{text-wrap:pretty}
+.auth-card .btn.big{margin-top:6px;min-height:52px;border-radius:12px}
 .auth-card input:focus-visible{outline:2px solid var(--brand);outline-offset:0}
 .dash a:not(.btn){color:var(--brand);text-decoration:none;font-weight:600} .dash a:not(.btn):hover{text-decoration:underline}
 .dash .panel{border-radius:14px;padding:18px}
@@ -502,7 +500,6 @@ nav a.nav-home{display:none}
 .dash .stat{background:var(--sunk);border:0}
 .dash .neg{color:var(--bad)} .dash .pos{color:var(--good)}
 .hero{border-radius:16px}
-@media (max-width:760px){ .auth-card{padding:20px} }
 
 /* ---- Expenses, Options, Activity and other plain pages: even form rows, one-line filters, segmented tabs */
 .form{align-items:start}
@@ -944,7 +941,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([aria-invalid="true"]),select,textarea{border-color:var(--field-line)!important}
 @media print{input,select,textarea{background:transparent!important;border-color:var(--line)!important}}
 /* Cards (invoices/receipts stay white paper). */
-.panel:not(.vpatti):not(.vinvoice):not(.freceipt),.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.auth-card,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.veg .vstick,.veg .vrow,.ac .sheet-grid td:first-child{background:var(--card)!important}
+.panel:not(.vpatti):not(.vinvoice):not(.freceipt),.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.veg .vstick,.veg .vrow,.ac .sheet-grid td:first-child{background:var(--card)!important}
 @media print{.panel,.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
 /* The quiet boxes (tiles, day bars, tab strips) are the canvas colour with a fine line, so they show on a white card and on the canvas. */
 .ac .tile,.reports .stat,.dash .stat,.ac .daybar,.ac form.entry-card,.ac .filters,.reports .filters.seg,.filters.seg,.filters[role=tablist],.ftabs,.fconfirm,.fmore{border:1px solid var(--line)}
