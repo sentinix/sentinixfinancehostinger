@@ -189,7 +189,7 @@ function AuctionView({ L, groups, canEdit, toast, onPick }) {
         {chosen && <><p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="auction" /></>}
       </div>
       {!chosen && <AuctionReminders L={L} groups={list} toast={toast} />}
-      {chosen && <ChitAuctions L={L} key={chosen.id} group={chosen} canEdit={canEdit} toast={toast} month={params.get('m')} />}
+      {chosen && <ChitAuctions L={L} key={chosen.id} group={chosen} canEdit={canEdit} toast={toast} month={params.get('m')} room={params.get('room') === '1'} onRoom={() => onPick(chosen.id, params.get('m'))} />}
     </div>
   );
 }

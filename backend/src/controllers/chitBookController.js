@@ -6,7 +6,7 @@ const companyStore = require('../services/chitCompanyStore');
 const { nextNo } = require('../services/financeStore');
 const { newId } = require('../utils/ids');
 const { readGroup, readMember, auctionDates, isDate } = require('../services/chitBook');
-const { figures, extraFigures, monthDue, collection, readAuction } = require('../services/chitAuction');
+const { figures, extraFigures, monthDue, collection, readAuction, readBids } = require('../services/chitAuction');
 const { toPaise } = require('../services/money');
 const { groupPL, dayCollection, dailySummary, chitFlow, excessByMonth, cashBook, correctionRows, fundHistory, excessOwedPaise, excessAuctionedPaise, excessByMember } = require('../services/chitReport');
 const badDebtSvc = require('../services/chitBadDebt');
@@ -304,6 +304,8 @@ exports.listAuctions = async (req, res) => {
   const payoutOf = a => { const mine = payouts.filter(p => p.auctionId === a.id), paid = mine.filter(p => p.status === 'held').reduce((t, p) => t + p.amountPaise, 0);
     return { payouts: mine.map(payoutRow), paidOutPaise: paid, toPayPaise: a.status === 'held' ? Math.max(0, a.netPayablePaise - paid) : 0,
       ...(a.heldByCompany ? { heldUsedPaise: usedOf(a.id), heldLeftPaise: a.status === 'held' ? Math.max(0, a.netPayablePaise - usedOf(a.id)) : 0 } : {}) }; };
+  // What each owes from a completed chit: such a member can take only the last month (see recordAuction), so the bidding room locks them.
+  const debts = await ChitBadDebt.find({ memberId: { $in: members.map(m => m.id) }, status: 'open' }).lean();
   // Money kept on auctions the company took, still free to pay extra winners with.
   const held = live.filter(a => a.heldByCompany).map(a => ({ auctionId: a.id, month: a.month, date: a.date, winnerName: a.winnerName, netPayablePaise: a.netPayablePaise, usedPaise: usedOf(a.id),
     leftPaise: Math.max(0, a.netPayablePaise - usedOf(a.id)) }));
@@ -315,7 +317,7 @@ exports.listAuctions = async (req, res) => {
       return { month: i + 1, date: g.auctions[i], ...due, auctions: inMonth.map(a => ({ ...auctionRow(a), ...extraFigures(a, { valuePaise: g.valuePaise, months: g.months, month: a.month }), ...payoutOf(a),
         setsDividend: a.id === due.dividendFromId, extraWinner: a.status === 'held' && a.id !== due.dividendFromId })) };
     }),
-    eligible: members.filter(m => m.isCompany || !won.has(m.id)).map(m => ({ id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', holderId: m.holderId || '', isCompany: !!m.isCompany })),
+    eligible: members.filter(m => m.isCompany || !won.has(m.id)).map(m => ({ id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', holderId: m.holderId || '', isCompany: !!m.isCompany, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)) })),
     lastCommissionBp: live.length ? live[live.length - 1].commissionBp : null,
     held,
     today: today()
@@ -368,16 +370,24 @@ exports.recordAuction = async (req, res) => {
   // A place the company took over from a member who discontinued wins through an auction (or the last month), like any member; a company chit month is for the company's own place.
   if (value.type === 'company' && m.kind === 'seat') fail(`${m.name} is a place taken over from a member who discontinued, so it must win through an auction, not as a company chit`);
   const { memberId, date, ...f } = value;
+  // The bids called in the bidding room are kept with the auction.
+  let bids;
+  if (Array.isArray((req.body || {}).bids) && req.body.bids.length && value.type === 'auction') {
+    const names = Object.fromEntries((await ChitMember.find({ id: { $in: raw.memberIds } }).select('id name').lean()).map(x => [x.id, x.name])), r = readBids(req.body.bids, value, names);
+    if (r.error) fail(r.error);
+    bids = r.bids;
+    if (await ChitAuction.exists({ groupId: g.id, month: value.month, status: 'held' })) fail(`Month ${value.month} already has an auction. Enter another winner on the form`, 409);
+  }
   let a;
   try {
     if (m.isCompany && heldByCompany) terms = company.readTerms({}).value;   // nothing lent; kept so that undoing makes it an ordinary company auction
     const extra = m.isCompany ? { companyWin: true, soleWin: false, company: { ref: await nextNo('chitCompanySeq', 'CA'), terms, history: [{ at: new Date(), by: req.user.username, what: 'created', reason: '', before: null, after: terms }] } } : { companyWin: false, soleWin: true };
-    a = (await ChitAuction.create({ groupId: g.id, date: date || today(), winnerId: m.id, winnerName: m.name, ...f, ...extra, heldByCompany, createdBy: req.user.username })).toObject();
+    a = (await ChitAuction.create({ groupId: g.id, date: date || today(), winnerId: m.id, winnerName: m.name, ...f, ...extra, ...(bids ? { bids } : {}), heldByCompany, createdBy: req.user.username })).toObject();
   } catch (e) { if (e.code === 11000) fail(`${m.name} has already won an auction in this group, so cannot win again`, 409); throw e; }
   if (heldByCompany) await ChitPayout.create(keptPayout(a, req.user.username));
   let entry = null;
   if (firstOut) entry = await companyStore.saveEntry({ ...firstOut, allocations: firstOut.allocations.map(x => ({ ...x, auctionId: a.id })) }, req.user.username);
-  res.locals.audit = { groupId: g.id, groupName: g.name, auctionId: a.id, month: a.month, type: a.type, winnerId: m.id, winnerName: m.name, auctionPaise: a.auctionPaise,
+  res.locals.audit = { groupId: g.id, groupName: g.name, auctionId: a.id, month: a.month, type: a.type, winnerId: m.id, winnerName: m.name, auctionPaise: a.auctionPaise, ...(bids ? { bids: bids.length } : {}),
     ...(m.isCompany && a.company ? { companyAuction: a.company.ref, terms, disbursedPaise: entry ? entry.cashPaise : 0 } : {}), ...(heldByCompany ? { heldByCompany: true, keptPaise: a.netPayablePaise } : {}) };
   await applyAdvancesToShortage(g.id);   // the month is final now: what members paid above its due moves to the next month
   res.status(201).json(auctionRow(a));
@@ -1488,8 +1498,10 @@ exports.recordPayout = async (req, res) => {
   if (deductionPaise) {
     const winner = await ChitMember.findOne({ id: a.winnerId }).lean();
     if (!winner) fail('The winner is no longer on the members list');
-    plan = planDeduction(await duesOf(winner), deductionPaise);
-    if (deductionPaise > plan.shortPaise) fail(`${a.winnerName} owes only ${(plan.shortPaise / 100).toFixed(2)} for months already due`);
+    // sameGroup (the bidding room): only what the winner owes in the auction's own group; otherwise the oldest dues over all their groups.
+    const dues = await duesOf(winner), sameGroup = b.sameGroup === true;
+    plan = planDeduction(sameGroup ? { ...dues, groups: dues.groups.filter(x => x.group.id === a.groupId) } : dues, deductionPaise);
+    if (deductionPaise > plan.shortPaise) fail(`${a.winnerName} owes only ${(plan.shortPaise / 100).toFixed(2)} for months already due${sameGroup ? ' in this group' : ''}`);
   }
   const by = req.user.username, group = await ChitGroup.findOne({ id: a.groupId }).select('name').lean();
   // One entry per payment; the deduction rides on the first (a deduction alone is one entry with no mode).

@@ -46,6 +46,8 @@ const chitAuctionSchema = new Schema({
   heldByCompany: { type: Boolean, default: false },
   status: { type: String, enum: ['held', 'reversed'], default: 'held' },
   reverseReason: { type: String, default: '' },
+  // The bids called in the bidding room, in order; the last one is the auction amount. Empty for an auction typed into the form.
+  bids: { type: [{ _id: false, memberId: String, name: String, amountPaise: Number, at: Date }], default: undefined },
   // Each correction of the figures (auction amount, commission %, last-month interest %, date): who, when, why, and the figures before and after.
   edits: [{ _id: false, at: String, by: String, reason: String, before: Schema.Types.Mixed, after: Schema.Types.Mixed }],
   reversedBy: { type: String, default: '' },
