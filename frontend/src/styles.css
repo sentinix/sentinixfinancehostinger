@@ -1436,7 +1436,7 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 
 /* ---- Agent cash handover (Cash Management): the four figures, the note count beside the receipts, and what was signed */
 .ac .ho h1{margin:0} .ho-title{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px} .ho-title .sub{margin-top:4px}
-.ho-pick{display:flex;flex-wrap:wrap;gap:8px} .ac .ho-pick select{width:auto;max-width:300px} .ac .ho .ho-pick input[type=date]{width:165px;flex:none} .ho .db-card-top .chip{white-space:nowrap}
+.ho-pick{display:flex;flex-wrap:wrap;gap:8px} .ac .ho-pick select{width:auto;max-width:300px} .ac .ho .ho-pick input[type=date]{width:165px;flex:none} .ho .db-card:not(.ho-diff) .db-card-top .chip{white-space:nowrap}
 .db-card.ho-main{border:2px solid color-mix(in srgb,var(--mod-cash) 45%,transparent)} .db-card.ho-plain{--tone:var(--ink)}
 .db-card.ho-diff{--tone:var(--muted);--tint:transparent;background:color-mix(in srgb,var(--tint) 45%,var(--card))} .db-card.ho-diff.ok{--tone:var(--paid);--tint:var(--paid-bg);border-color:var(--paid)} .db-card.ho-diff.short{--tone:var(--overdue);--tint:var(--overdue-bg);border-color:var(--overdue)} .db-card.ho-diff.extra{--tone:var(--pending);--tint:var(--pending-bg);border-color:var(--pending)}
 .ho-diff.ok .chip,.chip.ho-ok{background:var(--paid-bg);color:var(--paid)} .ho-diff.short .chip,.chip.ho-short{background:var(--overdue-bg);color:var(--overdue)} .ho-diff.extra .chip,.chip.ho-extra{background:var(--pending-bg);color:var(--pending)}
