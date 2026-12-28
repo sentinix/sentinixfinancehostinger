@@ -11,6 +11,7 @@ const BY_BUSINESS = {
     route('GET', '/chit/members'),                  // find the member
     route('GET', '/chit/dues'),                     // every member's dues
     route('GET', '/chit/members/:id/dues'),         // one member's dues, group by group
+    route('GET', '/chit/members/:id/passbook'),     // one member's passbook: months, dividends, receipts, auction taken or not
     route('POST', '/chit/members/:id/collect'),     // take the payment
     route('GET', '/chit/collections/:id/receipt'), route('GET', '/chit/wallet/:id/receipt')
   ],

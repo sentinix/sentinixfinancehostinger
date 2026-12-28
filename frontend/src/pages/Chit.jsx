@@ -27,6 +27,8 @@ import { collectionReportPath } from '../chit/collectionReport.js';
 import { ChitProfit, ChitPending, ChitStanding } from './ChitAnalysis.jsx';
 import ChitGroupDues from './ChitGroupDues.jsx';
 import ChitHome from './ChitHome.jsx';
+import ChitPassbook from './ChitPassbook.jsx';
+import { passbookPath } from '../chit/passbook.js';
 import ChitCashBook from './ChitCashBook.jsx';
 import ChitFund from './ChitFund.jsx';
 import SparePlace from '../chit/SparePlace.jsx';
@@ -54,6 +56,7 @@ const pageInfo = L => ({
   auction: { title: L('Monthly auction', 'மாத ஏலம்'), sub: L('Pick the month, record who won and see the figures.', 'மாதத்தைத் தேர்ந்தெடுத்து, வெற்றியாளரைப் பதிவு செய்து, கணக்குகளைப் பாருங்கள்.') },
   collection: { title: L('Collection', 'வசூல்'), sub: L('Collect the month’s instalment from each member of a group.', 'குழுவின் ஒவ்வொரு உறுப்பினரிடமும் மாதத் தவணையை வசூலியுங்கள்.') },
   collect: { title: L('Collect from member', 'உறுப்பினரிடம் வசூல்'), sub: L('Take one payment from a member and share it across their groups.', 'உறுப்பினரிடம் ஒரு தொகையைப் பெற்று, அவரது குழுக்களுக்குப் பிரித்துப் போடுங்கள்.') },
+  passbook: { title: L('Member passbook', 'உறுப்பினர் பாஸ்புக்'), sub: L('Look up any member on a call or a visit: what they paid, their dividends, and their auction.', 'அழைப்பிலோ நேரிலோ எந்த உறுப்பினரையும் பாருங்கள்: செலுத்தியது, ஈவு, ஏலம்.') },
   payouts: { title: L('Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு'), sub: L('Every auction winner still to be paid, in all groups.', 'இன்னும் வழங்க வேண்டிய எல்லா வெற்றியாளர்களும், எல்லா குழுக்களிலும்.') },
   dues: { title: L('Dues & shortage', 'நிலுவை & பற்றாக்குறை'), sub: L('Who still owes, and by how much.', 'யார் இன்னும் தர வேண்டும், எவ்வளவு என்பது.') },
   company: { title: L('Company auctions', 'நிறுவன ஏலங்கள்'), sub: L('Auctions taken by the company: what it gave out, what came back, interest, and the loss or gain.', 'நிறுவனம் எடுத்த ஏலங்கள்: கொடுத்தது, திரும்ப வந்தது, வட்டி, நஷ்டம் அல்லது லாபம்.') },
@@ -80,7 +83,7 @@ const pageInfo = L => ({
 });
 // The same sections as the sidebar (App.jsx MENU_GROUPS).
 const navOf = L => [
-  [L('Daily work', 'தினசரி பணி'), [['home', L('Chit home', 'சீட்டு முகப்பு'), () => '/chit/home'], ['collection', L('Collection', 'வசூல்'), o => collectionPath(o && o.id)], ['collect', L('Collect from member', 'உறுப்பினரிடம் வசூல்'), (o, m) => memberCollectPath(m)], ['auction', L('Monthly auction', 'மாத ஏலம்'), o => auctionPath(o && o.id)], ['payouts', L('Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு'), () => payoutsPath()], ['day', L('Day report', 'நாள் அறிக்கை'), () => dayPath()], ['sheet', L('Month sheet', 'மாதத் தாள்'), o => sheetPath(o && o.id)], ['cashbook', L('Cash book', 'பண புத்தகம்'), () => '/chit/cashbook']]],
+  [L('Daily work', 'தினசரி பணி'), [['home', L('Chit home', 'சீட்டு முகப்பு'), () => '/chit/home'], ['collection', L('Collection', 'வசூல்'), o => collectionPath(o && o.id)], ['collect', L('Collect from member', 'உறுப்பினரிடம் வசூல்'), (o, m) => memberCollectPath(m)], ['passbook', L('Member passbook', 'உறுப்பினர் பாஸ்புக்'), (o, m) => passbookPath(m)], ['auction', L('Monthly auction', 'மாத ஏலம்'), o => auctionPath(o && o.id)], ['payouts', L('Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு'), () => payoutsPath()], ['day', L('Day report', 'நாள் அறிக்கை'), () => dayPath()], ['sheet', L('Month sheet', 'மாதத் தாள்'), o => sheetPath(o && o.id)], ['cashbook', L('Cash book', 'பண புத்தகம்'), () => '/chit/cashbook']]],
   [L('Groups & members', 'குழுக்கள் & உறுப்பினர்கள்'), [['groups', L('Groups', 'குழுக்கள்'), () => '/chit'], ['members', L('Members', 'உறுப்பினர்கள்'), () => '/chit/members'], ['groupdues', L('Group dues', 'குழு வாரி நிலுவை'), () => '/chit/group-dues'], ['discontinued', L('Discontinued', 'விலகியவர்கள்'), () => '/chit/discontinued'], ['baddebt', L('Bad debt', 'வராக்கடன்'), () => '/chit/bad-debt'], ['extra', L('Extra auctions', 'கூடுதல் ஏலங்கள்'), () => '/chit/extra-auctions']]],
   [L('Dues', 'நிலுவைகள்'), [['dues', L('Dues & shortage', 'நிலுவை & பற்றாக்குறை'), () => '/chit/dues'], ['pending', L('Pending members', 'நிலுவை உறுப்பினர்கள்'), () => '/chit/pending'], ['standing', L('Member standing', 'உறுப்பினர் நிலை'), () => '/chit/standing']]],
   [L('Reports', 'அறிக்கைகள்'), [['summary', L('Daily summary', 'தினசரி சுருக்கம்'), () => summaryPath()], ['full', L('Full report', 'முழு அறிக்கை'), () => fullReportPath()], ['final', L('Final report', 'இறுதி அறிக்கை'), () => finalReportPath()], ['check', L('Check report', 'சரிபார்ப்பு அறிக்கை'), () => '/chit/check-report'], ['advance', L('Advance report', 'முன்பண அறிக்கை'), () => '/chit/advance-report'], ['colreport', L('Collection report', 'வசூல் அறிக்கை'), () => collectionReportPath()], ['report', L('Payments report', 'வரவு அறிக்கை'), o => reportPath('group', o && o.id)], ['profit', L('Profit by chit', 'சீட்டு வாரியாக லாபம்'), () => '/chit/profit'], ['corrections', L('Corrections', 'திருத்தங்கள்'), () => '/chit/corrections']]],
@@ -104,7 +107,7 @@ const inGroupsT = (L, m) => (m.groups.length ? m.groups.map(g => g.name).join(',
 // group. Self-contained: it uses /api/chit only.
 export default function Chit({ ctx }) {
   setBusiness(ctx.data && ctx.data.settings && ctx.data.settings.business);
-  const { L, navigate } = ctx, { pathname: path, state: from } = useLocation(), onMembers = path === '/chit/members', onAuction = path === '/chit/auction', onReport = path === '/chit/report', onCollection = path === '/chit/collection', onMemberPay = path === '/chit/collect', onDues = path === '/chit/dues', onGroupDues = path === '/chit/group-dues', onHome = path === '/chit/home', onCashBook = path === '/chit/cashbook', onFund = path === '/chit/fund', onCorrections = path === '/chit/corrections', onDay = path === '/chit/day', onSheet = path === '/chit/sheet', onCompany = path === '/chit/company', onSummary = path === '/chit/summary', onFull = path === '/chit/full-report', onFinal = path === '/chit/final-report', onAdvance = path === '/chit/advance-report', onCheck = path === '/chit/check-report', onColReport = path === '/chit/collection-report', onProfit = path === '/chit/profit', onPending = path === '/chit/pending', onStanding = path === '/chit/standing', onDiscontinued = path === '/chit/discontinued', onBadDebt = path === '/chit/bad-debt', onExtra = path === '/chit/extra-auctions', onPayouts = path === '/chit/payouts', canEdit = ctx.can('auction'), canCollect = canEdit || ctx.can('chitcollect'), { id: openId } = useParams();
+  const { L, navigate } = ctx, { pathname: path, state: from } = useLocation(), onMembers = path === '/chit/members', onAuction = path === '/chit/auction', onReport = path === '/chit/report', onCollection = path === '/chit/collection', onMemberPay = path === '/chit/collect', onPassbook = path === '/chit/passbook', onDues = path === '/chit/dues', onGroupDues = path === '/chit/group-dues', onHome = path === '/chit/home', onCashBook = path === '/chit/cashbook', onFund = path === '/chit/fund', onCorrections = path === '/chit/corrections', onDay = path === '/chit/day', onSheet = path === '/chit/sheet', onCompany = path === '/chit/company', onSummary = path === '/chit/summary', onFull = path === '/chit/full-report', onFinal = path === '/chit/final-report', onAdvance = path === '/chit/advance-report', onCheck = path === '/chit/check-report', onColReport = path === '/chit/collection-report', onProfit = path === '/chit/profit', onPending = path === '/chit/pending', onStanding = path === '/chit/standing', onDiscontinued = path === '/chit/discontinued', onBadDebt = path === '/chit/bad-debt', onExtra = path === '/chit/extra-auctions', onPayouts = path === '/chit/payouts', canEdit = ctx.can('auction'), canCollect = canEdit || ctx.can('chitcollect'), { id: openId } = useParams();
   const [groups, setGroups] = useState(null), [members, setMembers] = useState(null), [error, setError] = useState(''), [creating, setCreating] = useState(!!(from && from.create));   // Chit home's New chit group opens the form at once
   const load = useCallback(async () => {
     try { const [g, m] = await Promise.all([api('/chit/groups'), api('/chit/members')]); setGroups(g.groups); setMembers(m.members); setError(''); }
@@ -114,21 +117,21 @@ export default function Chit({ ctx }) {
   const open = openId && groups && groups.find(g => g.id === openId);
   const [allScreens, setAllScreens] = useState(false);
   const [search] = useSearchParams(), memberParam = search.get('m') || '';
-  const page = onPayouts ? 'payouts' : onExtra ? 'extra' : onBadDebt ? 'baddebt' : onDiscontinued ? 'discontinued' : onHome ? 'home' : onCashBook ? 'cashbook' : onFund ? 'fund' : onCorrections ? 'corrections' : onMembers ? 'members' : onAuction ? 'auction' : onReport ? 'report' : onCollection ? 'collection' : onMemberPay ? 'collect' : onDues ? 'dues' : onGroupDues ? 'groupdues' : onDay ? 'day' : onSheet ? 'sheet' : onCompany ? 'company' : onSummary ? 'summary' : onFull ? 'full' : onFinal ? 'final' : onAdvance ? 'advance' : onCheck ? 'check' : onColReport ? 'colreport' : onProfit ? 'profit' : onPending ? 'pending' : onStanding ? 'standing' : 'groups';
+  const page = onPassbook ? 'passbook' : onPayouts ? 'payouts' : onExtra ? 'extra' : onBadDebt ? 'baddebt' : onDiscontinued ? 'discontinued' : onHome ? 'home' : onCashBook ? 'cashbook' : onFund ? 'fund' : onCorrections ? 'corrections' : onMembers ? 'members' : onAuction ? 'auction' : onReport ? 'report' : onCollection ? 'collection' : onMemberPay ? 'collect' : onDues ? 'dues' : onGroupDues ? 'groupdues' : onDay ? 'day' : onSheet ? 'sheet' : onCompany ? 'company' : onSummary ? 'summary' : onFull ? 'full' : onFinal ? 'final' : onAdvance ? 'advance' : onCheck ? 'check' : onColReport ? 'colreport' : onProfit ? 'profit' : onPending ? 'pending' : onStanding ? 'standing' : 'groups';
   const onGroups = page === 'groups', info = open && onGroups ? { title: open.name, sub: L(`${open.number} · group details, members and settings`, `${open.number} · குழு விவரம், உறுப்பினர்கள், அமைப்புகள்`) } : pageInfo(L)[page];
 
   return (
-    <div className="ac">
+    <div className={onPassbook && memberParam ? 'ac pb-open' : 'ac'}>
       <Head title={info.title} sub={error ? L('Not loaded: ', 'ஏற்றப்படவில்லை: ') + error : info.sub}>
         {canEdit && onGroups && !open && <button type="button" className="btn pri" onClick={() => { navigate('/chit'); setCreating(true); }}>{L('+ New group', '+ புதிய குழு')}</button>}
         {onHome && canCollect && <Link className="btn collect" to={memberCollectPath()}>{L('+ Record collection', '+ வசூல் பதிவு')}</Link>}
         {onHome && canEdit && <Link className="btn pri" to="/chit" state={{ create: true }}>{L('+ New chit group', '+ புதிய சீட்டு குழு')}</Link>}
       </Head>
       {error && <div className="alert" role="alert">{error}</div>}
-      {members && !onMemberPay && <div className="chit-find" style={{ margin: '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>}
+      {members && !onMemberPay && !onPassbook && <div className="chit-find" style={{ margin: '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>}
       <div className="chit-quick" role="navigation" aria-label={L('Everyday jobs', 'தினசரி வேலைகள்')}>
         {[['home', L('Chit home', 'சீட்டு முகப்பு'), '/chit/home'], ['collect', L('Collect money', 'வசூல்'), memberCollectPath()], ['auction', L('Auction', 'ஏலம்'), auctionPath()], ['payouts', L('Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு'), payoutsPath()],
-          ['groups', L('Groups', 'குழுக்கள்'), '/chit'], ['members', L('Members', 'உறுப்பினர்கள்'), '/chit/members'], ['day', L('Day report', 'நாள் அறிக்கை'), dayPath()]]
+          ['groups', L('Groups', 'குழுக்கள்'), '/chit'], ['members', L('Members', 'உறுப்பினர்கள்'), '/chit/members'], ['passbook', L('Passbook', 'பாஸ்புக்'), passbookPath()], ['day', L('Day report', 'நாள் அறிக்கை'), dayPath()]]
           .map(([k, text, to]) => <Link key={k} to={to} className={['home', 'collect', 'auction', 'payouts'].includes(k) ? 'on-bar' : undefined} aria-current={page === k || (k === 'collect' && onCollection) ? 'page' : undefined}>{text}</Link>)}
         <button type="button" className="chit-nav-item" aria-expanded={allScreens} aria-controls="chit-all-screens" onClick={() => setAllScreens(v => !v)}>{L('All screens', 'எல்லா திரைகளும்')} {allScreens ? '▴' : '▾'}</button>
       </div>
@@ -138,6 +141,7 @@ export default function Chit({ ctx }) {
       </div>}
       {!groups || !members ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
         : onProfit ? <ChitProfit L={L} />
+        : onPassbook ? <ChitPassbook L={L} members={members} canCollect={canCollect} business={ctx.data.settings.business} toast={ctx.toast} memberId={memberParam} groupId={search.get('g') || ''} onPick={(id, g) => navigate(passbookPath(id, g), { replace: !!memberParam })} />
         : onPayouts ? <ChitPayouts L={L} canEdit={canEdit} toast={ctx.toast} auctionId={search.get('a') || ''} onOpen={id => navigate(payoutsPath(id), { replace: true })} />
         : onHome ? <ChitHome L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} />
         : onCashBook ? <ChitCashBook L={L} />
