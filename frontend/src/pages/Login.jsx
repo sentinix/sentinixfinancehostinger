@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, setToken } from '../api/client.js';
 import { ThemeChoice } from '../components/ThemeSwitch.jsx';
-import growth from '../assets/login-growth.webp';   // rising columns, the tallest in gold: the picture on the sign-in page
+import LoginArt from '../components/LoginArt.jsx';
 
 // Password box with a show/hide button. Used on sign-in, change password and the Users screen.
 export function PasswordInput({ label, hideLabel = 'Hide', showLabel = 'Show', ...props }) {
@@ -20,7 +20,8 @@ export function PasswordInput({ label, hideLabel = 'Hide', showLabel = 'Show', .
 export function AuthFrame({ business, shop, L, lang, setLang, children }) {
   return (
     <div className="auth">
-      <section className="auth-side" style={{ '--auth-picture': `url(${growth})` }}>
+      <section className="auth-side">
+        <LoginArt />
         <h1 className="auth-name">Sentinix Finance</h1>
         <p className="auth-owner"><b>Sentinix Tech Solutions Private Limited</b>a brand of Thill AI Academy (OPC) Private Limited</p>
       </section>
