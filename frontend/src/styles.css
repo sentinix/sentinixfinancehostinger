@@ -9,7 +9,7 @@ body{margin:0}
   /* surfaces, borders and text */
   --bg-canvas:#F8FAFC; --bg-surface:#FFFFFF; --bg-elevated:#FFFFFF; --border-subtle:#E2E8F0; --text-primary:#0F172A; --text-secondary:#64748B;
   /* brand (emerald) and accent (gold); the -ink of a colour is the text that sits on it */
-  --brand-primary:#0F5132; --brand-hover:#0A3622; --brand-ink:#FFFFFF; --brand-accent:#D97706; --accent-hover:#B45309; --accent-ink:#0F172A; --accent-text:#B45309;
+  --brand-primary:#0F5132; --brand-hover:#0A3622; --brand-ink:#FFFFFF; --brand-accent:#D97706; --accent-hover:#B45309; --accent-ink:#0F172A; --collect-ink:#FFFFFF; --accent-text:#B45309;
   /* statuses: the text, the pill behind it, and a stronger tint for a heading or total row */
   --paid:#15803D; --paid-bg:#DCFCE7; --paid-strong:#BBF7D0;
   --pending:#B45309; --pending-bg:#FEF3C7; --pending-strong:#FDE68A;
@@ -19,7 +19,7 @@ body{margin:0}
   --head-bg:#0F5132; --head-ink:#FFFFFF; --head-mute:#D1E7DD; --head-edge:#0F5132; --thead-bg:#0F5132; --thead-ink:#FFFFFF;
   --shadow:0 1px 2px rgba(15,23,42,.05); --shadow-lift:0 6px 18px rgba(15,23,42,.10); --shadow-pop:0 20px 50px rgba(15,23,42,.25);
   /* the side menu: deep slate in light and in dark */
-  --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-on:#10B981; --rail-on-bg:rgba(16,185,129,.16);
+  --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-soft:#CBD5E1; --rail-on:#10B981; --rail-on-ink:#34D399; --rail-on-bg:rgba(16,185,129,.14); --rail-on-line:rgba(16,185,129,.4);
   /* the sign-in picture: dark in both themes, so its text is always light */
   --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
   /* the short names the rules below use */
@@ -35,7 +35,7 @@ body{margin:0}
 }
 @media screen{:root.dark{
   --bg-canvas:#090D16; --bg-surface:#111827; --bg-elevated:#1E293B; --border-subtle:#1F2937; --text-primary:#F8FAFC; --text-secondary:#94A3B8;
-  --brand-primary:#10B981; --brand-hover:#059669; --brand-ink:#090D16; --brand-accent:#F59E0B; --accent-hover:#D97706; --accent-ink:#090D16; --accent-text:#F59E0B;
+  --brand-primary:#10B981; --brand-hover:#34D399; --brand-ink:#090D16; --brand-accent:#F59E0B; --accent-hover:#FBBF24; --accent-ink:#090D16; --collect-ink:#090D16; --accent-text:#F59E0B;
   --paid:#4ADE80; --paid-bg:rgba(34,197,94,.15); --paid-strong:rgba(34,197,94,.28);
   --pending:#FBBF24; --pending-bg:rgba(245,158,11,.15); --pending-strong:rgba(245,158,11,.28);
   --overdue:#F87171; --overdue-bg:rgba(239,68,68,.15); --overdue-strong:rgba(239,68,68,.28); --overdue-ink:#090D16;
@@ -62,7 +62,7 @@ button,input,select{font:inherit;color:inherit}
 nav{display:flex;flex-direction:column;gap:2px}
 nav a{color:var(--rail-ink);text-decoration:none;padding:9px 12px;border-radius:8px;font-weight:500;white-space:nowrap}
 nav a:hover{background:var(--rail-hover)}
-nav a[aria-current]{background:var(--rail-on-bg);color:var(--rail-ink);box-shadow:inset 4px 0 0 var(--rail-on);font-weight:600}
+nav a[aria-current]{background:var(--rail-on-bg);color:var(--rail-on-ink);box-shadow:inset 0 0 0 1px var(--rail-on-line);font-weight:600}
 .rail .foot{margin-top:auto;font-size:12px;color:var(--rail-mute);padding:0 8px}
 main{padding:26px clamp(16px,3vw,36px) 60px;min-width:0;display:flex;flex-direction:column;gap:20px}
 h1{font-family:var(--display);font-size:clamp(24px,3vw,32px);margin:0;line-height:1.1;text-wrap:balance}
@@ -255,11 +255,12 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 .rail-label.common{margin-top:12px;border-top:1px solid var(--rail-line);padding-top:14px}
 .biz-switch{display:flex;flex-direction:column;gap:5px}
 .biz-switch .rail-label{padding-top:0}
-.biz-switch button{display:flex;align-items:center;gap:10px;background:transparent;border:1px solid var(--rail-line);color:var(--rail-ink);border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;text-align:left;white-space:nowrap}
+.biz-switch button{display:flex;align-items:center;gap:10px;background:transparent;border:1px solid transparent;color:var(--rail-ink);border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;text-align:left;white-space:nowrap}
 .biz-switch button:hover{background:var(--rail-hover)}
 .biz-switch button i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dot)}
 .biz-daily{--dot:#F59E0B} .biz-auction{--dot:#60A5FA}
-.biz-switch button[aria-pressed="true"]{background:var(--rail-hover);border-color:var(--dot);box-shadow:inset 4px 0 0 var(--dot)}
+.biz-switch button[aria-pressed="true"]{background:var(--rail-on-bg);border-color:var(--rail-on-line)}
+.biz-switch button[aria-pressed="true"] i{background:var(--rail-on-ink)}
 .biz-tag{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
 .biz-tag i{width:9px;height:9px;border-radius:50%;background:var(--biz);flex:none}
 .biz-tag.common i{background:var(--muted)}
@@ -276,11 +277,11 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 .home-link{display:flex;flex-direction:column;gap:1px;color:var(--rail-ink);text-decoration:none;padding:9px 12px;border-radius:10px;font-weight:600;border:1px solid var(--rail-line)}
 .home-link small{color:var(--rail-mute);font-weight:500;font-size:12px}
 .home-link:hover{background:var(--rail-hover)}
-.home-link[aria-current]{background:var(--rail-on-bg);border-color:var(--rail-on)}
+.home-link[aria-current]{background:var(--rail-on-bg);border-color:var(--rail-on-line)}
 nav a.nav-home{display:none}
 .dash-head h2 i{width:10px;height:10px;border-radius:50%;background:var(--dot);flex:none}
 .dash{display:flex;flex-direction:column;gap:16px}
-.dash-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:16px;border-top:3px solid var(--dot)}
+.dash-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:16px;border-top:1px solid var(--line)}
 .dash-head h2{display:flex;align-items:center;gap:10px;margin:0;font-size:20px}
 @media (max-width:760px){
   .home-link{display:none}
@@ -930,8 +931,7 @@ nav a{display:flex;align-items:center;gap:9px}
 @media print{.head:not(.panel .head):not(details .head){background:none;color:inherit;padding:0;border:0}.head:not(.panel .head):not(details .head) h1{color:inherit}.head:not(.panel .head):not(details .head) .sub{color:var(--muted)}}
 /* Buttons: solid emerald with bold text everywhere (delete stays red; sidebar sign-out stays light on the menu). A button that takes money
    (class "collect") is gold, so an agent finds it at once in bright sun. */
-.btn.collect{--btn:var(--gold);--btn-hover:var(--accent-hover);--btn-ink:var(--accent-ink)}
-@media screen{:root:not(.dark) .btn.collect:hover{--btn-ink:#fff}}
+.btn.collect{--btn:var(--gold);--btn-hover:var(--accent-hover);--btn-ink:var(--collect-ink)}
 .btn:not(.fdanger):not(.me .btn),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item){background:var(--btn,var(--brand))!important;border-color:var(--btn,var(--brand))!important;color:var(--btn-ink,var(--brand-ink))!important;font-weight:700!important}
 .btn:not(.fdanger):not(.me .btn):hover:not(:disabled),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item):hover:not(:disabled){background:var(--btn-hover,var(--brand-hover))!important;border-color:var(--btn-hover,var(--brand-hover))!important}
 .ac button.wa{color:#fff;font-weight:700} .btn.fdanger,.fin .fdanger{color:var(--overdue-ink);font-weight:700}
@@ -950,9 +950,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])
 @media print{.panel,.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
 /* The quiet boxes (tiles, day bars, tab strips) are the canvas colour with a fine line, so they show on a white card and on the canvas. */
 .ac .tile,.reports .stat,.dash .stat,.ac .daybar,.ac form.entry-card,.ac .filters,.reports .filters.seg,.filters.seg,.filters[role=tablist],.ftabs,.fconfirm,.fmore{border:1px solid var(--line)}
-/* Side menu: bold text, the open page marked in emerald. */
-nav a:not([aria-current]),.biz-switch button,.home-link,.me-link b{color:var(--rail-ink);font-weight:700}
-nav a[aria-current],.home-link[aria-current]{font-weight:700}
+/* Side menu: bold text; the open page and the open business are an emerald pill. */
+nav a:not([aria-current]),.biz-switch button,.home-link{color:var(--rail-soft);font-weight:700} .me-link b{color:var(--rail-ink);font-weight:700}
+nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="true"]{color:var(--rail-on-ink);font-weight:700}
 /* Page headings: bigger (page title in the top bar, and section headings inside cards). */
 .head h1,.ac .head h1,.fin .fhead h1{font-size:clamp(30px,3.8vw,42px)}
 .panel h2:not(.freceipt h2):not(.vinvoice h2):not(.vpatti h2){font-size:21px}
@@ -963,7 +963,8 @@ nav a[aria-current],.home-link[aria-current]{font-weight:700}
 /* Phones: the top bar is the emerald banner, the bottom bar the slate menu. */
 @media (max-width:760px){
   .rail{background:var(--head-bg);color:var(--head-ink)} .rail .brand small{color:var(--head-mute)}
-  .rail .biz-switch button{color:var(--head-ink);border-color:rgba(255,255,255,.3)} .rail .biz-switch button[aria-pressed="true"]{background:rgba(255,255,255,.16);border-color:var(--dot)}
+  .rail .biz-switch button{color:var(--head-ink);border-color:rgba(255,255,255,.3)} .rail .biz-switch button[aria-pressed="true"]{background:rgba(255,255,255,.16);border-color:var(--rail-on-ink);color:var(--head-ink)}
+  :root.dark .rail .biz-switch button{border-color:var(--rail-line)} :root.dark .rail .biz-switch button[aria-pressed="true"]{background:var(--rail-on-bg);border-color:var(--rail-on-line);color:var(--rail-on-ink)}
   nav{background:var(--rail)} nav a[aria-current]{box-shadow:inset 0 3px 0 var(--rail-on)}
 }
 /* Sidebar text (desktop): a comfortable size with compact rows so the menu fits without scrolling; long names wrap. The phone bottom bar keeps its own compact size. */
@@ -983,9 +984,9 @@ nav a[aria-current],.home-link[aria-current]{font-weight:700}
 .ac .chit-nav .chit-nav-item:not(.btn):not([role=tab])[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 
 /* Approvals: a highlighted box at the top of the menu, under Today: one link per business (Chit, Vegetables), each with the number waiting. */
-.appr-box{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px;padding:8px;border-radius:10px;background:rgba(245,158,11,.15);border:1px solid #F59E0B}
-.appr-title{display:flex;align-items:baseline;gap:8px;padding:0 4px;font-weight:800;color:#FBBF24} .appr-title small{color:var(--rail-mute);font-weight:600;font-size:12px}
-.appr-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;text-decoration:none;font-weight:800;color:var(--rail-ink);background:var(--rail-hover)}
+.appr-box{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px;padding:8px;border-radius:0 8px 8px 0;background:rgba(245,158,11,.10);border-left:4px solid #F59E0B}
+.appr-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 4px;font-weight:800;color:#FBBF24} .appr-title small{color:var(--rail-mute);font-weight:600;font-size:12px}
+.appr-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;text-decoration:none;font-weight:700;color:#E2E8F0;background:rgba(15,23,42,.8);border:1px solid rgba(51,65,85,.6)}
 .appr-link:hover{background:rgba(245,158,11,.25)}
 .appr-link[aria-current]{background:#F59E0B;color:#0F172A}
 .appr-count{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#B91C1C;color:#fff;font-size:13px;font-weight:800}
