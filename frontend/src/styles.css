@@ -487,6 +487,7 @@ nav a.nav-home{display:none}
 .auth-title{font-size:clamp(30px,2.6vw,36px);font-weight:500;letter-spacing:-.02em}
 .auth-card input{min-height:52px;border-radius:12px;font-size:16px;padding-left:16px;--field:var(--bg-surface);--field-line:color-mix(in srgb,var(--muted) 45%,var(--line))}
 @media (min-width:761px) and (max-width:1000px){ .auth{grid-template-columns:5fr 7fr} }
+.auth-card .sub{text-wrap:pretty}
 .auth-card .btn.big{margin-top:6px;min-height:52px;border-radius:12px}
 .auth-card input:focus-visible{outline:2px solid var(--brand);outline-offset:0}
 .dash a:not(.btn){color:var(--brand);text-decoration:none;font-weight:600} .dash a:not(.btn):hover{text-decoration:underline}
