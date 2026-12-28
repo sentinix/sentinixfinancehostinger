@@ -9,6 +9,7 @@ import ExportBar from '../chit/ExportBar.jsx';
 import { useDeleted } from '../chit/useDeleted.jsx';
 import { linkedText } from '../chit/linked.js';
 import MemberPicker from '../chit/MemberPicker.jsx';
+import { passbookPath } from '../chit/passbook.js';
 import { printReceipt } from '../chit/receipt.js';
 import { paiseINR } from '../chit/shared.js';
 import { copyText } from '../chit/AuctionReminders.jsx';
@@ -121,7 +122,7 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
   const T = d.totals;
   return (
     <div className="panel">
-      <div className="head"><h3>{member.name} <span className="sub">· {phoneText(member.phone)}</span></h3>{links && <Link to={reportPath('member', member.id)}>{L('Member report', 'உறுப்பினர் அறிக்கை')}</Link>}</div>
+      <div className="head"><h3>{member.name} <span className="sub">· {phoneText(member.phone)}</span></h3><span className="row" style={{ gap: 14, padding: 0 }}><Link to={passbookPath(member.id)}>{L('Passbook', 'பாஸ்புக்')}</Link>{links && <Link to={reportPath('member', member.id)}>{L('Member report', 'உறுப்பினர் அறிக்கை')}</Link>}</span></div>
       <DuesFigures f={T} L={L} />
       {saved && <div className="row" style={{ background: 'var(--good-soft)', padding: '8px 12px', borderRadius: 8, margin: '6px 0' }}>
         <span>{L('Saved', 'சேமிக்கப்பட்டது')}{saved.receiptNo ? <> · {L('receipt', 'ரசீது')} <b>{saved.receiptNo}</b></> : null}</span>

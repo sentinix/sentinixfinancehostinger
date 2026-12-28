@@ -13,6 +13,7 @@ const badDebtSvc = require('../services/chitBadDebt');
 const { planAutoMoves } = require('../services/chitAutoMoves');
 const { groupLedger, isSpare, carriedShort, oldestFirst, STATUS } = require('../services/chitDues');
 const { readMemberCollect, planCollect, memberDues, walletBalance, planDeduction } = require('../services/chitMemberPay');
+const { memberPassbook } = require('../services/chitPassbook');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
 const { monthSheet } = require('../services/chitSheet');
@@ -959,7 +960,8 @@ async function walletOf(memberId) {
   const entries = await ChitWallet.find({ memberId }).sort({ date: 1, createdAt: 1 }).lean();
   return { balancePaise: walletBalance(entries), entries: entries.map(walletRow) };
 }
-async function duesOf(m) {
+// Every group the member is in, with its auctions and the member's own entries.
+async function groupsOf(m) {
   const raws = await ChitGroup.find({ memberIds: m.id }).sort({ startDate: 1, name: 1 }).lean();
   const groups = [];
   for (const raw of raws) {
@@ -967,8 +969,9 @@ async function duesOf(m) {
     const [auctions, payments] = await Promise.all([ChitAuction.find({ groupId: raw.id }).lean(), ChitPayment.find({ groupId: raw.id, memberId: m.id }).lean()]);
     groups.push({ group: shape(raw), auctions, payments });
   }
-  return memberDues({ groups, member: m, today: today() });
+  return groups;
 }
+const duesOf = async m => memberDues({ groups: await groupsOf(m), member: m, today: today() });
 // The auctions the member has taken (standing ones), each with its group, month, date, amounts and how much of the payout is paid.
 async function auctionsTakenBy(memberId) {
   const auctions = await ChitAuction.find({ winnerId: memberId, status: 'held' }).sort({ date: 1, month: 1 }).lean();
@@ -987,6 +990,14 @@ async function memberCollectView(m) {
 
 // GET /api/chit/members/:id/dues: every group the member is in, month by month (owed, paid, short), and the excess held with them.
 exports.memberDuesView = async (req, res) => res.json(await memberCollectView(await memberOr404(req.params.id)));
+
+// GET /api/chit/members/:id/passbook: the member's passbook for staff, read only: each group's months with the dividend and how they were paid, and their place in its auctions.
+exports.memberPassbook = async (req, res) => {
+  const m = await memberOr404(req.params.id);
+  const [groups, taken, debts] = await Promise.all([groupsOf(m), auctionsTakenBy(m.id), ChitBadDebt.find({ memberId: m.id, status: 'open' }).lean()]);
+  res.json({ member: { id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', isCompany: !!m.isCompany }, today: today(),
+    groups: memberPassbook({ groups, member: m, taken, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)), today: today() }) });
+};
 
 // POST /api/chit/members/:id/collect { amount (₹ received), useExcess (₹ of an old held amount), mode, date?, note?, allocations: [{ groupId, month, amount }] }
 exports.collectFromMember = async (req, res) => {
