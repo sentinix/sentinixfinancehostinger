@@ -9,7 +9,7 @@ import { fmtDate } from '../utils/format.js';
 const rs = n => { const r = Math.round(+n || 0); return (r < 0 ? '-' : '') + 'Rs. ' + Math.abs(r).toLocaleString('en-IN'); };
 const plain = v => String(v ?? '').replace(/₹/g, 'Rs. ').replace(/[−–]/g, '-').replace(/…/g, '...').replace(/[^\x20-\x7E\xA0-\xFF—‘’“”•]/g, '?');
 const cell = (c, x) => (c.text ? plain(c.text(x)) : c.money ? rs(x[c.k]) : c.date ? fmtDate(x[c.k]) : plain(x[c.k]));
-const BRAND = [15, 90, 60];
+const BRAND = [15, 81, 50];
 
 export function reportPdf({ business, title, range, sections, file }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -53,7 +53,7 @@ export function reportPdf({ business, title, range, sections, file }) {
         showFoot: 'lastPage',
         styles: { fontSize: 8.5, cellPadding: 2, textColor: 30, lineColor: 225, lineWidth: 0.1 },
         headStyles: { fillColor: BRAND, textColor: 255, fontStyle: 'bold' },
-        footStyles: { fillColor: [232, 238, 232], textColor: 20, fontStyle: 'bold' },
+        footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: 'bold' },
         columnStyles: right,
         didParseCell: d => { if (d.section !== 'body') d.cell.styles.halign = right[d.column.index].halign; }
       });

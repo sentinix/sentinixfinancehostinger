@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, setToken } from '../api/client.js';
+import { ThemeChoice } from '../components/ThemeSwitch.jsx';
 import kkLogo from '../assets/kk-logo.webp';   // the shop's KK logo (as on the Farmer Patti)
 import murugan from '../assets/murugan.jpg';   // Lord Murugan: the picture behind the sign-in page's left side
 
@@ -30,9 +31,9 @@ export function AuthFrame({ business, shop, L, lang, setLang, children }) {
         </div>
         {/* The tech partner: a badge that stands out over the picture (gold edge, large name). */}
         <div className="foot auth-partner" style={{ display: 'block', position: 'relative', zIndex: 1, maxWidth: 460, padding: '12px 16px', borderRadius: 14, color: '#fff', textShadow: 'none',
-          background: 'linear-gradient(135deg, rgba(10,30,60,.92), rgba(40,10,70,.92))', border: '2px solid #f5c542', boxShadow: '0 6px 24px rgba(0,0,0,.45), 0 0 18px rgba(245,197,66,.35)' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.18em', textTransform: 'uppercase', color: '#f5c542' }}>★ {L('Technology partner', 'தொழில்நுட்ப கூட்டாளர்')}</div>
-          <div style={{ fontSize: 'clamp(17px,1.7vw,21px)', fontWeight: 800, lineHeight: 1.25, marginTop: 4, background: 'linear-gradient(90deg,#ffffff,#ffe082)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Sentinix Tech Solutions Private Limited</div>
+          background: 'rgba(15,23,42,.92)', border: '2px solid #F59E0B', boxShadow: '0 6px 24px rgba(0,0,0,.45)' }}>
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.18em', textTransform: 'uppercase', color: '#F59E0B' }}>★ {L('Technology partner', 'தொழில்நுட்ப கூட்டாளர்')}</div>
+          <div style={{ fontSize: 'clamp(17px,1.7vw,21px)', fontWeight: 800, lineHeight: 1.25, marginTop: 4, background: 'linear-gradient(90deg,#F8FAFC,#FBBF24)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Sentinix Tech Solutions Private Limited</div>
           <div style={{ fontSize: 13, marginTop: 3, color: 'rgba(255,255,255,.85)' }}>a brand of <b style={{ color: '#fff' }}>Thill AI Academy (OPC) Private Limited</b></div>
         </div>
       </section>
@@ -40,6 +41,7 @@ export function AuthFrame({ business, shop, L, lang, setLang, children }) {
         <div className="auth-lang filters">
           <button aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button>
           <button aria-pressed={lang === 'ta'} onClick={() => setLang('ta')}>தமிழ்</button>
+          <ThemeChoice L={L} />
         </div>
         <div className="auth-card">{children}</div>
       </section>

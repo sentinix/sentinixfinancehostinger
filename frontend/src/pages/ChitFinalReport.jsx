@@ -5,7 +5,7 @@ import { Tile, Tiles } from '../chit/Tiles.jsx';
 import { paiseINR } from '../chit/shared.js';
 import { dateText, localToday } from '../chit/chitBook.js';
 import { shiftDay } from '../chit/dayReport.js';
-import { TONE, numberedSections, printFinal, pdfFinal, excelFinal, daysTone, headParts } from '../chit/finalReport.js';
+import { TONE_SCREEN, numberedSections, printFinal, pdfFinal, excelFinal, daysTone, headParts } from '../chit/finalReport.js';
 
 const money = p => (p < 0 ? '−' + paiseINR(-p) : paiseINR(p));
 const TITLE_TA = { collections: 'வசூல் (ஒவ்வொரு குழுவும், வசூலாகும் மாதம்)', excess: 'கூடுதல்', company: 'நிறுவனம் (நிறுவனம் எடுத்த ஏலங்கள்)', unpaid: 'கொடுக்காத ஏலத் தொகை (வெற்றியாளர்கள்)', dues: 'கையிருப்பு / நிலுவைத் தொகை',
@@ -13,7 +13,7 @@ const TITLE_TA = { collections: 'வசூல் (ஒவ்வொரு கு�
 
 // One section: a table with its TOTAL line; heading and excess rows in yellow, as on the paper.
 function Section({ L, s }) {
-  const heads = s.heads || [], t = s.tone ? TONE[s.tone] : null;
+  const heads = s.heads || [], t = s.tone ? TONE_SCREEN[s.tone] : null;
   return (
     <div className="box" style={{ minWidth: 0 }}>
       <h3>{L(s.title, TITLE_TA[s.key] || s.title)}</h3>
@@ -21,9 +21,9 @@ function Section({ L, s }) {
       {!s.rows.length ? <p className="note">{L('None for this day.', 'இந்த நாளுக்கு எதுவும் இல்லை.')}</p> : <div className="scroll"><table>
         <thead><tr>{s.columns.map((c, i) => <th key={i} className={c.money ? '' : 'l'}>{c.label}</th>)}</tr></thead>
         <tbody>{s.rows.map((row, i) => heads.includes(i)
-          ? <tr key={i}><td className="l" colSpan={s.columns.length} style={{ background: t ? t.head : '#fff3b0', color: t ? t.text : '#13211a', fontWeight: 800 }}>{s.key === 'dues' ? (([n, rest]) => <>{n}<span style={{ color: '#000' }}>{rest}</span></>)(headParts(row[s.titleCol || 0])) : row[s.titleCol || 0]}</td></tr>
-          : <tr key={i} style={t ? { background: t.bg, color: t.text, fontWeight: 600 } : (s.mark || []).includes(i) ? { background: '#fff3b0', color: '#13211a' } : undefined}>
-            {s.columns.map((c, j) => <td key={j} className={(c.money ? '' : 'l') + (c.money && row[j] < 0 ? ' neg' : '')} style={c.money || c.nowrap ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal' }}>{c.money ? (row[j] === '' || row[j] == null ? '' : money(row[j])) : c.days && daysTone(row[j]) ? <span style={{ background: daysTone(row[j]).bg, color: daysTone(row[j]).text, fontWeight: 800, padding: '2px 8px', borderRadius: 10, display: 'inline-block' }}>{row[j]}</span> : row[j]}</td>)}</tr>)}</tbody>
+          ? <tr key={i}><td className="l" colSpan={s.columns.length} style={{ background: t ? t.head : 'var(--gold-soft)', color: t ? t.text : 'var(--ink)', fontWeight: 800 }}>{s.key === 'dues' ? (([n, rest]) => <>{n}<span style={{ color: 'var(--ink)' }}>{rest}</span></>)(headParts(row[s.titleCol || 0])) : row[s.titleCol || 0]}</td></tr>
+          : <tr key={i} style={t ? { background: t.bg, color: t.text, fontWeight: 600 } : (s.mark || []).includes(i) ? { background: 'var(--gold-soft)' } : undefined}>
+            {s.columns.map((c, j) => <td key={j} className={(c.money ? '' : 'l') + (c.money && row[j] < 0 ? ' neg' : '')} style={c.money || c.nowrap ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal' }}>{c.money ? (row[j] === '' || row[j] == null ? '' : money(row[j])) : c.days && daysTone(row[j]) ? <span style={{ background: daysTone(row[j]).screen[0], color: daysTone(row[j]).screen[1], fontWeight: 800, padding: '2px 8px', borderRadius: 10, display: 'inline-block' }}>{row[j]}</span> : row[j]}</td>)}</tr>)}</tbody>
         {s.foot && <tfoot><tr>{s.columns.map((c, j) => <th key={j} className={c.money ? '' : 'l'} style={{ whiteSpace: 'nowrap', ...(t ? { background: t.head, color: t.text } : {}) }}>{c.money && s.foot[j] !== '' ? money(s.foot[j]) : s.foot[j]}</th>)}</tr></tfoot>}
       </table></div>}
     </div>

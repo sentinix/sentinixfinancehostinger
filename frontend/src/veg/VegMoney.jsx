@@ -157,7 +157,7 @@ function CustomerAccount({ ctx, customerId: first = '' }) {
           <Stat label={L('Pending', 'மீதம்')} value={inr(data.pendingPaise)} tone={data.pendingPaise > 0 ? 'neg' : 'pos'} />
         </div>
         <div className="acts">
-          <button type="button" className="btn pri" onClick={() => collectInvoiceWise(ctx, data.customer, () => ctx.openSheet(<CustomerAccount ctx={ctx} customerId={customerId} />))}>{L('Receive money', 'வரவு')}</button>
+          <button type="button" className="btn pri collect" onClick={() => collectInvoiceWise(ctx, data.customer, () => ctx.openSheet(<CustomerAccount ctx={ctx} customerId={customerId} />))}>{L('Receive money', 'வரவு')}</button>
           <ExportBar L={L} small={false} make={() => ({ ...statement(), big: true })} />
           <button type="button" className="btn" onClick={reload}>{L('Refresh', 'புதுப்பி')}</button>
         </div>
@@ -212,7 +212,7 @@ export function Payments({ ctx }) {
   return (
     <>
       <FinHead title={L('Payments', 'பணப் பரிமாற்றம்')} sub={data ? `${L('Received', 'வரவு')} ${inr(data.totals.in.total)} · ${L('Paid', 'செலுத்தியது')} ${inr(data.totals.out.total)}` : ''}>
-        {mayIn && !dayOpen && <button className="btn pri" onClick={() => setDayOpen(true)}>{L('+ Day collection', '+ நாள் வசூல்')}</button>}
+        {mayIn && !dayOpen && <button className="btn pri collect" onClick={() => setDayOpen(true)}>{L('+ Day collection', '+ நாள் வசூல்')}</button>}
         {mayIn && <button className="btn" onClick={() => ctx.openSheet(<CustomerAccount ctx={ctx} />)}>{L('Customer account', 'வாடிக்கையாளர் கணக்கு')}</button>}
         {mayIn && <button className="btn" onClick={() => collectInvoiceWise(ctx, null, reload)}>{L('+ Receive invoice-wise', '+ பில் வாரியாக வரவு')}</button>}
         {mayIn && <button className="btn" onClick={() => ctx.openSheet(<NewPayment ctx={ctx} kind="in" onDone={reload} />)}>{L('+ Receive money', '+ வரவு')}</button>}
@@ -317,7 +317,7 @@ export function Dues({ ctx, farmers = false }) {
   return (
     <>
       <FinHead title={farmers ? L('Farmer dues', 'விவசாயி நிலுவை') : collector ? L('Customer dues', 'வாடிக்கையாளர் நிலுவை') : L('Dues', 'நிலுவைகள்')} sub={L('Balances are worked out from the invoices, Pattis, returns and payments every time.', 'நிலுவை ஒவ்வொரு முறையும் கணக்கிடப்படுகிறது.')}>
-        {collector && mayIn && <button className="btn pri" onClick={() => ctx.openSheet(<NewPayment ctx={ctx} kind="in" onDone={reload} />)}>{L('+ Receive money', '+ வரவு')}</button>}
+        {collector && mayIn && <button className="btn pri collect" onClick={() => ctx.openSheet(<NewPayment ctx={ctx} kind="in" onDone={reload} />)}>{L('+ Receive money', '+ வரவு')}</button>}
       </FinHead>
       <ErrorBox error={error} retry={reload} />
       {!data ? <Loading /> : <>

@@ -11,6 +11,7 @@ import { VehicleRent } from '../veg/VegVehicleRent.jsx';
 import { VegReports } from '../veg/VegReports.jsx';
 import Account from './Account.jsx';
 import { setFinLang } from '../finance/i18n.js';
+import { ThemeButton } from '../components/ThemeSwitch.jsx';
 import { COLLECTOR_PAGES, collectorBusinesses } from '../utils/collector.js';
 
 // A Field Collector's own login: nothing but taking payments and seeing dues (and, for Vegetables, writing Load invoices and their reports), for the businesses chosen on their user (Chit, Finance, Vegetables).
@@ -39,6 +40,7 @@ export default function CollectorApp({ data, ctx }) {
         <div className="brand">
           <div className="mark">{name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}</div>
           <div><b>{name}</b><small>{L('Collector', 'வசூலிப்பவர்')}</small></div>
+          <ThemeButton L={L} />
         </div>
         <nav aria-label={L('Collection', 'வசூல்')}>
           {mine.map(b => <React.Fragment key={b}>

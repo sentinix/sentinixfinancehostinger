@@ -23,6 +23,10 @@ and changes only the people and roles of their own module.
 
 Super Admin can adjust any role under **Roles** and give people accounts under **Users**.
 
+## Light and dark colours
+
+The round moon / sun button beside the business name changes between light and dark on that phone or computer. **My account → Colours** (also on the sign-in page) has **Auto / Light / Dark**. Auto keeps a phone light from 6 am to 6 pm so it can be read in bright sun; at other times, and on a computer, it follows the device's own setting. Printing, PDFs and receipts always use the light colours.
+
 ## Everyday chit work
 
 No group has to be opened first. The row at the top of every Chit screen (the bottom bar on a phone) opens each job:

@@ -144,7 +144,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
         {review && ok && <div className="fconfirmbox">
           <p><b>{T('Record {0} from {1} by {2} on {3}?', [inr(prev.amountPaise), loan.client ? loan.client.name : '', T(MODES.find(m => m[0] === f.mode)[1]), dateText(f.date)])}</b></p>
           {err && <div className="alert" role="alert">{err}</div>}
-          <div className="acts"><button type="button" className="btn pri big" disabled={busy} onClick={submit}>{busy ? T('Saving…') : T('Confirm payment')}</button><button type="button" className="btn" disabled={busy} onClick={() => setReview(false)}>{T('‹ Change')}</button></div>
+          <div className="acts"><button type="button" className="btn pri collect big" disabled={busy} onClick={submit}>{busy ? T('Saving…') : T('Confirm payment')}</button><button type="button" className="btn" disabled={busy} onClick={() => setReview(false)}>{T('‹ Change')}</button></div>
         </div>}
       </div>
     </div>

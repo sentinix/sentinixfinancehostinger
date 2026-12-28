@@ -49,7 +49,7 @@ export default function ChitAdvanceReport({ L, date, onDate }) {
             <span className="pos">{paiseINR(g.members.reduce((t, m) => t + m.advancePaise, 0))}</span></h3>
           <div className="scroll"><table>
             <thead><tr><th className="l">{L('Member', 'உறுப்பினர்')}</th><th>{L('Due so far', 'இதுவரை செலுத்த வேண்டியது')}</th><th>{L('Collected', 'வசூல்')}</th><th>{L('Advance', 'முன்பணம்')}</th></tr></thead>
-            <tbody>{g.members.map((m, i) => <tr key={i} style={{ background: '#fff8d6' }}><td className="l">{m.name}</td><td style={{ whiteSpace: 'nowrap' }}>{paiseINR(m.dueSoFarPaise)}</td><td style={{ whiteSpace: 'nowrap' }}>{paiseINR(m.collectedPaise)}</td><td style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>{paiseINR(m.advancePaise)}</td></tr>)}</tbody>
+            <tbody>{g.members.map((m, i) => <tr key={i} style={{ background: 'var(--gold-soft)' }}><td className="l">{m.name}</td><td style={{ whiteSpace: 'nowrap' }}>{paiseINR(m.dueSoFarPaise)}</td><td style={{ whiteSpace: 'nowrap' }}>{paiseINR(m.collectedPaise)}</td><td style={{ whiteSpace: 'nowrap', fontWeight: 700 }}>{paiseINR(m.advancePaise)}</td></tr>)}</tbody>
           </table></div>
         </div>)}
       </>}

@@ -74,7 +74,7 @@ export default function CollectionTab({ group: g, clients, clientName, payments,
                     <td className={r.status === 'overdue' ? 'neg' : ''}>{r.balance === null ? '·' : r.balance < 0 ? `${inr(-r.balance)} advance` : inr(r.balance)}</td>
                     <td className="l">{r.last ? fmtDate(r.last) : '·'}</td>
                     <td className="l"><span className={'tag st-' + r.status}>{STATUS[r.status]}</span></td>
-                    <td>{!readOnly && <button type="button" className="btn sm pri" onClick={() => { setDone(null); setCollecting(r); }}>Collect</button>}</td>
+                    <td>{!readOnly && <button type="button" className="btn sm pri collect" onClick={() => { setDone(null); setCollecting(r); }}>Collect</button>}</td>
                   </tr>
                 ))}
               </tbody>

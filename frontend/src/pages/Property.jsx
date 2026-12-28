@@ -40,11 +40,11 @@ const canEdit = ctx => may(ctx, 'property');
 function Dashboard({ ctx }) {
   const { L } = ctx, { data: d, error, reload } = useLoad(() => api('/property/dashboard'), []);
   if (!d) return error ? <ErrorBox error={error} retry={reload} /> : <Loading />;
-  const tile = (label, value, to, tone) => <Link className="ftile" to={to} style={{ display: 'block', padding: 14, borderRadius: 12, background: 'var(--card, #eef6f0)', textDecoration: 'none', color: 'inherit' }}>
+  const tile = (label, value, to, tone) => <Link className="ftile" to={to} style={{ display: 'block', padding: 14, borderRadius: 12, background: 'var(--card)', textDecoration: 'none', color: 'inherit' }}>
     <small className="sub" style={{ textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</small><div style={{ fontSize: 22, fontWeight: 800 }} className={tone || ''}>{value}</div></Link>;
   return <>
     <FinHead title={L('Property', 'சொத்து')} sub={L(`${d.properties} properties · ${d.let} let · ${d.vacant} vacant`, `${d.properties} சொத்துகள் · ${d.let} வாடகையில் · ${d.vacant} காலி`)}>
-      {canEdit(ctx) && <Link className="btn pri" to="/property/collect">{L('Collect rent', 'வாடகை வசூல்')}</Link>}</FinHead>
+      {canEdit(ctx) && <Link className="btn pri collect" to="/property/collect">{L('Collect rent', 'வாடகை வசூல்')}</Link>}</FinHead>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
       {tile(L('Collected today (rent + advance)', 'இன்று வசூல் (வாடகை + முன்பணம்)'), inr(d.collectedTodayPaise), '/property/payment-report')}
       {tile(L('Rent collected this month', 'இந்த மாத வாடகை'), inr(d.collectedMonthPaise), '/property/payment-report')}
@@ -85,7 +85,7 @@ function Collect({ ctx }) {
         <tbody>{list.data.agreements.filter(x => !q || `${x.property} ${x.propertyCode} ${x.renter} ${x.phone}`.toLowerCase().includes(q.toLowerCase())).sort((x, y) => y.pendingPaise - x.pendingPaise).map(x =>
           <tr key={x.id}><td className="l"><b>{[x.propertyCode, x.property].filter(Boolean).join(' · ')}</b></td><td className="l">{x.renter}{x.phone ? <><br /><span className="sub">{x.phone}</span></> : null}</td>
             <td className={'num' + (x.pendingPaise ? ' neg' : '')}>{x.pendingPaise ? inr(x.pendingPaise) : '—'}</td>
-            <td className="r"><button className="btn pri sm" onClick={() => { setSaved(null); setSp({ a: x.id }, { replace: true }); }}>{L('Collect', 'வசூல்')}</button></td></tr>)}
+            <td className="r"><button className="btn pri sm collect" onClick={() => { setSaved(null); setSp({ a: x.id }, { replace: true }); }}>{L('Collect', 'வசூல்')}</button></td></tr>)}
           {!list.data.agreements.length && <tr><td className="l" colSpan="4">{L('No active agreements.', 'நடப்பு ஒப்பந்தங்கள் இல்லை.')}</td></tr>}</tbody></table></div>
     </div>}
     {id && <button className="btn sm" style={{ margin: '6px 0' }} onClick={() => { setSaved(null); setSp({}, { replace: true }); }}>‹ {L('All renters', 'அனைத்து வாடகைதாரர்கள்')}</button>}
@@ -107,13 +107,13 @@ function Collect({ ctx }) {
           <label className="field">{L('Reference', 'குறிப்பு எண்')}<input value={f.reference} onChange={set('reference')} maxLength="80" /></label>
           <label className="field">{L('Note', 'குறிப்பு')}<input value={f.note} onChange={set('note')} maxLength="200" /></label></div></details>
         {err && <div className="alert" role="alert" style={{ gridColumn: '1 / -1' }}>{err}</div>}
-        <div className="acts" style={{ gridColumn: '1 / -1' }}><button className="btn pri big" disabled={busy || !f.amount}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save receipt', 'ரசீது சேமி')}</button></div>
+        <div className="acts" style={{ gridColumn: '1 / -1' }}><button className="btn pri collect big" disabled={busy || !f.amount}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save receipt', 'ரசீது சேமி')}</button></div>
       </form> : <p className="note">{L('View only.', 'பார்வை மட்டும்.')}</p>}
       {saved && <Receipt ctx={ctx} id={saved.id} onClose={() => { setSaved(null); setSp({}, { replace: true }); }} />}
     </div>}
   </>;
 }
-const Fig = ({ label, value, sub, tone }) => <div style={{ padding: 12, borderRadius: 10, background: 'var(--sunk, #eef4ef)' }}><small className="sub" style={{ textTransform: 'uppercase' }}>{label}</small><div style={{ fontSize: 20, fontWeight: 800 }} className={tone || ''}>{value}</div>{sub && <small className="sub">{sub}</small>}</div>;
+const Fig = ({ label, value, sub, tone }) => <div style={{ padding: 12, borderRadius: 10, background: 'var(--sunk)' }}><small className="sub" style={{ textTransform: 'uppercase' }}>{label}</small><div style={{ fontSize: 20, fontWeight: 800 }} className={tone || ''}>{value}</div>{sub && <small className="sub">{sub}</small>}</div>;
 
 // A receipt to print.
 function Receipt({ ctx, id, onClose }) {
@@ -240,7 +240,7 @@ function AgreementDetail({ ctx, id }) {
   return <>
     <BackLink backLabel={L('‹ Back', '‹ பின்செல்')} className="fback" to="/property/agreements">‹ {L('Agreements', 'ஒப்பந்தங்கள்')}</BackLink>
     <FinHead title={`${a.agreementNo} · ${a.property}`} sub={`${a.renter}${a.phone ? ' · ' + a.phone : ''} · ${L(...CYCLE[a.cycle])} ${inr(a.rentPaise)}${a.maintenancePaise ? ` + ${L('maintenance', 'பராமரிப்பு')} ${inr(a.maintenancePaise)}` : ''} · ${L('from', 'முதல்')} ${dateText(a.startDate)}${a.endDate ? ` ${L('to', 'வரை')} ${dateText(a.endDate)}` : ''}`}>
-      {edit && <Link className="btn pri" to={'/property/collect?a=' + a.id}>{L('Collect', 'வசூல்')}</Link>}
+      {edit && <Link className="btn pri collect" to={'/property/collect?a=' + a.id}>{L('Collect', 'வசூல்')}</Link>}
       {edit && <button className="btn" onClick={() => (ef ? setEf(null) : openEdit())}>{L('Edit agreement', 'ஒப்பந்தத்தைத் திருத்து')}</button>}
       <Link className="btn" to={`/property/statement?agreement=${a.id}&from=${a.startDate}`}>{L('Statement', 'கணக்கு அறிக்கை')}</Link>
       {a.status === 'closed' && isSuperAdmin() && <button className="btn ghost" onClick={reopen}>{L('Undo move-out', 'வெளியேற்றத்தை ரத்து செய்')}</button>}</FinHead>
@@ -280,7 +280,7 @@ function AgreementDetail({ ctx, id }) {
         <td className="r">{p.status === 'posted' && p.receiptNo && <button className="btn sm" onClick={() => setRc(p.id)}>{L('Receipt', 'ரசீது')}</button>}
           {edit && p.status === 'posted' && ['rent', 'deposit'].includes(p.kind) && (rev === p.id ? <span className="row" style={{ gap: 4 }}><input value={reason} onChange={e => setReason(e.target.value)} placeholder={L('Reason (5+ letters)', 'காரணம்')} style={{ width: '10em' }} /><button className="btn sm" disabled={reason.trim().length < 5} onClick={() => reverse(p.id)}>{L('Reverse', 'ரத்து')}</button></span>
             : <><button className="btn sm" onClick={() => editPay(p)}>{L('Edit', 'திருத்து')}</button><button className="btn sm ghost" onClick={() => { setPe(null); setRev(p.id); setReason(''); }}>{L('Reverse', 'ரத்து')}</button></>)}</td></tr>)}</tbody></table></div>}
-      {pe && <form className="grid g2" style={{ gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line, #cfe0d4)' }} onSubmit={savePay}>
+      {pe && <form className="grid g2" style={{ gap: 10, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }} onSubmit={savePay}>
         <h4 style={{ gridColumn: '1 / -1', margin: 0 }}>{L(`Correct receipt ${pe.receiptNo}`, `ரசீது ${pe.receiptNo} திருத்தம்`)}</h4>
         <div className="field" style={{ gridColumn: '1 / -1' }}><span>{L('For', 'எதற்கு')}</span><div className="row" style={{ gap: 8 }}>{[['rent', L('Rent and maintenance', 'வாடகை மற்றும் பராமரிப்பு')], ['deposit', L('Advance (deposit)', 'முன்பணம்')]].map(([k, t]) => <button type="button" key={k} className="btn choice" aria-pressed={pe.kind === k} onClick={() => setPe(v => ({ ...v, kind: k }))}>{t}</button>)}</div></div>
         <label className="field">{L('Amount (₹)', 'தொகை (₹)')}<input inputMode="decimal" value={pe.amount} onChange={setP('amount')} /></label>

@@ -28,8 +28,8 @@ export function downloadStatement(loan, paid, today, days) {
     body: D.rows,
     foot: [['', 'Total', num(D.charged), num(D.received), num(D.principalPaid), num(D.balance)]],
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [11, 92, 122] },
-    footStyles: { fillColor: [228, 238, 243], textColor: 20 },
+    headStyles: { fillColor: [15, 81, 50] },
+    footStyles: { fillColor: [241, 245, 249], textColor: 20 },
     columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
   });
   let y = doc.lastAutoTable.finalY + 10;
@@ -82,18 +82,18 @@ function buildPassbook(loan, days, today) {
     startY: 82,
     head: [['Date', 'Interest (Rs.)', 'Status', 'Received on', 'Received (Rs.)', 'Unpaid so far (Rs.)']],
     body: P.rows.map(r => r.kind === 'repayment'
-      ? [nice(r.date), { content: r.text, colSpan: 4, styles: { fontStyle: 'italic', textColor: [11, 92, 122] } }, num(r.unpaid)]
+      ? [nice(r.date), { content: r.text, colSpan: 4, styles: { fontStyle: 'italic', textColor: [15, 81, 50] } }, num(r.unpaid)]
       : [nice(r.date), num(r.due), STATUS[r.status], r.received ? nice(r.received) : '', r.paid ? num(r.paid) : '', num(r.unpaid)]),
     foot: [['Total', num(P.charged), `${P.paidDays} paid, ${P.missedDays} missed`, '', num(P.paid), num(P.unpaid)]],
     styles: { fontSize: 9 },
-    headStyles: { fillColor: [11, 92, 122] },
-    footStyles: { fillColor: [228, 238, 243], textColor: 20 },
+    headStyles: { fillColor: [15, 81, 50] },
+    footStyles: { fillColor: [241, 245, 249], textColor: 20 },
     columnStyles: { 1: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
     // The status in the passbook colours: green paid, red missed, amber due today.
     didParseCell: d => {
       if (d.section === 'foot' && [1, 4, 5].includes(d.column.index)) d.cell.styles.halign = 'right';
       if (d.section !== 'body' || d.column.index !== 2) return;
-      const c = { Paid: [[28, 122, 69], [220, 241, 227]], Missed: [[179, 50, 43], [251, 229, 226]], 'Due today': [[154, 91, 0], [251, 238, 211]] }[d.cell.raw];
+      const c = { Paid: [[21, 128, 61], [220, 252, 231]], Missed: [[185, 28, 28], [254, 226, 226]], 'Due today': [[180, 83, 9], [254, 243, 199]] }[d.cell.raw];
       if (c) { d.cell.styles.textColor = c[0]; d.cell.styles.fillColor = c[1]; d.cell.styles.fontStyle = 'bold'; }
     },
   });

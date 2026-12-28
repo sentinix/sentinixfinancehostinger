@@ -4,9 +4,11 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import OwnerRates from './pages/OwnerRates.jsx';
 import './styles.css';
+import { installTheme } from './utils/theme.js';
 import { installFormulaBoxes } from './utils/formula.js';
 import { installPrintFit } from './utils/printFit.js';
 
+installTheme();   // light or dark, before anything is drawn
 installFormulaBoxes();
 installPrintFit();   // every screen printed fits the paper (not the bill or the Patti)
 

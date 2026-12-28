@@ -24,12 +24,12 @@ function StockSourcesSheet({ ctx, r }) {
     <h3>{L('Arrivals', 'வரவுகள்')} ({(r.arrivals || []).length})</h3>
     <div className="scroll"><table className="vbill"><thead><tr><th className="l">{L('Arrival', 'வரவு')}</th><th className="l">{L('Date', 'தேதி')}</th><th>{L('Received', 'பெற்றது')}</th><th>{L('Left', 'மீதி')}</th></tr></thead>
       <tbody>{(r.arrivals || []).map((a, i) => <tr key={i}><td className="l">{a.arrivalId ? <Link to={'/veg/arrival-entry?id=' + a.arrivalId} onClick={ctx.closeSheet}>{a.no}</Link> : a.no}</td><td className="l">{dateText(a.date)}</td><td className="r num">{kg(a.receivedMilli)}</td><td className="r num">{a.remainingMilli ? kg(a.remainingMilli) : '–'}</td></tr>)}</tbody></table></div>
-    {r.load && r.load.loads.length > 0 && <><h3 style={{ color: '#c62828' }}>{L('Loads with stock left (not sold yet)', 'மீதமுள்ள சரக்குகள் (விற்கவில்லை)')} ({r.load.loads.length})</h3>
+    {r.load && r.load.loads.length > 0 && <><h3 style={{ color: 'var(--bad)' }}>{L('Loads with stock left (not sold yet)', 'மீதமுள்ள சரக்குகள் (விற்கவில்லை)')} ({r.load.loads.length})</h3>
       <div className="scroll"><table className="vbill"><thead><tr><th className="l">{L('Load invoice', 'சரக்கு பில்')}</th><th className="l">{L('Date', 'தேதி')}</th><th>{L('Left', 'மீதம்')}</th></tr></thead>
-        <tbody>{r.load.loads.map((x, i) => <tr key={i}><td className="l"><Link to={'/veg/load-invoices/' + x.loadId} onClick={ctx.closeSheet}>{x.no}</Link>{x.loadNo ? ` (${L('Load', 'சரக்கு')} ${x.loadNo})` : ''}</td><td className="l">{dateText(x.date)}</td><td className="r num" style={{ color: '#c62828', fontWeight: 700 }}>{packText(L, x)}</td></tr>)}</tbody></table></div></>}
+        <tbody>{r.load.loads.map((x, i) => <tr key={i}><td className="l"><Link to={'/veg/load-invoices/' + x.loadId} onClick={ctx.closeSheet}>{x.no}</Link>{x.loadNo ? ` (${L('Load', 'சரக்கு')} ${x.loadNo})` : ''}</td><td className="l">{dateText(x.date)}</td><td className="r num" style={{ color: 'var(--bad)', fontWeight: 700 }}>{packText(L, x)}</td></tr>)}</tbody></table></div></>}
     <h3>{L('Sold on bills', 'பில்களில் விற்றது')} ({(r.sales || []).length})</h3>
     <div className="scroll"><table className="vbill"><thead><tr><th className="l">{L('Bill', 'பில்')}</th><th className="l">{L('Date', 'தேதி')}</th><th className="l">{L('Customer', 'வாடிக்கையாளர்')}</th><th>{L('Kg', 'கிலோ')}</th><th>{L('Rate', 'விலை')}</th><th className="l">{L('Patti', 'பட்டி')}</th></tr></thead>
-      <tbody>{(r.sales || []).map((x, i) => <tr key={i} style={x.notInPattiMilli ? { background: 'var(--gold-bg, #fff6db)' } : undefined}><td className="l">{x.invoiceId ? <Link to={'/veg/invoices/' + x.invoiceId} onClick={ctx.closeSheet}>{x.invoiceNo}</Link> : x.invoiceNo}</td><td className="l">{x.date ? dateText(x.date) : ''}</td>
+      <tbody>{(r.sales || []).map((x, i) => <tr key={i} style={x.notInPattiMilli ? { background: 'var(--gold-soft)' } : undefined}><td className="l">{x.invoiceId ? <Link to={'/veg/invoices/' + x.invoiceId} onClick={ctx.closeSheet}>{x.invoiceNo}</Link> : x.invoiceNo}</td><td className="l">{x.date ? dateText(x.date) : ''}</td>
         <td className="l">{x.shopNo ? <b>{x.shopNo} · </b> : null}{x.customer}</td><td className="r num">{kg(x.qtyMilli)}</td><td className="r num">{rateText(x.ratePaise)}</td>
         <td className="l">{x.notInPattiMilli ? <span className="fbadge gold">{L(`Not in a Patti: ${kg(x.notInPattiMilli)}`, `பட்டியில் இல்லை: ${kg(x.notInPattiMilli)}`)}</span> : x.pattis.join(', ') || '–'}</td></tr>)}</tbody></table></div>
     <div className="acts"><button type="button" className="btn" onClick={ctx.closeSheet}>{L('Back', 'பின்')}</button></div>
@@ -73,12 +73,12 @@ export function AddSalesSheet({ ctx, p, onDone }) {
           <td>{dateText(s.date)}{s.time ? <><br /><small className="sub">{s.time}</small></> : null}</td><td>{s.customer}</td><td>{s.itemName}</td>
           <td className="r num">{kg(s.qtyMilli)}</td><td className="r num">{inr(s.ratePaise)}</td><td className="r num">{inr(s.valuePaise)}</td><td>{s.invoiceNo}</td></tr>)}</tbody></table></div>}
       {data && left.length > 0 && <>
-        <h3 style={{ color: '#c62828', marginBottom: 4 }}>{L('Load leftover (not sold): pay it on this Patti', 'சரக்கு மீதம் (விற்கவில்லை): இந்த பட்டியில் செலுத்து')}</h3>
+        <h3 style={{ color: 'var(--bad)', marginBottom: 4 }}>{L('Load leftover (not sold): pay it on this Patti', 'சரக்கு மீதம் (விற்கவில்லை): இந்த பட்டியில் செலுத்து')}</h3>
         <p className="sub">{L('Tick it and give the rate: it is paid on this Patti (not a Patti of its own) and kept by the shop.', 'தேர்வு செய்து விலை கொடுக்கவும்: இந்த பட்டியில் செலுத்தப்படும், கடை வைத்துக்கொள்ளும்.')}</p>
         <div className="scroll"><table><tbody>{left.map(r => { const on = !!(lo[k(r)] && lo[k(r)].on); return <tr key={k(r)} className={on ? '' : 'off'}>
           <td><input type="checkbox" aria-label={`Add leftover ${r.no} ${r.itemName}`} checked={on} onChange={e => setL(r, 'on', e.target.checked)} /></td>
           <td><b>{r.itemName}</b><br /><small className="sub">{r.no}{r.loadNo ? ` (${L('Load', 'சரக்கு')} ${r.loadNo})` : ''} · {dateText(r.date)}</small></td>
-          <td style={{ color: '#c62828', fontWeight: 700 }}>{what(r)}</td>
+          <td style={{ color: 'var(--bad)', fontWeight: 700 }}>{what(r)}</td>
           <td><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{r.boxes > 0 && rateBox(r, 'box', L('₹ / box', '₹ / பெட்டி'), rs(r.boxRatePaise))}{r.bags > 0 && rateBox(r, 'bag', L('₹ / bag', '₹ / பை'), rs(r.bagRatePaise))}{r.kgMilli > 0 && rateBox(r, 'kg', L('₹ / kg', '₹ / கிலோ'), rs(r.kgRatePaise))}</div></td>
           <td className="r num">{inr(loVal(r))}</td></tr>; })}</tbody></table></div></>}
       {err && <div className="alert" role="alert">{err}</div>}
@@ -145,7 +145,7 @@ export default function PattiSalesTools({ ctx, p, reload }) {
           : <DataTable rows={more.stock.rows.map(r => ({ ...r, id: r.itemId }))} onRow={r => ctx.openSheet(<StockSourcesSheet ctx={ctx} r={r} />)} footer columns={[
             { key: 'itemName', label: L('Vegetable', 'காய்கறி') }, { key: 'receivedMilli', label: L('Received', 'பெற்றது'), type: 'num', render: r => kg(r.receivedMilli) }, { key: 'soldMilli', label: L('Sold', 'விற்றது'), type: 'num', render: r => kg(r.soldMilli) },
             { key: 'remainingMilli', label: L('Remaining', 'மீதி'), type: 'num', render: r => kg(r.remainingMilli) },
-            { key: 'load', label: L('Left in loads', 'சரக்கில் மீதம்'), nosort: true, render: r => <span className="vfix-left" style={{ color: '#c62828', fontWeight: 700 }}>{loadText(r.load)}</span> }, { key: 'notInPattiMilli', label: L('Not in Patti', 'பட்டியில் இல்லை'), type: 'num', render: r => kg(r.notInPattiMilli) },
+            { key: 'load', label: L('Left in loads', 'சரக்கில் மீதம்'), nosort: true, render: r => <span className="vfix-left" style={{ color: 'var(--bad)', fontWeight: 700 }}>{loadText(r.load)}</span> }, { key: 'notInPattiMilli', label: L('Not in Patti', 'பட்டியில் இல்லை'), type: 'num', render: r => kg(r.notInPattiMilli) },
             { key: 'status', label: L('Status', 'நிலை'), render: r => <span className={'fbadge ' + (r.status === 'finished' ? 'good' : r.status === 'check' ? 'bad' : 'gold')}>{L(...(STOCK_STATUS[r.status] || [r.status, r.status]))}</span> }]} />}
       </div>
     </>

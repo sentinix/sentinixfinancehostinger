@@ -77,7 +77,7 @@ export default function ChitHome({ groups, canEdit, onCollect, L = en => en }) {
           <td>{i + 1}</td>
           <td className="l" style={{ whiteSpace: 'normal' }}><b>{p.name}</b>{p.kind === 'seat' ? <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span> : null}
             <div className="sub">{p.groups.join(', ')} · {L(`up to ${p.maxMonths} month${p.maxMonths === 1 ? '' : 's'} behind`, `${p.maxMonths} மாதம் வரை நிலுவை`)} · {L(`oldest ${daysSince(G.today, p.oldestUnpaidDate)} days`, `பழையது ${daysSince(G.today, p.oldestUnpaidDate)} நாட்கள்`)}</div>
-            {p.kind !== 'seat' && <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={() => onCollect(p.memberId)}>{L('Collect', 'வசூல் செய்')}</button>}</td>
+            {p.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(p.memberId)}>{L('Collect', 'வசூல் செய்')}</button>}</td>
           <td style={{ whiteSpace: 'nowrap' }}><b className="neg">{paiseINR(p.shortPaise)}</b></td></tr>)}</tbody></table></div>
       </div>}
       {worst.length > 0 && <div className="panel">

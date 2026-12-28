@@ -257,7 +257,7 @@ export function CollectSheet({ ctx, party: given, onDone }) {
           <label className="field">{L('Reference (UPI / cheque)', 'குறிப்பு எண்')}<input value={f.reference} onChange={e => setF({ ...f, reference: e.target.value })} maxLength="80" /></label></div>
         <label className="field">{L('Note', 'குறிப்பு')}<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} maxLength="150" /></label></>}
       {err && <div className="alert" role="alert">{err}</div>}
-      <div className="acts"><button className="btn pri big" disabled={busy || !plan || total + lessTotal <= 0}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save receipt', 'வரவு சேமி')}</button>
+      <div className="acts"><button className="btn pri collect big" disabled={busy || !plan || total + lessTotal <= 0}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save receipt', 'வரவு சேமி')}</button>
         <button type="button" className="btn" onClick={ctx.closeSheet}>{L('Cancel', 'ரத்து')}</button></div>
     </form>
   );
@@ -373,7 +373,7 @@ export function AdvanceSheet({ ctx, farmer, onDone }) {
         <p className="sub" style={{ marginTop: 0 }}>{L('Given', 'கொடுத்தது')} <b>{inr(list.givenPaise)}</b> · {L('taken back on Pattis', 'பட்டிகளில் பிடித்தது')} <b>{inr(list.collectedPaise)}</b> · {L('pending', 'நிலுவை')} <b>{inr(list.pendingPaise)}</b></p>
         {/* Edit first on each row, so it is never pushed out of sight: date and number, amount, how paid; the reference and note under them */}
         <table className="vbill" style={{ width: '100%' }}><thead><tr><th style={{ width: 1 }} /><th className="l">{L('Date · No.', 'தேதி · எண்')}</th><th>{L('Amount', 'தொகை')}</th><th className="l">{L('Paid by', 'முறை')}</th></tr></thead>
-          <tbody>{list.advances.map(a => <tr key={a.id} style={edit && edit.id === a.id ? { background: 'var(--gold-soft, #fdf1d6)' } : undefined}>
+          <tbody>{list.advances.map(a => <tr key={a.id} style={edit && edit.id === a.id ? { background: 'var(--gold-soft)' } : undefined}>
             <td><button type="button" className="btn sm pri" onClick={() => { setErr(''); setEdit({ id: a.id, no: a.no, amount: String(a.amountPaise / 100), date: a.date, mode: a.mode, reference: a.reference || '', note: a.note === 'Advance' ? '' : a.note || '', reason: '' }); }}>{L('Edit', 'திருத்து')}</button></td>
             <td className="l">{dateText(a.date)} · <b>{a.no}</b>{(a.reference || (a.note && a.note !== 'Advance')) && <><br /><small className="sub">{[a.reference, a.note && a.note !== 'Advance' ? a.note : ''].filter(Boolean).join(' · ')}</small></>}{a.editedBy && <><br /><small className="sub">{L('changed by', 'மாற்றியது')} {a.editedBy}</small></>}</td>
             <td className="r num"><b>{inr(a.amountPaise)}</b></td><td className="l">{mode(a.mode)}</td></tr>)}</tbody></table>

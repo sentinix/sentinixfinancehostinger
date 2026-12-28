@@ -63,7 +63,7 @@ function NotMade({ ctx, tabs }) {
               <td><Link to={'/veg/arrival-entry?id=' + l.arrivalId}><b>{l.arrivalNo}</b></Link></td><td>{dateText(l.arrivalDate)}</td><td>{l.itemName}{l.mudakku ? ' ' + L('Mudakku', 'முடக்கு') : ''}</td>
               <td className="r num">{kg(l.qtyMilli)}</td><td className="r num">{inr(l.ratePaise)}</td><td className="r num">{inr(l.valuePaise)}</td><td className="r num">{l.trays || ''}</td><td>{l.buyer || '-'}</td>
               <td>{l.invoiceNo ? l.invoiceNo : <span className="fbadge gold">{billWord(l)}</span>}</td><td className="r num">{l.inStockMilli ? kg(l.inStockMilli) : '–'}</td>
-              <td className="no-print">{mayMark && !l.billStatus && <button type="button" className="btn sm ghost" style={{ color: 'var(--bad, #b42318)', whiteSpace: 'nowrap' }} onClick={() => markDouble(ctx, l, f, reload)}>{L('Double entry', 'இரட்டை பதிவு')}</button>}</td></tr>)}</tbody></table></div>
+              <td className="no-print">{mayMark && !l.billStatus && <button type="button" className="btn sm ghost" style={{ color: 'var(--bad)', whiteSpace: 'nowrap' }} onClick={() => markDouble(ctx, l, f, reload)}>{L('Double entry', 'இரட்டை பதிவு')}</button>}</td></tr>)}</tbody></table></div>
         </div>)}
     </>
   );
@@ -160,7 +160,7 @@ function MadeNotPaid({ ctx, tabs }) {
         <label className="field">{L('Farmer, Patti or arrival no.', 'விவசாயி / பட்டி / வரவு எண்')}<input value={find} onChange={e => setFind(e.target.value)} placeholder={L('Search', 'தேடு')} /></label>
         <label className="row" style={{ gap: 6, alignSelf: 'end' }}><input type="checkbox" checked={onlyLater} onChange={e => setOnlyLater(e.target.checked)} />{L('Only Pattis with an arrival later than the Patti', 'பட்டிக்குப் பின் வரவு உள்ளவை மட்டும்')}</label>
         {data && <p style={{ margin: 0, alignSelf: 'end', fontSize: 16 }}><b>{list.length}</b> {L('Pattis', 'பட்டிகள்')} · {L('balance to pay', 'செலுத்த வேண்டியது')} <b>{inr(total)}</b>
-          {later > 0 && <> · <b style={{ color: '#b42318' }}>{later}</b> {L('arrival(s) later than their Patti', 'பட்டிக்குப் பின் வரவுகள்')}</>}</p>}
+          {later > 0 && <> · <b style={{ color: 'var(--bad)' }}>{later}</b> {L('arrival(s) later than their Patti', 'பட்டிக்குப் பின் வரவுகள்')}</>}</p>}
         {list.length > 0 && <div className="no-print" style={{ alignSelf: 'end' }}><ExportBar L={L} make={make} /></div>}
       </div>
       <ErrorBox error={error} retry={reload} />
@@ -173,7 +173,7 @@ function MadeNotPaid({ ctx, tabs }) {
           </div>
           {!p.arrivals.length ? <p className="sub">{L('No arrival: made from Sales entry / Retail bill lines or load leftover.', 'வரவு இல்லை: விற்பனை பதிவு / சில்லறை பில் / சரக்கு மீதத்திலிருந்து.')}</p>
             : <div className="scroll"><table className="vbill"><thead><tr><th>{L('Arrival', 'வரவு')}</th><th>{L('Arrival date', 'வரவு தேதி')}</th><th>{L('Vegetable', 'காய்கறி')}</th><th className="r">{L('Kg', 'கிலோ')}</th><th className="r">{L('Price/kg', 'விலை')}</th><th>{L('Buyer', 'வாங்கியவர்')}</th><th>{L('Bill', 'பில்')}</th><th>{L('In Patti as', 'பட்டியில்')}</th></tr></thead>
-              <tbody>{p.arrivals.map(a => <tr key={a.arrivalId + a.lineId} style={a.laterThanPatti ? { background: '#fde8e6' } : undefined}>
+              <tbody>{p.arrivals.map(a => <tr key={a.arrivalId + a.lineId} style={a.laterThanPatti ? { background: 'var(--bad-soft)' } : undefined}>
                 <td><Link to={'/veg/arrival-entry?id=' + a.arrivalId}><b>{a.arrivalNo}</b></Link></td>
                 <td>{dateText(a.arrivalDate)}{a.laterThanPatti && <> <span className="fbadge bad">{L('After Patti date', 'பட்டி தேதிக்குப் பின்')}</span></>}</td>
                 <td>{a.itemName}</td><td className="r num">{kg(a.qtyMilli)}</td><td className="r num">{inr(a.ratePaise)}</td><td>{a.buyer || '-'}</td>

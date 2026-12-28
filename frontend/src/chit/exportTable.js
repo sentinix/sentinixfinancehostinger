@@ -11,12 +11,12 @@ export const cellText = (col, v) => (v == null || v === '' ? '' : col.money ? pa
 export const fileBase = (title, today = new Date().toISOString().slice(0, 10)) => `${String(title).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'report'}-${today}`;
 export const needsBrowserPdf = t => [t.title, t.subtitle, ...(t.letterhead ? Object.entries(t.letterhead).filter(([k]) => k !== 'logo').map(([, v]) => v) : []), ...t.rows.flat(), ...(t.foot || [])].some(v => typeof v === 'string' && /[^\x20-\x7E₹−–·…]/.test(v));
 
-const STYLE = `body{font-family:system-ui,"Noto Sans Tamil",sans-serif;color:#13211a;margin:24px}h1{font-size:18px;margin:0}h2{font-size:15px;margin:4px 0 2px}.sub{color:#5a6a60;font-size:13px}
-table{border-collapse:collapse;width:100%;margin-top:12px;font-size:13px;border:1px solid #9fb3a5}th,td{border:1px solid #c3d1c7;padding:7px 10px;text-align:left;vertical-align:middle}th{background:#e3ede6;font-weight:700;font-size:13px}thead{display:table-header-group}tfoot{display:table-row-group}tfoot td{font-weight:700;background:#eef3ef;border-top:2px solid #13211a}tr{break-inside:avoid}tbody tr:nth-child(even) td{background:#f6faf7}td.r,th.r{text-align:right}td.c,th.c{text-align:center;width:48px}td.n,th.n{white-space:nowrap}tfoot td{font-weight:700;background:#e3ede6;border-top:2px solid #13211a}
-.lh{display:flex;align-items:center;gap:14px;border-bottom:2px solid #13211a;padding-bottom:8px;margin-bottom:10px}.lh img{width:64px;height:64px;object-fit:contain}.lh .lt{flex:1;text-align:center}.lh .bl{font-size:12px}.lh .nm{font-size:22px;font-weight:700;margin:2px 0}.lh .en{font-size:14px;font-weight:700}.lh .ln{font-size:12px;color:#33433a}.lh .sp{width:64px}.rt{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.rt h2{margin:0}
+const STYLE = `body{font-family:system-ui,"Noto Sans Tamil",sans-serif;color:#0F172A;margin:24px}h1{font-size:18px;margin:0}h2{font-size:15px;margin:4px 0 2px}.sub{color:#64748B;font-size:13px}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:13px;border:1px solid #94A3B8}th,td{border:1px solid #CBD5E1;padding:7px 10px;text-align:left;vertical-align:middle}th{background:#F1F5F9;font-weight:700;font-size:13px}thead{display:table-header-group}tfoot{display:table-row-group}tfoot td{font-weight:700;background:#F1F5F9;border-top:2px solid #0F172A}tr{break-inside:avoid}tbody tr:nth-child(even) td{background:#F8FAFC}td.r,th.r{text-align:right}td.c,th.c{text-align:center;width:48px}td.n,th.n{white-space:nowrap}tfoot td{font-weight:700;background:#F1F5F9;border-top:2px solid #0F172A}
+.lh{display:flex;align-items:center;gap:14px;border-bottom:2px solid #0F172A;padding-bottom:8px;margin-bottom:10px}.lh img{width:64px;height:64px;object-fit:contain}.lh .lt{flex:1;text-align:center}.lh .bl{font-size:12px}.lh .nm{font-size:22px;font-weight:700;margin:2px 0}.lh .en{font-size:14px;font-weight:700}.lh .ln{font-size:12px;color:#334155}.lh .sp{width:64px}.rt{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.rt h2{margin:0}
 @media print{@page{margin:12mm 10mm}body{margin:0 auto}button{display:none}}
 @media screen{html{padding:16px}}
-*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tbody tr.vrow-high td{background:#fde2df;color:#8a1c12}tbody tr.vrow-high td:first-child{font-weight:700;color:#b42318;box-shadow:inset 4px 0 0 #b42318}`;
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}tbody tr.vrow-high td{background:#FEE2E2;color:#B91C1C}tbody tr.vrow-high td:first-child{font-weight:700;color:#B91C1C;box-shadow:inset 4px 0 0 #B91C1C}`;
 // A row to act on now (rowClass 'vrow-high', e.g. a HIGH alert): red on the page and on paper.
 // Every printed report table: the rows at 14px, the headings and the date line at 12px ("12/14").
 // A wide report printed big (opts.big, the Vegetables arrival reports): A4 sideways, tighter cells, the rows at 14px and the headings and date line at 12px, so
@@ -85,9 +85,9 @@ export async function pdfTable(t) {
     doc.setFontSize(9); doc.setTextColor(90); doc.text(safe(t.subtitle || ''), 14, 26); doc.setTextColor(0);
   }
   autoTable(doc, { startY, head: [t.columns.map(c => safe(c.label))], body: t.rows.map(r => t.columns.map((c, i) => safe(cellText(c, r[i])))),
-    foot: t.foot ? [t.columns.map((c, i) => safe(cellText(c, t.foot[i])))] : undefined, showFoot: 'lastPage', styles: { fontSize: 10, cellPadding: t.columns.length > 7 ? 1 : 1.4 }, headStyles: { fillColor: [15, 90, 60], fontSize: 10 },
-    footStyles: { fillColor: [235, 240, 237], textColor: 20, fontStyle: 'bold' },
-    didParseCell: d => { if (d.section === 'body' && t.rowClass && t.rowClass[d.row.index] === 'vrow-high') { d.cell.styles.fillColor = [253, 226, 223]; d.cell.styles.textColor = [138, 28, 18]; if (d.column.index === 0) d.cell.styles.fontStyle = 'bold'; } }, columnStyles: Object.fromEntries(t.columns.map((c, i) => [i, c.money || c.num ? { halign: 'right' } : {}])) });
+    foot: t.foot ? [t.columns.map((c, i) => safe(cellText(c, t.foot[i])))] : undefined, showFoot: 'lastPage', styles: { fontSize: 10, cellPadding: t.columns.length > 7 ? 1 : 1.4 }, headStyles: { fillColor: [15, 81, 50], fontSize: 10 },
+    footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: 'bold' },
+    didParseCell: d => { if (d.section === 'body' && t.rowClass && t.rowClass[d.row.index] === 'vrow-high') { d.cell.styles.fillColor = [254, 226, 226]; d.cell.styles.textColor = [185, 28, 28]; if (d.column.index === 0) d.cell.styles.fontStyle = 'bold'; } }, columnStyles: Object.fromEntries(t.columns.map((c, i) => [i, c.money || c.num ? { halign: 'right' } : {}])) });
   doc.save(fileBase(t.title) + '.pdf');
   return 'pdf';
 }
