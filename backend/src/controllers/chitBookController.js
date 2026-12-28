@@ -1120,7 +1120,16 @@ exports.groupsDues = async (req, res) => {
       }
     }
     const kind = Object.fromEntries(people.map(m => [m.id, m.kind || 'person'])), coIds = new Set(people.filter(m => m.isCompany || m.kind === 'seat').map(m => m.id));
-    const all = l.members.map(r => ({ memberId: r.memberId, name: r.name, phone: r.phone, kind: kind[r.memberId], isCompany: coIds.has(r.memberId), dueSoFarPaise: r.grossDuePaise, grossDuePaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
+    // For Chit home: the group's latest finalized month (month 1, at its estimate, before the first auction) and each member's part in it. over: the next month's auction
+    // date has come too, so what is unpaid is late. won: they have taken an auction here. receipt: their last payment here, to print.
+    const standing = upTo(auctions).filter(a => a.status === 'held'), cy = [...l.months].reverse().find(m => m.isDue) || l.months[0], nextOfCy = l.months[cy.month];
+    const lastAuction = standing.filter(a => a.type === 'auction').sort((a, b) => b.month - a.month)[0], winners = new Set(standing.map(a => a.winnerId));
+    const cycle = { month: cy.month, date: cy.date, isDue: cy.isDue, over: !!(cy.isDue && nextOfCy && nextOfCy.datePassed), basePaise: cy.basePaise, dividendPaise: cy.dividendsPaise, duePaise: cy.duePaise, commissionBp: lastAuction ? lastAuction.commissionBp : null };
+    const lastReceipt = new Map();
+    for (const p of upTo(payments)) if (p.status === 'held' && p.kind === 'payment' && p.receiptNo) { const o = lastReceipt.get(p.memberId); if (!o || p.receiptNo.localeCompare(o.receiptNo, undefined, { numeric: true }) > 0) lastReceipt.set(p.memberId, p); }
+    const cycleOf = r => { const c = r.months[cy.month - 1], p = lastReceipt.get(r.memberId);
+      return { spare: isSpare(g, r.memberId, cy.month), duePaise: c.duePaise, paidPaise: c.paidPaise, shortPaise: c.overduePaise, won: winners.has(r.memberId), receipt: p ? { id: p.id, linkId: p.linkId || '', no: p.receiptNo } : null }; };
+    const all = l.members.map(r => ({ memberId: r.memberId, cycle: cycleOf(r), name: r.name, phone: r.phone, kind: kind[r.memberId], isCompany: coIds.has(r.memberId), dueSoFarPaise: r.grossDuePaise, grossDuePaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
       shortPaise: r.grossOverduePaise, grossOverduePaise: r.grossOverduePaise, aheadPaise: r.advanceBalancePaise, advanceBalancePaise: r.advanceBalancePaise, advanceFuturePaise: r.advanceFuturePaise, advancePendingPaise: r.advancePendingPaise,
       advanceOverpaidPaise: r.advanceOverpaidPaise, netOutstandingPaise: r.netOutstandingPaise, futureEstimatedPaise: r.futureEstimatedPaise, auctionPendingEstimatedPaise: r.auctionPendingEstimatedPaise,
       overdueMonths: r.overdueMonths, oldestUnpaidDate: r.oldestUnpaidDate, lastPaid: r.lastPaid })).sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name));
@@ -1128,7 +1137,7 @@ exports.groupsDues = async (req, res) => {
     const members = all.filter(m => !m.isCompany), company = all.filter(m => m.isCompany);
     const sum = k => members.reduce((s, m) => s + m[k], 0), next = l.months.find(m => !m.datePassed);
     const shownMonths = l.months.filter(inRange);
-    groups.push({ id: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, status: g.status, months: g.months, monthsDue: shownMonths.filter(m => m.isDue).length, auctionPendingMonths: shownMonths.filter(m => m.status === 'auction_pending').length, notDueMonths: l.totals.notDueMonths,
+    groups.push({ id: g.id, cycle, name: g.name, number: g.number, valuePaise: g.valuePaise, status: g.status, months: g.months, monthsDue: shownMonths.filter(m => m.isDue).length, auctionPendingMonths: shownMonths.filter(m => m.status === 'auction_pending').length, notDueMonths: l.totals.notDueMonths,
       nextAuction: next ? next.date : '', memberCount: members.length, dueSoFarPaise: sum('dueSoFarPaise'), receivedPaise: sum('paidPaise'), ...Object.fromEntries(FIGURE_KEYS.filter(k => k !== 'paidPaise').map(k => [k, sum(k)])),
       shortPaise: sum('shortPaise'), aheadPaise: sum('aheadPaise'), membersShort: members.filter(m => m.shortPaise > 0).length, ageBuckets: ageBuckets(members),
       companyShortPaise: company.reduce((t, m) => t + m.shortPaise, 0), companyMembers: company.length, monthRows: shownMonths.map(m => {
