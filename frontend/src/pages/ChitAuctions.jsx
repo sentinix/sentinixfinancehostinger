@@ -251,7 +251,7 @@ function EditAuction({ L, a, group, months, monthDate = '', onClose, onSaved }) 
 // The winner's payout: the net payable, what has been paid out (each entry, with Reverse) and what is still to pay; Pay out records an amount (all or part).
 // Paying the winner. What the winner still owes for months already due can be kept back as a deduction: it settles that part of the payout and is entered as the
 // winner's payments (oldest unpaid month first); the rest is paid in cash, UPI or bank.
-function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }) {
+export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }) {
   // The settlement can be paid in several payments at once (bank, UPI/GPay, cash): one line each, saved together as separate payouts.
   const [f, setF] = useState({ deduction: '', date: localToday(), fromHeldId: '', lines: [{ amount: String(a.toPayPaise / 100), mode: 'bank', note: '' }] }), [rev, setRev] = useState(null), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [ed, setEd] = useState(null);
   const [owed, setOwed] = useState(null), [owedGroups, setOwedGroups] = useState([]), [funds, setFunds] = useState(null);

@@ -89,7 +89,7 @@ const BUSINESSES = [
     ['/veg/settings', 'Settings', 'அமைப்புகள்', Vegetables, VEG_VIEW, 'more']] },
   // The Chit menu: groups, monthly auctions, collection, reports and members.
   { key: 'chit', en: 'Chit', ta: 'சீட்டு', hint: 'Groups and members', pages: [
-    ['/chit/home', 'Chit home', 'சீட்டு முகப்பு', Chit, CHIT_VIEW], ['/chit/collection', 'Collection', 'வசூல்', Chit, CHIT_VIEW], ['/chit/collect', 'Collect from member', 'உறுப்பினரிடம் வசூல்', Chit, CHIT_VIEW], ['/chit/day', 'Day report', 'தினசரி அறிக்கை', Chit, CHIT_VIEW], ['/chit/sheet', 'Month sheet', 'மாதத் தாள்', Chit, CHIT_VIEW], ['/chit/cashbook', 'Cash book', 'பண புத்தகம்', Chit, CHIT_VIEW], ['/chit/fund', 'Company fund', 'நிறுவன நிதி', Chit, CHIT_VIEW], ['/chit/group-dues', 'Group dues', 'குழு வாரி நிலுவை', Chit, CHIT_VIEW], ['/chit/auction', 'Monthly auction', 'மாதாந்திர ஏலம்', Chit, CHIT_VIEW], ['/chit/dues', 'Dues & shortage', 'நிலுவை & பற்றாக்குறை', Chit, CHIT_VIEW],
+    ['/chit/home', 'Chit home', 'சீட்டு முகப்பு', Chit, CHIT_VIEW], ['/chit/collection', 'Collection', 'வசூல்', Chit, CHIT_VIEW], ['/chit/collect', 'Collect from member', 'உறுப்பினரிடம் வசூல்', Chit, CHIT_VIEW], ['/chit/payouts', 'Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு', Chit, CHIT_VIEW], ['/chit/day', 'Day report', 'தினசரி அறிக்கை', Chit, CHIT_VIEW], ['/chit/sheet', 'Month sheet', 'மாதத் தாள்', Chit, CHIT_VIEW], ['/chit/cashbook', 'Cash book', 'பண புத்தகம்', Chit, CHIT_VIEW], ['/chit/fund', 'Company fund', 'நிறுவன நிதி', Chit, CHIT_VIEW], ['/chit/group-dues', 'Group dues', 'குழு வாரி நிலுவை', Chit, CHIT_VIEW], ['/chit/auction', 'Monthly auction', 'மாதாந்திர ஏலம்', Chit, CHIT_VIEW], ['/chit/dues', 'Dues & shortage', 'நிலுவை & பற்றாக்குறை', Chit, CHIT_VIEW],
     ['/chit/pending', 'Pending members', 'நிலுவை உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/standing', 'Member standing', 'உறுப்பினர் நிலை', Chit, CHIT_VIEW, 'more'], ['/chit/discontinued', 'Discontinued', 'விலகியவர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/bad-debt', 'Bad debt', 'வராக்கடன்', Chit, CHIT_VIEW, 'more'], ['/chit/extra-auctions', 'Extra auctions', 'கூடுதல் ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/corrections', 'Corrections', 'திருத்தங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/summary', 'Daily summary', 'தினசரி சுருக்கம்', Chit, CHIT_VIEW, 'more'], ['/chit/full-report', 'Full report', 'முழு அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/final-report', 'Final report', 'இறுதி அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/check-report', 'Check report', 'சரிபார்ப்பு அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/advance-report', 'Advance report', 'முன்பண அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/collection-report', 'Collection report', 'வசூல் அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/report', 'Payments report', 'பணம் செலுத்திய அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/profit', 'Profit by chit', 'சீட்டு வாரி லாபம்', Chit, CHIT_VIEW, 'more'], ['/chit/company', 'Company auctions', 'நிறுவன ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit', 'Groups', 'குழுக்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/members', 'Members', 'உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more']] },
   // Property management: shops and houses let daily or monthly, rent and maintenance, deposits, repairs and reports.
   { key: 'property', en: 'Property', ta: 'சொத்து', hint: 'Rent, deposits and repairs', pages: [
@@ -127,7 +127,7 @@ const MENU_GROUPS = {
     ['masters', 'Masters', 'முதன்மை பட்டியல்கள்', ['/veg/farmers', '/veg/customers', '/veg/items', '/veg/vendors', '/veg/settings']]
   ],
   chit: [
-    ['daily', 'Daily work', 'தினசரி பணி', ['/chit/collection', '/chit/collect', '/chit/auction', '/chit/day', '/chit/sheet', '/chit/cashbook']],
+    ['daily', 'Daily work', 'தினசரி பணி', ['/chit/collection', '/chit/collect', '/chit/auction', '/chit/payouts', '/chit/day', '/chit/sheet', '/chit/cashbook']],
     ['groups', 'Groups & members', 'குழுக்கள் & உறுப்பினர்கள்', ['/chit', '/chit/members', '/chit/group-dues', '/chit/discontinued', '/chit/bad-debt', '/chit/extra-auctions']],
     ['dues', 'Dues', 'நிலுவைகள்', ['/chit/dues', '/chit/pending', '/chit/standing']],
     ['reports', 'Reports', 'அறிக்கைகள்', ['/chit/summary', '/chit/full-report', '/chit/final-report', '/chit/check-report', '/chit/advance-report', '/chit/collection-report', '/chit/report', '/chit/profit', '/chit/corrections']],
@@ -325,7 +325,9 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
               </button>
             ))}
           </div>}
-          <nav aria-label={L(biz.en, biz.ta)}>
+          <nav aria-label={L(biz.en, biz.ta)} data-quick={biz.key === 'chit' && here === 'chit' ? '' : undefined}>
+            {biz.key === 'chit' && here === 'chit' && [['/', 'Today', 'இன்று'], ['/chit/home', 'Chit home', 'சீட்டு முகப்பு'], ['/chit/collect', 'Collect', 'வசூல்'], ['/chit/auction', 'Auction', 'ஏலம்'], ['/chit/payouts', 'Pay', 'வழங்கு'], ['/account', 'Account', 'கணக்கு']]
+              .map(([to, en, ta]) => <NavLink key={'q' + to} to={to} end className="nav-phone">{L(en, ta)}</NavLink>)}
             {!deskOnly && <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>}
             {menuApprovals.map(b => <NavLink key={b} to={'/approvals/' + b} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</NavLink>)}
             <span className="rail-label">{L(biz.en, biz.ta)}</span>
@@ -333,7 +335,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
               {biz.pages.filter(p => !NOT_IN_MENU.includes(p[0]) && !MENU_GROUPS[biz.key].some(g => g[3].includes(p[0]))).map(link)}
               {MENU_GROUPS[biz.key].map(([gk, en, ta, paths]) => { const pages = paths.map(x => biz.pages.find(p => p[0] === x)).filter(Boolean);
                 if (!pages.length) return null;
-                const id = biz.key + '.' + gk, here = pages.some(p => inPath(location.pathname, p[0])), open = here || !!menuOpen[id];
+                const id = biz.key + '.' + gk, here = pages.some(p => inPath(location.pathname, p[0])), open = here || (menuOpen[id] === undefined ? id === 'chit.daily' : menuOpen[id]);   // the Chit daily work is open until it is closed by hand
                 return <div key={id} className={'menu-group' + (open ? ' open' : '') + (here ? ' here' : '')} style={{ '--mc': GROUP_COLORS[gk] || '#9ccc65' }}>
                   <button type="button" className="menu-head" aria-expanded={open} onClick={() => toggleMenu(id, !open)}><span>{L(en, ta)}</span><small>{pages.length}</small><i aria-hidden="true">{open ? '▾' : '▸'}</i></button>
                   {open && <div className="menu-items">{pages.map(link)}</div>}</div>; })}

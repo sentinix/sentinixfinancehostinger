@@ -23,6 +23,16 @@ and changes only the people and roles of their own module.
 
 Super Admin can adjust any role under **Roles** and give people accounts under **Users**.
 
+## Everyday chit work
+
+No group has to be opened first. The row at the top of every Chit screen (the bottom bar on a phone) opens each job:
+
+* **Chit home:** the auctions to record (today's, the late ones and the next 7 days) and the winners to pay, each with a button that opens its form.
+* **Collect money:** **By member** takes one payment and shares it over the member's groups (**Fill the full dues** enters everything owed); **By group** lists every group with what is pending.
+* **Auction:** **Record auction** opens the entry form on the right group and month.
+* **Pay winners:** every payout still to make, in all groups; **Pay** opens the payout form in the list.
+* **All screens** lists every other Chit screen and report. Inside a group, the tabs switch between its auction, collection, members, month sheet and payments.
+
 ## The life of a chit group
 
 1. **Create the group.** Groups → **+ New group**: name, number, chit value, starting date, number of months and the auction day of the month. The auction dates and the ending date are worked out.
