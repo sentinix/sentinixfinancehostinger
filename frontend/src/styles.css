@@ -21,7 +21,7 @@ body{margin:0}
   /* the side menu: deep slate in light and in dark */
   --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-on:#10B981; --rail-on-bg:rgba(16,185,129,.16);
   /* the sign-in picture: dark in both themes, so its text is always light */
-  --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
+  --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
   /* the short names the rules below use */
   --bg:var(--bg-canvas); --surface:var(--bg-surface); --card:var(--bg-surface); --sunk:var(--bg-canvas); --field:var(--bg-canvas); --field-line:var(--border-subtle);
   --line:var(--border-subtle); --ink:var(--text-primary); --muted:var(--text-secondary);
@@ -148,7 +148,11 @@ svg text{fill:var(--muted);font-size:9px;font-family:var(--body)}
 nav a.nav-me{display:none}
 /* ---- Sign-in screens */
 .auth{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1fr);min-height:100vh}
-.auth-side{margin:16px 0 16px 16px;border-radius:24px;background:linear-gradient(180deg,var(--pic-clear) 62%,var(--pic-shade)),var(--auth-picture) 88% center/cover var(--rail);color:var(--pic-ink);padding:clamp(24px,3vw,44px);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.auth-side{margin:16px 0 16px 16px;border-radius:24px;position:relative;isolation:isolate;overflow:hidden;background:var(--pic-base);color:var(--pic-ink);padding:clamp(24px,3vw,44px);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.auth-side::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,var(--pic-clear) 62%,var(--pic-shade))}
+.auth-art{position:absolute;inset:0;z-index:-1;container-type:size;display:flex;align-items:center;justify-content:flex-end}
+.auth-art img{position:absolute;inset:0;width:100%;height:100%}
+.auth-art svg{position:relative;flex:none;width:min(100cqw,83.33cqh);aspect-ratio:5/6;opacity:0;transition:opacity .4s}
 .auth-name{font-size:clamp(28px,3.2vw,48px);font-weight:500;letter-spacing:-.025em}
 .auth-owner{margin:0;font-size:14px;color:var(--pic-mute)} .auth-owner b{display:block;font-size:16px;font-weight:600;color:var(--pic-ink)}
 .auth-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;gap:18px;position:relative}
@@ -168,7 +172,8 @@ input[type=password]{border:1px solid var(--line);background:var(--surface);bord
 .check input:disabled+span{opacity:.55}
 @media (max-width:760px){
   .auth{grid-template-columns:1fr;align-content:start}
-  .auth-side{margin:10px 10px 0;border-radius:20px;min-height:226px;padding:18px;--pic-shade:rgba(3,28,19,.94);background-image:linear-gradient(180deg,var(--pic-clear) 40%,var(--pic-shade) 82%),var(--auth-picture);background-position:center,center 27%}
+  .auth-side{margin:10px 10px 0;border-radius:20px;min-height:288px;padding:18px}
+  .auth-art{align-items:flex-start} .auth-art svg{width:min(100cqw,78cqh)}
   .auth-name{font-size:26px} .auth-owner{font-size:12.5px} .auth-owner b{font-size:14px}
   .auth-main{justify-content:flex-start;padding-top:64px}
   .auth-lang{top:14px;right:16px}
