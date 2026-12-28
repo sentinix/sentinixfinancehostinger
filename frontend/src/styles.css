@@ -20,6 +20,10 @@ body{margin:0}
   --shadow:0 1px 2px rgba(15,23,42,.05); --shadow-lift:0 6px 18px rgba(15,23,42,.10); --shadow-pop:0 20px 50px rgba(15,23,42,.25);
   /* the side menu: deep slate in light and in dark */
   --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-soft:#CBD5E1; --rail-on:#10B981; --rail-on-ink:#34D399; --rail-on-bg:rgba(16,185,129,.14); --rail-on-line:rgba(16,185,129,.4);
+  /* modules: each business has one colour, for its dot, its open menu item, its chosen tab and its buttons (cards, banners and tables stay neutral or emerald) */
+  --mod-chit:#0F5132; --mod-finance:#D97706; --mod-property:#1D4ED8; --mod-cash:#0D9488; --mod-expenses:#E11D48; --mod-vegetables:#4D7C0F;
+  --mod-chit-hover:#0A3622; --mod-finance-hover:#B45309; --mod-property-hover:#1E40AF; --mod-cash-hover:#0F766E; --mod-expenses-hover:#BE123C; --mod-vegetables-hover:#3F6212;
+  --mod-ink:#FFFFFF;
   /* the sign-in picture: dark in both themes, so its text is always light */
   --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
   /* the short names the rules below use */
@@ -41,6 +45,9 @@ body{margin:0}
   --overdue:#F87171; --overdue-bg:rgba(239,68,68,.15); --overdue-strong:rgba(239,68,68,.28); --overdue-ink:#090D16;
   --live:#60A5FA; --live-bg:rgba(59,130,246,.15);
   --head-bg:#111827; --head-ink:#F8FAFC; --head-mute:#94A3B8; --head-edge:#10B981; --thead-bg:#1E293B; --thead-ink:#F8FAFC;
+  --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635;
+  --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-vegetables-hover:#BEF264;
+  --mod-ink:#090D16;
   --shadow:none; --shadow-lift:0 6px 18px rgba(0,0,0,.45); --shadow-pop:0 20px 50px rgba(0,0,0,.6);
   color-scheme:dark;
 }}
@@ -90,12 +97,12 @@ h2{font-family:var(--display);font-size:17px;margin:0}
 .shop{font-family:var(--display);font-weight:700;font-size:13px;background:var(--sunk);border-radius:6px;padding:6px 8px;min-width:62px;text-align:center;flex:none}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
-.btn:hover{border-color:var(--brand)} .btn.pri{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.btn:hover{border-color:var(--brand)} .btn.pri{background:var(--act);color:var(--act-ink);border-color:var(--act)}
 .btn.sm{padding:5px 10px;font-size:13px} .btn.ghost{border-color:transparent;color:var(--muted)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .filters button{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 14px;cursor:pointer;font-weight:500}
-.filters button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.filters button[aria-pressed="true"]{background:var(--act);color:var(--act-ink);border-color:var(--act)}
 input:not([type]),input[type=text],input[type=number],input[type=search],input[type=tel],input[type=email],input[type=date],input[type=month],select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 12px;width:100%;min-width:0}
 .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
@@ -180,7 +187,7 @@ input[type=password]{border:1px solid var(--line);background:var(--surface);bord
   .me{display:none}
   nav a.nav-me{display:block}
 }
-a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center} a.btn.pri{color:var(--brand-ink)}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center} a.btn.pri{color:var(--act-ink)}
 .me .btn.ghost{background:transparent}
 td .acts{flex-wrap:nowrap;white-space:nowrap}
 @media (max-width:760px){ .auth-lang{position:static;align-self:flex-end;width:min(400px,100%);justify-content:flex-end} .auth-main{padding-top:16px} }
@@ -246,10 +253,16 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 /* ---- Businesses. Thandal, Chit and Expenses are separate businesses:
    the switcher picks one, the menu shows its screens, then the screens common to all.
    Each business has its own colour for its dot, the selected menu item and the tag above the page. */
-.app{--biz:var(--gold)}
-.app[data-biz="auction"]{--biz:#60A5FA}
-.app[data-biz="expenses"]{--biz:#F87171}
-.app[data-biz="chit"]{--biz:#10B981}
+:root{--act:var(--brand);--act-hover:var(--brand-hover);--act-ink:var(--brand-ink)}   /* the buttons and chosen tabs of the module on screen; emerald on the common pages */
+.biz-chit{--dot:var(--mod-chit);--rgb:16,185,129} nav[data-in="chit"]{--rgb:16,185,129} :is(main,.ov)[data-in="chit"],.dash.biz-chit,.report-tabs .biz-chit{--act:var(--mod-chit);--act-hover:var(--mod-chit-hover);--act-ink:var(--mod-ink)}
+.biz-finance{--dot:var(--mod-finance);--rgb:245,158,11} nav[data-in="finance"]{--rgb:245,158,11} :is(main,.ov)[data-in="finance"],.dash.biz-finance,.report-tabs .biz-finance{--act:var(--mod-finance);--act-hover:var(--mod-finance-hover);--act-ink:var(--mod-ink)}
+.biz-property{--dot:var(--mod-property);--rgb:96,165,250} nav[data-in="property"]{--rgb:96,165,250} :is(main,.ov)[data-in="property"],.dash.biz-property,.report-tabs .biz-property{--act:var(--mod-property);--act-hover:var(--mod-property-hover);--act-ink:var(--mod-ink)}
+.biz-cash{--dot:var(--mod-cash);--rgb:45,212,191} nav[data-in="cash"]{--rgb:45,212,191} :is(main,.ov)[data-in="cash"],.dash.biz-cash,.report-tabs .biz-cash{--act:var(--mod-cash);--act-hover:var(--mod-cash-hover);--act-ink:var(--mod-ink)}
+.biz-expenses{--dot:var(--mod-expenses);--rgb:251,113,133} nav[data-in="expenses"]{--rgb:251,113,133} :is(main,.ov)[data-in="expenses"],.dash.biz-expenses,.report-tabs .biz-expenses{--act:var(--mod-expenses);--act-hover:var(--mod-expenses-hover);--act-ink:var(--mod-ink)}
+.biz-veg{--dot:var(--mod-vegetables);--rgb:163,230,53} nav[data-in="veg"]{--rgb:163,230,53} :is(main,.ov)[data-in="veg"],.dash.biz-veg,.report-tabs .biz-veg{--act:var(--mod-vegetables);--act-hover:var(--mod-vegetables-hover);--act-ink:var(--mod-ink)}
+/* The side menu is dark in both themes, so it always uses the dark-mode colours: a 15% tint and a 40% edge of the module's own colour. */
+.rail{--mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635;}
+.biz-switch button,nav[data-in]{--rail-on:rgb(var(--rgb));--rail-on-ink:rgb(var(--rgb));--rail-on-bg:rgba(var(--rgb),.15);--rail-on-line:rgba(var(--rgb),.4)}
 .rail{overflow-y:auto}
 .rail-label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--rail-mute);font-weight:600;padding:8px 12px 4px}
 .rail-label.common{margin-top:12px;border-top:1px solid var(--rail-line);padding-top:14px}
@@ -258,11 +271,10 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 .biz-switch button{display:flex;align-items:center;gap:10px;background:transparent;border:1px solid transparent;color:var(--rail-ink);border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;text-align:left;white-space:nowrap}
 .biz-switch button:hover{background:var(--rail-hover)}
 .biz-switch button i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dot)}
-.biz-daily{--dot:#F59E0B} .biz-auction{--dot:#60A5FA}
 .biz-switch button[aria-pressed="true"]{background:var(--rail-on-bg);border-color:var(--rail-on-line)}
 .biz-switch button[aria-pressed="true"] i{background:var(--rail-on-ink)}
 .biz-tag{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
-.biz-tag i{width:9px;height:9px;border-radius:50%;background:var(--biz);flex:none}
+.biz-tag i{width:9px;height:9px;border-radius:50%;background:var(--act);flex:none}
 .biz-tag.common i{background:var(--muted)}
 @media (max-width:760px){
   .rail{overflow:visible}
@@ -289,9 +301,9 @@ nav a.nav-home{display:none}
 }
 
 /* ---- Reports: tabs per business with their colour dot, the date range, and a clean printout. */
-.biz-overall{--dot:var(--muted)} .biz-cashflow{--dot:#4ADE80} .biz-expenses{--dot:#F87171} .biz-chit{--dot:#10B981}
+.biz-overall{--dot:var(--muted)} .biz-cashflow{--dot:var(--mod-cash)} 
 .report-tabs button{display:inline-flex;align-items:center;gap:8px}
-.report-tabs button i{width:9px;height:9px;border-radius:50%;background:var(--dot);flex:none}
+.report-tabs button i{width:9px;height:9px;border-radius:50%;background:var(--dot);flex:none} .report-tabs button[aria-pressed="true"] i{background:currentColor}
 .range-in{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
 .range-in input{width:auto}
 .reports{display:flex;flex-direction:column;gap:16px}
@@ -364,7 +376,7 @@ nav a.nav-home{display:none}
 /* buttons */
 .ac .btn,.ac button.btn{border-radius:9px;padding:9px 16px;font-weight:600;transition:background .15s,border-color .15s}
 .ac .btn.sm{padding:6px 12px}
-.ac .btn:hover:not(:disabled){background:var(--sunk)} .ac .btn.pri:hover:not(:disabled){background:var(--brand);filter:brightness(1.12)}
+.ac .btn:hover:not(:disabled){background:var(--sunk)} .ac .btn.pri:hover:not(:disabled){background:var(--act);filter:brightness(1.12)}
 .ac .plus{width:40px;height:40px;padding:0;border-radius:50%;font-size:22px}
 /* tables */
 .ac .scroll{border:1px solid var(--line);border-radius:12px}
@@ -416,7 +428,7 @@ nav a.nav-home{display:none}
 .ac .panel .panel{box-shadow:none;border-radius:12px;padding:14px}
 .ac .filters{gap:6px;background:var(--sunk);padding:4px;border-radius:12px;display:inline-flex;max-width:100%;overflow-x:auto}
 .ac .filters button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
-.ac .filters button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+.ac .filters button[aria-pressed="true"]{background:var(--act);color:var(--act-ink)}
 .ac tfoot th,.ac tfoot td{background:var(--sunk);color:var(--ink);font-size:13.5px;text-transform:none;letter-spacing:0}
 .ac .neg{color:var(--bad)} .ac .pos{color:var(--good)} .ac .sub{color:var(--muted)}
 .ac details>summary{list-style-position:inside}
@@ -470,7 +482,7 @@ nav a.nav-home{display:none}
 .reports{gap:14px}
 .reports .filters.seg{display:inline-flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;max-width:100%;overflow-x:auto;align-self:flex-start}
 .reports .filters.seg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
-.reports .filters.seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+.reports .filters.seg button[aria-pressed="true"]{background:var(--act);color:var(--act-ink)}
 .range-bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
 .range-dates{display:flex;gap:12px;flex-wrap:wrap}
 .range-actions{display:flex;gap:8px;margin-left:auto}
@@ -514,14 +526,14 @@ input[type=date],input[type=month]{min-height:42px}
 .filters>div input[type=search]{width:100%}
 .filters[role=tablist]{display:inline-flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;align-self:flex-start;max-width:100%;overflow-x:auto}
 .filters[role=tablist] button{border:0;background:transparent;border-radius:9px;padding:7px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
-.filters[role=tablist] button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+.filters[role=tablist] button[aria-pressed="true"]{background:var(--act);color:var(--act-ink)}
 main .panel{border-radius:14px}
 main .panel>h2:first-child{margin-bottom:4px}
 .field small{display:block;margin-top:2px}
 @media (max-width:760px){ .filters select{width:100%} }
 .filters.seg{display:inline-flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;max-width:100%;overflow-x:auto}
 .filters.seg button{border:0;background:transparent;border-radius:9px;padding:7px 11px;font-weight:600;color:var(--muted);white-space:nowrap}
-.filters.seg button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink)}
+.filters.seg button[aria-pressed="true"]{background:var(--act);color:var(--act-ink)}
 .panel>.range-bar{border:0;padding:0;margin-bottom:10px}
 .panel.report td:first-child{min-width:96px}
 .panel.report td.num,.panel.report td.r{white-space:nowrap}
@@ -538,7 +550,7 @@ main .panel>h2:first-child{margin-bottom:4px}
 
 /* ---- Keying in past months */
 .ac .catch-up{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--gold-soft);color:var(--gold-ink);border-radius:12px;padding:12px 14px;font-size:14px}
-.ac .catch-up .btn{background:var(--surface)} .ac .catch-up .btn.pri{background:var(--brand)}
+.ac .catch-up .btn{background:var(--surface)} .ac .catch-up .btn.pri{background:var(--act)}
 
 /* ---- Phones: a table marked "stack" shows each row as a small card, so its buttons are not hidden off to the right */
 @media (max-width:760px){
@@ -578,8 +590,6 @@ td .ss{display:inline-block;vertical-align:middle;width:210px}
 @media (max-width:760px){ nav a{white-space:nowrap} }
 
 /* ---- Finance: its own dot, menu icons, and the pieces its screens share (tables that turn into cards on phones, badges, figures, forms). */
-.app[data-biz="finance"]{--biz:#F59E0B}
-.biz-finance{--dot:#F59E0B}
 nav a{display:flex;align-items:center;gap:9px}
 .nav-ic{flex:none;opacity:.85}
 .fin{display:flex;flex-direction:column;gap:16px;min-width:0;
@@ -587,7 +597,7 @@ nav a{display:flex;align-items:center;gap:9px}
 .fin .fhead h1{font-size:clamp(22px,2.6vw,30px)}
 .fin .fback{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:600;align-self:flex-start;margin-top:-8px}
 .fin .fback:hover{color:var(--brand)}
-.fin a{color:var(--brand)} .fin a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center} .fin a.btn.pri{color:var(--brand-ink)}
+.fin a{color:var(--brand)} .fin a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center} .fin a.btn.pri{color:var(--act-ink)}
 .fin .btn.big{padding:12px 18px;font-size:16px}
 .fin .fdanger,.btn.fdanger{background:var(--bad);border-color:var(--bad);color:var(--overdue-ink)}
 .fin .pos{color:var(--good)} .fin .neg{color:var(--bad)}
@@ -612,9 +622,9 @@ nav a{display:flex;align-items:center;gap:9px}
 .ffigs b{font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ftabs{display:flex;gap:4px;background:var(--sunk);padding:4px;border-radius:12px;align-self:flex-start;max-width:100%;overflow-x:auto}
 .ftabs button{border:0;background:transparent;border-radius:9px;padding:7px 13px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
-.ftabs button[aria-selected="true"]{background:var(--brand);color:var(--brand-ink)}
+.ftabs button[aria-selected="true"]{background:var(--act);color:var(--act-ink)}
 .ftabs em{font-style:normal;color:var(--ink);font-size:11.5px;background:var(--line);border-radius:99px;padding:0 7px;min-width:20px;text-align:center}
-.ftabs button[aria-selected="true"] em{background:var(--brand-ink);color:var(--brand)}
+.ftabs button[aria-selected="true"] em{background:var(--act-ink);color:var(--act)}
 .ftable{display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px 6px}
 .fin table{min-width:0;font-variant-numeric:tabular-nums}
 .fin th{padding:8px 10px} .fin td{padding:9px 10px}
@@ -638,7 +648,7 @@ nav a{display:flex;align-items:center;gap:9px}
 .fradio label{flex:1 1 200px;display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .fradio label.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)} .fradio small{display:block;color:var(--muted)} .fradio input{margin-top:3px;accent-color:var(--brand)}
 .fpills label{border:1px solid var(--line);border-radius:99px;padding:7px 14px;cursor:pointer;font-weight:600;display:inline-flex;gap:6px;align-items:center}
-.fpills label.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)} .fpills input{position:absolute;opacity:0;width:1px;height:1px}
+.fpills label.on{background:var(--act);color:var(--act-ink);border-color:var(--act)} .fpills input{position:absolute;opacity:0;width:1px;height:1px}
 .fpills label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
 .fconfirm{background:var(--sunk);border-radius:8px;padding:10px 12px;font-size:14px}
 .fconfirmbox{border:2px solid var(--brand);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -717,8 +727,6 @@ nav a{display:flex;align-items:center;gap:9px}
 .ac .sheet-grid tfoot th{border-top:2px solid var(--line);text-align:right} .ac .sheet-grid tfoot th:first-child{text-align:left}
 .ac .sheet-grid tfoot th,.ac .sheet-grid td{white-space:nowrap}
 /* Vegetables: its own dot. */
-.app[data-biz="veg"]{--biz:#4ADE80}
-.biz-veg{--dot:#4ADE80}
 .fsheet input.big{font-size:18px;padding:12px 14px}
 /* Vegetables wholesale screens: entry rows (Patti, invoice, delivery), charges, inline "+ Add Customer", the printable invoice. Inputs are
    big enough to use with a thumb, and Enter moves along a row. */
@@ -929,15 +937,17 @@ nav a{display:flex;align-items:center;gap:9px}
 .head:not(.panel .head):not(details .head) .sub,.head:not(.panel .head):not(details .head) .field{color:var(--head-mute)}
 .head:not(.panel .head):not(details .head) input,.head:not(.panel .head):not(details .head) select{color:var(--ink)}
 @media print{.head:not(.panel .head):not(details .head){background:none;color:inherit;padding:0;border:0}.head:not(.panel .head):not(details .head) h1{color:inherit}.head:not(.panel .head):not(details .head) .sub{color:var(--muted)}}
-/* Buttons: solid emerald with bold text everywhere (delete stays red; sidebar sign-out stays light on the menu). A button that takes money
+/* Buttons: solid, in the module's colour (emerald on the common pages), with bold text everywhere (delete stays red; sidebar sign-out stays light on the menu). A button that takes money
    (class "collect") is gold, so an agent finds it at once in bright sun. */
 .btn.collect{--btn:var(--gold);--btn-hover:var(--accent-hover);--btn-ink:var(--collect-ink)}
-.btn:not(.fdanger):not(.me .btn),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item){background:var(--btn,var(--brand))!important;border-color:var(--btn,var(--brand))!important;color:var(--btn-ink,var(--brand-ink))!important;font-weight:700!important}
-.btn:not(.fdanger):not(.me .btn):hover:not(:disabled),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item):hover:not(:disabled){background:var(--btn-hover,var(--brand-hover))!important;border-color:var(--btn-hover,var(--brand-hover))!important}
+/* The other modules, and each section of Today, take money with their own colour; gold is kept for the Chit collection screens. */
+:is(main,.ov)[data-in]:not([data-in="chit"]) .btn.collect,.dash .btn.collect{--btn:var(--act);--btn-hover:var(--act-hover);--btn-ink:var(--act-ink)}
+.btn:not(.fdanger):not(.me .btn),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item){background:var(--btn,var(--act))!important;border-color:var(--btn,var(--act))!important;color:var(--btn-ink,var(--act-ink))!important;font-weight:700!important}
+.btn:not(.fdanger):not(.me .btn):hover:not(:disabled),.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item):hover:not(:disabled){background:var(--btn-hover,var(--act-hover))!important;border-color:var(--btn-hover,var(--act-hover))!important}
 .ac button.wa{color:#fff;font-weight:700} .btn.fdanger,.fin .fdanger{color:var(--overdue-ink);font-weight:700}
 .me .btn.ghost{font-weight:700}
-.head:not(.panel .head):not(details .head) .btn:not(.fdanger):not(.collect){border-color:rgba(255,255,255,.55)!important}
-@media screen{:root.dark .head:not(.panel .head):not(details .head) .btn:not(.fdanger):not(.collect){border-color:var(--brand)!important}}
+.head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:rgba(255,255,255,.55)!important}
+@media screen{:root.dark .head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:var(--btn,var(--act))!important}}
 /* Table headings: emerald with bold white text in light, dark slate in dark (not invoices/receipts/print-only tables, nor the highlighted "won" column). */
 main table:not(.asprint):not(.vb-table):not(.vp-table):not(.fmini):not(.vfix-ptable) thead th:not(.won){background:var(--thead-bg)!important;color:var(--thead-ink)!important;border-bottom-color:var(--thead-bg);font-weight:700!important}
 @media print{main table:not(.vfix-ptable) thead th:not(.won){background:var(--sunk)!important;color:var(--ink)!important}}
@@ -950,7 +960,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])
 @media print{.panel,.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
 /* The quiet boxes (tiles, day bars, tab strips) are the canvas colour with a fine line, so they show on a white card and on the canvas. */
 .ac .tile,.reports .stat,.dash .stat,.ac .daybar,.ac form.entry-card,.ac .filters,.reports .filters.seg,.filters.seg,.filters[role=tablist],.ftabs,.fconfirm,.fmore{border:1px solid var(--line)}
-/* Side menu: bold text; the open page and the open business are an emerald pill. */
+/* Side menu: bold text; the open page and the open business are a pill in the module's colour. */
 nav a:not([aria-current]),.biz-switch button,.home-link{color:var(--rail-soft);font-weight:700} .me-link b{color:var(--rail-ink);font-weight:700}
 nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="true"]{color:var(--rail-on-ink);font-weight:700}
 /* Page headings: bigger (page title in the top bar, and section headings inside cards). */
@@ -1028,12 +1038,10 @@ nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="tr
 .menu-items a{padding-left:22px}
 
 /* Property management: its own dot. */
-.app[data-biz="property"]{--biz:#60A5FA}
-.biz-property{--dot:#60A5FA}
 
 /* Choice buttons (Rent / Advance, Cash / UPI…): the one chosen is filled with a tick, the others are plain, so it is clear what will be saved. */
 .btn.choice.choice:not(.fdanger):not(.me .btn){background:var(--surface)!important;color:var(--ink)!important;border:2px solid var(--line)!important;font-weight:600!important}
-.btn.choice.choice[aria-pressed="true"]:not(.fdanger):not(.me .btn){background:var(--brand)!important;color:var(--brand-ink)!important;border-color:var(--brand)!important;font-weight:800!important}
+.btn.choice.choice[aria-pressed="true"]:not(.fdanger):not(.me .btn){background:var(--act)!important;color:var(--act-ink)!important;border-color:var(--act)!important;font-weight:800!important}
 .btn.choice[aria-pressed="true"]::before{content:"✓ "}
 
 .veg .vb-less .vb-tot{font-weight:600;font-size:14px}@media print{.veg .vb-less .vb-tot{font-size:9px}}
@@ -1235,8 +1243,6 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .veg .panel.vleftover input{background:var(--field)!important;border-color:var(--bad)!important}
 
 /* Cash Management: its own dot in the business switch and the menu. */
-.app[data-biz="cash"]{--biz:#94A3B8}
-.biz-cash{--dot:#94A3B8}
 
 /* Patti rate fixing: the sold kg and sale value marked in red on yellow, the figure only (not the whole cell). */
 .veg .vfix-sold{color:var(--bad);background:var(--gold-soft);font-weight:800;padding:1px 6px;border-radius:5px;white-space:nowrap}
