@@ -38,7 +38,7 @@ export default function GroupPicker({ groups, value, onPick, action = 'Open', re
         </label>
         {chosen && !open && <button type="button" className="btn sm" style={{ position: 'absolute', right: 6, bottom: 6 }} aria-label={L('Clear the group', 'குழுவை நீக்கு')} onClick={() => { onPick(''); setQ(''); setOpen(true); }}>×</button>}
         {open && q && <ul role="listbox" style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 30, margin: '2px 0 0', padding: 4, listStyle: 'none',
-          background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,.12)', maxHeight: 320, overflowY: 'auto' }}>
+          background: 'var(--bg-elevated)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-lift)', maxHeight: 320, overflowY: 'auto' }}>
           {list.map((g, i) => <li key={g.id} role="option" aria-selected={i === at} onMouseDown={e => { e.preventDefault(); pick(g); }} onMouseEnter={() => setAt(i)}
             style={{ padding: '8px 10px', borderRadius: 6, cursor: 'pointer', background: i === at ? 'var(--sunk)' : 'transparent' }}>
             <b>{g.name}</b> <span className="sub">· {about(g, L)} · {statusText(g.status)}</span></li>)}

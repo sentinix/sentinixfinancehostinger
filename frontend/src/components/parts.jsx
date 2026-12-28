@@ -154,7 +154,7 @@ export function CollectSheet({ ctx, chit }) {
       )}
       <div className="filters">{data.modes.map(x => <button key={x} aria-pressed={mode === x} onClick={() => setMode(x)}>{x}</button>)}</div>
       <label className="field">Time received<input type="time" value={time} max={nowHM()} required onChange={e => setTime(e.target.value)} /></label>
-      <div className="acts"><button className="btn pri" style={{ flex: 1 }} disabled={busy || !count} onClick={submit}>{busy ? 'Saving…' : count > 1 ? `Collect ${money(total)} for ${count} days` : `Collect ${money(total)}`}</button><button className="btn" onClick={closeSheet}>Cancel</button></div>
+      <div className="acts"><button className="btn pri collect" style={{ flex: 1 }} disabled={busy || !count} onClick={submit}>{busy ? 'Saving…' : count > 1 ? `Collect ${money(total)} for ${count} days` : `Collect ${money(total)}`}</button><button className="btn" onClick={closeSheet}>Cancel</button></div>
     </>
   );
 }
@@ -217,7 +217,7 @@ export function CollectDaySheet({ ctx, chit, date }) {
         <label className="field">Collection date<input type="date" value={received} min={date} max={data.today} required onChange={e => setReceived(e.target.value || data.today)} /></label>
         <label className="field">Time received<input type="time" value={time} max={received === data.today ? nowHM() : undefined} required onChange={e => setTime(e.target.value)} /></label>
       </div>
-      <div className="acts"><button className="btn pri" style={{ flex: 1 }} onClick={submit}>Collect {money(chit.daily)} for {fmtDate(date)}</button><button className="btn" onClick={closeSheet}>Cancel</button></div>
+      <div className="acts"><button className="btn pri collect" style={{ flex: 1 }} onClick={submit}>Collect {money(chit.daily)} for {fmtDate(date)}</button><button className="btn" onClick={closeSheet}>Cancel</button></div>
     </>
   );
 }

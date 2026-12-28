@@ -120,9 +120,9 @@ export function summaryTable(s, schemeName = '') {
 const escH = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const DUES_REPORT_STYLE = `.legend{display:flex;gap:10px;margin:8px 0 4px;font-size:12px}.chip{padding:3px 10px;border-radius:999px;font-weight:700}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 6px}.card{border-radius:10px;padding:10px 12px;border:1px solid}.card span{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}.card b{font-size:20px}
-.cg{background:#e3f5e9;color:#116b3a;border-color:#9fd6b2}.cy{background:#fff4c2;color:#7a5a00;border-color:#f0d36b}.cr{background:#fde2df;color:#b42318;border-color:#f3a59c}th.cg,th.cy,th.cr{text-align:right}
-.sch{margin-top:18px;break-inside:auto}.sch h3{margin:0;padding:8px 12px;background:#13211a;color:#fff;border-radius:8px 8px 0 0;font-size:15px;display:flex;justify-content:space-between;gap:10px}.sch h3 small{font-weight:400;opacity:.85}
-.sch table{margin-top:0}td.cg,td.cy,td.cr{font-weight:700;text-align:right;white-space:nowrap}tbody tr td.cg,tfoot tr td.cg{background:#e3f5e9}tbody tr td.cy,tfoot tr td.cy{background:#fff4c2}tbody tr td.cr,tfoot tr td.cr{background:#fde2df}tr.owes td:first-child{box-shadow:inset 4px 0 0 #b42318}td.m{font-size:11px;color:#5a6a60}td.z{color:#9aa79f;font-weight:400}`;
+.cg{background:#DCFCE7;color:#15803D;border-color:#BBF7D0}.cy{background:#FEF3C7;color:#B45309;border-color:#FDE68A}.cr{background:#FEE2E2;color:#B91C1C;border-color:#FECACA}th.cg,th.cy,th.cr{text-align:right}
+.sch{margin-top:18px;break-inside:auto}.sch h3{margin:0;padding:8px 12px;background:#0F172A;color:#fff;border-radius:8px 8px 0 0;font-size:15px;display:flex;justify-content:space-between;gap:10px}.sch h3 small{font-weight:400;opacity:.85}
+.sch table{margin-top:0}td.cg,td.cy,td.cr{font-weight:700;text-align:right;white-space:nowrap}tbody tr td.cg,tfoot tr td.cg{background:#DCFCE7}tbody tr td.cy,tfoot tr td.cy{background:#FEF3C7}tbody tr td.cr,tfoot tr td.cr{background:#FEE2E2}tr.owes td:first-child{box-shadow:inset 4px 0 0 #B91C1C}td.m{font-size:11px;color:#64748B}td.z{color:#94A3B8;font-weight:400}`;
 export function duesReportHtml(r, L = en => en, rows = null, commission = null) {
   const m = p => money(p || 0), cell = (cls, p) => `<td class="${p ? cls : 'z'}">${m(p)}</td>`;
   const card = (cls, label, p) => `<div class="card ${cls}"><span>${escH(label)}</span><b>${m(p)}</b></div>`;
@@ -173,9 +173,9 @@ export function schemesSummaryTable(r) {
 
 // The summary of all schemes (schemesSummary), as a block of the printed dues & advance report: four coloured boxes, the net outstanding position and the schemes
 // needing attention. rows: GET /cash/schemes rows of the same day.
-export const SUMMARY_STYLE = `.sumgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}.sbox{border:1px solid #c3d1c7;border-radius:10px;padding:8px 10px;break-inside:avoid}
-.sbox h4{margin:0 0 6px;font-size:13px}.sbox table{margin-top:0;border:0;font-size:12px}.sbox td{border:0;border-bottom:1px solid #e3ede6;padding:4px 6px}.sbox td.a{text-align:right;white-space:nowrap}.sbox tr.t td{font-weight:700;border-top:2px solid #13211a}
-.sbox .nt{font-size:11px;color:#5a6a60}.net{border-radius:10px;padding:8px 12px;margin:4px 0 10px;font-size:13px;break-inside:avoid}.sb-cash{border-top:4px solid #2bb3a3}.sb-col{border-top:4px solid #c0392b}.sb-pay{border-top:4px solid #d68910}.sb-co{border-top:4px solid #7c5ce0}`;
+export const SUMMARY_STYLE = `.sumgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0}.sbox{border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;break-inside:avoid}
+.sbox h4{margin:0 0 6px;font-size:13px}.sbox table{margin-top:0;border:0;font-size:12px}.sbox td{border:0;border-bottom:1px solid #F1F5F9;padding:4px 6px}.sbox td.a{text-align:right;white-space:nowrap}.sbox tr.t td{font-weight:700;border-top:2px solid #0F172A}
+.sbox .nt{font-size:11px;color:#64748B}.net{border-radius:10px;padding:8px 12px;margin:4px 0 10px;font-size:13px;break-inside:avoid}.sb-cash{border-top:4px solid #0F5132}.sb-col{border-top:4px solid #B91C1C}.sb-pay{border-top:4px solid #D97706}.sb-co{border-top:4px solid #1D4ED8}`;
 export function schemesSummaryHtml(rows = [], L = en => en) {
   const s = schemesSummary(rows), m = p => money(p || 0), many = (k, one, more) => `${k} ${k === 1 ? one : more}`;
   const tr = (label, p, { note = '', total = false, cls = '' } = {}) => `<tr${total ? ' class="t"' : ''}><td>${escH(label)}${note ? `<div class="nt">${escH(note)}</div>` : ''}</td><td class="a ${cls}">${m(p)}</td></tr>`;
@@ -209,8 +209,8 @@ export function commissionTable(r) {
 
 // The owner's commission by scheme (GET /cash/commission) as a block of the printed dues & advance report: the totals, one row per scheme with a progress bar,
 // and each scheme's auctions month by month with the running commission. Already inside the cash: shown, never added to it.
-export const COMMISSION_STYLE = `.cm-bar{height:7px;border-radius:4px;background:#e3ede6;overflow:hidden;min-width:70px}.cm-bar i{display:block;height:100%;background:#0f6b5c}
-.cm-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.cm-cards .card b{font-size:16px}.lad{font-size:11px;color:#33433a;line-height:1.6}.lad b{color:#116b3a}.lad .co{background:#fff4c2;border-radius:4px;padding:0 3px}`;
+export const COMMISSION_STYLE = `.cm-bar{height:7px;border-radius:4px;background:#F1F5F9;overflow:hidden;min-width:70px}.cm-bar i{display:block;height:100%;background:#0F5132}
+.cm-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}.cm-cards .card b{font-size:16px}.lad{font-size:11px;color:#334155;line-height:1.6}.lad b{color:#15803D}.lad .co{background:#FEF3C7;border-radius:4px;padding:0 3px}`;
 export function commissionHtml(c, L = en => en) {
   if (!c || !c.rows) return '';
   const m = p => money(p || 0), T = c.totals, pct = x => (x.fullTermPaise ? Math.min(100, Math.round(x.earnedPaise * 100 / x.fullTermPaise)) : 0);

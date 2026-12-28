@@ -51,7 +51,7 @@ export function InterestSection({ sum, today, onCollectDay, onOpen }) {
         {sum.daily.slice(0, SHOW).map(({ l, v }) => (
           <div className="row" key={l.id}><div className="who"><b>{l.name}</b><span>{l.phone ? l.phone + ' · ' : ''}{inr(v.rateNow)} a day on {inr(Math.max(0, l.principal - l.repayments.reduce((t, r) => t + (r.amount || 0), 0)))}</span></div>
             {v.missedDays > 0 && <span className="chip bad">{v.missedDays} day{v.missedDays === 1 ? '' : 's'} missed · {inr(v.missedAmount)}</span>}
-            {v.dueToday ? <><span className="chip gold">Due today</span>{onCollectDay && <button className="btn sm pri" onClick={() => onCollectDay(l, v.rateNow)}>Collect today</button>}</> : <span className="chip good">Paid today</span>}
+            {v.dueToday ? <><span className="chip gold">Due today</span>{onCollectDay && <button className="btn sm pri collect" onClick={() => onCollectDay(l, v.rateNow)}>Collect today</button>}</> : <span className="chip good">Paid today</span>}
           </div>))}
         {sum.daily.length > SHOW && <p className="sub">and {sum.daily.length - SHOW} more on the Interest ledger. <button className="btn sm ghost" onClick={onOpen}>Open</button></p>}
       </div>

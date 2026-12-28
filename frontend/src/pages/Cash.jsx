@@ -18,7 +18,6 @@ function useLoad(path) {
   return [r, error, () => setN(x => x + 1)];
 }
 const Money = ({ p, tone }) => (p == null ? <span className="sub">—</span> : <span className={tone || ''}>{paiseINR(p)}</span>);
-const btnOff = { background: '#fff', color: '#13211a', border: '1px solid #9fb3a5' };
 
 export default function Cash({ ctx }) {
   const path = useLocation().pathname, L = ctx.L;
@@ -45,7 +44,7 @@ function CashDay({ ctx, L }) {
     <div className="panel">
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 8 }}>
         <span className="row" role="group" aria-label={L('Period', 'காலம்')} style={{ gap: 4 }}>{[['day', 'Daily', 'தினசரி'], ['month', 'Monthly', 'மாதாந்திர'], ['range', 'Date range', 'தேதி வரம்பு']].map(([k, en, ta]) =>
-          <button key={k} type="button" className={'btn sm' + (period === k ? ' pri' : '')} style={period === k ? undefined : btnOff} aria-pressed={period === k} onClick={() => go({ period: k })}>{L(en, ta)}</button>)}</span>
+          <button key={k} type="button" className="btn sm choice" aria-pressed={period === k} onClick={() => go({ period: k })}>{L(en, ta)}</button>)}</span>
         {period === 'day' && <label>{L('Date', 'தேதி')}<input type="date" value={date} max={today} onChange={e => e.target.value && go({ date: e.target.value })} style={{ width: 'auto' }} /></label>}
         {period === 'month' && <label>{L('Month', 'மாதம்')}<input type="month" value={month} max={today.slice(0, 7)} onChange={e => e.target.value && go({ month: e.target.value })} style={{ width: 'auto' }} /></label>}
         {period === 'range' && <><label>{L('From', 'முதல்')}<input type="date" value={from} max={to} onChange={e => e.target.value && go({ from: e.target.value })} style={{ width: 'auto' }} /></label>
@@ -132,7 +131,7 @@ function CommissionHeld({ s, L }) {
   const h = s.commission.held, k = s.company, name = id => (s.groups.find(g => g.id === id) || {}).name || id;
   if (!h) return null;
   return (
-    <div className="panel" style={{ marginTop: 10, borderLeft: '5px solid var(--biz, #2bb3a3)' }}>
+    <div className="panel" style={{ marginTop: 10, borderLeft: '5px solid var(--biz)' }}>
       <h3>{L(`Owner's commission up to ${dateText(h.to)}`, `${dateText(h.to)} வரை உரிமையாளர் கமிஷன்`)}{s.groupId ? L(' · this scheme', ' · இந்தத் திட்டம்') : ''}</h3>
       <Tiles>
         <Tile label={L(`Commission earned (${h.auctions} auctions${h.firstDate ? ' since ' + dateText(h.firstDate) : ''})`, `ஈட்டிய கமிஷன் (${h.auctions} ஏலங்கள்)`)} value={paiseINR(h.earnedPaise)} />
@@ -281,36 +280,36 @@ export function SchemesSummary({ r, L }) {
     <div style={{ marginTop: 18 }}>
       <div className="head"><h3>{L(`Summary of all ${s.schemes} schemes · as of ${dateText(r.date)}`, `அனைத்து ${s.schemes} திட்டங்களின் சுருக்கம் · ${dateText(r.date)}`)}</h3><ExportBar make={() => schemesSummaryTable(r)} L={L} /></div>
       <div style={grid}>
-        <Box tone="#2bb3a3" title={L('Cash actually moved (cash only)', 'உண்மையில் நகர்ந்த ரொக்கம்')}>
+        <Box tone="var(--brand)" title={L('Cash actually moved (cash only)', 'உண்மையில் நகர்ந்த ரொக்கம்')}>
           <Row label={L('Collected today', 'இன்று வசூல்')} p={s.cash.collectedTodayPaise} cls="pos" /><Row label={L('Paid out today', 'இன்று வழங்கல்')} p={s.cash.paidOutTodayPaise} cls="neg" />
           <Row label={L('Collected this chit month', 'இந்தச் சீட்டு மாத வசூல்')} p={s.cash.collectedMonthPaise} cls="pos" note={L('each scheme from the day after its last auction', 'ஒவ்வொரு திட்டமும் கடைசி ஏலத்தின் மறுநாள் முதல்')} /><Row label={L('Paid out this chit month', 'இந்தச் சீட்டு மாத வழங்கல்')} p={s.cash.paidOutMonthPaise} cls="neg" />
           <Row label={L('Net cash this chit month', 'இந்தச் சீட்டு மாத நிகர ரொக்கம்')} p={s.cash.netMonthPaise} strong note={L('collected − paid out, in cash', 'வசூல் − வழங்கல்')} />
         </Box>
-        <Box tone="#c0392b" title={L('To collect (owed to the company)', 'வசூலிக்க வேண்டியது')}>
+        <Box tone="var(--bad)" title={L('To collect (owed to the company)', 'வசூலிக்க வேண்டியது')}>
           <Row label={L('Unpaid member dues', 'செலுத்தப்படாத நிலுவை')} p={s.toCollect.duesPaise} cls="neg" note={L(`${many(s.toCollect.membersUnpaid, 'member', 'members')} in ${many(s.toCollect.schemesWithDues, 'scheme', 'schemes')}`, `${s.toCollect.schemesWithDues} திட்டங்களில் ${s.toCollect.membersUnpaid} உறுப்பினர்`)} />
           <Row label={L('Company auction money to recover', 'நிறுவன ஏலம் வர வேண்டியது')} p={s.toCollect.companyPendingPaise} />
           <Row label={L('Total to collect', 'மொத்தம் வசூலிக்க')} p={s.toCollect.totalPaise} strong />
           <Row label={L("Members' advances held", 'உறுப்பினர் முன்பணம்')} p={s.toCollect.advancePaise} note={L('paid for later months; kept apart, not taken off the dues', 'பின் மாதங்களுக்கு; தனியாக')} />
         </Box>
-        <Box tone="#d68910" title={L('To pay (owed by the company)', 'கொடுக்க வேண்டியது')}>
+        <Box tone="var(--gold)" title={L('To pay (owed by the company)', 'கொடுக்க வேண்டியது')}>
           <Row label={L('Pending payouts to members', 'உறுப்பினர்களுக்கு வழங்க வேண்டியது')} p={s.toPay.payoutsPaise} note={L(`${many(s.toPay.winners, 'winner', 'winners')} in ${many(s.toPay.schemesWithPayouts, 'scheme', 'schemes')}`, `${s.toPay.schemesWithPayouts} திட்டங்களில் ${s.toPay.winners} வெற்றியாளர்`)} />
           <Row label={L('Refunds to members who left', 'விலகியோருக்குத் திருப்பித் தர')} p={s.toPay.refundsLeftPaise} />
           <Row label={L('To pay back to excess members', 'கூடுதல் உறுப்பினர்களுக்குத் திருப்பித் தர')} p={s.toPay.refundsExcessPaise} />
           <Row label={L('Total to pay', 'மொத்தம் கொடுக்க')} p={s.toPay.totalPaise} strong />
         </Box>
-        <Box tone="#7c5ce0" title={L(`Company auctions (${s.company.auctions})`, `நிறுவன ஏலங்கள் (${s.company.auctions})`)}>
+        <Box tone="var(--live)" title={L(`Company auctions (${s.company.auctions})`, `நிறுவன ஏலங்கள் (${s.company.auctions})`)}>
           <Row label={L('Company auction amount', 'நிறுவன ஏலத் தொகை')} p={s.company.amountPaise} /><Row label={L('Given out / lent', 'கொடுத்தது')} p={s.company.givenPaise} />
           <Row label={L('Received back', 'திரும்பப் பெற்றது')} p={s.company.receivedPaise} /><Row label={L('Pending (to recover)', 'வர வேண்டியது')} p={s.company.pendingPaise} />
           <Row label={L('Still with the company', 'நிறுவனத்திடம் உள்ளது')} p={s.company.withCompanyPaise} strong />
         </Box>
       </div>
-      <div className="panel" style={{ marginTop: 12, background: s.netOutstandingPaise >= 0 ? 'var(--gold-soft)' : 'rgba(214, 69, 69, .08)' }}>
+      <div className="panel" style={{ marginTop: 12, background: s.netOutstandingPaise >= 0 ? 'var(--gold-soft)' : 'var(--bad-soft)' }}>
         <b>{L('Net outstanding position', 'நிகர நிலுவை நிலை')}: <span className={s.netOutstandingPaise >= 0 ? 'pos' : 'neg'}>{P(s.netOutstandingPaise)}</span></b>
         <span className="sub"> = {L('to collect', 'வசூலிக்க')} {P(s.toCollect.totalPaise)} − {L('to pay', 'கொடுக்க')} {P(s.toPay.totalPaise)}. {L('Accounting amounts only: none of it is cash in hand until it is actually received or paid.', 'கணக்குத் தொகைகள் மட்டும்: உண்மையில் வரும் / கொடுக்கும் வரை கையிருப்பு அல்ல.')}</span>
       </div>
       {(s.topDues.length > 0 || s.topPayouts.length > 0) && <div style={{ ...grid, marginTop: 12 }}>
-        {s.topDues.length > 0 && <Box tone="#c0392b" title={L('Schemes with the most dues', 'அதிக நிலுவை உள்ள திட்டங்கள்')}>{s.topDues.map(x => <Row key={x.groupId} label={`${x.groupName} · ${x.number}`} note={L(many(x.members, 'member', 'members'), `${x.members} உறுப்பினர்`)} p={x.amountPaise} cls="neg" />)}</Box>}
-        {s.topPayouts.length > 0 && <Box tone="#d68910" title={L('Schemes with the most payouts pending', 'அதிக வழங்கல் நிலுவை')}>{s.topPayouts.map(x => <Row key={x.groupId} label={`${x.groupName} · ${x.number}`} note={L(many(x.members, 'winner', 'winners'), `${x.members} வெற்றியாளர்`)} p={x.amountPaise} />)}</Box>}
+        {s.topDues.length > 0 && <Box tone="var(--bad)" title={L('Schemes with the most dues', 'அதிக நிலுவை உள்ள திட்டங்கள்')}>{s.topDues.map(x => <Row key={x.groupId} label={`${x.groupName} · ${x.number}`} note={L(many(x.members, 'member', 'members'), `${x.members} உறுப்பினர்`)} p={x.amountPaise} cls="neg" />)}</Box>}
+        {s.topPayouts.length > 0 && <Box tone="var(--gold)" title={L('Schemes with the most payouts pending', 'அதிக வழங்கல் நிலுவை')}>{s.topPayouts.map(x => <Row key={x.groupId} label={`${x.groupName} · ${x.number}`} note={L(many(x.members, 'winner', 'winners'), `${x.members} வெற்றியாளர்`)} p={x.amountPaise} />)}</Box>}
       </div>}
     </div>
   );
@@ -344,7 +343,7 @@ function CommissionBySchemes({ date, L }) {
           <tr style={{ cursor: 'pointer' }} onClick={() => setOpen(open === x.groupId ? '' : x.groupId)} aria-expanded={open === x.groupId}>
             <td className="l"><button type="button" className="btn sm ghost" style={{ padding: 0 }}>{open === x.groupId ? '▾' : '▸'} <b>{x.groupName}</b></button> <span className="sub">· {x.number} · {P(x.valuePaise)}</span></td>
             <td>{x.monthsAuctioned} / {x.months}</td><td>{P(x.perAuctionPaise)}<div className="sub">{x.ratePct}%</div></td><td className="pos"><b>{P(x.earnedPaise)}</b></td>
-            <td className="l" style={{ minWidth: 110 }}><div style={{ height: 8, borderRadius: 4, background: 'var(--line, #d5e0d9)', overflow: 'hidden' }}><div style={{ width: pct(x) + '%', height: '100%', background: '#0f6b5c' }} /></div><div className="sub">{pct(x)}%</div></td>
+            <td className="l" style={{ minWidth: 110 }}><div style={{ height: 8, borderRadius: 4, background: 'var(--line)', overflow: 'hidden' }}><div style={{ width: pct(x) + '%', height: '100%', background: 'var(--brand)' }} /></div><div className="sub">{pct(x)}%</div></td>
             <td>{P(x.stillToComePaise)}</td><td>{P(x.fullTermPaise)}</td><td className={x.takenOutPaise ? 'neg' : 'sub'}>{P(x.takenOutPaise)}</td><td><b>{P(x.heldPaise)}</b></td>
             <td>{P(x.excessCollectedPaise)}{x.excessMembers > 0 && <div className="sub">{L(`${x.excessMembers} extra member(s)`, `${x.excessMembers} கூடுதல்`)}</div>}</td><td className="pos"><b>{P(x.profitSoFarPaise)}</b></td></tr>
           {open === x.groupId && <tr><td colSpan={11} style={{ background: 'var(--gold-soft)' }}>
@@ -384,7 +383,7 @@ function DuesReportPage({ L }) {
       {error && <div className="alert" role="alert">{error}</div>}
       {!html && !error && <p className="note">{L('Preparing the report…', 'அறிக்கை தயாராகிறது…')}</p>}
       {html && <iframe title={L('Dues & Advance Report', 'நிலுவை & முன்பண அறிக்கை')} srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>${REPORT_STYLE}</style></head><body>${html}</body></html>`}
-        style={{ width: '100%', height, border: '1px solid var(--line, #c3d1c7)', borderRadius: 10, background: '#fff' }}
+        style={{ width: '100%', height, border: '1px solid var(--line)', borderRadius: 10, background: '#fff' }}
         onLoad={e => { try { setHeight(e.target.contentDocument.documentElement.scrollHeight + 24); } catch (x) { /* keeps its height */ } }} />}
     </div>
   );
@@ -451,7 +450,7 @@ function CashTransactions({ ctx, L }) {
         <label>{L('Mode', 'முறை')}<select value={mode} onChange={e => setMode(e.target.value)}><option value="">{L('All', 'அனைத்தும்')}</option>{['cash', 'upi', 'bank', 'unknown', 'none'].map(m => <option key={m} value={m}>{modeText(m, L)}</option>)}</select></label>
         {(groupId || source || dir) && <button type="button" className="btn sm" onClick={() => { setGroupId(''); setSource(''); setDir(''); }}>{L('Showing one scheme / source · show all', 'ஒரு திட்டம் / மூலம் மட்டும் · அனைத்தையும் காட்டு')} ✕</button>}
         <span className="row" role="group" style={{ gap: 4 }}>{[['', 'All', 'அனைத்தும்'], ['counted', 'Counted in cash', 'ரொக்கத்தில்'], ['verify', 'To verify', 'சரிபார்க்க'], ['entries', 'Cash entries', 'ரொக்கப் பதிவுகள்']].map(([k, en, ta]) =>
-          <button key={k} type="button" className={'btn sm' + (only === k ? ' pri' : '')} style={only === k ? undefined : btnOff} aria-pressed={only === k} onClick={() => setOnly(k)}>{L(en, ta)}</button>)}</span>
+          <button key={k} type="button" className="btn sm choice" aria-pressed={only === k} onClick={() => setOnly(k)}>{L(en, ta)}</button>)}</span>
         {r && <ExportBar make={() => movesTable(r)} L={L} />}
       </div>
       {(error || msg) && <div className="alert" role="alert">{error || msg}</div>}
@@ -489,7 +488,7 @@ function CashHistory({ L }) {
     <div className="panel">
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 8 }}>
         <span className="row" role="group" style={{ gap: 4 }}>{[['days', 'Day by day', 'நாள் வாரியாக'], ['months', 'Month by month', 'மாதம் வாரியாக']].map(([k, en, ta]) =>
-          <button key={k} type="button" className={'btn sm' + (tab === k ? ' pri' : '')} style={tab === k ? undefined : btnOff} aria-pressed={tab === k} onClick={() => setTab(k)}>{L(en, ta)}</button>)}</span>
+          <button key={k} type="button" className="btn sm choice" aria-pressed={tab === k} onClick={() => setTab(k)}>{L(en, ta)}</button>)}</span>
         <label>{L('From', 'முதல்')}<input type="date" value={from} max={to} onChange={e => e.target.value && setFrom(e.target.value)} style={{ width: 'auto' }} /></label>
         <label>{L('To', 'வரை')}<input type="date" value={to} min={from} max={today} onChange={e => e.target.value && setTo(e.target.value)} style={{ width: 'auto' }} /></label>
         {tab === 'days' && r && <ExportBar make={() => historyTable(r)} L={L} />}

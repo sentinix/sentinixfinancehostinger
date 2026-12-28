@@ -17,7 +17,7 @@ function Section({ s }) {
       {s.note && <p className="note" style={{ margin: '0 0 6px' }}>{s.note}</p>}
       <div className="scroll"><table>
         <thead><tr>{s.columns.map((c, i) => <th key={i} className={c.money ? '' : 'l'}>{c.label}</th>)}</tr></thead>
-        <tbody>{s.rows.map((row, i) => <tr key={i} style={(s.mark || []).includes(i) ? { background: '#fff3b0', color: '#13211a' } : undefined}>
+        <tbody>{s.rows.map((row, i) => <tr key={i} style={(s.mark || []).includes(i) ? { background: 'var(--gold-soft)' } : undefined}>
           {s.columns.map((c, j) => <td key={j} className={c.money ? '' : 'l'} style={c.money ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal' }}>{c.money ? (row[j] === '' || row[j] == null ? '' : money(row[j])) : row[j]}</td>)}</tr>)}
           {!s.rows.length && <tr><td className="l" colSpan={s.columns.length}>None</td></tr>}</tbody>
         <tfoot><tr>{s.columns.map((c, j) => <th key={j} className={c.money ? '' : 'l'} style={{ whiteSpace: 'nowrap' }}>{c.money && s.foot[j] !== '' ? money(s.foot[j]) : s.foot[j]}</th>)}</tr></tfoot>

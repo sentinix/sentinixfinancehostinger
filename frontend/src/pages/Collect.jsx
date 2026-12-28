@@ -41,7 +41,7 @@ export default function Collect({ ctx }) {
               </> : closed(c) ? <span className="chip">Day closed for {blockOf(c).collector}</span> : <>
                 <span className={'chip' + (c.dueDays > 1 ? ' bad' : '')}>{c.dueDays > 1 ? `${c.dueDays} days due · ${money(c.dueDays * c.daily)}` : `Due ${money(c.daily)}`}</span>
                 <div className="acts">
-                  <button className="btn sm pri" onClick={() => openSheet(<CollectSheet ctx={ctx} chit={c} />)}>Collect {money(c.daily)}</button>
+                  <button className="btn sm pri collect" onClick={() => openSheet(<CollectSheet ctx={ctx} chit={c} />)}>Collect {money(c.daily)}</button>
                 </div>
               </>}
             </div>

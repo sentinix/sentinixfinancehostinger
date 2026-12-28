@@ -120,7 +120,7 @@ export function VegReports({ ctx, fixed = '' }) {
   const FARMER_BAL = { farmerstatement: ['closingPaise', 'side'], farmerstatus: ['balancePaise'], farmersummary: ['pendingPaise'] }[key] || [];
   const balTone = (c, x) => (key === 'farmerstatement' ? (/^debit/i.test(String(x.side || '')) ? 'pos' : /^credit/i.test(String(x.side || '')) ? 'neg' : '') : x[c.key] < 0 ? 'pos' : x[c.key] > 0 ? 'neg' : '');
   const balCell = (c, x, text) => { const t = balTone(c, x);
-    return <b style={{ padding: '2px 6px', borderRadius: 6, ...(t === 'pos' ? { color: '#14713d', background: 'rgba(31, 138, 76, .14)' } : t === 'neg' ? { color: '#b42318', background: 'rgba(214, 69, 69, .12)' } : {}) }}>{text}</b>; };
+    return <b style={{ padding: '2px 6px', borderRadius: 6, ...(t === 'pos' ? { color: 'var(--good)', background: 'var(--good-soft)' } : t === 'neg' ? { color: 'var(--bad)', background: 'var(--bad-soft)' } : {}) }}>{text}</b>; };
   const columns = r ? r.columns.map(c => ({ ...c, render: FARMER_BAL.includes(c.key) ? (x => (x[c.key] == null || x[c.key] === '' ? '' : balCell(c, x, c.type === 'money' ? inr(x[c.key]) : x[c.key]))) : c.type === 'money' ? (x => (x[c.key] == null ? '' : <span className={x[c.key] < 0 ? 'neg' : ''}>{inr(x[c.key])}</span>)) : c.qty ? (x => (x[c.key] == null ? '' : kg(Math.round(x[c.key] * 1000)))) : undefined, ...(DAY_TOTALS.includes(key) ? { nosort: true } : {}) })) : [];
   // All stock batches: the Super Admin brings back a deleted arrival from here, as a draft, and goes straight to it to key in and correct, then submit.
   const restoreAndEdit = x => askReason(ctx, { title: L(`Restore ${x.arrival} and edit`, `${x.arrival} மீட்டு திருத்து`), confirmLabel: L('Restore & edit', 'மீட்டு திருத்து'), safe: true, field: L('Why bring it back?', 'ஏன் மீட்க வேண்டும்?'),
@@ -183,7 +183,7 @@ export function VegReports({ ctx, fixed = '' }) {
       </div>
       <ErrorBox error={rep.error} retry={rep.reload} />
       {!r ? <Loading /> : <>
-        {deletedArrivals.length > 0 && isVegAdmin() && <div className="panel no-print" style={{ borderColor: 'var(--bad, #b42318)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        {deletedArrivals.length > 0 && isVegAdmin() && <div className="panel no-print" style={{ borderColor: 'var(--bad)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <b>{L(`${deletedArrivals.length} deleted arrival(s) in this list`, `இந்த பட்டியலில் ${deletedArrivals.length} நீக்கிய வரவுகள்`)}: {deletedArrivals.map(x => x.arrival).join(', ')}</b>
           <button type="button" className="btn pri" onClick={restoreAll}>{L(`Restore all & edit (${deletedArrivals.length})`, `அனைத்தையும் மீட்டு திருத்து (${deletedArrivals.length})`)}</button></div>}
         {r.rows.length > 0 && <div className="acts no-print"><ExportBar L={L} make={() => exportTable(PRINT_SKIP[key] ? { ...rd, columns: rd.columns.filter(c => !PRINT_SKIP[key].includes(c.key)) } : rd, subtitleArea, { big: true, portrait: PORTRAIT.includes(key), dropEmpty: true, letterhead: (rep.data && rep.data.shop) || null, ...(NARROW_TEXT[key] ? { wideMm: NARROW_TEXT[key] } : {}) })} /><button type="button" className="btn sm" onClick={() => download(`veg-${key}-${t}.csv`, reportCsv(rd))}>CSV</button>{rep.loading && <span className="sub">{L('Updating…', 'புதுப்பிக்கிறது…')}</span>}</div>}
@@ -282,11 +282,11 @@ export function VegDashboard({ ctx }) {
         <Stat label={L('We owe vendors · transport', 'விவசாயி · போக்குவரத்து நிலுவை')} value={inr(data.dues.vendorsPaise + data.dues.transportPaise)} hint={`${inr(data.dues.vendorsPaise)} · ${inr(data.dues.transportPaise)}`} to="/veg/dues" />
         <Stat label={L('Trays', 'தட்டுகள்')} value={L(`${data.trays.physical} in hand`, `${data.trays.physical} கையில்`)} hint={L(`${data.trays.withCustomers} with customers`, `${data.trays.withCustomers} வாடிக்கையாளரிடம்`)} to="/veg/trays" />
       </div>
-      {data.followUp && data.followUp.high > 0 && <div className="alert" role="alert" style={{ borderLeft: '6px solid #b42318' }}>
+      {data.followUp && data.followUp.high > 0 && <div className="alert" role="alert" style={{ borderLeft: '6px solid var(--bad)' }}>
         <b>{L(`HIGH ALERT · ${data.followUp.high} customer${data.followUp.high === 1 ? '' : 's'} to follow up for money`, `அவசரம் · ${data.followUp.high} வாடிக்கையாளரிடம் பணம் வசூலிக்கவும்`)}</b> · {L('owing', 'நிலுவை')} {inr(data.followUp.highDuePaise)}
         <ul className="vtodo" style={{ margin: '6px 0' }}>{data.followUp.top.map(x => <li key={x.customerId}><Link to={vegPath.party(x.customerId)}><b>{x.customer}</b></Link>{x.phone ? ' · ' + x.phone : ''} — {inr(x.duePaise)} · {x.why}</li>)}</ul>
         <Link to="/veg/reports?r=followup">{L('Open the full follow-up list ›', 'முழு பட்டியல் ›')}</Link></div>}
-      {data.stopped && data.stopped.high > 0 && <div className="alert" role="alert" style={{ borderLeft: '6px solid #b42318' }}>
+      {data.stopped && data.stopped.high > 0 && <div className="alert" role="alert" style={{ borderLeft: '6px solid var(--bad)' }}>
         <b>{L(`HIGH ALERT · ${data.stopped.high} credit customer${data.stopped.high === 1 ? '' : 's'} stopped buying: no bill for over ${data.stopped.days} days and nothing paid since`, `அவசரம் · ${data.stopped.high} கடன் வாடிக்கையாளர்கள் ${data.stopped.days} நாட்களுக்கு மேல் வாங்கவில்லை, பணமும் தரவில்லை`)}</b> · {L('owing', 'நிலுவை')} {inr(data.stopped.highDuePaise)}
         {data.stopped.stopOn && <div><b className="neg">{L('Credit billing is stopped for them until they pay.', 'பணம் செலுத்தும் வரை கடன் பில் நிறுத்தப்பட்டுள்ளது.')}</b></div>}
         <ul className="vtodo" style={{ margin: '6px 0' }}>{data.stopped.top.map(x => <li key={x.customerId}><Link to={vegPath.party(x.customerId)}><b>{x.customer}</b></Link>{x.phone ? ' · ' + x.phone : ''} — {inr(x.duePaise)} · {L(`last bill ${dateText(x.lastBill)} (${x.daysSinceBill} days)`, `கடைசி பில் ${dateText(x.lastBill)} (${x.daysSinceBill} நாள்)`)}</li>)}</ul>

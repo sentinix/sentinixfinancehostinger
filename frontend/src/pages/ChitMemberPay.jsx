@@ -63,7 +63,7 @@ function MemberList({ people, q, dues, onPick, L }) {
           return <tr key={m.id} onClick={() => onPick(m.id)} style={{ cursor: 'pointer' }}>
             <td className="l" style={{ whiteSpace: 'normal' }}><b>{m.name}</b> <span className="sub">· {phoneText(m.phone)}</span>
               <div className="sub">{(m.groups || []).map(g => g.name).join(', ')}</div>
-              <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={e => { e.stopPropagation(); onPick(m.id); }}>{L('Collect', 'வசூல் செய்')}</button></td>
+              <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={e => { e.stopPropagation(); onPick(m.id); }}>{L('Collect', 'வசூல் செய்')}</button></td>
             <td style={{ whiteSpace: 'normal' }}>{!dues ? <span className="sub">…</span> : <><b className={d && d.shortPaise ? 'neg' : 'pos'}>{paiseINR(d ? d.shortPaise : 0)}</b>
               {d && d.overdueMonths > 0 && <div className="sub">{L(`${d.overdueMonths} month${d.overdueMonths === 1 ? '' : 's'}`, `${d.overdueMonths} மாதம்`)}</div>}
               {d && d.walletPaise > 0 && <div className="pos">{L('old amount', 'பழைய தொகை')} {paiseINR(d.walletPaise)}</div>}</>}</td></tr>; })}</tbody>
@@ -137,7 +137,7 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
           {s.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(s.overPaise)} more than received`, `பெற்றதை விட ${paiseINR(s.overPaise)} அதிகம்`)}</b>}
         </p>
         {problem && (f.amount || f.useExcess) && <p className="note">{problem}</p>}
-        <div className="row"><button className="btn pri" disabled={!!problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Save ${paiseINR(s.cashPaise + s.excessPaise)}`, `சேமி ${paiseINR(s.cashPaise + s.excessPaise)}`)}</button></div>
+        <div className="row"><button className="btn pri collect" disabled={!!problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Save ${paiseINR(s.cashPaise + s.excessPaise)}`, `சேமி ${paiseINR(s.cashPaise + s.excessPaise)}`)}</button></div>
       </form> : <><p className="note">{L('You can see dues, but recording payments needs the Chit permission.', 'நிலுவையை பார்க்கலாம், ஆனால் பணம் பதிவு செய்ய சீட்டு அனுமதி வேண்டும்.')}</p><ChitList cards={cards} member={member} L={L} links={links} /></>}
       <Tiles>
         <Tile label={L('Months short', 'நிலுவை மாதங்கள்')} value={T.overdueMonths} />
@@ -231,7 +231,7 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
               {g.won && <span className={g.won.length ? 'pos' : 'sub'} style={{ fontWeight: 400 }}> · {wonText(g.won, L)}</span>}
               {g.seatId && g.shortPaise > 0 && <div><button type="button" className="btn sm" style={{ margin: '4px 0' }} onClick={() => onCollect(g.seatId)}>{L(`Collect for ${g.placeOf || 'this'} place`, `${g.placeOf || ''} இடத்துக்கு வசூல்`)}</button></div>}
               {(g.pending || []).length > 0 && <div className="sub" style={{ paddingLeft: 12 }}>{g.pending.map(m => <div key={m.month}>{L(`Month ${m.month}`, `மாதம் ${m.month}`)}{m.date ? ` · ${dateText(m.date)}` : ''} · {L('due', 'தவணை')} {paiseINR(m.duePaise)} · {L('paid', 'செலுத்தியது')} {paiseINR(m.paidPaise)} · <span className="neg">{L('short', 'நிலுவை')} {paiseINR(m.pendingPaise)}</span></div>)}</div>}</div>)}
-            {x.kind !== 'seat' && <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => copyText(duesMemberText(r, x), toast, L, L('Message copied: paste it in WhatsApp', 'செய்தி நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button>}</td>
+            {x.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => copyText(duesMemberText(r, x), toast, L, L('Message copied: paste it in WhatsApp', 'செய்தி நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button>}</td>
           <td style={{ whiteSpace: 'normal' }}><b className={x.shortPaise ? 'neg' : 'pos'}>{paiseINR(x.shortPaise)}</b><div className="sub">{L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'}`, `${x.overdueMonths} மாதம்`)}</div>
             {x.advanceBalancePaise > 0 && <div className="sub">{L('advance', 'முன்பணம்')} {paiseINR(x.advanceBalancePaise)} · {L('net', 'நிகர')} {paiseINR(x.netOutstandingPaise)}</div>}{x.walletPaise > 0 && <div className="pos">{L('old amount not in any chit', 'எந்த சீட்டிலும் இல்லாத பழைய தொகை')} {paiseINR(x.walletPaise)}</div>}</td></tr>)}</tbody>
         <tfoot><tr><th className="l">{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</th><th>{paiseINR(rows.reduce((t, x) => t + x.shortPaise, 0))}</th></tr></tfoot>
@@ -264,7 +264,7 @@ function AuctionsTaken({ L, list, cards = [], today = '' }) {
           <td className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(a.netPayablePaise)}</td>
           <td className="num pos" style={{ whiteSpace: 'nowrap' }}>{paiseINR(a.paidOutPaise)}</td>
           <td className={'num' + (a.toPayPaise ? ' neg' : '')} style={{ whiteSpace: 'nowrap' }}>{a.toPayPaise ? paiseINR(a.toPayPaise) : '—'}</td></tr>)}
-          {notTaken.map(c => { const nx = nextOf(c); return <tr key={'n' + c.groupId} style={{ background: 'rgba(0,0,0,.03)' }}>
+          {notTaken.map(c => { const nx = nextOf(c); return <tr key={'n' + c.groupId} style={{ background: 'var(--sunk)' }}>
             <td className="l" style={{ whiteSpace: 'nowrap' }}><b>{c.name}</b></td>
             <td className="l"><span className="sub" style={{ fontWeight: 700 }}>{L('Not taken', 'எடுக்கவில்லை')}</span><br /><span className="sub">{c.running ? L(`now month ${Math.max(1, c.monthsDue)} of ${c.months}`, `இப்போது மாதம் ${Math.max(1, c.monthsDue)} / ${c.months}`) : L('all months over', 'எல்லா மாதமும் முடிந்தது')}</span></td>
             <td className="l" style={{ whiteSpace: 'nowrap' }}>{nx ? <><span className="sub">{L('next', 'அடுத்து')}</span> {dateText(nx.date)}<br /><span className="sub">{L(`${ord(nx.month)} month`, `${nx.month}-ஆம் மாதம்`)}</span>{nx.date < today && <><br /><span className="neg" style={{ fontWeight: 700 }}>{L('auction pending', 'ஏலம் நிலுவை')}</span></>}</> : '—'}</td>

@@ -85,7 +85,7 @@ export default function PayForm({ g, cid, name, payments, today, initialMonth, c
       ) : <p className="note neg">The months chosen need only {inr(owed)}. Choose more months, or ask someone with Auction chit approvals to take more.</p>)}
       {note && <p className="note neg">{note}</p>}
       <div className="row">
-        <button className="btn pri" disabled={busy || blocked}>{parts.length > 1 ? `Save ${parts.length} payments` : 'Save payment'}</button>
+        <button className="btn pri collect" disabled={busy || blocked}>{parts.length > 1 ? `Save ${parts.length} payments` : 'Save payment'}</button>
         {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>}
       </div>
       <h3>Payment history: {name}</h3>

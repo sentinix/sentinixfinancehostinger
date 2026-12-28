@@ -26,7 +26,7 @@ export default function FinDues({ ctx }) {
     { key: 'lastPaymentDate', label: T('Last Payment'), type: 'date' },
     { key: 'a', label: T('Actions'), nosort: true, render: r => <span className="facts">
       {!collector && <><Link className="btn sm" to={finPath.ledger(r.client.id, r.loanId)}>{T('Ledger')}</Link><Link className="btn sm" to={finPath.loan(r.loanId)}>{T('Details')}</Link></>}
-      {canPay && r.status !== 'closed' && <Link className="btn sm pri" to={finPath.collect(r.client.id, r.loanId)}>{T('Record Payment')}</Link>}
+      {canPay && r.status !== 'closed' && <Link className="btn sm pri collect" to={finPath.collect(r.client.id, r.loanId)}>{T('Record Payment')}</Link>}
       {canNote && r.status !== 'closed' && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<NoteSheet ctx={ctx} r={r} onDone={reload} />)}>{T('Note')}</button>}</span> }
   ];
   return (

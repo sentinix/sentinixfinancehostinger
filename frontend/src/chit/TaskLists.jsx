@@ -42,7 +42,7 @@ export function CollectGroups({ L, groups, q, canCollect, onPick }) {
   return <ul className="task-list">{rows.map(g => { const d = dues && dues.get(g.id);
     return <TaskRow key={g.id} title={g.name} sub={<>{g.number} · {paiseINR(g.valuePaise)}{d && d.membersShort > 0 ? <> · {L(`${d.membersShort} member${d.membersShort === 1 ? '' : 's'} pending`, `${d.membersShort} பேர் நிலுவை`)}</> : null}</>}
       tone={d && d.shortPaise ? 'neg' : 'pos'} status={failed ? '' : !dues ? '…' : d && d.shortPaise ? paiseINR(d.shortPaise) : L('No dues', 'நிலுவை இல்லை')}>
-      <button type="button" className="btn sm pri" onClick={() => onPick(g.id)}>{canCollect ? L('Collect', 'வசூல்') : L('View', 'பார்')}</button></TaskRow>; })}</ul>;
+      <button type="button" className={'btn sm pri' + (canCollect ? ' collect' : '')} onClick={() => onPick(g.id)}>{canCollect ? L('Collect', 'வசூல்') : L('View', 'பார்')}</button></TaskRow>; })}</ul>;
 }
 
 // The screens of one group side by side, so going from its auction to its collection or members never passes through the group list.

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api, setToken } from '../api/client.js';
 import { Head, KV } from '../components/parts.jsx';
+import { ThemeChoice } from '../components/ThemeSwitch.jsx';
 import { PasswordInput } from './Login.jsx';
 
 // Change your own password. On success the server signs out other devices and returns a fresh token.
@@ -57,6 +58,7 @@ export default function Account({ ctx }) {
           <div className="form" style={{ marginTop: 14 }}>
             <label className="field">{L('Menu language', 'மொழி')}<select value={lang} onChange={e => setLang(e.target.value)}><option value="en">English</option><option value="ta">தமிழ்</option></select></label>
           </div>
+          <div style={{ marginTop: 14 }}><ThemeChoice L={L} note /></div>
           <div style={{ marginTop: 16, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
             <h2>{L('Lost a phone?', 'போன் தொலைந்ததா?')}</h2>
             <p className="sub">{L('Sign out on every phone and computer where you are signed in, including this one.', 'நீங்கள் உள்நுழைந்த எல்லா சாதனங்களிலும் வெளியேறவும்.')}</p>

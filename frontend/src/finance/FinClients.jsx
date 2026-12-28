@@ -170,7 +170,7 @@ export function LoanCard({ l, canPay }) {
       <div className="fcard-h"><Link to={finPath.loan(l.id)}><b>{l.loanNo}</b></Link><Badge status={l.displayStatus} /></div>
       <div className="sub">{`${inr(l.principalPaise)} given ${dateText(l.dateGiven)}`} · {rateText(l.rate)} · {methodText(l.method)}</div>
       <Figures items={[[T('Principal'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), l.overdue.interestOverduePaise > 0 ? 'neg' : ''], [T('Next due'), l.nextDue ? `${dateText(l.nextDue.dueDate)} · ${inr(l.nextDue.estimatePaise)}` : '–']]} />
-      {canPay && <Link className="btn sm pri" to={finPath.collect(l.clientId, l.id)}>{T('Record Payment')}</Link>}
+      {canPay && <Link className="btn sm pri collect" to={finPath.collect(l.clientId, l.id)}>{T('Record Payment')}</Link>}
     </div>
   );
 }

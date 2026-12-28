@@ -129,7 +129,7 @@ function AccessSheet({ ctx, user, meta, onDone }) {
       <div className="field">{L('Open outside office hours (home access)', 'அலுவலக நேரத்திற்கு வெளியே திறந்தவை')}
         <p className="note">{L('Tick a whole menu, or open it and tick only the sub-menus wanted.', 'முழு பகுதி, அல்லது தேவையான துணை பகுதிகள் மட்டும்.')}</p>
         {meta.areas.map(a => { const whole = f.homeAreas.includes(a.key), subs = a.subs || [], some = subs.filter(x => f.homeAreas.includes(x.key)).length;
-          return <div key={a.key} style={{ borderBottom: '1px solid rgba(0,0,0,.06)', padding: '4px 0' }}>
+          return <div key={a.key} style={{ borderBottom: '1px solid var(--line)', padding: '4px 0' }}>
             <label className="row" style={{ gap: 6, alignItems: 'center' }}><input type="checkbox" checked={whole} onChange={() => setF(x => ({ ...x, homeAreas: whole ? x.homeAreas.filter(k => k !== a.key) : [...x.homeAreas.filter(k => !subs.some(y => y.key === k)), a.key] }))} />
               <b>{a.label}</b>{!whole && some ? <span className="chip gold" style={{ marginLeft: 6 }}>{some} {L('sub-menu(s)', 'துணை')}</span> : null}</label>
             {subs.length > 0 && !whole && <details style={{ marginLeft: 24 }}><summary className="sub">{L('Only some sub-menus', 'சில துணை பகுதிகள் மட்டும்')}</summary>

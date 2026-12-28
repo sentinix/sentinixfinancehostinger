@@ -19,8 +19,8 @@ function Section({ L, s }) {
       {s.note && <p className="note" style={{ margin: '0 0 6px' }}>{s.note}</p>}
       {!s.rows.length ? <p className="note">{L('None for this day.', 'இந்த நாளுக்கு எதுவும் இல்லை.')}</p> : <div className="scroll"><table>
         <thead><tr>{s.columns.map((c, i) => <th key={i} className={c.money ? '' : 'l'}>{c.label}</th>)}</tr></thead>
-        <tbody>{s.rows.map((row, i) => <tr key={i} style={(s.mark || []).includes(i) ? { background: '#fff3b0', color: '#13211a' } : undefined}>
-          {s.columns.map((c, j) => <td key={j} className={(c.money ? '' : 'l') + (c.money && row[j] < 0 ? ' neg' : '')} style={c.money ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', ...(c.black ? { color: '#000' } : {}) }}>{c.money ? (row[j] === '' || row[j] == null ? '' : money(row[j])) : row[j]}</td>)}</tr>)}</tbody>
+        <tbody>{s.rows.map((row, i) => <tr key={i} style={(s.mark || []).includes(i) ? { background: 'var(--gold-soft)' } : undefined}>
+          {s.columns.map((c, j) => <td key={j} className={(c.money ? '' : 'l') + (c.money && row[j] < 0 ? ' neg' : '')} style={c.money ? { whiteSpace: 'nowrap' } : { whiteSpace: 'normal', ...(c.black ? { color: 'var(--ink)' } : {}) }}>{c.money ? (row[j] === '' || row[j] == null ? '' : money(row[j])) : row[j]}</td>)}</tr>)}</tbody>
         {s.foot && <tfoot><tr>{s.columns.map((c, j) => <th key={j} className={c.money ? '' : 'l'} style={{ whiteSpace: 'nowrap' }}>{c.money && s.foot[j] !== '' ? money(s.foot[j]) : s.foot[j]}</th>)}</tr></tfoot>}
       </table></div>}
     </div>

@@ -24,7 +24,7 @@ export function DailyStatement({ ctx }) {
     <td className="l">{less ? <b className="vds-lesslbl">{L('Less:', 'கழி:')} </b> : null}{label}{sub ? <small className="sub" style={{ display: 'block' }}>{sub}</small> : null}</td>
     <td className="num">{amt === undefined ? '' : less ? (amt ? fig(amt, true) : inr(0)) : signed ? fig(amt) : inr(amt)}</td>
     <td className={'num' + (tot !== undefined && (tot < 0 || warn) ? ' neg' : tot > 0 && band ? ' pos' : '')}>{tot === undefined ? '' : fig(tot)}</td></tr>;
-  const C = { sales: '#1f6fd1', patti: '#b8336a', margin: '#7a3fc0', exp: '#c2410c', profit: '#1f7a4d', money: '#0e7490' };
+  const C = { sales: 'var(--live)', patti: 'var(--accent-text)', margin: 'var(--brand)', exp: 'var(--bad)', profit: 'var(--good)', money: 'var(--muted)' };
   if (!data) return <>{error ? <ErrorBox error={error} retry={reload} /> : <Loading />}</>;
   const { sales, patti, margin, expenses, profit, waiting, money } = data;
   return (
@@ -37,7 +37,7 @@ export function DailyStatement({ ctx }) {
       {data.shop && <div className="print-only" style={{ textAlign: 'center', marginBottom: 8 }}><b>{data.shop.nameTa || data.shop.name}</b><div>{L('Daily summary', 'தினசரி சுருக்கம்')} · {days}</div></div>}
 
       <div className="vds-tiles">
-        <Tile to="vds-profit" color={profit.netPaise >= 0 ? C.profit : '#b42318'} label={L('Net profit', 'நிகர லாபம்')} value={inr(profit.netPaise)} tone={profit.netPaise >= 0 ? 'pos' : 'neg'} sub={profit.final ? L('Final', 'இறுதி') : L('Not final yet', 'இறுதி இல்லை')} />
+        <Tile to="vds-profit" color={profit.netPaise >= 0 ? C.profit : 'var(--bad)'} label={L('Net profit', 'நிகர லாபம்')} value={inr(profit.netPaise)} tone={profit.netPaise >= 0 ? 'pos' : 'neg'} sub={profit.final ? L('Final', 'இறுதி') : L('Not final yet', 'இறுதி இல்லை')} />
         <Tile to="vds-sales" color={C.sales} label={L('Net sales', 'நிகர விற்பனை')} value={inr(sales.netPaise)} sub={L(`${sales.bills} bills`, `${sales.bills} பில்`)} />
         <Tile to="vds-money" color={C.money} label={L('Collected', 'வசூல்')} value={inr(money.receivedPaise)} sub={money.receivedByMode.map(m => `${m.mode.toUpperCase()} ${inr(m.amountPaise)}`).join(' · ')} />
         <Tile to="vds-patti" color={C.patti} label={L('Still to pay farmers', 'விவசாயிக்கு பாக்கி')} value={inr(patti.duePaise)} tone={patti.duePaise > 0 ? 'neg' : ''} sub={L(`Patti ${inr(patti.payablePaise)} · paid ${inr(patti.paidPaise)}`, `பட்டி ${inr(patti.payablePaise)}`)} />
@@ -90,7 +90,7 @@ export function DailyStatement({ ctx }) {
             {expenses.heads.length ? expenses.heads.map(h => <Row key={h.head} label={h.head} amt={h.amountPaise} />) : <Row label={<span className="sub">{L('No expenses entered.', 'செலவு இல்லை.')}</span>} />}
             <Row label={L('Total expenses', 'மொத்த செலவு')} tot={expenses.totalPaise} band />
 
-            <Sec id="vds-profit" color={profit.netPaise >= 0 ? C.profit : '#b42318'} n="E" title={L('Net profit', 'நிகர லாபம்')} />
+            <Sec id="vds-profit" color={profit.netPaise >= 0 ? C.profit : 'var(--bad)'} n="E" title={L('Net profit', 'நிகர லாபம்')} />
             <Row label={L('Margin on the sales in Pattis (C)', 'பட்டி விற்பனை லாபம்')} amt={margin.totalPaise} signed />
             <Row less label={L('expenses (D)', 'செலவுகள்')} amt={expenses.totalPaise} />
             <Row big label={<>{L('Net profit', 'நிகர லாபம்')} <small className="sub">{profit.final ? L('· final', '· இறுதி') : L('· not final yet', '· இறுதி இல்லை')}</small></>} tot={profit.netPaise} band />

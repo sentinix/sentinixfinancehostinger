@@ -13,15 +13,15 @@ export const summaryText = (a, W) => `${a.arrivals} ${W.arrivals} · ${a.farmers
 
 // The screen's look on paper: dark green headings with white capitals, the area's lines in their own bordered table, A4 sideways.
 const STYLE = `.area{border-collapse:collapse;width:100%;margin-top:12px;font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.area>thead>tr>th{background:#1f6b3f;color:#fff;text-transform:uppercase;font-size:13px;letter-spacing:.3px;padding:8px 10px;text-align:left;border:0}
+.area>thead>tr>th{background:#0F5132;color:#fff;text-transform:uppercase;font-size:13px;letter-spacing:.3px;padding:8px 10px;text-align:left;border:0}
 .area>thead>tr>th.r{text-align:right}
-.area>tbody>tr{break-inside:auto}.area>tbody>tr>td{border:0;border-bottom:1px solid #c3d1c7;padding:10px;vertical-align:middle;background:none}
+.area>tbody>tr{break-inside:auto}.area>tbody>tr>td{border:0;border-bottom:1px solid #CBD5E1;padding:10px;vertical-align:middle;background:none}
 .area>tbody>tr>td.a{font-weight:700;white-space:nowrap}.area>tbody>tr>td.r{text-align:right;white-space:nowrap}
-.area>tfoot td{font-weight:700;background:#e3ede6;border-top:2px solid #13211a;padding:8px 10px}.area>tfoot td.r{text-align:right;white-space:nowrap}
-.sum{color:#3b4a41;font-size:13px;margin-bottom:4px}.sum b{color:#13211a}
-.lines{border-collapse:collapse;width:100%;margin:0;font-size:13px;border:1px solid #c3d1c7}
-.lines th{background:#1f6b3f;color:#fff;text-transform:uppercase;font-size:13px;padding:5px 8px;text-align:left;border:0;white-space:nowrap}
-.lines td{padding:5px 8px;border:0;border-bottom:1px solid #dde6e0;white-space:nowrap;background:none}
+.area>tfoot td{font-weight:700;background:#F1F5F9;border-top:2px solid #0F172A;padding:8px 10px}.area>tfoot td.r{text-align:right;white-space:nowrap}
+.sum{color:#334155;font-size:13px;margin-bottom:4px}.sum b{color:#0F172A}
+.lines{border-collapse:collapse;width:100%;margin:0;font-size:13px;border:1px solid #CBD5E1}
+.lines th{background:#0F5132;color:#fff;text-transform:uppercase;font-size:13px;padding:5px 8px;text-align:left;border:0;white-space:nowrap}
+.lines td{padding:5px 8px;border:0;border-bottom:1px solid #E2E8F0;white-space:nowrap;background:none}
 .lines tr{break-inside:avoid}.lines tbody tr td{background:none}.lines .r{text-align:right}
 @page{size:portrait;margin:10mm}`;   // upright (a sideways page came out head down on the back of a two-sided sheet)
 
@@ -52,7 +52,7 @@ export async function pdfArea(r) {
   const body = [];
   for (const a of r.areas) {
     const n = a.lines.length + 1, side = (v, extra = {}) => ({ content: safe(v), rowSpan: n, styles: { valign: 'middle', ...extra } });
-    body.push([side(a.area || W.noArea, { fontStyle: 'bold' }), { content: safe(summaryText(a, W)), colSpan: 7, styles: { fontStyle: 'bold', fillColor: [240, 245, 241] } },
+    body.push([side(a.area || W.noArea, { fontStyle: 'bold' }), { content: safe(summaryText(a, W)), colSpan: 7, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
       side(a.kg, { halign: 'right' }), side(paiseINR(a.valuePaise), { halign: 'right' }), side(a.boxes, { halign: 'right' })]);
     for (const l of a.lines) body.push([{ content: safe(l.no), styles: { fontStyle: 'bold' } }, safe(l.farmer), safe(l.vegetable), { content: safe(l.kg), styles: { halign: 'right' } },
       { content: safe(l.boxes || ''), styles: { halign: 'right' } }, safe(l.buyer || '-'), safe(l.status)]);
@@ -61,8 +61,8 @@ export async function pdfArea(r) {
   const right = { 4: { halign: 'right' }, 5: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' }, 10: { halign: 'right' } };
   autoTable(doc, { startY: 30, head: [head.map((h, i) => ({ content: h, styles: right[i] || {} }))], body,
     foot: [[{ content: safe(W.total) }, { content: '', colSpan: 7 }, { content: safe(r.total.kg), styles: { halign: 'right' } }, { content: safe(paiseINR(r.total.valuePaise)), styles: { halign: 'right' } }, { content: safe(r.total.boxes), styles: { halign: 'right' } }]],
-    styles: { fontSize: 9, cellPadding: 1.4, lineColor: [195, 209, 199], lineWidth: 0.1 }, headStyles: { fillColor: [31, 107, 63], textColor: 255, fontSize: 8.5 },
-    footStyles: { fillColor: [227, 237, 230], textColor: 20, fontStyle: 'bold' }, showFoot: 'lastPage' });
+    styles: { fontSize: 9, cellPadding: 1.4, lineColor: [203, 213, 225], lineWidth: 0.1 }, headStyles: { fillColor: [15, 81, 50], textColor: 255, fontSize: 8.5 },
+    footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: 'bold' }, showFoot: 'lastPage' });
   doc.save(fileBase(r.title) + '.pdf');
   return 'pdf';
 }

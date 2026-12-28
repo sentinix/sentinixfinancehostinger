@@ -55,6 +55,7 @@ import { CASH_VIEW } from './cash/cashView.js';
 import { FIN_VIEW } from './finance/fin.js';
 import { VEG_VIEW, VEG_REPORTS } from './veg/veg.js';
 import { NavIcon } from './finance/icons.jsx';
+import { ThemeButton } from './components/ThemeSwitch.jsx';
 import { useBackTrail } from './components/BackLink.jsx';
 
 // Separate businesses share one app. Today is the dashboard for all of them; each business has its own
@@ -109,10 +110,6 @@ const BUSINESSES = [
 // the others open and close with a click, and that is remembered on this device.
 // Pages that still open (from links on other pages) but are not shown in the menu.
 const NOT_IN_MENU = ['/veg/loads', '/veg/distribution', '/veg/sales-from-load', '/veg/dayend', '/veg/leftover', '/veg/sales-entry', '/veg/credit-bill'];   // Day-end & carryover, Leftover stock: not used with load stock; Sales entry, Credit bill: off the menu (all still open by link, e.g. Recent arrivals)
-// Colours of the side menu, so each section and each item is found by its colour: a colour per section (its band and title), and a colour per item's icon tile.
-const GROUP_COLORS = { arrivals: '#ffab40', sales: '#40c4ff', patti: '#ff80ab', stock: '#ea80fc', money: '#ffd740', reports: '#18ffff', masters: '#b2ff59',
-  daily: '#ffab40', groups: '#40c4ff', dues: '#ff80ab', company: '#ea80fc', more: '#b2ff59' };
-const ICON_COLORS = ['#ff7d47', '#33c3ff', '#ffd740', '#4ee08a', '#ff4f8b', '#d667ff', '#2fe0c8', '#8c9eff', '#ffab40', '#ff5a5a', '#a5f04a', '#4d9dff'];   // bright tiles on the dark menu
 // Businesses hidden from the side menu (the business buttons and Approvals); their pages still open by address. Empty the list to show them again.
 // A login whose only business is a hidden one still sees it, so nobody is left without a menu.
 const HIDDEN_BUSINESSES = ['veg'];
@@ -303,7 +300,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
   const deskOnly = user.permissions.length > 0 && user.permissions.every(k => k === 'vegdesk');   // the front-desk login: no Today page, it opens on the arrival entry
   const initials = user.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const toggleMenu = (id, v) => setMenuOpen(o => { const n = { ...o, [id]: v }; try { localStorage.setItem('nf-menu-open', JSON.stringify(n)); } catch (e) { /* ignore */ } return n; });
-  const link = ([path, en, ta], i = 0) => <NavLink key={path} to={path} style={{ '--ic': ICON_COLORS[i % ICON_COLORS.length] }} end={!['/property/agreements', '/finance/clients', '/finance/loans', '/veg/pattis', '/veg/stock', '/veg/distribution', '/veg/invoices', '/veg/returns'].includes(path)}><NavIcon path={path} />{L(en, ta)}</NavLink>;
+  const link = ([path, en, ta]) => <NavLink key={path} to={path} end={!['/property/agreements', '/finance/clients', '/finance/loans', '/veg/pattis', '/veg/stock', '/veg/distribution', '/veg/invoices', '/veg/returns'].includes(path)}><NavIcon path={path} />{L(en, ta)}</NavLink>;
 
   return (
     <>
@@ -312,6 +309,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
           <div className="brand">
             <div className="mark">{name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}</div>
             <div><b>{name}</b><small>{L(biz.en, biz.ta)}</small></div>
+            <ThemeButton L={L} />
           </div>
           {!deskOnly && <NavLink to="/" end className="home-link">{L('Today', 'இன்று')}<small>{L('All businesses at a glance', 'அனைத்து தொழில்களும் ஒரே பார்வையில்')}</small></NavLink>}
           {menuApprovals.length > 0 && <div className="appr-box"><span className="appr-title">{L('Approvals', 'அனுமதிகள்')}<small>{L('Past dates', 'பழைய தேதிகள்')}</small></span>
@@ -336,7 +334,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
               {MENU_GROUPS[biz.key].map(([gk, en, ta, paths]) => { const pages = paths.map(x => biz.pages.find(p => p[0] === x)).filter(Boolean);
                 if (!pages.length) return null;
                 const id = biz.key + '.' + gk, here = pages.some(p => inPath(location.pathname, p[0])), open = here || (menuOpen[id] === undefined ? id === 'chit.daily' : menuOpen[id]);   // the Chit daily work is open until it is closed by hand
-                return <div key={id} className={'menu-group' + (open ? ' open' : '') + (here ? ' here' : '')} style={{ '--mc': GROUP_COLORS[gk] || '#9ccc65' }}>
+                return <div key={id} className={'menu-group' + (open ? ' open' : '') + (here ? ' here' : '')}>
                   <button type="button" className="menu-head" aria-expanded={open} onClick={() => toggleMenu(id, !open)}><span>{L(en, ta)}</span><small>{pages.length}</small><i aria-hidden="true">{open ? '▾' : '▸'}</i></button>
                   {open && <div className="menu-items">{pages.map(link)}</div>}</div>; })}
             </> : <>

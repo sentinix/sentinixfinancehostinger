@@ -185,7 +185,7 @@ export function LoanDetail({ ctx }) {
   return (
     <>
       <FinHead title={`${l.loanNo} · ${c.name || ''}`} sub={<><Badge status={l.displayStatus} /> · {T('Shop {0} · {1} · {2} at {3}', [c.shopNo, c.phone, inr(l.principalPaise), rateText(l.rate)])}, {methodText(l.method)}</>}>
-        {active && may(ctx, 'financecollect') && <Link className="btn pri" to={finPath.collect(l.clientId, l.id)}>{T('Record Payment')}</Link>}
+        {active && may(ctx, 'financecollect') && <Link className="btn pri collect" to={finPath.collect(l.clientId, l.id)}>{T('Record Payment')}</Link>}
         {['draft', 'pending'].includes(l.status) && (appr) && <button type="button" className="btn pri" onClick={() => ctx.openSheet(<DisburseSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Confirm disbursement')}</button>}
         {l.status === 'draft' && edit && <button type="button" className="btn" onClick={() => act(T('Send for approval?'), 'submit', { done: T('Sent for approval'), label: T('Send') })}>{T('Send for approval')}</button>}
         {['draft', 'pending'].includes(l.status) && edit && <button type="button" className="btn" onClick={() => navigate(finPath.loan(l.id) + '?edit=1')}>{T('Edit')}</button>}

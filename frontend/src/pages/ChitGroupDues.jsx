@@ -83,7 +83,7 @@ export default function ChitGroupDues({ onCollect, L = en => en }) {
       {buckets.some(b => b.members > 0) && <div style={{ margin: '10px 0' }}>
         <b>{L('How far behind', 'எவ்வளவு பின்தங்கி உள்ளனர்')}</b>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, marginTop: 6 }}>
-          {buckets.map(b => <Link key={b.months} to={ageLink(b.months)} aria-current={age === b.months ? 'true' : undefined} className="home-tile" style={{ display: 'block', padding: '10px 12px', borderRadius: 12, textDecoration: 'none', color: 'inherit', background: 'var(--sunk)', border: age === b.months ? '2px solid var(--accent, #d9a21b)' : '1px solid var(--line)' }}>
+          {buckets.map(b => <Link key={b.months} to={ageLink(b.months)} aria-current={age === b.months ? 'true' : undefined} className="home-tile" style={{ display: 'block', padding: '10px 12px', borderRadius: 12, textDecoration: 'none', color: 'inherit', background: 'var(--sunk)', border: age === b.months ? '2px solid var(--gold)' : '1px solid var(--line)' }}>
             <span className="sub">{L(AGE_LABELS[b.months], AGE_TA[b.months])}</span><br /><b className={b.shortPaise ? 'neg' : ''}>{paiseINR(b.shortPaise)}</b> <span className="sub">· {L(`${b.members} member${b.members === 1 ? '' : 's'}`, `${b.members} உறுப்பினர்கள்`)}</span></Link>)}
         </div>
         {age > 0 && !only && <p className="note">{L(`Showing only members ${AGE_LABELS[age]}. `, `${AGE_TA[age]} உள்ளவர்கள் மட்டும். `)}<Link to={groupDuesPath}>{L('Show all', 'எல்லோரையும் காட்டு')}</Link></p>}
@@ -98,7 +98,7 @@ export default function ChitGroupDues({ onCollect, L = en => en }) {
         : groups.map(g => {
           const rate = collectionRate(g), members = membersShown(g, all, only ? 0 : age);
           return (
-            <div key={g.id} className="group-card" style={{ margin: '12px 0', padding: 12, border: '1px solid var(--line, #ddd)', borderRadius: 10 }}>
+            <div key={g.id} className="group-card" style={{ margin: '12px 0', padding: 12, border: '1px solid var(--line)', borderRadius: 10 }}>
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
                 <span><b style={{ fontSize: '1.05em' }}>{g.name}</b> <span className="sub">· {g.number} · {STATUS(L, g.status)} · {L(`${g.memberCount} members`, `${g.memberCount} உறுப்பினர்கள்`)}</span></span>
                 <span className="row" style={{ gap: 8, alignItems: 'center' }}><b className={g.shortPaise ? 'neg' : 'pos'}>{g.shortPaise ? `${L('Pending', 'நிலுவை')} ${paiseINR(g.shortPaise)}` : L('All paid up', 'முழுவதும் செலுத்தியது')}</b>
@@ -110,8 +110,8 @@ export default function ChitGroupDues({ onCollect, L = en => en }) {
                 {g.auctionPendingMonths > 0 && <span><span className="sub">{L('Auction Pending', 'ஏலம் பதிவாகவில்லை')}</span><br /><b>{g.auctionPendingMonths}</b></span>}
                 {g.nextAuction && <span><span className="sub">{L('Next auction', 'அடுத்த ஏலம்')}</span><br /><b>{dateText(g.nextAuction)}</b></span>}
               </div>
-              <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate} aria-label={L('Collected of due so far', 'செலுத்த வேண்டியதில் வசூலானது')} style={{ height: 8, background: 'var(--line, #e5e5e5)', borderRadius: 4, overflow: 'hidden' }}>
-                <div style={{ width: rate + '%', height: '100%', background: rate === 100 ? 'var(--pos, #1a7f4b)' : 'var(--accent, #d9a21b)' }} />
+              <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rate} aria-label={L('Collected of due so far', 'செலுத்த வேண்டியதில் வசூலானது')} style={{ height: 8, background: 'var(--line)', borderRadius: 4, overflow: 'hidden' }}>
+                <div style={{ width: rate + '%', height: '100%', background: rate === 100 ? 'var(--good)' : 'var(--gold)' }} />
               </div>
               <div className="sub" style={{ marginTop: 2 }}>{L(`${rate}% of what is due has been collected`, `செலுத்த வேண்டியதில் ${rate}% வசூலாகியுள்ளது`)}</div>
               <MonthByMonth g={g} L={L} r={r} />
@@ -120,7 +120,7 @@ export default function ChitGroupDues({ onCollect, L = en => en }) {
                 <tbody>{members.map(m => <tr key={m.memberId}>
                   <td className="l" style={{ whiteSpace: 'normal' }}><b>{m.name}</b>{m.kind === 'seat' ? <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span> : null} <span className="sub">· {phoneText(m.phone)}</span>
                     {m.shortPaise > 0 && <div className="sub">{L(`${m.overdueMonths} month${m.overdueMonths === 1 ? '' : 's'} pending`, `${m.overdueMonths} மாதம் நிலுவை`)} · {L('oldest due', 'பழைய நிலுவை')} {dateText(m.oldestUnpaidDate)} ({L(`${daysSince(r.today, m.oldestUnpaidDate)} days ago`, `${daysSince(r.today, m.oldestUnpaidDate)} நாட்களுக்கு முன்`)}){m.lastPaid ? ` · ${L('last paid', 'கடைசியாக செலுத்தியது')} ${dateText(m.lastPaid)}` : ` · ${L('nothing paid yet', 'இன்னும் எதுவும் செலுத்தவில்லை')}`}</div>}
-                    {m.shortPaise > 0 && m.kind !== 'seat' && <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={() => onCollect(m.memberId)}>{L('Collect', 'வசூல் செய்')}</button>}</td>
+                    {m.shortPaise > 0 && m.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(m.memberId)}>{L('Collect', 'வசூல் செய்')}</button>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{paiseINR(m.allocatedPaise)}<div className="sub">{L('of', 'இல்')} {paiseINR(m.grossDuePaise)}</div>{m.advanceBalancePaise > 0 && <div className="sub pos">{L('advance', 'முன்பணம்')} {paiseINR(m.advanceBalancePaise)}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}><b className={m.shortPaise ? 'neg' : 'pos'}>{m.shortPaise ? paiseINR(m.shortPaise) : L('Paid', 'செலுத்தியது')}</b>{m.shortPaise > 0 && m.advanceBalancePaise > 0 && <div className="sub">{L('net', 'நிகர')} {paiseINR(m.netOutstandingPaise)}</div>}</td></tr>)}</tbody>
               </table></div>}

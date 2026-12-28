@@ -341,7 +341,7 @@ function WastageSheet({ ctx, list, onDone, closing = false }) {
         <tbody>{list.map((r, i) => <tr key={key(r)}>
           <td className="l"><b>{r.no}</b>{r.loadNo ? ' · ' + r.loadNo : ''}</td><td className="l">{r.farmerCode ? <b>{r.farmerCode} · </b> : null}{r.farmer}</td><td className="l">{r.itemName}</td>
           <td className="r">{[packText(r), r.leftMilli ? kg(r.leftMilli) : '', r.leftLooseMilli ? `${kg(r.leftLooseMilli)} ${L('loose', 'உதிரி')}` : ''].filter(Boolean).join(' · ') || '–'}</td>
-          <td className="r">{packs(r) ? <input className="num" style={{ width: 100, textAlign: 'right', ...(err && !(milli(r) > 0) ? { outline: '2px solid #b42318' } : {}) }} inputMode="decimal" aria-label={`Kg ${r.no} ${r.itemName}`} placeholder={kgOptional ? L('kg (optional)', 'கிலோ (விருப்பம்)') : L('kg', 'கிலோ')} value={kgOf[key(r)] || ''} autoFocus={i === 0}
+          <td className="r">{packs(r) ? <input className="num" style={{ width: 100, textAlign: 'right', ...(err && !(milli(r) > 0) ? { outline: '2px solid var(--bad)' } : {}) }} inputMode="decimal" aria-label={`Kg ${r.no} ${r.itemName}`} placeholder={kgOptional ? L('kg (optional)', 'கிலோ (விருப்பம்)') : L('kg', 'கிலோ')} value={kgOf[key(r)] || ''} autoFocus={i === 0}
             onChange={e => setKgOf(m => ({ ...m, [key(r)]: e.target.value }))} onKeyDown={enterNext} /> : '–'}</td>
           <td className="r num">{whole(r) ? kg(whole(r)) : '–'}</td></tr>)}</tbody></table></div>
       <p className="sub">{closing ? L('Total kg kept as closing stock', 'மொத்த இறுதி இருப்பு கிலோ') : L('Total kg written off', 'மொத்தம் வீண் கிலோ')}: <b className="num">{kg(total)}</b></p>
@@ -432,7 +432,7 @@ export function LoadStock({ ctx }) {
             {r.openedBags > 0 && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<EditOpenedSheet ctx={ctx} r={r} onDone={reload} />)}>{L('Edit open bag', 'திறந்த பை திருத்து')}</button>}
             {r.openedBoxes > 0 && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<EditOpenedSheet ctx={ctx} r={r} onDone={reload} box />)}>{L('Edit open box', 'திறந்த பெட்டி திருத்து')}</button>}
             {packsLeft(r) && <button type="button" className="btn sm" onClick={() => toClosing([r])}>{L('Closing stock', 'இறுதி இருப்பு')}</button>}
-            {wasteable(r) && <button type="button" className="btn sm ghost" style={{ color: 'var(--bad, #b42318)' }} onClick={() => toWaste([r])}>{L('Wastage', 'வீண்')}</button>}</span> }]} /></div>
+            {wasteable(r) && <button type="button" className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={() => toWaste([r])}>{L('Wastage', 'வீண்')}</button>}</span> }]} /></div>
         <p className="sub">{L(`Left: ${n(data.totals.leftBoxes)} boxes · ${n(data.totals.leftBags)} bags · ${kgs(data.totals.leftMilli)} · ${kg(data.rows.reduce((t, r) => t + (r.leftLooseMilli || 0), 0))} loose`, `மீதி: ${n(data.totals.leftBoxes)} பெட்டி · ${n(data.totals.leftBags)} பை · ${kgs(data.totals.leftMilli)}`)}</p>
       </>}
     </>

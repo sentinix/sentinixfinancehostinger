@@ -241,7 +241,7 @@ export function ItemList({ ctx }) {
         ...(edit ? [{ key: 'act', label: '', nosort: true, render: i => <div className="acts" style={{ flexWrap: 'nowrap' }}>
           <button className="btn sm" onClick={e => { e.stopPropagation(); ctx.openSheet(<ItemSheet ctx={ctx} item={i} onDone={reload} />); }}>{L('Edit', 'திருத்து')}</button>
           <button className="btn sm" onClick={e => { e.stopPropagation(); api('/veg/items/' + i.id, 'PUT', { active: !i.active }).then(reload, x => ctx.toast(x.message)); }}>{i.active ? L('Make inactive', 'செயலற்றதாக்கு') : L('Make active', 'செயல்படுத்து')}</button>
-          <button className="btn sm ghost" style={{ color: 'var(--bad, #b42318)' }} onClick={e => { e.stopPropagation(); remove(i); }}>{L('Delete', 'நீக்கு')}</button></div> }] : [])]} /></div>}
+          <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={e => { e.stopPropagation(); remove(i); }}>{L('Delete', 'நீக்கு')}</button></div> }] : [])]} /></div>}
     </>
   );
 }
@@ -429,7 +429,7 @@ export function PartyList({ ctx, kinds }) {
           {kind === 'supplier' && p.active && can(ctx, 'vegapprove') && <button className="btn sm pri" onClick={e => { e.stopPropagation(); ctx.openSheet(<AdvanceSheet ctx={ctx} farmer={p} onDone={reload} />); }}>{L('Advance', 'முன்பணம்')}</button>}
           <button className="btn sm" onClick={e => { e.stopPropagation(); ctx.openSheet(<PartySheet ctx={ctx} party={p} onDone={reload} />); }}>{L('Edit', 'திருத்து')}</button>
           <button className="btn sm" onClick={e => { e.stopPropagation(); toggle(p); }}>{p.active ? L('Make inactive', 'செயலற்றதாக்கு') : L('Make active', 'செயல்படுத்து')}</button>
-          <button className="btn sm ghost" style={{ color: 'var(--bad, #b42318)' }} onClick={e => { e.stopPropagation(); remove(p); }}>{L('Delete', 'நீக்கு')}</button></div> }] : [])]} /></div>}
+          <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={e => { e.stopPropagation(); remove(p); }}>{L('Delete', 'நீக்கு')}</button></div> }] : [])]} /></div>}
     </>
   );
 }
@@ -520,7 +520,7 @@ export function PartyDetail({ ctx }) {
         {tab === 'returns' && <DataTable rows={data.returns} onRow={r => nav(vegPath.ret(r.id))} columns={[{ key: 'no', label: L('Return', 'திரும்பல்') }, { key: 'date', label: L('Date', 'தேதி'), type: 'date' }, { key: 'amountPaise', label: L('Credit', 'வரவு'), type: 'money' }, { key: 'status', label: L('Status', 'நிலை'), render: r => <Status s={r.status} /> }]} />}
         {tab === 'vehicles' && <DataTable rows={data.vehicles.map(v => ({ ...v, id: v.vehicleNo || '-' }))} onRow={v => { setVehicle(v.vehicleNo); setTab('trips'); }} empty={L('No vehicles yet: add them with Edit.', 'வண்டிகள் இல்லை.')} columns={[
           { key: 'vehicleNo', label: L('Vehicle', 'வண்டி'), render: v => v.vehicleNo || L('No vehicle number', 'எண் இல்லை') }, { key: 'brand', label: L('Brand', 'நிறுவனம்'), render: v => v.brand || '–' }, { key: 'model', label: L('Model', 'மாடல்'), nosort: true, render: v => (v.docs && v.docs.model) || '–' },
-          ...VEHICLE_DATES.map(([k, en, ta]) => ({ key: k, label: L(en.replace(' expiry', ''), ta), nosort: true, render: v => { const d = v.docs && v.docs[k]; return d ? <span style={d < ctx.data.today ? { color: 'var(--bad, #b42318)', fontWeight: 600 } : undefined}>{d.split('-').reverse().join('-')}</span> : '–'; } })), { key: 'trips', label: L('Trips', 'பயணங்கள்'), type: 'num' },
+          ...VEHICLE_DATES.map(([k, en, ta]) => ({ key: k, label: L(en.replace(' expiry', ''), ta), nosort: true, render: v => { const d = v.docs && v.docs[k]; return d ? <span style={d < ctx.data.today ? { color: 'var(--bad)', fontWeight: 600 } : undefined}>{d.split('-').reverse().join('-')}</span> : '–'; } })), { key: 'trips', label: L('Trips', 'பயணங்கள்'), type: 'num' },
           { key: 'kgMilli', label: L('kg brought', 'கொண்டுவந்த கிலோ'), type: 'num', render: v => kg(v.kgMilli) }, { key: 'freightPaise', label: L('Freight', 'வாடகை'), type: 'money' }, { key: 'lastDate', label: L('Last trip', 'கடைசி பயணம்'), type: 'date' }]} />}
         {tab === 'trips' && <>
           {vehicle !== null && <p className="note">{L('Vehicle', 'வண்டி')} <b>{vehicle || L('No vehicle number', 'எண் இல்லை')}</b> · <button type="button" className="btn sm ghost" onClick={() => setVehicle(null)}>{L('Show all vehicles', 'எல்லா வண்டிகளும்')}</button></p>}

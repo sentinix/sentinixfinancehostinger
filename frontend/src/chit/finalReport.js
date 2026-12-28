@@ -12,13 +12,14 @@ export const dueDays = (since, day) => {
   const n = since && day ? Math.round((Date.parse(day) - Date.parse(since)) / 864e5) : 0;
   return n > 0 ? `${n} day${n === 1 ? '' : 's'}` : '';
 };
-// The Days of the balance amount in a colour by how long it is unpaid, so the longest stand out: up to 7 days yellow, 8–30 orange, over 30 dark red (white text).
+// The Days of the balance amount in a colour by how long it is unpaid, so the longest stand out: up to 7 days pale amber, 8–30 gold, over 30 red.
+// screen: the same as theme colours, so they follow light and dark.
 export function daysTone(v) {
   const n = parseInt(v, 10);
   if (!(n > 0)) return null;
-  return n > 30 ? { bg: '#8b0000', text: '#ffffff', rgb: [139, 0, 0], textRgb: [255, 255, 255] }
-    : n > 7 ? { bg: '#ffa94d', text: '#4a1d00', rgb: [255, 169, 77], textRgb: [74, 29, 0] }
-      : { bg: '#ffe066', text: '#4a3b00', rgb: [255, 224, 102], textRgb: [74, 59, 0] };
+  return n > 30 ? { bg: '#B91C1C', text: '#FFFFFF', rgb: [185, 28, 28], textRgb: [255, 255, 255], screen: ['var(--bad)', 'var(--overdue-ink)'] }
+    : n > 7 ? { bg: '#D97706', text: '#0F172A', rgb: [217, 119, 6], textRgb: [15, 23, 42], screen: ['var(--gold)', 'var(--accent-ink)'] }
+      : { bg: '#FEF3C7', text: '#B45309', rgb: [254, 243, 199], textRgb: [180, 83, 9], screen: ['var(--pending-strong)', 'var(--gold-ink)'] };
 }
 // A group heading of the balance amount split into the group's name and its date(s) · month, which are shown in black.
 export function headParts(text) {
@@ -107,9 +108,15 @@ export const numberedSections = r => finalSections(r).map(numbered);
 
 // Colours of the report: green = collection, yellow = excess members, red = shortage members (screen, print, PDF and Excel).
 export const TONE = {
-  green: { bg: '#d8f3e0', head: '#a9e3bb', text: '#0a5a28', rgb: [216, 243, 224], headRgb: [169, 227, 187], textRgb: [10, 90, 40] },
-  yellow: { bg: '#fff3b0', head: '#ffe66d', text: '#5a4600', rgb: [255, 243, 176], headRgb: [255, 230, 109], textRgb: [90, 70, 0] },
-  red: { bg: '#fde1e1', head: '#f8b4b4', text: '#a10f0f', rgb: [253, 225, 225], headRgb: [248, 180, 180], textRgb: [161, 15, 15] },
+  green: { bg: '#DCFCE7', head: '#BBF7D0', text: '#15803D', rgb: [220, 252, 231], headRgb: [187, 247, 208], textRgb: [21, 128, 61] },
+  yellow: { bg: '#FEF3C7', head: '#FDE68A', text: '#B45309', rgb: [254, 243, 199], headRgb: [253, 230, 138], textRgb: [180, 83, 9] },
+  red: { bg: '#FEE2E2', head: '#FECACA', text: '#B91C1C', rgb: [254, 226, 226], headRgb: [254, 202, 202], textRgb: [185, 28, 28] },
+};
+// The same on the screen, as theme colours, so they follow light and dark.
+export const TONE_SCREEN = {
+  green: { bg: 'var(--good-soft)', head: 'var(--paid-strong)', text: 'var(--good)' },
+  yellow: { bg: 'var(--gold-soft)', head: 'var(--pending-strong)', text: 'var(--gold-ink)' },
+  red: { bg: 'var(--bad-soft)', head: 'var(--overdue-strong)', text: 'var(--bad)' },
 };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cell = (col, v) => (v == null || v === '' ? '' : col.money ? (v < 0 ? '−' + paiseINR(-v) : paiseINR(v)) : String(v));
@@ -119,7 +126,7 @@ const title = r => `Final report · ${dateText(r.date)}`;
 export function finalReportHtml(r) {
   const tc = Object.entries(TONE).map(([k, t]) => `tr.${k} td{background:${t.bg};color:${t.text};font-weight:600}tr.${k}.hd td{background:${t.head};font-weight:800}tr.${k}.ft td{background:${t.head};color:${t.text}}`).join('');
   const style = `<style>@page{size:A4 landscape;margin:10mm}body{margin:0;font-size:14px;line-height:1.3;color:#000}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:12px 0 3px;break-after:avoid}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}table{margin-top:4px;font-size:13.5px;width:100%;border-collapse:collapse}th,td{border:1px solid #6b7a70;padding:4px 6px;vertical-align:top}th{background:#e3ebe5;font-weight:800}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}table{margin-top:4px;font-size:13.5px;width:100%;border-collapse:collapse}th,td{border:1px solid #94A3B8;padding:4px 6px;vertical-align:top}th{background:#F1F5F9;font-weight:800}
 td.r,th.r{text-align:right;white-space:nowrap}td.n{white-space:nowrap}thead{display:table-header-group}tr{break-inside:avoid}tr.mark td{font-weight:bold}tfoot td{font-weight:800}.grand td{font-size:16px;font-weight:800}${tc}</style>`;
   const sec = s => `<h2>${esc(s.title)}</h2><table><thead><tr>${s.columns.map(c => `<th${c.money ? ' class="r"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead>
 <tbody>${s.rows.map((row, i) => `<tr${s.tone ? ` class="${s.tone}${(s.heads || []).includes(i) ? ' hd' : ''}"` : (s.mark || []).includes(i) ? ' class="mark"' : ''}>${s.columns.map((c, j) => { const d = c.days ? daysTone(row[j]) : null, hp = (s.heads || []).includes(i) && j === (s.titleCol || 0) ? headParts(row[j]) : null;
@@ -141,7 +148,7 @@ export async function pdfFinal(r) {
   for (const s of numberedSections(r)) {
     if (y > 175) { doc.addPage(); y = 12; }
     doc.setFontSize(12); doc.text(safe(s.title), 10, y + 4);
-    autoTable(doc, { startY: y + 6, margin: { left: 10, right: 10 }, theme: 'grid', styles: { fontSize: 11, cellPadding: 1.8, textColor: 0 }, headStyles: { fillColor: [15, 90, 60] }, footStyles: { fillColor: s.tone ? TONE[s.tone].headRgb : [235, 240, 237], textColor: s.tone ? TONE[s.tone].textRgb : 20, fontStyle: 'bold' },
+    autoTable(doc, { startY: y + 6, margin: { left: 10, right: 10 }, theme: 'grid', styles: { fontSize: 11, cellPadding: 1.8, textColor: 0 }, headStyles: { fillColor: [15, 81, 50] }, footStyles: { fillColor: s.tone ? TONE[s.tone].headRgb : [241, 245, 249], textColor: s.tone ? TONE[s.tone].textRgb : 20, fontStyle: 'bold' },
       head: [s.columns.map(c => safe(c.label))], body: s.rows.length ? s.rows.map(row => s.columns.map((c, j) => safe(cell(c, row[j])))) : [[safe('None')]],
       foot: s.foot ? [s.columns.map((c, j) => safe(cell(c, s.foot[j])))] : undefined, showFoot: 'lastPage',
       columnStyles: Object.fromEntries(s.columns.map((c, i) => [i, c.money ? { halign: 'right' } : {}])),

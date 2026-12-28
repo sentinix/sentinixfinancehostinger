@@ -69,7 +69,7 @@ export function MonthPayments({ group: g, month, clientName, payments, today, re
                     <td className={r.status === 'paid' ? 'pos' : r.status === 'open' ? '' : 'neg'}>
                       {r.balance === null ? '·' : r.balance < 0 ? `${inr(-r.balance)} advance` : r.balance === 0 ? 'Paid' : inr(r.balance)}
                     </td>
-                    <td>{!readOnly && <button type="button" className="btn sm pri" onClick={() => record(r)}>Record payment</button>}</td>
+                    <td>{!readOnly && <button type="button" className="btn sm pri collect" onClick={() => record(r)}>Record payment</button>}</td>
                   </tr>
                 ))}
               </tbody>

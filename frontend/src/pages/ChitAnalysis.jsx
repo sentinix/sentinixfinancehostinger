@@ -90,11 +90,11 @@ export function ChitPending({ L = (en) => en }) {
       </Tiles>
       <div className="row" style={{ gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
         <span className="row" role="group" aria-label={L('Show', 'காட்டு')} style={{ gap: 4 }}>
-          <button type="button" className={'btn sm' + (!showAll ? ' pri' : '')} style={showAll ? { background: '#fff', color: '#13211a', border: '1px solid #9fb3a5' } : undefined} aria-pressed={!showAll} onClick={() => setShowAll(false)}>{L('Pending only', 'நிலுவை மட்டும்')}</button>
-          <button type="button" className={'btn sm' + (showAll ? ' pri' : '')} style={!showAll ? { background: '#fff', color: '#13211a', border: '1px solid #9fb3a5' } : undefined} aria-pressed={showAll} onClick={() => setShowAll(true)}>{L('All members', 'அனைத்து உறுப்பினர்கள்')}</button></span>
+          <button type="button" className="btn sm choice" aria-pressed={!showAll} onClick={() => setShowAll(false)}>{L('Pending only', 'நிலுவை மட்டும்')}</button>
+          <button type="button" className="btn sm choice" aria-pressed={showAll} onClick={() => setShowAll(true)}>{L('All members', 'அனைத்து உறுப்பினர்கள்')}</button></span>
         <span className="row" role="group" aria-label={L('Auction', 'ஏலம்')} style={{ gap: 4 }}>
           {[['all', L('All', 'அனைத்தும்')], ['taken', L('Auction taken', 'ஏலம் எடுத்தவர்')], ['not', L('Not taken', 'எடுக்காதவர்')]].map(([k, label]) =>
-            <button key={k} type="button" className={'btn sm' + (auction === k ? ' pri' : '')} style={auction !== k ? { background: '#fff', color: '#13211a', border: '1px solid #9fb3a5' } : undefined} aria-pressed={auction === k} onClick={() => setAuction(k)}>{label}</button>)}</span>
+            <button key={k} type="button" className="btn sm choice" aria-pressed={auction === k} onClick={() => setAuction(k)}>{label}</button>)}</span>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={L('Search name or phone', 'பெயர் அல்லது போன் தேடு')} style={{ maxWidth: 320 }} />
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, flexDirection: 'row', textTransform: 'none', letterSpacing: 0, fontSize: 14, color: 'var(--ink)' }}><input type="checkbox" checked={onlyRed} onChange={e => setOnlyRed(e.target.checked)} style={{ width: 'auto' }} /> {L('Only red', 'சிவப்பு மட்டும்')}</label>
       </div>
@@ -105,7 +105,7 @@ export function ChitPending({ L = (en) => en }) {
           <th className="num">{L('Total paid', 'மொத்தம் செலுத்தியது')}</th><th className="num">{L('Total pending', 'மொத்த நிலுவை')}</th><th className="l">{L('Follow up', 'தொடர்பு')}</th></tr></thead>
         <tbody>{rows.flatMap((x, i) => { const hot = isRed(x), gs = shownGroups(x, showAll), n = gs.length;
           return gs.map((g, j) => { const won = Array.isArray(g.won) ? g.won : [], sumW = k => won.reduce((t, w) => t + (w[k] || 0), 0);
-            return <tr key={x.memberId + (g.id || g.name)} style={{ ...(hot ? { background: 'rgba(214, 69, 69, .08)' } : {}), ...(j === 0 ? { borderTop: '2px solid #6b7a70' } : {}) }}>
+            return <tr key={x.memberId + (g.id || g.name)} style={{ ...(hot ? { background: 'var(--bad-soft)' } : {}), ...(j === 0 ? { borderTop: '2px solid var(--muted)' } : {}) }}>
               {j === 0 && <td className="num" rowSpan={n}>{i + 1}</td>}
               {j === 0 && <td className="l" rowSpan={n}><Link to={memberCollectPath(x.memberId)} className={hot ? 'neg' : ''}><b>{x.name}</b></Link></td>}
               {j === 0 && <td className="l" rowSpan={n} style={{ whiteSpace: 'nowrap' }}>{phoneText(x.phone)}</td>}
@@ -131,7 +131,7 @@ export function ChitPending({ L = (en) => en }) {
 
 // Member standing: each member's groups, the auctions they have taken (group, month, amount), the groups not taken yet, the shortage in each group and in all,
 // and a score from their shortage (helpers in chit/standing.js). Lowest score first, so the members to follow up are at the top.
-const TONE_STYLE = { good: { background: '#d3f9d8', color: '#0b5a28' }, mid: { background: '#fff3bf', color: '#5a4600' }, bad: { background: '#ffe3e3', color: '#a10f0f' } };
+const TONE_STYLE = { good: { background: 'var(--good-soft)', color: 'var(--good)' }, mid: { background: 'var(--gold-soft)', color: 'var(--gold-ink)' }, bad: { background: 'var(--bad-soft)', color: 'var(--bad)' } };
 export function ChitStanding({ L = (en) => en }) {
   const [r, error] = useLoad('/chit/dues'), [q, setQ] = useState(''), [sort, setSort] = useState('score');
   if (error) return <div className="alert" role="alert">{error}</div>;
@@ -157,7 +157,7 @@ export function ChitStanding({ L = (en) => en }) {
       {!list.length ? <p className="note">{L('No member matches.', 'எந்த உறுப்பினரும் பொருந்தவில்லை.')}</p> : <div className="scroll"><table className="asprint">
         <thead><tr><th className="num">{L('No.', 'எண்')}</th><th className="l">{L('Member', 'உறுப்பினர்')}</th><th className="l">{L('Group', 'குழு')}</th><th className="l">{L('Auction taken', 'ஏலம் எடுத்தது')}</th>
           <th className="num">{L('Auction amount', 'ஏலத் தொகை')}</th><th className="num">{L('Shortage', 'பற்றாக்குறை')}</th><th className="num">{L('Total shortage', 'மொத்த பற்றாக்குறை')}</th><th>{L('Score', 'மதிப்பெண்')}</th></tr></thead>
-        <tbody>{list.flatMap((m, i) => m.groups.map((g, j) => <tr key={m.memberId + g.id + j} style={j === 0 ? { borderTop: '2px solid #6b7a70' } : undefined}>
+        <tbody>{list.flatMap((m, i) => m.groups.map((g, j) => <tr key={m.memberId + g.id + j} style={j === 0 ? { borderTop: '2px solid var(--muted)' } : undefined}>
           {j === 0 && <td className="num" rowSpan={m.groups.length}>{i + 1}</td>}
           {j === 0 && <td className="l" rowSpan={m.groups.length}><Link to={memberCollectPath(m.memberId)}><b>{m.name}</b></Link>{m.phone && <><br /><span className="sub" style={{ whiteSpace: 'nowrap' }}>{phoneText(m.phone)}</span></>}
             <br /><span className="sub">{L(`${m.groups.length} group${m.groups.length === 1 ? '' : 's'} · taken ${m.taken} · not taken ${m.notTaken}`, `${m.groups.length} குழு · எடுத்தது ${m.taken} · எடுக்காதது ${m.notTaken}`)}</span></td>}

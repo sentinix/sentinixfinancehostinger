@@ -309,32 +309,32 @@ export function ArrivalEntryForm({ ctx }) {
         {entry && arrReq.open && <span className="sub">{L('Waiting for the admin: delete asked', 'அட்மினுக்காக காத்திருக்கிறது')}</span>}
       </FinHead>
       {entry && entry.status === 'cancelled' && (() => { const h = [...(entry.history || [])].reverse().find(x => x.kind === 'discarded');
-        return <div className="panel" role="alert" style={{ borderColor: 'var(--bad, #b42318)', borderWidth: 2 }}>
-          <b style={{ color: 'var(--bad, #b42318)', fontSize: 17 }}>{L(`This arrival was deleted`, `இந்த வரவு நீக்கப்பட்டது`)}</b>
+        return <div className="panel" role="alert" style={{ borderColor: 'var(--bad)', borderWidth: 2 }}>
+          <b style={{ color: 'var(--bad)', fontSize: 17 }}>{L(`This arrival was deleted`, `இந்த வரவு நீக்கப்பட்டது`)}</b>
           <span className="sub"> · {L('by', 'நீக்கியவர்')} <b>{entry.cancelledBy || (h && h.by) || '?'}</b>{h && h.at ? ` · ${new Date(h.at).toLocaleString('en-IN')}` : ''}</span>
           <p style={{ margin: '6px 0' }}>{L('Reason', 'காரணம்')}: {entry.cancelReason || (h && h.reason) || '—'}</p>
           {isVegAdmin() && <button type="button" className="btn pri" onClick={() => restoreArrival(ctx, entry, show)}>{L('Restore this arrival', 'இந்த வரவை மீட்டெடு')}</button>}
         </div>; })()}
-      {asked && <div className="panel" role="status" style={{ borderColor: 'var(--gold, #b7791f)' }}>
+      {asked && <div className="panel" role="status" style={{ borderColor: 'var(--gold)' }}>
         <b>{L('Correction asked', 'திருத்தம் கேட்கப்பட்டது')}</b> <span className="sub">· {entry.correctionRequest.by} · {new Date(entry.correctionRequest.at).toLocaleString('en-IN')}</span>
         <p style={{ margin: '6px 0' }}>{entry.correctionRequest.reason}</p>
         {(isSub ? mayCheck : mayApprove) && <div className="acts">{!fixing && <button type="button" className="btn sm" onClick={startFix}>{L('Correct…', 'திருத்து…')}</button>}
           <button type="button" className="btn sm ghost" onClick={acts.dismiss}>{L('Answer without a change', 'மாற்றாமல் பதில்')}</button></div>}</div>}
-      {pricing && <div className="panel" role="status" style={{ borderColor: 'var(--gold, #b7791f)' }}>
+      {pricing && <div className="panel" role="status" style={{ borderColor: 'var(--gold)' }}>
         <b>{L('Check the list: correct the kg and enter the prices', 'பட்டியலைச் சரிபார்த்து கிலோ, விலை பதிவு செய்யவும்')}</b>
         <span className="sub"> · {L('The counter gives only the receiving and delivery. Correct the kg where needed and enter the price of each vegetable, then Approve.', 'கவுண்டர் வரவு, விநியோகம் மட்டும் பதிவு செய்யும். ஒவ்வொரு காய்க்கும் விலை பதிவு செய்து ஒப்புதல் தரவும்.')}</span>
         <div className="acts"><button type="button" className="btn sm" onClick={() => acts.savePrices(pricesOf(rows))}>{L('Save kg & prices', 'கிலோ, விலையை சேமி')}</button></div></div>}
-      {fails.length > 0 && !entry && <div className="panel" role="alert" style={{ borderColor: 'var(--bad, #b42318)', borderWidth: 2 }}>
-        <b style={{ color: 'var(--bad, #b42318)', fontSize: 17 }}>{L(`Not saved: ${fails.length} farmer(s)`, `சேமிக்கப்படவில்லை: ${fails.length} விவசாயிகள்`)}</b>
+      {fails.length > 0 && !entry && <div className="panel" role="alert" style={{ borderColor: 'var(--bad)', borderWidth: 2 }}>
+        <b style={{ color: 'var(--bad)', fontSize: 17 }}>{L(`Not saved: ${fails.length} farmer(s)`, `சேமிக்கப்படவில்லை: ${fails.length} விவசாயிகள்`)}</b>
         <ul style={{ margin: '6px 0' }}>{fails.map(x => <li key={x.vendorId || '-'}><b>{x.name}</b> ({x.count} {L('vegetables', 'காய்கறிகள்')}): {x.message}</li>)}</ul>
         <span className="sub">{L('Their vegetables are still below. Correct them and save again. The other farmers were saved.', 'அவற்றின் காய்கறிகள் கீழே உள்ளன. திருத்தி மீண்டும் சேமிக்கவும்.')}</span>
         <button type="button" className="btn sm ghost" style={{ marginLeft: 8 }} onClick={() => setFails([])}>{L('Close', 'மூடு')}</button></div>}
-      {restored > 0 && !entry && <div className="panel" role="status" style={{ borderColor: 'var(--gold, #b7791f)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      {restored > 0 && !entry && <div className="panel" role="status" style={{ borderColor: 'var(--gold)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>{L(`${restored} vegetable(s) not saved yet were brought back from this browser.`, `சேமிக்காத ${restored} காய்கறிகள் மீட்கப்பட்டன.`)}</b>
         <span className="sub">{L('Check them, then Save as draft or Submit arrival.', 'சரிபார்த்து சேமிக்கவும்.')}</span>
         <button type="button" className="btn sm ghost" onClick={() => { if (window.confirm(L('Clear these unsaved vegetables?', 'சேமிக்காதவற்றை அழிக்கவா?'))) { setRows([blankLine()]); setRestored(0); } }}>{L('Clear them', 'அழி')}</button>
         <button type="button" className="btn sm" onClick={() => setRestored(0)}>{L('OK', 'சரி')}</button></div>}
-      {saved.length > 0 && <div className="panel" role="status" style={{ borderColor: 'var(--good, #1f7a4d)' }}>
+      {saved.length > 0 && <div className="panel" role="status" style={{ borderColor: 'var(--good)' }}>
         {saved.map(a => <div key={a.id} style={{ margin: '4px 0' }}><p style={{ margin: 0 }}><b className="pos">✓ {a.entryStatus === 'billed' ? L(`Arrival ${a.no}: CASH BILL made`, `வரவு ${a.no}: CASH BILL செய்யப்பட்டது`) : a.entryStatus === 'submitted' ? L(`Arrival ${a.no} submitted for approval`, `வரவு ${a.no} ஒப்புதலுக்கு அனுப்பப்பட்டது`) : L(`Arrival ${a.no} saved as draft`, `வரவு ${a.no} வரைவாக சேமிக்கப்பட்டது`)}</b>
           <span className="sub"> · {a.vendor ? a.vendor.name : ''} · {kg(a.totalMilli)}{priceUser && a.valuePaise > 0 ? ' · ' + inr(a.valuePaise) : ''} · </span><Link to={'/veg/arrival-entry?id=' + a.id}>{L('Open it', 'திற')}</Link></p>
           {/* CASH BILL lines are billed as soon as the arrival is submitted (no approval, no Billing): their bills, to open and print. */}
@@ -347,8 +347,8 @@ export function ArrivalEntryForm({ ctx }) {
             : <PartyPicker ctx={ctx} kind="supplier" value={f.vendorId} onChange={v => setF(x => ({ ...x, vendorId: v }))} label={L('Vendor (farmer)', 'விவசாயி')} />}
           {(!entry || isDraft || fixing) ? <label className="field">{L('Arrival date', 'வரவு தேதி')}<input type="date" value={f.date} max={latestLoad} title={fixing && anyBilled ? L('Some of it is billed: its bills, the money received with them and its stock move to the new date too', 'பில் செய்யப்பட்டது: பில், பெற்ற பணம், இருப்பு புதிய தேதிக்கு மாறும்') : ''} onChange={e => setF(x => ({ ...x, date: e.target.value || ctx.data.today }))} />
             {(!entry || isDraft) && latestLoad > ctx.data.today && f.date !== latestLoad && <button type="button" className="btn sm" style={{ marginTop: 4 }} onClick={() => setF(x => ({ ...x, date: latestLoad }))}>{L(`Enter ${dateText(latestLoad)}'s load`, `${dateText(latestLoad)} லோடு பதிவு`)}</button>}
-            {f.date > ctx.data.today && <small className="sub" style={{ color: 'var(--bad, #b42318)' }}>{L("Tomorrow's load: this arrival is dated tomorrow", 'நாளைய லோடு: இந்த வரவு நாளைய தேதி')}</small>}
-            {f.date < ctx.data.today && <small className="sub" style={{ color: 'var(--bad, #b42318)' }}>{L('An earlier day: the Super Admin or Vegetable Admin can save it; others need a past-date approval for this date.', 'முந்தைய நாள்: சூப்பர் அட்மின் அல்லது ஒப்புதல் தேவை.')}</small>}</label>
+            {f.date > ctx.data.today && <small className="sub" style={{ color: 'var(--bad)' }}>{L("Tomorrow's load: this arrival is dated tomorrow", 'நாளைய லோடு: இந்த வரவு நாளைய தேதி')}</small>}
+            {f.date < ctx.data.today && <small className="sub" style={{ color: 'var(--bad)' }}>{L('An earlier day: the Super Admin or Vegetable Admin can save it; others need a past-date approval for this date.', 'முந்தைய நாள்: சூப்பர் அட்மின் அல்லது ஒப்புதல் தேவை.')}</small>}</label>
             : <div className="field">{L('Arrival date', 'வரவு தேதி')}<b>{dateText(entry.date)}</b></div>}
         </div>
       </div>
@@ -675,7 +675,7 @@ export function ArrivalRegister({ ctx }) {
   const mainAct = r => (r.status === 'draft' && mayEnter ? <div className="acts" style={{ flexWrap: 'nowrap' }}>
           <button className="btn sm" onClick={e => { e.stopPropagation(); nav('/veg/arrival-entry?id=' + r.id); }}>{L('Edit', 'திருத்து')}</button>
           <button className="btn sm" onClick={e => { e.stopPropagation(); submit(r); }}>{L('Submit', 'அனுப்பு')}</button>
-          <button className="btn sm ghost" style={{ color: 'var(--bad, #b42318)' }} onClick={e => { e.stopPropagation(); discard(r); }}>{L('Discard', 'நீக்கு')}</button></div>
+          <button className="btn sm ghost" style={{ color: 'var(--bad)' }} onClick={e => { e.stopPropagation(); discard(r); }}>{L('Discard', 'நீக்கு')}</button></div>
           : (r.status === 'billed' || r.status === 'partbilled') && (r.invoices || []).length ? <div className="acts" style={{ flexWrap: 'wrap' }}>
             {r.invoices.map(([id, no]) => <Link key={id} className="btn sm ghost" onClick={e => e.stopPropagation()} to={'/veg/invoices/' + id}>{no}</Link>)}
             {mayApprove && <button className="btn sm" onClick={e => { e.stopPropagation(); nav('/veg/arrival-entry?edit=1&id=' + r.id); }}>{L('Edit', 'திருத்து')}</button>}
@@ -857,11 +857,11 @@ function ToBill({ ctx }) {
       <FinHead title={L('Billing', 'பில்லிங்')} sub={L('Approved arrivals not billed yet. One bill per buyer per day, at the arrival\'s price (billed again later the same day, it goes into that buyer\'s bill); nothing is typed again.', 'ஒப்புதல் பெற்ற வரவுகள்: ஒவ்வொரு வாங்குபவருக்கும் ஒரு பில்.')}>
         {arrival && <button className="btn" onClick={() => nav('/veg/arrival-billing')}>{L('All arrivals', 'அனைத்து வரவுகள்')}</button>}
       </FinHead>
-      {done && <div className="panel" role="status" style={{ borderColor: 'var(--good, #1f7a4d)' }}><b className="pos">✓ {L('Bills made', 'பில்கள் செய்யப்பட்டன')}</b>
+      {done && <div className="panel" role="status" style={{ borderColor: 'var(--good)' }}><b className="pos">✓ {L('Bills made', 'பில்கள் செய்யப்பட்டன')}</b>
         <div className="acts" style={{ marginTop: 8 }}>{done.invoices.map(i => <Link key={i.id} className="btn sm" to={'/veg/invoices/' + i.id}>{i.invoiceNo} · {i.customer ? i.customer.name : ''} · {inr(i.totalPaise)}{i.payStatus === 'paid' ? ' · ' + L('cash', 'ரொக்கம்') : ''}</Link>)}</div>
         {(done.merged || []).length > 0 && <p className="sub" style={{ marginBottom: 0 }}>{L('One bill per customer per day', 'ஒரு நாளுக்கு ஒரு பில்')}: {done.merged.map(m => L(`${m.from} added to ${m.into}`, `${m.from} → ${m.into}`)).join(' · ')}</p>}</div>}
       <div className="filters"><label className="field">{L('Bill date', 'பில் தேதி')}<input type="date" value={billDate} max={ctx.data.today} onChange={e => { setBillDate(e.target.value || ctx.data.today); setDateSet(true); }} />
-        {billDate < ctx.data.today && <small className="sub" style={{ color: 'var(--bad, #b42318)' }}>{L('An earlier day: the Super Admin or Vegetable Admin can bill it; others need a past-date approval for this date.', 'முந்தைய நாள்: சூப்பர் அட்மின் அல்லது ஒப்புதல் தேவை.')}</small>}</label>
+        {billDate < ctx.data.today && <small className="sub" style={{ color: 'var(--bad)' }}>{L('An earlier day: the Super Admin or Vegetable Admin can bill it; others need a past-date approval for this date.', 'முந்தைய நாள்: சூப்பர் அட்மின் அல்லது ஒப்புதல் தேவை.')}</small>}</label>
         {!arrival && <label className="row" style={{ gap: 8, alignItems: 'center', alignSelf: 'end' }}><input type="checkbox" checked={allDays} onChange={e => setAllDays(e.target.checked)} />{L('Show arrivals of all days', 'எல்லா நாட்களின் வரவுகளும்')}</label>}
         {!arrival && !allDays && otherDays > 0 && <p className="note" style={{ margin: 0, alignSelf: 'end' }}>{L(`Showing the arrivals of ${dateText(billDate)} only. ${otherDays} line(s) of other days are waiting too: change the bill date or tick Show arrivals of all days.`, `${dateText(billDate)} வரவுகள் மட்டும். மற்ற நாட்களின் ${otherDays} வரிகளும் காத்திருக்கின்றன.`)}</p>}</div>
       {!arrival && <div className="filters">

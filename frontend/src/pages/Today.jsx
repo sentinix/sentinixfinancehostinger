@@ -13,10 +13,10 @@ import { VEG_VIEW } from '../veg/veg.js';
 
 const rupees = p => money((p || 0) / 100);
 
-function Section({ k, title, open, onOpen, children }) {
+function Section({ k, title, open, onOpen, collect, children }) {
   return (
     <section className={'dash biz-' + k} aria-label={title}>
-      <div className="dash-head"><h2><i aria-hidden="true" />{title}</h2><button className="btn sm" onClick={onOpen}>{open}</button></div>
+      <div className="dash-head"><h2><i aria-hidden="true" />{title}</h2><button className={'btn sm' + (collect ? ' collect' : '')} onClick={onOpen}>{open}</button></div>
       {children}
     </section>
   );
@@ -146,10 +146,10 @@ export default function Today({ ctx }) {
     <>
       {ctx.user && ctx.user.isAdmin && <PastDateWaiting L={L} />}
       <Head title={L('Today', 'இன்று')} sub={toDate(data.today).toLocaleDateString('en-IN', { weekday: 'long' }) + ', ' + fmtDate(data.today) + ' · ' + L('every business at a glance', 'அனைத்து வணிகமும் ஒரே பார்வையில்')} />
-      {FIN_VIEW.some(can) && <Section k="finance" title={L('Finance', 'நிதி')} open={L('Record Payment', 'வசூல் பதிவு')} onOpen={() => navigate('/finance/collect')}><FinanceToday L={L} /></Section>}
+      {FIN_VIEW.some(can) && <Section collect k="finance" title={L('Finance', 'நிதி')} open={L('Record Payment', 'வசூல் பதிவு')} onOpen={() => navigate('/finance/collect')}><FinanceToday L={L} /></Section>}
       {VEG_VIEW.some(can) && <Section k="veg" title={L('Vegetables', 'காய்கறிகள்')} open={L('Open Vegetables', 'காய்கறிகளைத் திற')} onOpen={() => navigate('/veg')}><VegToday L={L} /></Section>}
       {!VEG_VIEW.some(can) && (can('vegcounter') || can('vegdesk')) && <Section k="veg" title={L('Vegetables', 'காய்கறிகள்')} open={L('Enter an arrival', 'வரவு பதிவு')} onOpen={() => navigate('/veg/arrival-entry')}><p className="sub">{L('Enter the arrivals at the counter; the Arrival register shows the ones you entered.', 'கவுண்டரில் வரவுகளைப் பதியவும்; நீங்கள் பதிந்தவை வரவு பதிவேட்டில் தெரியும்.')}</p></Section>}
-      {['property', 'propertyview'].some(can) && <Section k="property" title={L('Property', 'சொத்து')} open={L('Collect rent', 'வாடகை வசூல்')} onOpen={() => navigate(can('property') ? '/property/collect' : '/property')}><PropertyToday L={L} /></Section>}
+      {['property', 'propertyview'].some(can) && <Section collect={can('property')} k="property" title={L('Property', 'சொத்து')} open={L('Collect rent', 'வாடகை வசூல்')} onOpen={() => navigate(can('property') ? '/property/collect' : '/property')}><PropertyToday L={L} /></Section>}
       {can('auctionview') && <Section k="chit" title={L('Chit', 'சீட்டு')} open={L('Collect from member', 'உறுப்பினரிடம் வசூல்')} onOpen={() => navigate('/chit/collect')}><ChitToday today={data.today} L={L} /></Section>}
       {can('expenses') && <Section k="expenses" title={L('Expenses', 'செலவுகள்')} open={L('Open Expenses', 'செலவுகளைத் திற')} onOpen={() => navigate('/expenses')}><ExpensesToday today={data.today} L={L} /></Section>}
       {!can('auctionview') && !can('expenses') && !FIN_VIEW.some(can) && !VEG_VIEW.some(can) && !can('vegcounter') && !can('vegdesk') && <p className="note">{L('Nothing to show here for your role.', 'உங்கள் பங்குக்கு இங்கு காட்ட எதுவும் இல்லை.')}</p>}

@@ -68,7 +68,7 @@ const title = r => `Full report · ${dateText(r.date)}`;
 // Print (and Save as PDF from it): every section on A4 landscape, headings repeated on each page, the excess rows and company auctions highlighted.
 export function fullReportHtml(r) {
   const style = `<style>@page{size:A4 landscape;margin:10mm}body{margin:0;font-size:11px}h1{font-size:16px}h2{font-size:13px;margin:14px 0 2px;break-after:avoid}.sub{font-size:10px}
-table{margin-top:4px;font-size:10px}th,td{border:1px solid #c8d2cb;padding:3px 4px}thead{display:table-header-group}tr{break-inside:avoid}tr.mark td{background:#fff3b0}.neg{color:#b00}.ok{color:#1a7f4b}.blk{color:#000}</style>`;
+table{margin-top:4px;font-size:10px}th,td{border:1px solid #CBD5E1;padding:3px 4px}thead{display:table-header-group}tr{break-inside:avoid}tr.mark td{background:#FEF3C7}.neg{color:#b00}.ok{color:#15803D}.blk{color:#000}</style>`;
   const sec = s => `<h2>${esc(s.title)}</h2><div class="sub">${esc(s.note || '')}</div><table><thead><tr>${s.columns.map(c => `<th${c.money ? ' class="r"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead>
 <tbody>${s.rows.map((row, i) => `<tr${(s.mark || []).includes(i) ? ' class="mark"' : ''}>${s.columns.map((c, j) => `<td${c.money ? ' class="r"' : c.black ? ' class="blk"' : ''}>${esc(cell(c, row[j]))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${s.columns.length}">None</td></tr>`}</tbody>
 ${s.foot ? `<tfoot><tr>${s.columns.map((c, j) => `<td${c.money ? ' class="r"' : ''}>${esc(cell(c, s.foot[j]))}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
@@ -88,11 +88,11 @@ export async function pdfFull(r) {
   for (const s of fullSections(r)) {
     if (y > 180) { doc.addPage(); y = 12; }
     doc.setFontSize(10); doc.text(safe(s.title), 10, y + 4);
-    autoTable(doc, { startY: y + 6, margin: { left: 10, right: 10 }, theme: 'grid', styles: { fontSize: 7, cellPadding: 1 }, headStyles: { fillColor: [15, 90, 60] }, footStyles: { fillColor: [235, 240, 237], textColor: 20, fontStyle: 'bold' },
+    autoTable(doc, { startY: y + 6, margin: { left: 10, right: 10 }, theme: 'grid', styles: { fontSize: 7, cellPadding: 1 }, headStyles: { fillColor: [15, 81, 50] }, footStyles: { fillColor: [241, 245, 249], textColor: 20, fontStyle: 'bold' },
       head: [s.columns.map(c => safe(c.label))], body: s.rows.length ? s.rows.map(row => s.columns.map((c, j) => safe(cell(c, row[j])))) : [[safe('None')]],
       foot: s.foot ? [s.columns.map((c, j) => safe(cell(c, s.foot[j])))] : undefined, showFoot: 'lastPage',
       columnStyles: Object.fromEntries(s.columns.map((c, i) => [i, c.money ? { halign: 'right' } : {}])),
-      didParseCell: d => { if (d.section === 'body' && (s.mark || []).includes(d.row.index)) d.cell.styles.fillColor = [255, 243, 176]; } });
+      didParseCell: d => { if (d.section === 'body' && (s.mark || []).includes(d.row.index)) d.cell.styles.fillColor = [254, 243, 199]; } });
     y = doc.lastAutoTable.finalY + 6;
   }
   doc.save(fileBase(title(r)) + '.pdf');
@@ -105,7 +105,7 @@ export async function excelFull(r) {
   const sheets = fullSections(r).map(s => {
     const v = (c, x, bold) => (x == null || x === '' ? { value: '' } : c.money ? { value: x / 100, type: Number, format: '#,##0.00', ...(bold ? { fontWeight: 'bold' } : {}) } : { value: String(x), ...(bold ? { fontWeight: 'bold' } : {}) });
     const data = [[{ value: `${title(r)} · ${s.title}`, fontWeight: 'bold' }], [{ value: '' }], s.columns.map(c => ({ value: c.label, fontWeight: 'bold' })),
-      ...s.rows.map((row, i) => s.columns.map((c, j) => ({ ...v(c, row[j]), ...((s.mark || []).includes(i) ? { backgroundColor: '#FFF3B0' } : {}) }))), ...(s.foot ? [s.columns.map((c, j) => v(c, s.foot[j], true))] : [])];
+      ...s.rows.map((row, i) => s.columns.map((c, j) => ({ ...v(c, row[j]), ...((s.mark || []).includes(i) ? { backgroundColor: '#FEF3C7' } : {}) }))), ...(s.foot ? [s.columns.map((c, j) => v(c, s.foot[j], true))] : [])];
     return { data, sheet: s.key, columns: s.columns.map((c, i) => ({ width: i === 0 ? 34 : c.money ? 15 : 18 })) };
   });
   await writeExcelFile(sheets).toFile(fileBase(title(r)) + '.xlsx');

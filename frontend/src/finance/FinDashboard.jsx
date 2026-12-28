@@ -49,7 +49,7 @@ export default function FinDashboard({ ctx }) {
   return (
     <>
       <FinHead title={T('Finance dashboard')} sub={T('Balances as of {0}. Money moved: {1}.', [dateText(t), label])}>
-        {canPay && <Link className="btn pri" to={finPath.collect()}>{T('Record Payment')}</Link>}
+        {canPay && <Link className="btn pri collect" to={finPath.collect()}>{T('Record Payment')}</Link>}
         {canMake && <Link className="btn" to={finPath.newLoan()}>{T('+ Create Finance Transaction')}</Link>}
       </FinHead>
       <div className="filters" role="group" aria-label={T('Period')}>{list.map(([k, txt]) => <button key={k} type="button" aria-pressed={pick === k} onClick={() => setPick(k)}>{T(txt)}</button>)}</div>

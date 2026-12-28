@@ -59,9 +59,9 @@ export default function ChitCheckReport({ L, date, onDate }) {
           <div className="scroll"><table>
             <thead><tr><th className="l">{L('Group', 'குழு')}</th><th className="l">{L('Chit month from', 'சீட்டு மாதம் முதல்')}</th><th>{L('Payout still to give', 'கொடுக்க வேண்டியது')}</th><th>{L('Collected', 'வசூல்')}</th><th>{L('Paid out', 'கொடுத்தது')}</th><th>{L('Left for payout', 'மீதம்')}</th><th>{L('Short', 'குறைவு')}</th><th>{L('Still to collect', 'வசூலிக்க வேண்டியது')}</th></tr></thead>
             <tbody>{r.groups.map(g => <React.Fragment key={g.groupId}>
-              <tr style={g.shortfallPaise ? { background: '#fde2e2' } : undefined} onClick={() => setOpen(o => ({ ...o, [g.groupId]: !o[g.groupId] }))}>
+              <tr style={g.shortfallPaise ? { background: 'var(--bad-soft)' } : undefined} onClick={() => setOpen(o => ({ ...o, [g.groupId]: !o[g.groupId] }))}>
                 <td className="l" style={{ cursor: g.payouts.length ? 'pointer' : 'default' }}>{g.payouts.length ? (open[g.groupId] ? '▾ ' : '▸ ') : ''}{g.groupName} · {g.number}</td><td className="l" style={{ whiteSpace: 'nowrap' }}>{dateText(g.monthFrom)}</td>
-                {['payoutPendingPaise', 'collectedMonthPaise', 'paidOutMonthPaise', 'availablePaise', 'shortfallPaise', 'stillToCollectPaise'].map(k => <td key={k} style={{ whiteSpace: 'nowrap', ...(k === 'shortfallPaise' && g[k] ? { fontWeight: 800, color: '#b42318' } : {}) }}>{money(g[k])}</td>)}</tr>
+                {['payoutPendingPaise', 'collectedMonthPaise', 'paidOutMonthPaise', 'availablePaise', 'shortfallPaise', 'stillToCollectPaise'].map(k => <td key={k} style={{ whiteSpace: 'nowrap', ...(k === 'shortfallPaise' && g[k] ? { fontWeight: 800, color: 'var(--bad)' } : {}) }}>{money(g[k])}</td>)}</tr>
               {open[g.groupId] && g.payouts.map((p, i) => <tr key={i} className="sub"><td className="l" colSpan={2} style={{ paddingLeft: 24 }}>{L(`Month ${p.month}`, `மாதம் ${p.month}`)} · {p.winnerName || '—'} · {dateText(p.date)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{money(p.pendingPaise)}</td><td colSpan={5} className="l">{L(`net payable ${money(p.netPayablePaise)}, given ${money(p.settledPaise)}`, `நிகர ${money(p.netPayablePaise)}, கொடுத்தது ${money(p.settledPaise)}`)}</td></tr>)}
             </React.Fragment>)}</tbody>
