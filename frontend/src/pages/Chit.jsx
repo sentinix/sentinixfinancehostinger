@@ -10,7 +10,7 @@ import { matchMember } from '../chit/memberPay.js';
 import ChitAuctions, { ChitCollection } from './ChitAuctions.jsx';
 import ChitReport from './ChitReport.jsx';
 import { MemberCollect, ChitDues, memberCollectPath } from './ChitMemberPay.jsx';
-import ChitDay from './ChitDay.jsx';
+import ChitDayReport from './ChitDayBook.jsx';
 import ChitSheet from './ChitSheet.jsx';
 import ChitCompany from './ChitCompany.jsx';
 import { companyPath } from '../chit/company.js';
@@ -156,7 +156,7 @@ export default function Chit({ ctx }) {
         : onSummary ? <ChitSummary L={L} date={search.get('d') || ''} onDate={d => navigate(summaryPath(d), { replace: true })} />
         : onCompany ? <ChitCompany L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} tab={search.get('t') || 'register'} auctionId={search.get('a') || ''} onNav={(t, id) => navigate(companyPath(t, id), { replace: true })} />
         : onSheet ? <ChitSheet L={L} groups={groups} groupId={search.get('g') || ''} month={Number(search.get('m')) || 0} onPick={(id, m) => navigate(sheetPath(id, m), { replace: true })} />
-        : onDay ? <ChitDay L={L} groups={groups} date={search.get('d') || ''} onDate={d => navigate(dayPath(d), { replace: true })} />
+        : onDay ? <ChitDayReport L={L} groups={groups} date={search.get('d') || ''} to={search.get('to') || ''} view={search.get('v') || ''} onGo={(d, o) => navigate(dayPath(d, o), { replace: true })} />
         : onGroupDues ? <ChitGroupDues L={L} onCollect={id => navigate(memberCollectPath(id))} />
         : onDues ? <ChitDues L={L} toast={ctx.toast} onCollect={id => navigate(memberCollectPath(id))} />
         : onMemberPay ? <div className="grid" style={{ gap: 14 }}><CollectSwitch L={L} by="member" /><MemberCollect L={L} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>

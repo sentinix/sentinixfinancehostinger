@@ -1,7 +1,11 @@
 // The day's collection sheet (Chit → Day report): No., name, cash, account (UPI and bank) and the total, the way it is written by hand and submitted every day.
 import { dateText } from './chitBook.js';
 
-export const dayPath = date => (date ? `/chit/day?d=${encodeURIComponent(date)}` : '/chit/day');
+// The Day report opens on the collection and payout summary; view 'sheet' is the collection sheet. to: the last day, when the summary covers more than one.
+export function dayPath(date, { view = '', to = '' } = {}) {
+  const q = new URLSearchParams({ ...(date ? { d: date } : {}), ...(to && to !== date ? { to } : {}), ...(view ? { v: view } : {}) }).toString();
+  return '/chit/day' + (q ? '?' + q : '');
+}
 // The day before or after 'YYYY-MM-DD' (calendar days, no time zone involved).
 export function shiftDay(date, by) {
   const [y, m, d] = date.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, d + by));
