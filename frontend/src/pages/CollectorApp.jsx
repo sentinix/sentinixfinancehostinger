@@ -9,6 +9,7 @@ import { Dues as VegDues, Payments as VegPayments } from '../veg/VegMoney.jsx';
 import { LoadInvoices, LoadInvoiceDetail } from '../veg/VegLoadInvoice.jsx';
 import { VehicleRent } from '../veg/VegVehicleRent.jsx';
 import { VegReports } from '../veg/VegReports.jsx';
+import AgentHandover from './AgentHandover.jsx';
 import Account from './Account.jsx';
 import { setFinLang } from '../finance/i18n.js';
 import { ThemeButton } from '../components/ThemeSwitch.jsx';
@@ -59,6 +60,7 @@ export default function CollectorApp({ data, ctx }) {
         <Routes>
           {mine.includes('chit') && <>
             <Route path="/chit/collect" element={<div className="ac"><ChitCollect ctx={c} /></div>} />
+            <Route path="/chit/handover" element={<AgentHandover ctx={c} />} />
             <Route path="/chit/dues" element={<div className="ac"><ChitDues L={L} links={false} toast={ctx.toast} onCollect={id => navigate(memberCollectPath(id))} /></div>} />
           </>}
           {mine.includes('finance') && <>

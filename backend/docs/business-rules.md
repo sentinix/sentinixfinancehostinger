@@ -312,6 +312,15 @@ Interest is **overdue** when its due date plus the transaction's grace days has 
 ### Legal (to confirm before live use)
 Rates, methods, charges and their limits are the company's to set per agreement. Before production use, confirm with qualified professionals the applicable Indian money-lending / NBFC (RBI) and state licensing rules, the interest and charges permitted, tax and data-protection requirements. The system does not decide any of these.
 
+## Agent cash handover (`services/cashHandover.js`, `controllers/cashHandoverController.js`, `CashHandover`)
+
+- A handover records who gave which cash to whom. It is **not** a cash movement: `cashInHand.js` counts a receipt when it is saved, so posting the handover too would count it twice.
+- It covers chit collections in cash only (payments, old held deposits, bad debt). Finance, Vegetables and Property cash of the same person is mentioned and kept out.
+- Each cash entry can be in one approved handover (unique index on `lines.key`). A receipt entered after a handover waits for the next one of that day.
+- `cashcount` or `cashapprove` approves, with the approver's own password, and never for their own receipts (the Super Admin included). `cashcorrect` reverses, with a reason.
+- A count that differs needs a reason. The expected cash is worked out again on the server; if it changed since the screen was opened, nothing is saved.
+- If a covered receipt is corrected or reversed later, the handover shows by how much it no longer agrees.
+
 ## Field Collector logins (`config/permissions.js` FIELD_COLLECTOR_ROLE_ID, `middleware/collectorGate.js`)
 
 - A **Field Collector** is a user with the fixed role *Field Collector* and a choice of businesses (`User.collectFor`: Chit, Finance, Vegetables; at least one). Users → **Add collector** creates one with their own username and temporary password.

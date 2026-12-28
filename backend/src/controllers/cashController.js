@@ -367,7 +367,7 @@ async function aboutEntries(from, to) {
   for (const b of badDebts) for (const e of b.entries || []) about[`chit_bad_debt:${b.id}:${e.id}`] = { by: e.by || '' };
   for (const x of exits) about[`chit_refund:${x.id}`] = { by: x.refundBy || '' };
   const users = await User.find({ username: { $in: [...new Set(Object.values(about).map(x => x.by).filter(Boolean))] } }).select('username name').lean(), names = Object.fromEntries(users.map(u => [u.username, u.name]));
-  for (const x of Object.values(about)) x.by = names[x.by] || x.by;
+  for (const x of Object.values(about)) { x.user = x.by; x.by = names[x.by] || x.by; }   // user: the login; by: the name shown
   return about;
 }
 
@@ -429,3 +429,7 @@ exports.schemeDetail = async (req, res) => {
   const o = await outstandingOf(raw, date);
   res.json({ date, group: { id: raw.id, name: raw.name, number: raw.number, valuePaise: raw.valuePaise, months: o.group.months }, dues: o.dues, payouts: o.payouts, refunds: o.refunds, company: o.company });
 };
+
+// For the agent cash handover (controllers/cashHandoverController.js): the same moves and the same "who entered it" as here, so the two never differ.
+exports.loadMoves = load;
+exports.aboutEntries = aboutEntries;

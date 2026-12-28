@@ -26,6 +26,7 @@ module.exports = {
   ChitCashDraw: require('./ChitCashDraw'),
   CashTxn: require('./CashTxn'),
   CashDay: require('./CashDay'),
+  CashHandover: require('./CashHandover'),
   DateUnlock: require('./DateUnlock'),
   PropProperty: require('./PropProperty'),
   PropTenant: require('./PropTenant'),
