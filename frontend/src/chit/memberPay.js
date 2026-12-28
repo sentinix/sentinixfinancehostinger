@@ -32,11 +32,13 @@ export function spreadChit(card, paise, first, date = '') {
   for (const m of pick ? [pick, ...rest] : rest) { if (!left) break; const p = Math.min(left, m.openPaise); parts.push({ key: m.key, month: m.month, date: m.date, paise: p }); left -= p; }
   // The rest stays in the month being collected (the latest month whose collection has started), not in a month still to come.
   const rows = card.monthRows || [], cur = date && left > 0 ? [...rows].reverse().find(m => started(m, date)) : null;
+  const advancePaise = cur ? left : 0;   // paid ahead: above what is open now
   if (cur) { const x = parts.find(q => q.month === cur.month); if (x) x.paise += left; else parts.push({ key: (card.groupId || (card.open[0] || {}).key || '').split('|')[0] + '|' + cur.month, month: cur.month, date: cur.date, paise: left }); left = 0; }
-  return { parts, overPaise: left };
+  return { parts, overPaise: left, advancePaise };
 }
-// The amount received split over the chits: months already due first, oldest date first across every chit; then each chit's next month (paying one month ahead).
-// Answers { byChit: { groupId: paise }, leftPaise } (leftPaise: kept with the member).
+// The amount received split over the chits: months already due first, oldest date first across every chit; then each chit's next month (paying one month ahead);
+// what is still left is an advance in the running chit whose next month comes first, up to all it has left to pay, then the next one. Nothing is held outside the chits.
+// Answers { byChit: { groupId: paise }, leftPaise } (leftPaise: more than all the chits have left to pay).
 export function splitOverChits(cards, paise, date = '') {
   let left = Math.max(0, paise || 0);
   const byChit = {}, give = (c, p) => { byChit[c.groupId] = (byChit[c.groupId] || 0) + p; left -= p; };
@@ -44,6 +46,7 @@ export function splitOverChits(cards, paise, date = '') {
   for (const { c, m } of due) { if (!left) break; give(c, Math.min(left, m.openPaise)); }
   const next = cards.map(c => ({ c, m: c.open.find(m => !m.isDue && !lateMonth(c, m, date)) })).filter(x => x.m).sort((a, b) => a.m.date.localeCompare(b.m.date) || a.c.name.localeCompare(b.c.name));
   for (const { c, m } of next) { if (!left) break; give(c, Math.min(left, m.openPaise)); }
+  for (const { c } of next) { if (!left) break; const room = c.toFinishPaise - (byChit[c.groupId] || 0); if (room > 0) give(c, Math.min(left, room)); }
   return { byChit, leftPaise: left };
 }
 // The rupees typed for each chit as paise; a box that is not an amount counts as nothing and is reported.
@@ -71,23 +74,22 @@ export function chitAllocations(cards, paiseByChit, firstByChit = {}, date = '')
   return { allocations, over };
 }
 
-// The totals under the form: money received + held excess used, what the months take, and what is kept with the member (or how much the months are over).
+// The totals under the form: money received + old held amount used, what the months take, and what is not in any chit yet (or how much the months are over).
 export function splitSummary({ amount, useExcess }, paiseByKey) {
   const cash = parsePaise(amount) || 0, excess = parsePaise(useExcess) || 0;
   const allocated = Object.values(paiseByKey).reduce((t, p) => t + p, 0);
-  return { cashPaise: cash, excessPaise: excess, allocatedPaise: allocated, keepPaise: cash + excess - allocated, overPaise: Math.max(0, allocated - cash - excess) };
+  return { cashPaise: cash, excessPaise: excess, allocatedPaise: allocated, leftPaise: Math.max(0, cash + excess - allocated), overPaise: Math.max(0, allocated - cash - excess) };
 }
 
 // What is wrong with the form before it is sent, or ''.
-export function memberPayProblem(f, s, walletPaise, bad = [], over = null) {
-  if (bad.length) return `Enter the amount for ${bad[0].name} as money`;
-  if (over) return `${over.card.name} has only ${paiseINR(over.card.toFinishPaise)} left to pay in all its months`;
-  if (String(f.amount || '').trim() && parsePaise(f.amount) === null) return 'Enter the amount received as money, such as 15,000';
-  if (String(f.useExcess || '').trim() && parsePaise(f.useExcess) === null) return 'Enter the held excess to use as money';
-  if (!s.cashPaise && !s.excessPaise) return 'Enter the amount received';
-  if (s.excessPaise > walletPaise) return `Only ${paiseINR(walletPaise)} is held for this member`;
-  if (s.overPaise) return `The months add up to ${paiseINR(s.overPaise)} more than what is received`;
-  if (s.excessPaise > s.allocatedPaise) return 'Split the held excess you use over the months';
+export function memberPayProblem(f, s, walletPaise, bad = [], over = null, L = en => en) {
+  if (bad.length) return L(`Enter the amount for ${bad[0].name} as money`, `${bad[0].name}-க்கான தொகையை சரியாக உள்ளிடவும்`);
+  if (over) return L(`${over.card.name} has only ${paiseINR(over.card.toFinishPaise)} left to pay in all its months`, `${over.card.name}-இல் எல்லா மாதங்களிலும் ${paiseINR(over.card.toFinishPaise)} மட்டுமே பாக்கி`);
+  if (String(f.amount || '').trim() && parsePaise(f.amount) === null) return L('Enter the amount received as money, such as 15,000', 'பெற்ற தொகையை சரியாக உள்ளிடவும், எ.கா. 15,000');
+  if (!s.cashPaise && !s.excessPaise) return L('Enter the amount received', 'பெற்ற தொகையை உள்ளிடவும்');
+  if (s.excessPaise > walletPaise) return L(`Only ${paiseINR(walletPaise)} of the old amount is left`, `பழைய தொகையில் ${paiseINR(walletPaise)} மட்டுமே உள்ளது`);
+  if (s.overPaise) return L(`The chits add up to ${paiseINR(s.overPaise)} more than what is received`, `சீட்டுகளின் மொத்தம் பெற்றதை விட ${paiseINR(s.overPaise)} அதிகம்`);
+  if (s.leftPaise) return L(`${paiseINR(s.leftPaise)} is not in any chit yet. Add it to a chit, or correct the amount received`, `${paiseINR(s.leftPaise)} இன்னும் எந்த சீட்டிலும் இல்லை. ஒரு சீட்டில் சேர்க்கவும், அல்லது பெற்ற தொகையை திருத்தவும்`);
   return '';
 }
 
@@ -97,7 +99,7 @@ export const memberPayBody = (f, allocations) => ({
   allocations: allocations.map(a => ({ groupId: a.groupId, month: a.month, amount: String(a.paise / 100) }))
 });
 
-// One held-excess entry in words.
+// One old entry of money held outside the chits, in words.
 export function walletLabel(w) {
   if (w.kind === 'deposit') return `Kept from payment${w.receiptNo ? ' ' + w.receiptNo : ''}${w.mode ? ' · ' + (MODE_TEXT[w.mode] || w.mode) : ''}`;
   if (w.kind === 'move_in') return `Excess moved from ${w.other ? `${w.other.groupName} · Month ${w.other.month}` : 'a group'}`;
@@ -113,12 +115,12 @@ export const wonText = (won, L = en => en) => (!(won || []).length ? L('Not won 
   : won.map(a => L(`Won month ${a.month}${a.date ? ` (${dateText(a.date)})` : ''} · paid out ${paiseINR(a.paidOutPaise)}${a.toPayPaise ? ` · to pay ${paiseINR(a.toPayPaise)}` : ''}`,
     `மாதம் ${a.month} ஏலம் எடுத்தார்${a.date ? ` (${dateText(a.date)})` : ''} · வழங்கியது ${paiseINR(a.paidOutPaise)}${a.toPayPaise ? ` · வழங்க வேண்டியது ${paiseINR(a.toPayPaise)}` : ''}`)).join('; '));
 export function duesTable(r, rows = r.rows) {
-  const sum = k => rows.reduce((t, x) => t + (x[k] || 0), 0);
+  const sum = k => rows.reduce((t, x) => t + (x[k] || 0), 0), old = sum('walletPaise');   // money held outside the chits from before, only while there is any
   return {
     title: 'Dues and shortage · every member', subtitle: `As of ${dateText(r.today)} · finalized months only; an advance pays an earlier short month of its group on its own`,
-    columns: [{ label: 'Member' }, { label: 'Phone' }, { label: 'Groups' }, { label: 'Months short', num: true }, { label: 'Gross due', money: true }, { label: 'Allocated', money: true }, { label: 'Gross overdue', money: true }, { label: 'Advance balance', money: true }, { label: 'Net outstanding', money: true }, { label: 'Estimated Share (not counted)', money: true }, { label: 'Excess held', money: true }],
-    rows: rows.map(x => [x.name, x.phone, x.groups.map(g => `${g.name}${g.seatId ? ` [place of ${g.placeOf || "a member who left"}]` : ""}${g.shortPaise ? ` (${paiseINR(g.shortPaise)}${(g.pending || []).length ? ': ' + monthsShortText(g.pending) : ''})` : ''}${g.won ? ` [${wonText(g.won)}]` : ''}`).join(', '), x.overdueMonths, x.grossDuePaise, x.allocatedPaise, x.grossOverduePaise, x.advanceBalancePaise, x.netOutstandingPaise, (x.futureEstimatedPaise || 0) + (x.auctionPendingEstimatedPaise || 0), x.walletPaise]),
-    foot: ['Total', '', '', sum('overdueMonths'), sum('grossDuePaise'), sum('allocatedPaise'), sum('grossOverduePaise'), sum('advanceBalancePaise'), sum('netOutstandingPaise'), sum('futureEstimatedPaise') + sum('auctionPendingEstimatedPaise'), sum('walletPaise')]
+    columns: [{ label: 'Member' }, { label: 'Phone' }, { label: 'Groups' }, { label: 'Months short', num: true }, { label: 'Gross due', money: true }, { label: 'Allocated', money: true }, { label: 'Gross overdue', money: true }, { label: 'Advance balance', money: true }, { label: 'Net outstanding', money: true }, { label: 'Estimated Share (not counted)', money: true }, ...(old ? [{ label: 'Old amount not in any chit', money: true }] : [])],
+    rows: rows.map(x => [x.name, x.phone, x.groups.map(g => `${g.name}${g.seatId ? ` [place of ${g.placeOf || "a member who left"}]` : ""}${g.shortPaise ? ` (${paiseINR(g.shortPaise)}${(g.pending || []).length ? ': ' + monthsShortText(g.pending) : ''})` : ''}${g.won ? ` [${wonText(g.won)}]` : ''}`).join(', '), x.overdueMonths, x.grossDuePaise, x.allocatedPaise, x.grossOverduePaise, x.advanceBalancePaise, x.netOutstandingPaise, (x.futureEstimatedPaise || 0) + (x.auctionPendingEstimatedPaise || 0), ...(old ? [x.walletPaise] : [])]),
+    foot: ['Total', '', '', sum('overdueMonths'), sum('grossDuePaise'), sum('allocatedPaise'), sum('grossOverduePaise'), sum('advanceBalancePaise'), sum('netOutstandingPaise'), sum('futureEstimatedPaise') + sum('auctionPendingEstimatedPaise'), ...(old ? [old] : [])]
   };
 }
 // WhatsApp text for the dues list, ready to paste: a numbered line per member with what they are short, each group with its months, and the total.

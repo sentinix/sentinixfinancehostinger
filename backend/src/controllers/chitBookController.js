@@ -595,29 +595,6 @@ exports.collectionActivity = async (req, res) => {
   res.json({ group: { id: g.id, name: g.name }, month, member: { id: m.id, name: m.name }, paidPaise: held, entries: pays.length, events });
 };
 
-// One-time clean-up: the held-excess uses the app made by itself (note "Held excess applied to month N shortage", by "system") while that rule was live (14-11-2026,
-// later reverted). GET lists them (still held); POST { reason } reverses each pair (the month's entry and the held-excess use, by linkId): the excess is held with the
-// member again, and the automatic move from a later month comes back when the group is opened. Super Admin only.
-const AUTO_EXCESS = { createdBy: 'system', kind: 'credit_in', note: /^Held excess applied to month \d+ shortage$/ };
-async function autoExcessRows() {
-  const pays = await ChitPayment.find({ ...AUTO_EXCESS, status: 'held' }).lean();
-  const [groups, members] = await Promise.all([ChitGroup.find({ id: { $in: [...new Set(pays.map(p => p.groupId))] } }).select('id name').lean(), ChitMember.find({ id: { $in: [...new Set(pays.map(p => p.memberId))] } }).select('id name').lean()]);
-  const gn = new Map(groups.map(g => [g.id, g.name])), mn = new Map(members.map(m => [m.id, m.name]));
-  return pays.map(p => ({ id: p.id, linkId: p.linkId, groupId: p.groupId, group: gn.get(p.groupId) || '', memberId: p.memberId, member: mn.get(p.memberId) || '', month: p.month, amountPaise: p.amountPaise, date: p.date, at: p.createdAt }))
-    .sort((a, b) => a.group.localeCompare(b.group) || a.member.localeCompare(b.member) || a.month - b.month);
-}
-exports.autoExcessList = async (req, res) => { const rows = await autoExcessRows(); res.json({ rows, totalPaise: rows.reduce((t, r) => t + r.amountPaise, 0) }); };
-exports.autoExcessUndo = async (req, res) => {
-  const reason = String((req.body || {}).reason || '').trim() || 'Undo: held excess applied automatically (rule reverted)';
-  if (reason.length < 5) fail('Give a reason of at least 5 characters');
-  const rows = await autoExcessRows(), by = req.user.username, at = today(), set = { $set: { status: 'reversed', reverseReason: reason.slice(0, 200), reversedBy: by, reversedAt: at } };
-  const links = [...new Set(rows.map(r => r.linkId).filter(Boolean))];
-  if (links.length) { await ChitPayment.updateMany({ linkId: { $in: links }, status: 'held', createdBy: 'system' }, set); await ChitWallet.updateMany({ linkId: { $in: links }, status: 'held', createdBy: 'system' }, set); }
-  for (const gid of [...new Set(rows.map(r => r.groupId))]) await carryAllOldAdvances({ groupId: gid });   // the automatic moves from later months come back
-  res.locals.audit = { next: { undone: rows.length, totalPaise: rows.reduce((t, r) => t + r.amountPaise, 0), entries: rows.map(r => `${r.group} · ${r.member} · Month ${r.month} · ${(r.amountPaise / 100).toFixed(2)}`) }, reason };
-  res.json({ undone: rows.length, totalPaise: rows.reduce((t, r) => t + r.amountPaise, 0), rows });
-};
-
 exports.getCollection = async (req, res) => {
   const raw = await group404(req.params.id);
   res.json(await collectionView(raw, monthOf(shape(raw), req.params.month)));
@@ -667,15 +644,15 @@ exports.collect = async (req, res) => {
 };
 
 // POST /api/chit/groups/:id/collection/:month/move { memberId, amount (₹), toGroupId?, toMonth, toMemberId?, note? }: move (part of) a member's excess for the month to another month of
-// this group, or to a month of another group the same person is in. Or { memberId, amount, toWallet: true }: hold it with the member, for any month of any of their groups
-// later. toMemberId: give it to ANOTHER person instead: it goes to a month of a group that person is in (this group or another), or with toWallet to be held with them. Never more
-// than the excess. The two halves are reversed together.
+// this group, or to a month of another group the same person is in. It always goes to a month of a group: nothing is
+// held with the member. toMemberId: give it to ANOTHER person instead: it goes to a month of a group that person is in (this group or another). Never more than the excess. The two halves are reversed together.
 exports.moveExcess = async (req, res) => {
   const raw = await group404(req.params.id), g = shape(raw), month = monthOf(g, req.params.month), b = req.body || {};
   const memberId = String(b.memberId || '');
   if (!raw.memberIds.includes(memberId)) fail('Choose a member of this group');
   const toMemberId = String(b.toMemberId || '') || memberId, otherPerson = toMemberId !== memberId;
   const toMember = otherPerson ? await ChitMember.findOne({ id: toMemberId }).lean() || fail('Choose the person to move it to', 404) : null;
+  if (b.toWallet) fail('Money can no longer be held with a member. Choose a month to move it to');
   const amountPaise = moneyOf(b.amount, 'amount to move');
   const row = (await collectionView(raw, month)).rows.find(r => r.memberId === memberId);
   const linkId = newId('mv'), date = today(), note = String(b.note || '').trim().slice(0, 200), by = req.user.username;
@@ -683,14 +660,6 @@ exports.moveExcess = async (req, res) => {
     if (!row || !(row.movablePaise > 0)) fail('There is no advance or excess to move');
     if (amountPaise > row.movablePaise) fail(`Only the advance or excess can be moved: at most ${(row.movablePaise / 100).toFixed(2)}`);
   };
-  if (b.toWallet) {   // to be held with the member (or with the other person), for any month of any of their groups later
-    guard();
-    const text = note || (otherPerson ? `To ${toMember.name}` : '');
-    await ChitPayment.create({ id: newId('cp'), groupId: g.id, month, memberId, kind: 'credit_out', amountPaise: -amountPaise, date, note: text, linkId, ...(otherPerson ? { other: { memberId: toMember.id, memberName: toMember.name } } : {}), createdBy: by });
-    await ChitWallet.create({ id: newId('cw'), memberId: toMemberId, kind: 'move_in', amountPaise, date, note: otherPerson ? note || `From ${row.name}` : note, linkId, other: { groupId: g.id, groupName: g.name, month, ...(otherPerson ? { memberId, memberName: row.name } : {}) }, createdBy: by });
-    res.locals.audit = { groupId: g.id, groupName: g.name, month, memberId, memberName: row.name, amountPaise, toWallet: true, ...(otherPerson ? { toMemberId, toMemberName: toMember.name } : {}) };
-    return res.status(201).json(await collectionView(raw, month));
-  }
   const toRaw = b.toGroupId && b.toGroupId !== g.id ? await group404(b.toGroupId) : raw, to = shape(toRaw), toMonth = monthOf(to, b.toMonth);
   if (!otherPerson && to.id === g.id && toMonth === month) fail('Choose a different month or group to move it to');
   if (!toRaw.memberIds.includes(toMemberId)) fail(`${otherPerson ? toMember.name : 'This person'} is not a member of ${to.name}`);
@@ -894,7 +863,8 @@ exports.walletLinked = async (req, res) => {
 
 // PUT /api/chit/payments/:pid { amount?, date?, mode?, reason }: corrects the amount and/or date of a payment collected from a member. The old values stay on the entry (edits).
 // A payment collected together with other months or groups (one receipt) changes only this part: the receipt's total is the sum of its parts, so it follows; the date changes
-// for every part of the receipt. Money kept with the member by the same receipt gives or takes the difference (keptChangePaise in the answer: below zero = taken from what was kept).
+// for every part of the receipt. An old receipt that kept money outside the chits: raising the part takes from that money first (keptChangePaise below zero); lowering it
+// again gives back only what such a correction took.
 exports.editPayment = async (req, res) => {
   const p = await ChitPayment.findOne({ id: String(req.params.pid || '') }).lean();
   if (!p) fail('No such payment', 404);
@@ -921,9 +891,9 @@ exports.editPayment = async (req, res) => {
   const edit = { by: req.user.username, at: today(), reason: reason.slice(0, 200), fromAmountPaise: p.amountPaise, fromDate: p.date, fromMode: p.mode || '' };
   const done = await ChitPayment.findOneAndUpdate({ id: p.id, status: 'held', amountPaise: p.amountPaise, date: p.date }, { $set: { amountPaise, date, mode }, $push: { edits: edit } }, { new: true }).lean();
   if (!done) fail('This entry was changed meanwhile. Look again and retry.', 409);
-  // A receipt that kept money with the member: its total is what was received, so a change to this part's amount comes out of (or goes into) what was kept, not on top of it.
-  // Raising the part takes from the kept money first (never below what is still held for them: if it was used, only the rest is added on top); lowering it keeps the
-  // difference with the member. A receipt with nothing kept changes its total, as before.
+  // An old receipt that kept money with the member (no new one does): its total is what was received, so raising this part's amount comes out of what was kept, not on top of it.
+  // Raising the part takes from the kept money first (never below what is still held for them: if it was used, only the rest is added on top); lowering it
+  // gives back only what earlier corrections took from the kept money (never more than was first kept), and the rest lowers the total. A receipt with nothing kept changes its total, as before.
   let keptChangePaise = 0;
   const delta = amountPaise - p.amountPaise;
   if (p.linkId && delta !== 0) {
@@ -935,7 +905,7 @@ exports.editPayment = async (req, res) => {
       if (delta > 0) {
         const held = walletBalance(await ChitWallet.find({ memberId: dep.memberId, status: 'held' }).select('amountPaise status').lean());
         change = -Math.min(delta, dep.amountPaise, Math.max(0, held));
-      } else change = -delta;
+      } else change = Math.min(-delta, Math.max(0, ((dep.edits || [])[0] || { fromAmountPaise: dep.amountPaise }).fromAmountPaise - (dep.status === 'reversed' ? 0 : dep.amountPaise)));
       if (change) {
         const revived = dep.status === 'reversed', now = (revived ? 0 : dep.amountPaise) + change;
         const edit2 = { by: req.user.username, at: today(), reason: reason.slice(0, 200), fromAmountPaise: revived ? 0 : dep.amountPaise };
@@ -959,7 +929,7 @@ async function reverseLinked(e, reason, by) {
   if (e.linkId) {
     const theirs = await ChitWallet.find({ memberId: e.memberId, status: 'held' }).lean();
     const after = walletBalance(theirs.filter(w => w.linkId !== e.linkId));
-    if (after < 0) fail('The excess this put with the member has already been used for another month. Reverse that first.', 409);
+    if (after < 0) fail('The old amount this left outside the chits has already been put in a month. Reverse that first.', 409);
   }
   const set = { $set: { status: 'reversed', reverseReason: reason.slice(0, 200), reversedBy: by, reversedAt: today() } };
   const filter = e.linkId ? { linkId: e.linkId, status: 'held' } : { id: e.id, status: 'held' };
@@ -967,8 +937,8 @@ async function reverseLinked(e, reason, by) {
   if (!a.modifiedCount && !b.modifiedCount) fail('This entry is already reversed', 409);
 }
 
-// ---- Collect from a member: one amount received, split over months of any of their groups; what is not split is held with the member as excess, and held excess can be
-// used for any month of any of their groups. One receipt for the whole amount.
+// ---- Collect from a member: one amount received, all of it split over months of any of their groups. Nothing is held with the member any more; an old amount held from
+// before can still be put into any month of any of their groups. One receipt for the whole amount.
 async function memberOr404(id) {
   const m = await ChitMember.findOne({ id: String(id || '') }).lean();
   if (!m) fail('No such member', 404);
@@ -1008,7 +978,7 @@ async function memberCollectView(m) {
 // GET /api/chit/members/:id/dues: every group the member is in, month by month (owed, paid, short), and the excess held with them.
 exports.memberDuesView = async (req, res) => res.json(await memberCollectView(await memberOr404(req.params.id)));
 
-// POST /api/chit/members/:id/collect { amount (₹ received), useExcess (₹ of held excess), mode, date?, note?, allocations: [{ groupId, month, amount }] }
+// POST /api/chit/members/:id/collect { amount (₹ received), useExcess (₹ of an old held amount), mode, date?, note?, allocations: [{ groupId, month, amount }] }
 exports.collectFromMember = async (req, res) => {
   const m = await memberOr404(req.params.id), wallet = await walletOf(m.id);
   const { value: v, errors } = readMemberCollect(req.body, { walletPaise: wallet.balancePaise, today: today() });
@@ -1033,16 +1003,15 @@ exports.collectFromMember = async (req, res) => {
     }
     if (part.cashPaise) pays.push({ id: newId('cp'), groupId: g.id, month: part.month, memberId: m.id, kind: 'payment', amountPaise: part.cashPaise, mode: v.mode, date: v.date, note: v.note, receiptNo, linkId, createdBy: by });
   }
-  if (plan.keepPaise > 0) held.push({ id: newId('cw'), memberId: m.id, kind: 'deposit', amountPaise: plan.keepPaise, mode: v.mode, date: v.date, note: v.note, receiptNo, linkId, createdBy: by });
   if (pays.length) await ChitPayment.insertMany(pays);
   if (held.length) await ChitWallet.insertMany(held);
   if (walletBalance(await ChitWallet.find({ memberId: m.id, status: 'held' }).lean()) < 0) {   // the same excess used twice at once: undo this one
     await Promise.all([ChitPayment.deleteMany({ linkId }), ChitWallet.deleteMany({ linkId })]);
-    fail('The held excess changed while this was entered. Look again and retry.', 409);
+    fail('The old amount changed while this was entered. Look again and retry.', 409);
   }
-  res.locals.audit = { memberId: m.id, memberName: m.name, receiptNo, linkId, amountPaise: v.cashPaise, excessUsedPaise: v.excessPaise, keptPaise: plan.keepPaise,
+  res.locals.audit = { memberId: m.id, memberName: m.name, receiptNo, linkId, amountPaise: v.cashPaise, excessUsedPaise: v.excessPaise,
     parts: plan.parts.map(x => ({ groupId: x.groupId, groupName: groups[x.groupId].name, month: x.month, amountPaise: x.creditPaise + x.cashPaise })) };
-  res.status(201).json({ ...(await memberCollectView(m)), saved: { linkId, receiptNo, amountPaise: v.cashPaise, excessUsedPaise: v.excessPaise, keptPaise: plan.keepPaise } });
+  res.status(201).json({ ...(await memberCollectView(m)), saved: { linkId, receiptNo, amountPaise: v.cashPaise, excessUsedPaise: v.excessPaise } });
 };
 
 // POST /api/chit/wallet/:wid/reverse { reason }: a held-excess entry and everything linked to it.

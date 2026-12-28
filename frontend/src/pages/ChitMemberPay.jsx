@@ -29,7 +29,7 @@ function walletText(L, w) {
 const tone = p => (p > 0 ? 'pos' : p < 0 ? 'neg' : 'sub');
 
 // Collect from member: choose the person, see each of their chits (collected, due, pending), type the amount received and assign it to the chits (oldest unpaid
-// month first, changeable); what is not split is held with the member and can be used later for any of their groups.
+// month first, changeable); all of it goes to the chits, any extra as an advance (nothing is held with the member).
 // canCollect: may record payments (Chit, or a collector's 'Chit: record collections'); canEdit: may also reverse them.
 export function MemberCollect({ members, canEdit, canCollect = canEdit, toast, memberId, onPick, L = (en) => en, links = true }) {
   const people = members.filter(m => m.kind !== 'seat' && (m.groups || []).length);
@@ -49,7 +49,7 @@ export function MemberCollect({ members, canEdit, canCollect = canEdit, toast, m
   );
 }
 
-// Everyone who can pay, under the member box, following what is typed there: name, phone, groups, what they are short and the excess held with them. Tap to collect.
+// Everyone who can pay, under the member box, following what is typed there: name, phone, groups, what they are short and any old amount not in a chit. Tap to collect.
 const SHOW_MEMBERS = 50;
 function MemberList({ people, q, dues, onPick, L }) {
   const list = suggestMembers(people, q, people.length), shown = list.slice(0, SHOW_MEMBERS);
@@ -66,7 +66,7 @@ function MemberList({ people, q, dues, onPick, L }) {
               <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={e => { e.stopPropagation(); onPick(m.id); }}>{L('Collect', 'வசூல் செய்')}</button></td>
             <td style={{ whiteSpace: 'normal' }}>{!dues ? <span className="sub">…</span> : <><b className={d && d.shortPaise ? 'neg' : 'pos'}>{paiseINR(d ? d.shortPaise : 0)}</b>
               {d && d.overdueMonths > 0 && <div className="sub">{L(`${d.overdueMonths} month${d.overdueMonths === 1 ? '' : 's'}`, `${d.overdueMonths} மாதம்`)}</div>}
-              {d && d.walletPaise > 0 && <div className="pos">{L('held', 'வைத்தது')} {paiseINR(d.walletPaise)}</div>}</>}</td></tr>; })}</tbody>
+              {d && d.walletPaise > 0 && <div className="pos">{L('old amount', 'பழைய தொகை')} {paiseINR(d.walletPaise)}</div>}</>}</td></tr>; })}</tbody>
       </table>
     </div>
   );
@@ -80,9 +80,12 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
   const cards = useMemo(() => (d ? chitCards(d) : []), [d]);
   const { paise, bad } = chitPaise(cards, typed), { allocations, over } = chitAllocations(cards, paise, first, f.date);
   const s = splitSummary(f, paise), wallet = d ? d.wallet.balancePaise : 0;
-  const problem = d ? memberPayProblem(f, s, wallet, bad, over) : '';
+  const problem = d ? memberPayProblem(f, s, wallet, bad, over, L) : '';
   const fill = (ff = f) => { const t = splitSummary(ff, {}); const { byChit } = splitOverChits(cards, t.cashPaise + t.excessPaise, ff.date); setTyped(Object.fromEntries(Object.entries(byChit).map(([k, p]) => [k, String(p / 100)]))); setManual(false); };
-  const setField = k => e => { const ff = { ...f, [k]: e.target.value }; setF(ff); if (!manual && (k === 'amount' || k === 'useExcess')) fill(ff); };
+  const setField = k => e => { const ff = { ...f, [k]: e.target.value }; setF(ff); if (!manual && k === 'amount') fill(ff); };
+  // An old amount held outside the chits (from before): put it in the chits, as much as they have left to pay, together with anything received now.
+  const oldRoom = Math.max(0, wallet - splitOverChits(cards, wallet + s.cashPaise, f.date).leftPaise);
+  const putOld = p => { const ff = { ...f, useExcess: p ? String(p / 100) : '' }; setF(ff); fill(ff); };
   const save = async e => {
     e.preventDefault();
     if (problem || busy) return;
@@ -111,7 +114,7 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
       <div className="head"><h3>{member.name} <span className="sub">· {phoneText(member.phone)}</span></h3>{links && <Link to={reportPath('member', member.id)}>{L('Member report', 'உறுப்பினர் அறிக்கை')}</Link>}</div>
       <DuesFigures f={T} L={L} />
       {saved && <div className="row" style={{ background: 'var(--good-soft)', padding: '8px 12px', borderRadius: 8, margin: '6px 0' }}>
-        <span>{L('Saved', 'சேமிக்கப்பட்டது')}{saved.receiptNo ? <> · {L('receipt', 'ரசீது')} <b>{saved.receiptNo}</b></> : null}{saved.keptPaise ? <> · {L(`${paiseINR(saved.keptPaise)} kept with the member`, `${paiseINR(saved.keptPaise)} உறுப்பினரிடம் வைக்கப்பட்டது`)}</> : null}</span>
+        <span>{L('Saved', 'சேமிக்கப்பட்டது')}{saved.receiptNo ? <> · {L('receipt', 'ரசீது')} <b>{saved.receiptNo}</b></> : null}</span>
         {saved.receiptNo && <button type="button" className="btn sm pri" onClick={() => receipt(`/chit/collections/${saved.linkId}/receipt`)}>{L('Print receipt', 'ரசீது அச்சிடு')}</button>}
         <button type="button" className="btn sm" onClick={() => setSaved(null)}>{L('Close', 'மூடு')}</button></div>}
       {error && <p className="neg" role="alert">{error}</p>}
@@ -120,34 +123,36 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
           <label>{L('Amount received (₹)', 'பெற்ற தொகை (₹)')}<input autoFocus inputMode="decimal" value={f.amount} onChange={setField('amount')} placeholder={L('For example 15,000', 'எ.கா. 15,000')} /></label>
           <label>{L('Paid by', 'செலுத்திய முறை')}<select value={f.mode} onChange={setField('mode')}>{d.modes.map(m => <option key={m} value={m}>{modeText(L, m)}</option>)}</select></label>
           {canEdit && <label>{L('Date', 'தேதி')}<input type="date" value={f.date} max={localToday()} onChange={setField('date')} /></label>}
-          {wallet > 0 && <label>{L(`Use held excess (₹, up to ${paiseINR(wallet)})`, `வைத்திருக்கும் கூடுதல் தொகையை பயன்படுத்து (₹, அதிகபட்சம் ${paiseINR(wallet)})`)}<input inputMode="decimal" value={f.useExcess} onChange={setField('useExcess')} placeholder="0" /></label>}
           <label>{L('Note (optional)', 'குறிப்பு (விருப்பம்)')}<input value={f.note} maxLength="200" onChange={setField('note')} /></label>
         </div>
+        {wallet > 0 && <div className="row" style={{ background: 'var(--sunk)', padding: '8px 12px', borderRadius: 8, marginTop: 10 }}>
+          <span>{L(`Old amount ${paiseINR(wallet)} is not in any chit.`, `பழைய தொகை ${paiseINR(wallet)} எந்த சீட்டிலும் இல்லை.`)}{!oldRoom && !s.excessPaise && <> {L('The chits have nothing left to pay.', 'சீட்டுகளில் செலுத்த எதுவும் பாக்கி இல்லை.')}</>}</span>
+          {s.excessPaise > 0 ? <button type="button" className="btn sm" onClick={() => putOld(0)}>{L('Leave it out', 'சேர்க்க வேண்டாம்')}</button>
+            : oldRoom > 0 && <button type="button" className="btn sm pri" onClick={() => putOld(oldRoom)}>{L(`Put ${paiseINR(oldRoom)} in the chits`, `${paiseINR(oldRoom)}-ஐ சீட்டுகளில் சேர்`)}</button>}</div>}
         {T.shortPaise > 0 && <div className="row" style={{ marginTop: 10 }}><button type="button" className="btn sm" onClick={() => setField('amount')({ target: { value: String(T.shortPaise / 100) } })}>{L(`Fill the full dues ${paiseINR(T.shortPaise)}`, `முழு நிலுவையையும் நிரப்பு ${paiseINR(T.shortPaise)}`)}</button></div>}
         <div className="head" style={{ marginTop: 14 }}><b>{L('Assign to the chits', 'சீட்டுகளுக்கு ஒதுக்கு')}</b><button type="button" className="btn sm" onClick={() => fill()}>{L('Split oldest first', 'பழையதிலிருந்து பிரி')}</button></div>
         <ChitList cards={cards} date={f.date} canEdit links={links} typed={typed} paise={paise} first={first} onFirst={(id, v) => setFirst(t => ({ ...t, [id]: v }))} onType={(id, v) => { setTyped(t => ({ ...t, [id]: v })); setManual(true); }} member={member} L={L} />
         <p className="note" style={{ marginTop: 8 }}>
-          {L('Received', 'பெற்றது')} {paiseINR(s.cashPaise)}{s.excessPaise ? <> + {L('held excess', 'வைத்திருந்த கூடுதல்')} {paiseINR(s.excessPaise)}</> : null} · {L('to the chits', 'சீட்டுகளுக்கு')} {paiseINR(s.allocatedPaise)} ·{' '}
-          {s.overPaise ? <b className="neg">{L(`${paiseINR(s.overPaise)} more than received`, `பெற்றதை விட ${paiseINR(s.overPaise)} அதிகம்`)}</b> : <b className={s.keepPaise ? 'pos' : ''}>{L('kept with the member', 'உறுப்பினரிடம் வைத்தது')} {paiseINR(Math.max(0, s.keepPaise))}</b>}
+          {L('Received', 'பெற்றது')} {paiseINR(s.cashPaise)}{s.excessPaise ? <> + {L('old amount', 'பழைய தொகை')} {paiseINR(s.excessPaise)}</> : null} · {L('to the chits', 'சீட்டுகளுக்கு')} {paiseINR(s.allocatedPaise)}
+          {s.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(s.overPaise)} more than received`, `பெற்றதை விட ${paiseINR(s.overPaise)} அதிகம்`)}</b>}
         </p>
         {problem && (f.amount || f.useExcess) && <p className="note">{problem}</p>}
         <div className="row"><button className="btn pri" disabled={!!problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Save ${paiseINR(s.cashPaise + s.excessPaise)}`, `சேமி ${paiseINR(s.cashPaise + s.excessPaise)}`)}</button></div>
       </form> : <><p className="note">{L('You can see dues, but recording payments needs the Chit permission.', 'நிலுவையை பார்க்கலாம், ஆனால் பணம் பதிவு செய்ய சீட்டு அனுமதி வேண்டும்.')}</p><ChitList cards={cards} member={member} L={L} links={links} /></>}
       <Tiles>
         <Tile label={L('Months short', 'நிலுவை மாதங்கள்')} value={T.overdueMonths} />
-        <Tile label={L('Excess held with member', 'உறுப்பினரிடம் உள்ள கூடுதல் தொகை')} value={paiseINR(wallet)} className={wallet ? 'pos' : ''} />
       </Tiles>
       <AuctionsTaken L={L} list={d.auctionsTaken || []} cards={cards} today={d.today} />
-      <div className="head" style={{ marginTop: 18 }}><h3>{L(`Excess held with ${member.name}: ${paiseINR(wallet)}`, `${member.name}-இடம் உள்ள கூடுதல் தொகை: ${paiseINR(wallet)}`)}</h3>{held.toggle}</div>
-      {!d.wallet.entries.length ? <p className="note">{L(`Nothing held yet. Money received and not split over months is kept here, for any of ${member.name}'s groups later.`, `இன்னும் எதுவும் வைக்கப்படவில்லை. மாதங்களுக்குப் பிரிக்காத பணம் இங்கே வைக்கப்படும்; பின்னர் ${member.name}-இன் எந்த குழுவிற்கும் பயன்படுத்தலாம்.`)}</p>
-        : <table><tbody>{[...held.shown].reverse().map(w => <tr key={w.id} style={w.status === 'reversed' ? { opacity: 0.55 } : undefined}>
+      {d.wallet.entries.length > 0 && <>
+      <div className="head" style={{ marginTop: 18 }}><h3>{L(`Old amount not in any chit: ${paiseINR(wallet)}`, `எந்த சீட்டிலும் இல்லாத பழைய தொகை: ${paiseINR(wallet)}`)}</h3>{held.toggle}</div>
+      <table><tbody>{[...held.shown].reverse().map(w => <tr key={w.id} style={w.status === 'reversed' ? { opacity: 0.55 } : undefined}>
           <td className="l" style={{ whiteSpace: 'normal' }}><span className="sub">{dateText(w.date)}</span><br />{walletText(L, w)}{w.note ? <span className="sub"> · {w.note}</span> : null}{w.status === 'reversed' ? <span className="sub"> · {L('reversed', 'திரும்பப் பெறப்பட்டது')}: {w.reverseReason}</span> : null}
           <div className="row" style={{ gap: 6, marginTop: 4 }}>{w.receiptNo && <button type="button" className="btn sm" onClick={() => receipt(`/chit/wallet/${w.id}/receipt`)}>{L('Receipt', 'ரசீது')} {w.receiptNo}</button>} {canEdit && w.status === 'held' && (rev === w.id
             ? <span className="row" style={{ gap: 6 }}><input aria-label={L('Reason', 'காரணம்')} value={reason} placeholder={L('Why? (5+ letters)', 'ஏன்? (5+ எழுத்துகள்)')} onChange={x => setReason(x.target.value)} style={{ width: '10em' }} /><button type="button" className="btn sm" disabled={busy || reason.trim().length < 5} onClick={() => reverse(w)}>{L('Reverse', 'திரும்பப் பெறு')}</button><button type="button" className="btn sm" onClick={() => setRev(null)}>{L('No', 'வேண்டாம்')}</button></span>
             : <button type="button" className="btn sm" onClick={() => startReverse(w)}>{L('Reverse', 'திரும்பப் பெறு')}</button>)}</div>
           {rev === w.id && linked && linked.id === w.id && linked.text && <p className="neg" style={{ margin: '6px 0 0' }}>{linked.text}</p>}</td>
-          <td className={tone(w.amountPaise)}>{w.amountPaise < 0 ? '−' + paiseINR(-w.amountPaise) : paiseINR(w.amountPaise)}</td></tr>)}</tbody></table>}
-      {d.wallet.entries.length > 0 && <p className="note">{L('Reversing an entry reverses the whole payment it came from, in every group.', 'ஒரு பதிவை திரும்பப் பெற்றால், அது வந்த முழு பணமும் எல்லா குழுக்களிலும் திரும்பப் பெறப்படும்.')}</p>}
+          <td className={tone(w.amountPaise)}>{w.amountPaise < 0 ? '−' + paiseINR(-w.amountPaise) : paiseINR(w.amountPaise)}</td></tr>)}</tbody></table>
+      <p className="note">{L('Reversing an entry reverses the whole payment it came from, in every group.', 'ஒரு பதிவை திரும்பப் பெற்றால், அது வந்த முழு பணமும் எல்லா குழுக்களிலும் திரும்பப் பெறப்படும்.')}</p></>}
     </div>
   );
 }
@@ -181,7 +186,7 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onType, L, li
       </div>
       <DuesFigures f={c} L={L} min={130} />
       {c.overdueMonths > 0 && <div className="sub">{L(`${c.overdueMonths} month${c.overdueMonths === 1 ? '' : 's'} overdue`, `${c.overdueMonths} மாதம் தாமதம்`)}</div>}
-      {spread && spread.parts.length > 0 && <p className="note" style={{ margin: '8px 0 0' }}>{L('This pays', 'இது செலுத்துவது')}: {spread.parts.map(x => `${L('Month', 'மாதம்')} ${x.month} ${paiseINR(x.paise)}`).join(' · ')}
+      {spread && spread.parts.length > 0 && <p className="note" style={{ margin: '8px 0 0' }}>{L('This pays', 'இது செலுத்துவது')}: {spread.parts.map(x => `${L('Month', 'மாதம்')} ${x.month} ${paiseINR(x.paise)}`).join(' · ')}{spread.advancePaise > 0 && L(` (${paiseINR(spread.advancePaise)} of it is an advance)`, ` (இதில் ${paiseINR(spread.advancePaise)} முன்பணம்)`)}
         {spread.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(spread.overPaise)} more than all its months`, `எல்லா மாதங்களை விட ${paiseINR(spread.overPaise)} அதிகம்`)}</b>}</p>}
       <details style={{ marginTop: 6 }}><summary className="sub" style={{ cursor: 'pointer' }}>{L('Month by month', 'மாதம் வாரியாக')}</summary>
         <table style={{ marginTop: 4 }}><thead><tr><th className="l">{L('Month', 'மாதம்')}</th><th>{L('Owed / Estimated Share', 'நிலுவை / மதிப்பிட்ட பங்கு')}</th><th>{L('Paid', 'செலுத்தியது')}</th><th>{L('Overdue / Advance', 'தாமதம் / முன்பணம்')}</th></tr></thead>
@@ -194,13 +199,13 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onType, L, li
   );
 }
 
-// Dues and shortage: every member with what they still owe for months already due, what they paid ahead, and the excess held with them; the most short first.
+// Dues and shortage: every member with what they still owe for months already due, what they paid ahead, and any old amount not in a chit; the most short first.
 export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
   const [r, setR] = useState(null), [error, setError] = useState(''), [q, setQ] = useState(''), [onlyShort, setOnlyShort] = useState(true);
   useEffect(() => { api('/chit/dues').then(setR).catch(e => setError(e.message)); }, []);
   if (error) return <div className="alert" role="alert">{error}</div>;
   if (!r) return <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>;
-  const rows = r.rows.filter(x => !x.isCompany && x.kind !== 'seat' && (!onlyShort || x.shortPaise > 0) && matchMember(x, q)), T = r.totals;   // the company's own member and its seats are not members' dues
+  const rows = r.rows.filter(x => !x.isCompany && x.kind !== 'seat' && (!onlyShort || x.shortPaise > 0) && matchMember(x, q)), T = r.totals, old = r.rows.filter(x => x.walletPaise > 0), oldPaise = old.reduce((t, x) => t + x.walletPaise, 0);   // the company's own member and its seats are not members' dues
   return (
     <div className="panel">
       <div className="toolbar-end"><button type="button" className="btn sm pri" disabled={!rows.length} onClick={() => copyText(duesListText(r, rows), toast, L, L('List copied: paste it in WhatsApp', 'பட்டியல் நகலெடுக்கப்பட்டது'))}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} /></div>
@@ -211,8 +216,9 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
         <Tile label={L('Members short', 'நிலுவை உள்ள உறுப்பினர்கள்')} value={T.members} />
         <Tile label={L('Months short', 'நிலுவை மாதங்கள்')} value={T.overdueMonths} />
         <Tile label={L('Auction Pending months', 'ஏலம் பதிவாகாத மாதங்கள்')} value={T.auctionPendingMonths || 0} />
-        <Tile label={L('Excess held with members', 'உறுப்பினர்களிடம் உள்ள கூடுதல் தொகை')} value={paiseINR(T.walletPaise)} />
       </Tiles>
+      {oldPaise > 0 && <div className="note" style={{ margin: '8px 0' }}><b>{L(`Old amounts not in any chit: ${paiseINR(oldPaise)}.`, `எந்த சீட்டிலும் இல்லாத பழைய தொகைகள்: ${paiseINR(oldPaise)}.`)}</b> {L('Open the member to put it in a chit:', 'சீட்டில் சேர்க்க உறுப்பினரைத் திறக்கவும்:')}
+        <div className="row" style={{ gap: 6, marginTop: 6 }}>{old.map(x => <button type="button" key={x.memberId} className="btn sm" onClick={() => onCollect(x.memberId)}>{x.name} · {paiseINR(x.walletPaise)}</button>)}</div></div>}
       <div className="row" style={{ margin: '6px 0' }}>
         <input aria-label={L('Search', 'தேடு')} value={q} onChange={e => setQ(e.target.value)} placeholder={L('Name or phone', 'பெயர் அல்லது போன்')} style={{ maxWidth: 260 }} />
         <span className="row" style={{ gap: 6 }}><input id="only-short" type="checkbox" checked={onlyShort} onChange={e => setOnlyShort(e.target.checked)} /><label htmlFor="only-short" style={{ margin: 0, textTransform: 'none' }}>{L('Only members who are short', 'நிலுவை உள்ள உறுப்பினர்கள் மட்டும்')}</label></span>
@@ -227,7 +233,7 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
               {(g.pending || []).length > 0 && <div className="sub" style={{ paddingLeft: 12 }}>{g.pending.map(m => <div key={m.month}>{L(`Month ${m.month}`, `மாதம் ${m.month}`)}{m.date ? ` · ${dateText(m.date)}` : ''} · {L('due', 'தவணை')} {paiseINR(m.duePaise)} · {L('paid', 'செலுத்தியது')} {paiseINR(m.paidPaise)} · <span className="neg">{L('short', 'நிலுவை')} {paiseINR(m.pendingPaise)}</span></div>)}</div>}</div>)}
             {x.kind !== 'seat' && <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => copyText(duesMemberText(r, x), toast, L, L('Message copied: paste it in WhatsApp', 'செய்தி நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button>}</td>
           <td style={{ whiteSpace: 'normal' }}><b className={x.shortPaise ? 'neg' : 'pos'}>{paiseINR(x.shortPaise)}</b><div className="sub">{L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'}`, `${x.overdueMonths} மாதம்`)}</div>
-            {x.advanceBalancePaise > 0 && <div className="sub">{L('advance', 'முன்பணம்')} {paiseINR(x.advanceBalancePaise)} · {L('net', 'நிகர')} {paiseINR(x.netOutstandingPaise)}</div>}{x.walletPaise > 0 && <div className="pos">{L('held', 'வைத்தது')} {paiseINR(x.walletPaise)}</div>}</td></tr>)}</tbody>
+            {x.advanceBalancePaise > 0 && <div className="sub">{L('advance', 'முன்பணம்')} {paiseINR(x.advanceBalancePaise)} · {L('net', 'நிகர')} {paiseINR(x.netOutstandingPaise)}</div>}{x.walletPaise > 0 && <div className="pos">{L('old amount not in any chit', 'எந்த சீட்டிலும் இல்லாத பழைய தொகை')} {paiseINR(x.walletPaise)}</div>}</td></tr>)}</tbody>
         <tfoot><tr><th className="l">{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</th><th>{paiseINR(rows.reduce((t, x) => t + x.shortPaise, 0))}</th></tr></tfoot>
       </table></div>}
     </div>

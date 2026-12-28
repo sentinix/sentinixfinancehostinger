@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import ExportBar from '../chit/ExportBar.jsx';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
 import { copyText, whatsappLink } from '../chit/AuctionReminders.jsx';
+import { memberCollectPath } from '../chit/memberPay.js';
 import { printReceipt } from '../chit/receipt.js';
 import EditPayment from '../chit/EditPayment.jsx';
 import { statusText, estimatedText } from '../chit/duesView.js';
@@ -381,8 +382,8 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
     setBusy(true); setError('');
     try {
       const v = await api(path, method, body); setC(v); setOpen(null);
-      // A corrected payment that came with money kept with the member gives or takes the difference there, so the receipt's total stays what was received.
-      const kept = v.keptChangePaise ? (v.keptChangePaise < 0 ? L(` · ${paiseINR(-v.keptChangePaise)} less is now kept with the member`, ` · உறுப்பினரிடம் வைத்தது ${paiseINR(-v.keptChangePaise)} குறைந்தது`) : L(` · ${paiseINR(v.keptChangePaise)} more is now kept with the member`, ` · உறுப்பினரிடம் வைத்தது ${paiseINR(v.keptChangePaise)} கூடியது`)) : '';
+      // A corrected payment of an old receipt that left money outside the chits takes from it (or gives back), so the receipt's total stays what was received.
+      const kept = v.keptChangePaise ? (v.keptChangePaise < 0 ? L(` · ${paiseINR(-v.keptChangePaise)} taken from the old amount not in any chit`, ` · பழைய தொகையிலிருந்து ${paiseINR(-v.keptChangePaise)} எடுக்கப்பட்டது`) : L(` · ${paiseINR(v.keptChangePaise)} given back to the old amount not in any chit`, ` · பழைய தொகைக்கு ${paiseINR(v.keptChangePaise)} திரும்பியது`)) : '';
       toast?.(said + kept);
       if (v.saved && v.saved.linkId) {   // collected with an earlier month's shortage: one receipt for every month it paid
         const r = v.rows.find(x => x.memberId === body.memberId);
@@ -449,7 +450,7 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
             const o = open && open.id === r.memberId ? open.what : null, live = r.entries.filter(e => e.status === 'held').length;
             return <React.Fragment key={r.memberId}><tr style={o ? { background: 'var(--sunk)' } : undefined}><td className="l" style={{ whiteSpace: 'normal' }}><b>{r.name}</b> <span className="sub">{L(`· paid ${paiseINR(r.paidPaise)}`, `· செலுத்தியது ${paiseINR(r.paidPaise)}`)}</span>{r.spare && <span className="sub"> · {L('spare place', 'மாற்று இடம்')}</span>}
               {(canEdit || r.excess) && <label className="check" style={{ margin: '2px 0 0', fontSize: 13 }}><input type="checkbox" checked={!!r.excess} disabled={!canEdit} onChange={e => setExcess(r, e.target.checked)} /> {L('Excess member', 'கூடுதல் உறுப்பினர்')}{r.excess && <span className="sub"> · {L(`paid ${paiseINR(r.paidAllPaise || 0)} in this group (still to pay them)`, `இந்த குழுவில் ${paiseINR(r.paidAllPaise || 0)} செலுத்தினார் (தர வேண்டியது)`)}</span>}</label>}
-              {r.heldPaise > 0 && <div className="pos" style={{ fontSize: 13, marginTop: 2 }}>{L(`Held with the member ${paiseINR(r.heldPaise)} (not in any month: use it from Collect from member)`, `உறுப்பினரிடம் வைத்தது ${paiseINR(r.heldPaise)} (எந்த மாதத்திலும் இல்லை)`)}</div>}
+              {r.heldPaise > 0 && <div className="pos" style={{ fontSize: 13, marginTop: 2 }}>{L(`Old amount ${paiseINR(r.heldPaise)} is not in any chit`, `பழைய தொகை ${paiseINR(r.heldPaise)} எந்த சீட்டிலும் இல்லை`)} · <Link to={memberCollectPath(r.memberId)}>{L('Put it in a chit', 'சீட்டில் சேர்')}</Link></div>}
               {r.previousShortPaise > 0 && <div className="neg" style={{ fontSize: 13, marginTop: 2 }}>{carriedText(L, r)}{r.pendingPaise !== r.previousShortPaise && <> · <b>{L(`total pending ${paiseINR(r.pendingPaise)}`, `மொத்த நிலுவை ${paiseINR(r.pendingPaise)}`)}</b></>}</div>}
               <div className="row" style={{ marginTop: 4, gap: 6 }}>
                 {canCollect && <button type="button" className={'btn sm' + (r.pendingPaise > 0 ? ' pri' : '')} aria-expanded={o === 'collect'} onClick={() => toggle(r, 'collect')}>{L('Collect', 'வசூல் செய்')}</button>}
@@ -466,8 +467,6 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
         {c.totals.excessMembers > 0 && <p className="note"><b>{L(`Excess members ticked: ${c.totals.excessMembers} · excess total ${paiseINR(c.totals.excessOwedPaise)}`, `கூடுதல் உறுப்பினர்கள்: ${c.totals.excessMembers} · மொத்தம் ${paiseINR(c.totals.excessOwedPaise)}`)}</b>{L(' (what they paid for the months whose auction is done, still to pay them: taken off cash in hand in the Full report, Daily summary and Company fund, and shown as the Final report\'s Excess line. Money paid for a month not auctioned yet is not counted.)', ' (ஏலம் முடிந்த மாதங்களுக்கு செலுத்தியது; தர வேண்டியது: கையிருப்பில் கழிக்கப்படும். ஏலம் நடக்காத மாதத்திற்கு செலுத்தியது சேராது.)')}</p>}
         {(c.totals.excessMembers > 0 || c.group.settledAt || c.group.allAuctioned) && <ExcessPanel L={L} group={group} c={c} canEdit={canEdit} toast={toast} onChanged={async () => setC(await api(`/chit/groups/${group.id}/collection/${month}`))} />}
         {c.rows.length > 0 && <p className="note">{L(`Owed by all ${c.rows.length}: ${paiseINR(c.totals.duePaise)} · paid ${paiseINR(c.totals.paidPaise)} · excess ${paiseINR(c.totals.excessPaise)} · shortage ${paiseINR(c.totals.shortagePaise)}${c.totals.previousShortPaise > 0 ? ` + earlier months ${paiseINR(c.totals.previousShortPaise)} = total shortage ${paiseINR(c.totals.shortagePaise + c.totals.previousShortPaise)}` : ''}`, `மொத்தம் ${c.rows.length} பேர் செலுத்த வேண்டியது: ${paiseINR(c.totals.duePaise)} · செலுத்தியது ${paiseINR(c.totals.paidPaise)} · கூடுதல் ${paiseINR(c.totals.excessPaise)} · குறைவு ${paiseINR(c.totals.shortagePaise)}${c.totals.previousShortPaise > 0 ? ` + முந்தைய மாதங்கள் ${paiseINR(c.totals.previousShortPaise)} = மொத்த குறைவு ${paiseINR(c.totals.shortagePaise + c.totals.previousShortPaise)}` : ''}`)}
-          {c.totals.heldPaise > 0 && (() => { const adv = c.status === 'finalized' ? Math.max(0, c.totals.excessPaise || 0) : c.totals.paidPaise || 0;   // this month's advance (above the due once finalized; all of it before)
-            return <b className="pos">{L(` · held with members ${paiseINR(c.totals.heldPaise)} (not in any month) · total advance with held ${paiseINR(adv + c.totals.heldPaise)}`, ` · உறுப்பினர்களிடம் ${paiseINR(c.totals.heldPaise)} · மொத்த முன்பணம் ${paiseINR(adv + c.totals.heldPaise)}`)}</b>; })()}
           {c.totals.previousShortPaise > 0 && <b className="neg">{L(` · earlier months short ${paiseINR(c.totals.previousShortPaise)}`, ` · முந்தைய மாத குறைவு ${paiseINR(c.totals.previousShortPaise)}`)}{c.totals.pendingPaise !== c.totals.previousShortPaise && L(` · total pending ${paiseINR(c.totals.pendingPaise)}`, ` · மொத்த நிலுவை ${paiseINR(c.totals.pendingPaise)}`)}</b>}</p>}
         {todayLine(c.today, L) && <div className="note" style={{ margin: '4px 0' }}><b>{todayLine(c.today, L)}</b>
           {(c.today.byMember || []).length > 0 && <table style={{ marginTop: 4 }}><thead><tr><th className="l">{L('Paid today', 'இன்று செலுத்தியவர்')}</th><th>{L('Amount', 'தொகை')}</th><th className="l">{L('Filled', 'நிரப்பியது')}</th></tr></thead>
@@ -635,21 +634,21 @@ function MovePayment({ L, e, r, group, month, busy, onSave, onCancel }) {
 function MoveForm({ L, r, group, month, busy, people = [], onSave, onCancel }) {
   const [person, setPerson] = useState('');   // '' = the same person; else the id of another member of this group to give it to
   const other = people.find(x => x.id === person) || null;
-  // To another person: a month of this group (the same month too: it is their payment now), or held with them for any of their chits later.
+  // To another person: a month of this group (the same month too: it is their payment now), never held outside a chit.
   const targets = other ? [{ id: group.id, name: 'This group', months: Array.from({ length: group.months }, (_, i) => i + 1), first: month }] : moveTargets(group, month, r.otherGroups);
-  const [f, setF] = useState({ amount: String(r.movablePaise / 100), to: targets.length ? targets[0].id : 'wallet', toMonth: targets.length ? targets[0].first : 1, note: '' });
-  const toWallet = f.to === 'wallet', t = targets.find(x => x.id === f.to) || targets[0] || { id: 'wallet', months: [] }, p = parsePaise(f.amount), ok = p > 0 && p <= r.movablePaise;
-  const pickPerson = v => { setPerson(v); const tg = v ? [{ id: group.id, months: [], first: month }] : moveTargets(group, month, r.otherGroups); setF(x => ({ ...x, to: tg.length ? tg[0].id : 'wallet', toMonth: tg.length ? tg[0].first : 1 })); };
+  const [f, setF] = useState({ amount: String(r.movablePaise / 100), to: targets.length ? targets[0].id : '', toMonth: targets.length ? targets[0].first : 1, note: '' });
+  const t = targets.find(x => x.id === f.to) || targets[0] || { id: '', months: [] }, p = parsePaise(f.amount), ok = !!t.id && p > 0 && p <= r.movablePaise;
+  const pickPerson = v => { setPerson(v); const tg = v ? [{ id: group.id, months: [], first: month }] : moveTargets(group, month, r.otherGroups); setF(x => ({ ...x, to: tg.length ? tg[0].id : '', toMonth: tg.length ? tg[0].first : 1 })); };
   return (
-    <form onSubmit={e => { e.preventDefault(); if (ok && !busy) onSave({ ...(toWallet ? { amount: f.amount.replace(/,/g, ''), toWallet: true, note: f.note } : { amount: f.amount.replace(/,/g, ''), toGroupId: t.id, toMonth: Number(f.toMonth), note: f.note }), ...(other ? { toMemberId: other.id } : {}) }); }}>
+    <form onSubmit={e => { e.preventDefault(); if (ok && !busy) onSave({ amount: f.amount.replace(/,/g, ''), toGroupId: t.id, toMonth: Number(f.toMonth), note: f.note, ...(other ? { toMemberId: other.id } : {}) }); }}>
       <b>{L(`Move ${r.name}'s advance or excess`, `${r.name}-இன் முன்பணம் அல்லது கூடுதல் தொகையை மாற்று`)}</b><span className="sub"> · {L(`up to ${paiseINR(r.movablePaise)}. It stays where it was paid until you move it here.`, `அதிகபட்சம் ${paiseINR(r.movablePaise)}. இங்கே மாற்றும் வரை அது செலுத்திய இடத்திலேயே இருக்கும்.`)}</span>
       <div className="bid-grid" style={{ alignItems: 'end' }}>
         <label>{L('Amount (₹)', 'தொகை (₹)')}<input inputMode="decimal" value={f.amount} onChange={e => setF(v => ({ ...v, amount: e.target.value }))} /></label>
         {people.length > 0 && <label>{L('For', 'யாருக்கு')}<SearchSelect L={L} value={person} onChange={pickPerson} ariaLabel={L('Move for', 'மாற்று')}
           options={[{ value: '', label: L(`${r.name} (the same person)`, `${r.name} (அதே நபர்)`) }, ...people.map(x => ({ value: x.id, label: L(`Give to ${x.name}`, `${x.name}-க்கு கொடு`) }))]} /></label>}
-        <label>{L('To', 'எங்கு')}<SearchSelect L={L} value={toWallet ? 'wallet' : t.id} onChange={v => { if (v === 'wallet') return setF(x => ({ ...x, to: 'wallet' })); const n = targets.find(x => x.id === v); setF(x => ({ ...x, to: n.id, toMonth: n.first })); }}
-          options={[...targets.map(x => ({ value: x.id, label: x.name })), { value: 'wallet', label: other ? L(`Hold with ${other.name} (any chit later)`, `${other.name}-இடம் வைத்திரு (பிறகு எந்த சீட்டுக்கும்)`) : L('Hold with the member (any chit later)', 'உறுப்பினரிடமே வைத்திரு (பிறகு எந்த சீட்டுக்கும்)') }]} /></label>
-        {!toWallet && <label>{L('Month', 'மாதம்')}<SearchSelect L={L} value={f.toMonth} onChange={x => setF(v => ({ ...v, toMonth: Number(x) }))} options={t.months.map(m => ({ value: m, label: L(`Month ${m}${t.id === group.id && m === month + 1 ? ' (next)' : ''}`, `மாதம் ${m}${t.id === group.id && m === month + 1 ? ' (அடுத்தது)' : ''}`) }))} /></label>}
+        <label>{L('To', 'எங்கு')}<SearchSelect L={L} value={t.id} onChange={v => { const n = targets.find(x => x.id === v); setF(x => ({ ...x, to: n.id, toMonth: n.first })); }}
+          options={targets.map(x => ({ value: x.id, label: x.id === group.id ? L('This group', 'இந்த குழு') : x.name }))} /></label>
+        <label>{L('Month', 'மாதம்')}<SearchSelect L={L} value={f.toMonth} onChange={x => setF(v => ({ ...v, toMonth: Number(x) }))} options={t.months.map(m => ({ value: m, label: L(`Month ${m}${t.id === group.id && m === month + 1 ? ' (next)' : ''}`, `மாதம் ${m}${t.id === group.id && m === month + 1 ? ' (அடுத்தது)' : ''}`) }))} /></label>
         <label>{L('Note (optional)', 'குறிப்பு (விருப்பம்)')}<input value={f.note} maxLength="200" onChange={e => setF(v => ({ ...v, note: e.target.value }))} /></label>
       </div>
       {p > r.movablePaise && <p className="neg">{L(`Only the advance or excess can be moved: at most ${paiseINR(r.movablePaise)}.`, `முன்பணம் அல்லது கூடுதல் தொகையை மட்டுமே மாற்ற முடியும்: அதிகபட்சம் ${paiseINR(r.movablePaise)}.`)}</p>}

@@ -26,7 +26,7 @@ ${r.by ? row('Received by', esc(r.by)) : ''}</table>
 // A payment collected from a member and split over months of several groups (Collect from member): the amount once, then each group month it paid for.
 function collectionHtml(r, row) {
   const part = x => `<tr><td>${esc(x.groupName)} · ${esc(x.groupNumber)}</td><td>Month ${x.month}${x.monthDate ? ' · ' + esc(dateText(x.monthDate)) : ''}</td>` +
-    `<td class="r">${esc(paiseINR(x.cashPaise + x.excessPaise))}${x.excessPaise ? `<br><span class="k">${esc(paiseINR(x.excessPaise))} from held excess</span>` : ''}</td></tr>`;
+    `<td class="r">${esc(paiseINR(x.cashPaise + x.excessPaise))}${x.excessPaise ? `<br><span class="k">${esc(paiseINR(x.excessPaise))} from the old amount</span>` : ''}</td></tr>`;
   return `<style>.rc{max-width:560px;border:1px solid #13211a;border-radius:8px;padding:16px 20px}.rc h1{text-align:center}.rc .amt{font-size:24px;font-weight:700;text-align:center;margin:10px 0}
 .rc table{margin-top:6px;width:100%}.rc td{border:0;padding:3px 0;font-size:13px}.rc td.k,.rc .k{color:#5a6a60}.rc td.k{width:42%}.rc td.r{text-align:right}.rc .parts td{border-top:1px solid #dfe5e1;padding:4px 0}
 .rc .sig{margin-top:36px;display:flex;justify-content:space-between;font-size:12px;color:#5a6a60}.rc .void{color:#bf352e;font-weight:700;text-align:center;border:2px solid #bf352e;padding:4px;margin:8px 0}</style>
@@ -37,8 +37,8 @@ ${r.status === 'reversed' ? `<div class="void">REVERSED: ${esc(r.reverseReason)}
 <table>${row('Received from', `<b>${esc(r.member.name)}</b>${r.member.phone ? ' · ' + esc(phoneText(r.member.phone)) : ''}`)}
 ${r.amountPaise ? row('Paid by', esc(MODE_TEXT[r.mode] || r.mode || '—')) : ''}${r.note ? row('Note', esc(r.note)) : ''}</table>
 ${r.parts.length ? `<table class="parts"><tr><td class="k">Group</td><td class="k">For</td><td class="k r">Amount</td></tr>${r.parts.map(part).join('')}</table>` : ''}
-<table>${r.excessUsedPaise ? row('Held excess used', esc(paiseINR(r.excessUsedPaise))) : ''}${r.keptPaise ? row('Kept with the member (for any chit later)', `<b>${esc(paiseINR(r.keptPaise))}</b>`) : ''}
-${row('Excess held with the member now', esc(paiseINR(r.heldNowPaise)))}${r.by ? row('Received by', esc(r.by)) : ''}</table>
+<table>${r.excessUsedPaise ? row('Old amount used', esc(paiseINR(r.excessUsedPaise))) : ''}${r.keptPaise ? row('Not put in any chit', `<b>${esc(paiseINR(r.keptPaise))}</b>`) : ''}
+${r.heldNowPaise > 0 ? row('Old amount not in any chit now', esc(paiseINR(r.heldNowPaise))) : ''}${r.by ? row('Received by', esc(r.by)) : ''}</table>
 <div class="sig"><span>Member's signature</span><span>For ${esc(r.business)}</span></div></div>`;
 }
 // r: what GET /api/chit/payments/:id/receipt answers (or a collection's receipt).
