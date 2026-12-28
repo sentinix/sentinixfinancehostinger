@@ -20,6 +20,8 @@ body{margin:0}
   --shadow:0 1px 2px rgba(15,23,42,.05); --shadow-lift:0 6px 18px rgba(15,23,42,.10); --shadow-pop:0 20px 50px rgba(15,23,42,.25);
   /* the side menu: deep slate in light and in dark */
   --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-on:#10B981; --rail-on-bg:rgba(16,185,129,.16);
+  /* the sign-in picture: dark in both themes, so its text is always light and gold */
+  --pic-ink:#F8FAFC; --pic-mute:#CBD5E1; --pic-gold:#FBBF24; --pic-plate:rgba(9,13,22,.86); --pic-shade:rgba(9,13,22,.72); --pic-clear:rgba(9,13,22,0);
   /* the short names the rules below use */
   --bg:var(--bg-canvas); --surface:var(--bg-surface); --card:var(--bg-surface); --sunk:var(--bg-canvas); --field:var(--bg-canvas); --field-line:var(--border-subtle);
   --line:var(--border-subtle); --ink:var(--text-primary); --muted:var(--text-secondary);
@@ -146,13 +148,12 @@ svg text{fill:var(--muted);font-size:9px;font-family:var(--body)}
 nav a.nav-me{display:none}
 /* ---- Sign-in screens */
 .auth{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;min-height:100vh}
-.auth-side{background:var(--rail);color:var(--rail-ink);padding:32px clamp(20px,4vw,48px);display:flex;flex-direction:column;gap:28px;position:relative;overflow:hidden}
-.auth-side::after{display:none;content:"";position:absolute;right:-120px;bottom:-120px;width:340px;height:340px;border-radius:50%;border:56px solid var(--gold);opacity:.13}
-.auth-side .brand{padding:0}
-.auth-pitch{margin-top:auto;max-width:420px;position:relative;z-index:1}
-.auth-pitch h1{color:var(--rail-ink);font-size:clamp(28px,3.4vw,42px)}
-.auth-pitch p{color:var(--rail-mute);margin:12px 0 0;font-size:16px}
-.auth-side .foot{font-size:12px;color:var(--rail-mute);position:relative;z-index:1}
+.auth-side{background:linear-gradient(180deg,var(--pic-shade),var(--pic-clear) 30%,var(--pic-clear) 68%,var(--pic-shade)),var(--auth-picture) center 60%/cover var(--rail);color:var(--pic-ink);padding:44px clamp(20px,4vw,48px);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.auth-name{font-size:clamp(28px,3.3vw,46px);letter-spacing:.02em} .auth-name span{color:var(--pic-gold)}
+.auth-partner{max-width:460px;padding:14px 18px;border-radius:14px;background:var(--pic-plate);border:1px solid var(--pic-gold);display:grid;gap:3px}
+.auth-partner small{font-size:12px;font-weight:600;color:var(--pic-gold)}
+.auth-partner b{font-family:var(--display);font-size:clamp(17px,1.6vw,21px);line-height:1.25}
+.auth-partner span{font-size:13.5px;color:var(--pic-mute)} .auth-partner strong{color:var(--pic-ink);font-weight:600}
 .auth-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;gap:18px;position:relative}
 .auth-lang{position:absolute;top:20px;right:20px}
 .auth-card{width:min(400px,100%);display:flex;flex-direction:column;gap:18px}
@@ -171,9 +172,9 @@ input[type=password]{border:1px solid var(--line);background:var(--surface);bord
 .check input:disabled+span{opacity:.55}
 @media (max-width:760px){
   .auth{grid-template-columns:1fr;align-content:start}
-  .auth-side{padding:20px 16px;gap:16px}
-  .auth-side::after,.auth-side .foot{display:none}
-  .auth-pitch{margin-top:0} .auth-pitch h1{font-size:24px} .auth-pitch p{font-size:14px;margin-top:6px}
+  .auth-side{min-height:240px;padding:18px 16px 14px;gap:16px;background-position:center,center 26%}
+  .auth-name{font-size:27px}
+  .auth-partner{padding:9px 14px;gap:1px} .auth-partner small{display:none} .auth-partner b{font-size:15.5px} .auth-partner span{font-size:12.5px}
   .auth-main{justify-content:flex-start;padding-top:64px}
   .auth-lang{top:14px;right:16px}
   .me{display:none}
