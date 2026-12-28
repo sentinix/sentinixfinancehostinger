@@ -290,7 +290,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
   const menuApprovals = canApprovals ? apprBiz(user).filter(b => !shown.length || !HIDDEN_BUSINESSES.includes(b)) : [];
   const ctx = { data, ...lookups(data), reload, act, toast, lang, setLang, L, navigate, openSheet: setSheet, closeSheet: () => setSheet(null), user, setUser, can, signOut };
   const overlays = <>
-    {sheet && <div className="ov" onClick={e => { if (e.target === e.currentTarget) setSheet(null); }}><div className="sheet" role="dialog" aria-modal="true">{sheet}</div></div>}
+    {sheet && <div className="ov" data-in={here} onClick={e => { if (e.target === e.currentTarget) setSheet(null); }}><div className="sheet" role="dialog" aria-modal="true">{sheet}</div></div>}
     {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     <DeletePasswordHost />
     <CreditOverrideHost />
@@ -323,7 +323,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
               </button>
             ))}
           </div>}
-          <nav aria-label={L(biz.en, biz.ta)} data-quick={biz.key === 'chit' && here === 'chit' ? '' : undefined}>
+          <nav aria-label={L(biz.en, biz.ta)} data-in={here} data-quick={biz.key === 'chit' && here === 'chit' ? '' : undefined}>
             {biz.key === 'chit' && here === 'chit' && [['/', 'Today', 'இன்று'], ['/chit/home', 'Chit home', 'சீட்டு முகப்பு'], ['/chit/collect', 'Collect', 'வசூல்'], ['/chit/auction', 'Auction', 'ஏலம்'], ['/chit/payouts', 'Pay', 'வழங்கு'], ['/account', 'Account', 'கணக்கு']]
               .map(([to, en, ta]) => <NavLink key={'q' + to} to={to} end className="nav-phone">{L(en, ta)}</NavLink>)}
             {!deskOnly && <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>}

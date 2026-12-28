@@ -27,6 +27,8 @@ Super Admin can adjust any role under **Roles** and give people accounts under *
 
 The round moon / sun button beside the business name changes between light and dark on that phone or computer. **My account → Colours** (also on the sign-in page) has **Auto / Light / Dark**. Auto keeps a phone light from 6 am to 6 pm so it can be read in bright sun; at other times, and on a computer, it follows the device's own setting. Printing, PDFs and receipts always use the light colours.
 
+Each business has its own colour for its dot, its open menu item, its chosen tab and its buttons: **Chit** emerald, **Finance** gold, **Property** blue, **Cash Management** teal, **Expenses** rose, **Vegetables** olive. In the Chit screens the buttons that take money are gold.
+
 ## Everyday chit work
 
 No group has to be opened first. The row at the top of every Chit screen (the bottom bar on a phone) opens each job:

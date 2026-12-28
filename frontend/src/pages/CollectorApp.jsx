@@ -42,7 +42,7 @@ export default function CollectorApp({ data, ctx }) {
           <div><b>{name}</b><small>{L('Collector', 'வசூலிப்பவர்')}</small></div>
           <ThemeButton L={L} />
         </div>
-        <nav aria-label={L('Collection', 'வசூல்')}>
+        <nav data-in={here || undefined} aria-label={L('Collection', 'வசூல்')}>
           {mine.map(b => <React.Fragment key={b}>
             <span className="rail-label">{L(COLLECTOR_PAGES[b].en, COLLECTOR_PAGES[b].ta)}</span>
             {COLLECTOR_PAGES[b].pages.map(([path, en, ta]) => <NavLink key={path} to={path}>{L(en, ta)}</NavLink>)}
