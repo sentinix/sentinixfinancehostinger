@@ -3,6 +3,7 @@
 const { normalizePhone } = require('./phone');
 const { toPaise, toBasisPoints } = require('./money');
 const { readLateFee } = require('./chitLateFee');
+const { COLLECTION_DAYS } = require('./chitPlan');
 
 const isDate = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
 const text = v => String(v == null ? '' : v).trim();
@@ -22,7 +23,7 @@ function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 
-// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹), requireGuarantorBeforePayout }, and the late fee (./chitLateFee). One left out is not in the answer (a group keeps what it has); an empty one clears it.
+// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹), requireGuarantorBeforePayout, collectionDaysInMonth (30 or 26) }, and the late fee (./chitLateFee). One left out is not in the answer (a group keeps what it has); an empty one clears it.
 function readRules(b, errors) {
   const out = {}, sent = k => b[k] !== undefined && b[k] !== null, t = text(b.auctionTime);
   if (sent('requireGuarantorBeforePayout')) out.requireGuarantorBeforePayout = b.requireGuarantorBeforePayout === true;
@@ -32,6 +33,7 @@ function readRules(b, errors) {
     try { if (text(b.commissionPct)) bp = toBasisPoints(b.commissionPct); } catch (e) { bp = -1; }
     if (bp !== null && (bp < 0 || bp > 10000)) errors.push('The commission must be between 0 and 100 %, with up to two decimals'); else out.commissionBp = bp;
   }
+  if (sent('collectionDaysInMonth')) { const n = Number(b.collectionDaysInMonth); if (!COLLECTION_DAYS.includes(n)) errors.push('Choose 30 or 26 collection days in a month'); else out.collectionDaysInMonth = n; }
   if (sent('bidStep')) {
     let p = null;
     try { if (text(b.bidStep)) p = toPaise(b.bidStep); } catch (e) { p = -1; }

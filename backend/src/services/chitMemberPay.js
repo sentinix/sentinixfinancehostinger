@@ -5,6 +5,7 @@ const { toPaise } = require('./money');
 const { isDate } = require('./chitBook');
 const { groupLedger } = require('./chitDues');
 const { memberLateFees, feesOn } = require('./chitLateFee');
+const { planProgress } = require('./chitPlan');
 
 const MODES = ['cash', 'upi', 'bank'];
 const money = (v, what, errors) => {
@@ -62,7 +63,7 @@ function memberDues({ groups, member, today }) {
     const me = l.members[0], late = memberLateFees({ group, member, months: me.months, auctions, payments }), noFee = { dueDate: '', feePaise: 0, chargedPaise: 0 };
     const months = me.months.map(x => ({ month: x.month, date: l.months[x.month - 1].date, status: x.status, isDue: x.isDue, duePaise: x.duePaise, estimatedSharePaise: x.estimatedSharePaise, paidPaise: x.paidPaise,
       allocatedPaise: x.allocatedPaise, shortPaise: x.overduePaise, aheadPaise: x.advancePaise, advancePaise: x.advancePaise, late: late.months[x.month] || noFee }));   // late: the last day without a late fee, what a receipt after it adds, and what was charged (./chitLateFee)
-    return { group: { id: group.id, name: group.name, number: group.number, valuePaise: group.valuePaise, months: group.months, enableLateFee: !!group.enableLateFee }, months, extraGraceDays: late.extraGraceDays, graceNote: late.graceNote, lateFeePaise: feesOn(late, today),   // the late fee if everything were paid today, never part of the shortage
+    return { group: { id: group.id, name: group.name, number: group.number, valuePaise: group.valuePaise, months: group.months, enableLateFee: !!group.enableLateFee }, plan: planProgress({ group, member, months: me.months, today }), months, extraGraceDays: late.extraGraceDays, graceNote: late.graceNote, lateFeePaise: feesOn(late, today),   // the late fee if everything were paid today, never part of the shortage
       dueSoFarPaise: me.grossDuePaise, grossDuePaise: me.grossDuePaise, paidPaise: me.paidPaise, allocatedPaise: me.allocatedPaise, shortPaise: me.grossOverduePaise, grossOverduePaise: me.grossOverduePaise,
       aheadPaise: me.advanceBalancePaise, advanceBalancePaise: me.advanceBalancePaise, advanceFuturePaise: me.advanceFuturePaise, advancePendingPaise: me.advancePendingPaise, advanceOverpaidPaise: me.advanceOverpaidPaise,
       netOutstandingPaise: me.netOutstandingPaise, futureEstimatedPaise: me.futureEstimatedPaise, auctionPendingEstimatedPaise: me.auctionPendingEstimatedPaise, auctionPendingMonths: l.totals.auctionPendingMonths,

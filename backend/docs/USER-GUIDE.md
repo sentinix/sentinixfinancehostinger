@@ -42,6 +42,7 @@ No group has to be opened first. The row at the top of every Chit screen (the bo
 * **Day report:** the day's collections and payouts: cash and bank apart, each group, and every entry with its receipt number and who entered it. Tick **Several days** for a period; choose a group or a payment mode; **Print / PDF** gives a register with three signature lines. The members' list to submit is on the **Collection sheet** tab.
 * **All screens** lists every other Chit screen and report. Inside a group, the tabs switch between its auction, collection, members, month sheet and payments.
 * **Late fee (optional):** off until the Super Admin turns it on under **Group settings** of a group (days to pay after the auction, grace days, a fixed amount or a percentage). A receipt after the member's last day then shows **Apply Late Fee**, already ticked; untick it to skip the fee on that receipt. To give one member more time, press **Extra days** beside their name in the group, or in their passbook; **+5d Grace** then shows beside their due date.
+* **Daily, weekly or monthly payment:** choose it beside the member's name in the group (or while adding them). **Collection** then lists everyone to collect from, with tabs for All Members, Daily, Weekly and Monthly. **+ Collect 2 Days (₹760)** opens the receipt with everything missed filled in; choose Cash, UPI or Bank and save. Any other amount can be typed. 30 or 26 collection days are set under **Group settings**.
 
 ## The life of a chit group
 

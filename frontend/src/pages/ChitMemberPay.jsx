@@ -14,6 +14,8 @@ import { printReceipt } from '../chit/receipt.js';
 import { paiseINR } from '../chit/shared.js';
 import { ApplyLateFee, LateLine } from '../chit/LateFee.jsx';
 import { feeTotal, splitText } from '../chit/lateFee.js';
+import { PlanBadge, PlanLine, PlanTabs, QuickChips } from '../chit/PaymentPlan.jsx';
+import { PLANS, short, spreads, unitsText } from '../chit/paymentPlan.js';
 import { copyText } from '../chit/AuctionReminders.jsx';
 import { dateText, phoneText, MODE_TEXT, localToday, collectionPath, reportPath } from '../chit/chitBook.js';
 import { wonText, chitCards, lateOf, spreadChit, splitOverChits, chitPaise, chitAllocations, splitSummary, memberPayProblem, memberPayBody, walletLabel, duesTable, duesListText, duesMemberText, matchMember, suggestMembers, memberCollectPath } from '../chit/memberPay.js';
@@ -64,18 +66,24 @@ export function MemberCollect({ members, canEdit, canCollect = canEdit, toast, m
 
 // Everyone who can pay, under the member box, following what is typed there: name, phone, groups, what they are short and any old amount not in a chit. Tap to collect.
 const SHOW_MEMBERS = 50;
+// The tabs keep those with a daily, weekly or monthly plan in any of their groups; on Daily and Weekly those behind come first.
 function MemberList({ people, q, dues, onPick, L }) {
-  const list = suggestMembers(people, q, people.length), shown = list.slice(0, SHOW_MEMBERS);
-  if (!list.length) return <p className="note" style={{ marginTop: 10 }}>{L(`No member matches “${q}”.`, `“${q}” என்ற உறுப்பினர் இல்லை.`)}</p>;
+  const [plan, setPlan] = useState('all'), plansOf = m => (((dues || {})[m.id] || {}).groups || []).filter(g => g.plan && !g.seatId), pays = (m, p) => plansOf(m).some(g => g.plan.paymentPlan === p);
+  const missed = m => plansOf(m).reduce((t, g) => t + (g.plan.paymentPlan === plan ? g.plan.catchUpPaise : 0), 0);
+  const counts = dues && Object.fromEntries([['all', people.length], ...PLANS.map(p => [p, people.filter(m => pays(m, p)).length])]);
+  const found = suggestMembers(plan === 'all' ? people : people.filter(m => pays(m, plan)), q, people.length), list = plan === 'daily' || plan === 'weekly' ? [...found].sort((a, b) => missed(b) - missed(a)) : found, shown = list.slice(0, SHOW_MEMBERS);
+  const tabs = <PlanTabs L={L} value={plan} counts={counts} onPick={setPlan} />;
+  if (!list.length) return <div style={{ marginTop: 12 }}>{tabs}<p className="note" style={{ marginTop: 10 }}>{!q ? L('No member pays this way.', 'இப்படிச் செலுத்தும் உறுப்பினர் இல்லை.') : L(`No member matches “${q}”.`, `“${q}” என்ற உறுப்பினர் இல்லை.`)}</p></div>;
   return (
     <div style={{ marginTop: 12 }}>
-      <p className="sub" style={{ margin: '0 0 4px' }}>{q ? L(`${list.length} of ${people.length} members match`, `${people.length} உறுப்பினர்களில் ${list.length} பொருந்துகின்றனர்`) : L(`${people.length} members`, `${people.length} உறுப்பினர்கள்`)}{list.length > SHOW_MEMBERS ? L(` · showing the first ${SHOW_MEMBERS}; type to narrow`, ` · முதல் ${SHOW_MEMBERS} மட்டும்; தேட டைப் செய்யுங்கள்`) : ''}</p>
+      {tabs}
+      <p className="sub" style={{ margin: '10px 0 4px' }}>{q ? L(`${list.length} of ${people.length} members match`, `${people.length} உறுப்பினர்களில் ${list.length} பொருந்துகின்றனர்`) : L(`${list.length} member${list.length === 1 ? '' : 's'}`, `${list.length} உறுப்பினர்கள்`)}{list.length > SHOW_MEMBERS ? L(` · showing the first ${SHOW_MEMBERS}; type to narrow`, ` · முதல் ${SHOW_MEMBERS} மட்டும்; தேட டைப் செய்யுங்கள்`) : ''}</p>
       <table>
         <thead><tr><th className="l">{L('Member and groups', 'உறுப்பினர் மற்றும் குழுக்கள்')}</th><th>{L('Gross overdue', 'மொத்த தாமதம்')}</th></tr></thead>
         <tbody>{shown.map(m => { const d = dues && dues[m.id];
           return <tr key={m.id} onClick={() => onPick(m.id)} style={{ cursor: 'pointer' }}>
             <td className="l" style={{ whiteSpace: 'normal' }}><b>{m.name}</b> <span className="sub">· {phoneText(m.phone)}</span>
-              <div className="sub">{(m.groups || []).map(g => g.name).join(', ')}</div>
+              {d && plansOf(m).length ? plansOf(m).map(g => <div key={g.id} className="sub">{g.name} <PlanBadge L={L} plan={g.plan.paymentPlan} />{spreads(g.plan) && g.plan.catchUpPaise > 0 && <b className="neg" style={{ display: 'block' }}>{L(`${short(g.plan.catchUpPaise)} due up to today (${unitsText(g.plan, g.plan.behind)})`, `இன்று வரை ${short(g.plan.catchUpPaise)} பாக்கி (${unitsText(g.plan, g.plan.behind, L)})`)}</b>}</div>) : <div className="sub">{(m.groups || []).map(g => g.name).join(', ')}</div>}
               <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={e => { e.stopPropagation(); onPick(m.id); }}>{L('Collect', 'வசூல் செய்')}</button></td>
             <td style={{ whiteSpace: 'normal' }}>{!dues ? <span className="sub">…</span> : <><b className={d && d.shortPaise ? 'neg' : 'pos'}>{paiseINR(d ? d.shortPaise : 0)}</b>
               {d && d.overdueMonths > 0 && <div className="sub">{L(`${d.overdueMonths} month${d.overdueMonths === 1 ? '' : 's'}`, `${d.overdueMonths} மாதம்`)}</div>}
@@ -100,6 +108,8 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
   // An old amount held outside the chits (from before): put it in the chits, as much as they have left to pay, together with anything received now.
   const oldRoom = Math.max(0, wallet - splitOverChits(cards, wallet + s.cashPaise, f.date).leftPaise);
   const putOld = p => { const ff = { ...f, useExcess: p ? String(p / 100) : '' }; setF(ff); fill(ff); };
+  // A quick amount for one chit: into the month being collected, or oldest first (carry); the amount received follows the chits.
+  const quick = (c, x) => { const t = { ...typed, [c.groupId]: String(x.paise / 100) }, sum = Object.values(chitPaise(cards, t).paise).reduce((a, p) => a + p, 0); setTyped(t); setFirst(v => ({ ...v, [c.groupId]: x.carry ? '' : String(c.plan.month) })); setManual(true); setF(v => ({ ...v, amount: String(Math.max(0, sum - s.excessPaise) / 100) })); };
   const save = async e => {
     e.preventDefault();
     if (problem || busy) return;
@@ -146,7 +156,7 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
             : oldRoom > 0 && <button type="button" className="btn sm pri" onClick={() => putOld(oldRoom)}>{L(`Put ${paiseINR(oldRoom)} in the chits`, `${paiseINR(oldRoom)}-ஐ சீட்டுகளில் சேர்`)}</button>}</div>}
         {T.shortPaise > 0 && <div className="row" style={{ marginTop: 10 }}><button type="button" className="btn sm" onClick={() => setField('amount')({ target: { value: String(T.shortPaise / 100) } })}>{L(`Fill the full dues ${paiseINR(T.shortPaise)}`, `முழு நிலுவையையும் நிரப்பு ${paiseINR(T.shortPaise)}`)}</button></div>}
         <div className="head" style={{ marginTop: 14 }}><b>{L('Assign to the chits', 'சீட்டுகளுக்கு ஒதுக்கு')}</b><button type="button" className="btn sm" onClick={() => fill()}>{L('Split oldest first', 'பழையதிலிருந்து பிரி')}</button></div>
-        <ChitList cards={cards} date={f.date} canEdit links={links} typed={typed} paise={paise} first={first} onFirst={(id, v) => setFirst(t => ({ ...t, [id]: v }))} onType={(id, v) => { setTyped(t => ({ ...t, [id]: v })); setManual(true); }} member={member} L={L} />
+        <ChitList cards={cards} date={f.date} canEdit links={links} typed={typed} paise={paise} first={first} onQuick={quick} onFirst={(id, v) => setFirst(t => ({ ...t, [id]: v }))} onType={(id, v) => { setTyped(t => ({ ...t, [id]: v })); setManual(true); }} member={member} L={L} />
         <p className="note" style={{ marginTop: 8 }}>
           {L('Received', 'பெற்றது')} {paiseINR(s.cashPaise)}{s.excessPaise ? <> + {L('old amount', 'பழைய தொகை')} {paiseINR(s.excessPaise)}</> : null} · {L('to the chits', 'சீட்டுகளுக்கு')} {paiseINR(s.allocatedPaise)}
           {s.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(s.overPaise)} more than received`, `பெற்றதை விட ${paiseINR(s.overPaise)} அதிகம்`)}</b>}
@@ -174,10 +184,10 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
 }
 
 // The member's chits, one card each: running ones first (most pending first), finished and paid-up ones folded away.
-function ChitList({ cards, canEdit = false, typed = {}, paise = {}, first = {}, onFirst, onType, member, L, links = true, date = '' }) {
+function ChitList({ cards, canEdit = false, typed = {}, paise = {}, first = {}, onFirst, onQuick, onType, member, L, links = true, date = '' }) {
   if (!cards.length) return <p className="note">{L(`${member.name} is not in any chit group.`, `${member.name} எந்த சீட்டு குழுவிலும் இல்லை.`)}</p>;
   const now = cards.filter(c => c.running || c.pendingPaise > 0), done = cards.filter(c => !c.running && !c.pendingPaise);
-  const card = c => <ChitCard key={c.groupId} c={c} date={date} canEdit={canEdit} links={links} value={typed[c.groupId] ?? ''} paise={paise[c.groupId] || 0} first={first[c.groupId] || ''} onFirst={v => onFirst(c.groupId, v)} onType={v => onType(c.groupId, v)} L={L} />;
+  const card = c => <ChitCard key={c.groupId} c={c} date={date} canEdit={canEdit} links={links} value={typed[c.groupId] ?? ''} paise={paise[c.groupId] || 0} first={first[c.groupId] || ''} onQuick={x => onQuick(c, x)} onFirst={v => onFirst(c.groupId, v)} onType={v => onType(c.groupId, v)} L={L} />;
   return <>
     {now.map(card)}
     {done.length > 0 && <details style={{ marginTop: 8 }}><summary className="sub" style={{ cursor: 'pointer' }}>{L(`Finished and paid up (${done.length})`, `முடிந்தது மற்றும் முழுவதும் செலுத்தியது (${done.length})`)}</summary>{done.map(card)}</details>}
@@ -185,12 +195,12 @@ function ChitList({ cards, canEdit = false, typed = {}, paise = {}, first = {}, 
 }
 
 const Stat = ({ label, value, className = '' }) => <div><div className="sub" style={{ fontSize: 12 }}>{label}</div><b className={className}>{value}</b></div>;
-function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onType, L, links = true, date = '' }) {
+function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onQuick, onType, L, links = true, date = '' }) {
   const spread = paise ? spreadChit(c, paise, first, date) : null;
   return (
     <div className="panel" style={{ margin: '8px 0', padding: 12, background: 'var(--sunk)' }}>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ minWidth: 0 }}><b style={{ fontSize: 16 }}>{c.name}</b> <span className="sub">· {c.number}</span>
+        <div style={{ minWidth: 0 }}><b style={{ fontSize: 16 }}>{c.name}</b> <PlanBadge L={L} plan={c.plan.paymentPlan} /> <span className="sub">· {c.number}</span>
           <div className="sub">{paiseINR(c.valuePaise)} · {L(`${c.months} months`, `${c.months} மாதங்கள்`)} · {c.running ? L(`month ${Math.max(1, c.monthsDue)} of ${c.months}`, `மாதம் ${Math.max(1, c.monthsDue)} / ${c.months}`) : L('all months over', 'எல்லா மாதங்களும் முடிந்தது')}</div></div>
         {canEdit && <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--muted)' }}>{L('Pay to this chit (₹)', 'இந்த சீட்டுக்கு செலுத்து (₹)')}
           <input aria-label={L(`Pay to ${c.name}`, `${c.name}-க்கு செலுத்து`)} inputMode="decimal" style={{ width: '9em', fontSize: 15, textTransform: 'none', color: 'var(--ink)' }} value={value} placeholder="0" onChange={e => onType(e.target.value)} />
@@ -200,6 +210,8 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onType, L, li
             <option value="">{L('Oldest unpaid month first', 'பழைய நிலுவை மாதம் முதலில்')}</option>
             {c.open.map(m => <option key={m.month} value={m.month}>{L('Month', 'மாதம்')} {m.month} · {dateText(m.date)} · {paiseINR(m.openPaise)}{m.isDue ? '' : ` · ${L('not due yet', 'தவணை வரவில்லை')}`}</option>)}</select></label>}
       </div>
+      <PlanLine L={L} plan={c.plan} />
+      {canEdit && <QuickChips L={L} plan={c.plan} paise={paise} onPick={onQuick} />}
       <DuesFigures f={c} L={L} min={130} />
       {c.overdueMonths > 0 && <div className="sub">{L(`${c.overdueMonths} month${c.overdueMonths === 1 ? '' : 's'} overdue`, `${c.overdueMonths} மாதம் தாமதம்`)}</div>}
       {c.lateMonths.filter(x => c.open.some(m => m.month === x.month)).map(x => <div key={x.month} style={{ marginTop: 2 }}><LateLine L={L} x={x} days={c.extraGraceDays} note={c.graceNote} date={date || localToday()} month /></div>)}

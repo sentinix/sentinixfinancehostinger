@@ -15,7 +15,7 @@ export function chitCards(d) {
       running: g.months.some(m => !m.isDue), collectedPaise: g.paidPaise, dueSoFarPaise: g.dueSoFarPaise, pendingPaise: g.shortPaise, overdueMonths: g.overdueMonths, aheadPaise: g.aheadPaise,
       grossDuePaise: g.grossDuePaise, allocatedPaise: g.allocatedPaise, grossOverduePaise: g.grossOverduePaise, advanceBalancePaise: g.advanceBalancePaise, advanceFuturePaise: g.advanceFuturePaise, advancePendingPaise: g.advancePendingPaise,
       advanceOverpaidPaise: g.advanceOverpaidPaise, netOutstandingPaise: g.netOutstandingPaise, futureEstimatedPaise: g.futureEstimatedPaise, auctionPendingEstimatedPaise: g.auctionPendingEstimatedPaise, auctionPendingMonths: g.auctionPendingMonths,
-      toFinishPaise: open.reduce((t, m) => t + m.openPaise, 0), open, monthRows: g.months, extraGraceDays: g.extraGraceDays, graceNote: g.graceNote, lateMonths: g.months.filter(m => (m.late || {}).dueDate).map(m => ({ month: m.month, ...m.late })) };
+      toFinishPaise: open.reduce((t, m) => t + m.openPaise, 0), open, monthRows: g.months, extraGraceDays: g.extraGraceDays, graceNote: g.graceNote, plan: g.plan, lateMonths: g.months.filter(m => (m.late || {}).dueDate).map(m => ({ month: m.month, ...m.late })) };
   }).sort((a, b) => (b.running - a.running) || (b.pendingPaise - a.pendingPaise) || a.name.localeCompare(b.name));
 }
 // An amount paid to one chit, over its open months oldest first. Answers { parts: [{ key, month, date, paise }], overPaise } (overPaise: more than every open month).

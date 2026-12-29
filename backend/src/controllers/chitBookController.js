@@ -15,6 +15,7 @@ const { groupLedger, isSpare, carriedShort, oldestFirst, STATUS } = require('../
 const { readMemberCollect, planCollect, memberDues, walletBalance, planDeduction } = require('../services/chitMemberPay');
 const { guarantorOf, guarantorNeeded, guarantorMissing, readGuarantor } = require('../services/chitGuarantor');
 const lateFee = require('../services/chitLateFee');
+const { collectionDaysOf, planOf, planProgress, readPlan } = require('../services/chitPlan');
 const { memberPassbook } = require('../services/chitPassbook');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
@@ -31,7 +32,14 @@ const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : 
 function shape(g) {
   const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
   const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8));
-  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
+  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: collectionDaysOf(g), ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay),
+    afterLast: auctionDates(g.startDate, months + 1, auctionDay)[months] || '' };   // where the last month's collection ends (services/chitPlan.js)
+}
+// Writes one member's plan on its own entry (monthly has none), so two members' plans saved together never undo each other.
+async function savePlan(groupId, memberId, paymentPlan) {
+  if (paymentPlan === 'monthly') { await ChitGroup.updateOne({ id: groupId }, { $pull: { memberPlans: { memberId } } }); return; }
+  const put = () => ChitGroup.updateOne({ id: groupId, 'memberPlans.memberId': memberId }, { $set: { 'memberPlans.$.paymentPlan': paymentPlan } });
+  if (!(await put()).matchedCount && !(await ChitGroup.updateOne({ id: groupId, 'memberPlans.memberId': { $ne: memberId } }, { $push: { memberPlans: { memberId, paymentPlan } } })).matchedCount) await put();
 }
 const paidBackOf = (list, memberId) => list.filter(p => p.status === 'held' && (memberId === undefined || p.memberId === memberId)).reduce((t, p) => t + p.amountPaise, 0);
 const group404 = async id => (await ChitGroup.findOne({ id: String(id || '') }).lean()) || fail('No such chit group', 404);
@@ -50,7 +58,7 @@ async function groupView(g) {
   const wins = await ChitAuction.find({ groupId: g.id, status: 'held' }).select('winnerId month date type auctionPaise dividendPaise netPayablePaise').sort({ month: 1, date: 1 }).lean(), won = {};
   for (const a of wins) (won[a.winnerId] = won[a.winnerId] || []).push({ month: a.month, date: a.date, type: a.type, auctionPaise: a.auctionPaise || 0, dividendPaise: a.dividendPaise || 0, netPayablePaise: a.netPayablePaise || 0 });
   return { ...strip(shape(g)), rounds: rounds.map(r => ({ id: r.id, name: r.name, number: r.number, round: r.round || 1, startDate: r.startDate, endDate: r.endDate, memberCount: r.memberIds.length, status: statusOf(r) })),
-    hasNext: rounds.some(r => (r.round || 1) > (g.round || 1)), memberIds: undefined, guarantors: undefined, memberGrace: undefined, members: g.memberIds.map(id => byId[id]).filter(Boolean).map(m => ({ ...m, otherGroups: m.groups.filter(x => x.id !== g.id), spareFrom: ((g.spares || []).find(x => x.memberId === m.id) || {}).fromMonth ?? null, guarantor: guarantorOf(g, m.id), ...lateFee.graceOf(g, m.id), won: won[m.id] || [] })), memberCount: g.memberIds.length };
+    hasNext: rounds.some(r => (r.round || 1) > (g.round || 1)), memberIds: undefined, guarantors: undefined, memberGrace: undefined, memberPlans: undefined, members: g.memberIds.map(id => byId[id]).filter(Boolean).map(m => ({ ...m, otherGroups: m.groups.filter(x => x.id !== g.id), spareFrom: ((g.spares || []).find(x => x.memberId === m.id) || {}).fromMonth ?? null, guarantor: guarantorOf(g, m.id), ...lateFee.graceOf(g, m.id), paymentPlan: planOf(g, m), won: won[m.id] || [] })), memberCount: g.memberIds.length };
 }
 
 // GET /api/chit/groups
@@ -61,7 +69,7 @@ exports.listGroups = async (req, res) => {
   const held = await ChitAuction.aggregate([{ $match: { status: 'held' } }, { $group: { _id: '$groupId', months: { $addToSet: '$month' } } }]);
   const heldBy = new Map(held.map(h => [h._id, h.months.sort((a, b) => a - b)]));
   res.json({ groups: rows.map(g => { const s = shape(g);
-    return { ...s, auctions: undefined, guarantors: undefined, memberGrace: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
+    return { ...s, auctions: undefined, guarantors: undefined, memberGrace: undefined, memberPlans: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
 };
 
 // POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, bidStep? (₹) }: the ending date and the auction dates are worked out from them.
@@ -88,7 +96,7 @@ exports.renewGroup = async (req, res) => {
     startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom,
     auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100),
     requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? raw.requireGuarantorBeforePayout ?? true,
-    enableLateFee: b.enableLateFee ?? was.enableLateFee, cutoffDaysAfterAuction: b.cutoffDaysAfterAuction ?? was.cutoffDaysAfterAuction, groupGraceDays: b.groupGraceDays ?? was.groupGraceDays,
+    collectionDaysInMonth: b.collectionDaysInMonth ?? was.collectionDaysInMonth, enableLateFee: b.enableLateFee ?? was.enableLateFee, cutoffDaysAfterAuction: b.cutoffDaysAfterAuction ?? was.cutoffDaysAfterAuction, groupGraceDays: b.groupGraceDays ?? was.groupGraceDays,
     lateFeeType: b.lateFeeType ?? was.lateFeeType, lateFeeValue: b.lateFeeValue ?? was.lateFeeValue / 100 });   // a round made before the setting: its next round is a new group, so it starts on
   if (errors.length) fail(errors[0]);
   if (value.startDate < was.endDate) fail(`The next round cannot start before this round's last month (${was.endDate})`);
@@ -97,7 +105,7 @@ exports.renewGroup = async (req, res) => {
   if (bad) fail('Only members of this round can be carried on; add new people to the next round after it is made');
   if (await ChitGroup.exists({ number: value.number })) fail(`The group number ${value.number} is already used by another group`, 409);
   let g;
-  try { g = await ChitGroup.create({ ...value, memberIds: ids, round, seriesId, previousId: was.id, createdBy: req.user.username }); }
+  try { g = await ChitGroup.create({ ...value, memberIds: ids, memberPlans: (raw.memberPlans || []).filter(p => ids.includes(p.memberId)), round, seriesId, previousId: was.id, createdBy: req.user.username }); }
   catch (e) { if (e.code === 11000) fail(`The group number ${value.number} is already used by another group`, 409); throw e; }
   res.locals.audit = { groupId: g.id, name: g.name, number: g.number, round, previousId: was.id, members: ids.length };
   res.status(201).json(await groupView(g.toObject()));
@@ -122,8 +130,10 @@ exports.updateGroup = async (req, res) => {
 };
 
 // POST /api/chit/groups/:id/members { name, phone }  adds a new person to the group and the list;  { memberId }  assigns a person who is already on the list.
+// paymentPlan (daily, weekly or monthly; monthly when left out): how they pay in this group.
 exports.addMember = async (req, res) => {
-  const g = await group404(req.params.id), b = req.body || {};
+  const g = await group404(req.params.id), b = req.body || {}, plan = readPlan(b.paymentPlan);
+  if (plan.error) fail(plan.error);
   let m;
   if (b.memberId) {
     m = await ChitMember.findOne({ id: String(b.memberId) }).lean();
@@ -138,7 +148,8 @@ exports.addMember = async (req, res) => {
   }
   if (g.memberIds.includes(m.id)) fail(`${m.name} is already in ${g.name}`, 409);
   await ChitGroup.updateOne({ id: g.id, memberIds: { $ne: m.id } }, { $addToSet: { memberIds: m.id } });
-  res.locals.audit = { groupId: g.id, groupName: g.name, memberId: m.id, memberName: m.name, created: !b.memberId };
+  await savePlan(g.id, m.id, plan.plan);
+  res.locals.audit = { groupId: g.id, groupName: g.name, memberId: m.id, memberName: m.name, paymentPlan: plan.plan, created: !b.memberId };
   res.status(201).json(await groupView(await group404(g.id)));
 };
 
@@ -202,6 +213,19 @@ exports.setGrace = async (req, res) => {
   res.json(value);
 };
 
+// PUT /api/chit/groups/:id/plans/:mid { paymentPlan: daily | weekly | monthly }: how one member pays in this group (services/chitPlan.js). What they owe and have paid does not change.
+exports.setPlan = async (req, res) => {
+  const g = await group404(req.params.id), memberId = String(req.params.mid || ''), { plan, error } = readPlan((req.body || {}).paymentPlan || 'none');
+  if (!g.memberIds.includes(memberId)) fail('This member is not in the group', 404);
+  const m = await ChitMember.findOne({ id: memberId }).lean();
+  if (!m) fail('No such member', 404);
+  if (error) fail(error);
+  if (m.isCompany || m.kind === 'seat') fail('The company\'s own places have no payment plan');
+  await savePlan(g.id, memberId, plan);
+  res.locals.audit = { groupId: g.id, groupName: g.name, memberId, memberName: m.name, previous: { paymentPlan: planOf(g, m) }, next: { paymentPlan: plan } };
+  res.json({ paymentPlan: plan });
+};
+
 // POST /api/chit/groups/:id/members/:mid/remove: the person leaves this group only; they stay on the list and in their other groups.
 exports.removeMember = async (req, res) => {
   const g = await group404(req.params.id), mid = String(req.params.mid || '');
@@ -209,7 +233,7 @@ exports.removeMember = async (req, res) => {
   // Never when it would hide money: a member with payments or a standing win in the group discontinues instead (their money is refunded or taken over).
   if (await ChitAuction.exists({ groupId: g.id, winnerId: mid, status: 'held' })) fail('This member has won an auction in this group, so cannot be removed');
   if (await ChitPayment.exists({ groupId: g.id, memberId: mid, status: 'held' })) fail('This member has payments in this group: use Discontinue (the money is refunded or taken over), or reverse the payments first');
-  await ChitGroup.updateOne({ id: g.id }, { $pull: { memberIds: mid } });
+  await ChitGroup.updateOne({ id: g.id }, { $pull: { memberIds: mid, memberPlans: { memberId: mid } } });
   const m = await ChitMember.findOne({ id: mid }).select('name').lean();
   res.locals.audit = { groupId: g.id, groupName: g.name, memberId: mid, memberName: m ? m.name : '' };
   res.json(await groupView(await group404(g.id)));
@@ -236,19 +260,19 @@ exports.listMembers = async (req, res) => {
   res.json({ members: await withGroups(rows) });
 };
 
-// POST /api/chit/members { name, phone, groupId?, isCompany? }: add a person to the list on their own; with a groupId they are also assigned to that group. isCompany marks
+// POST /api/chit/members { name, phone, groupId?, isCompany?, paymentPlan? (with a groupId) }: add a person to the list on their own; with a groupId they are also assigned to that group. isCompany marks
 // the company's own member, which may win any number of auctions (company auctions).
 exports.createMember = async (req, res) => {
-  const b = req.body || {}, { value, errors } = readMember(b);
-  if (errors.length) fail(errors[0]);
+  const b = req.body || {}, { value, errors } = readMember(b), plan = readPlan(b.paymentPlan);
+  if (errors.length || plan.error) fail(errors[0] || plan.error);
   const g = b.groupId ? await group404(b.groupId) : null;
   const dup = await ChitMember.findOne({ phoneKey: value.phoneKey }).lean();
   if (dup) alreadyThere(dup);
   let m;
   try { m = (await ChitMember.create({ ...value, isCompany: isTrue(b.isCompany), createdBy: req.user.username })).toObject(); }
   catch (e) { if (e.code === 11000) alreadyThere(await ChitMember.findOne({ phoneKey: value.phoneKey }).lean() || { id: '', name: '', phone: value.phone }); throw e; }
-  if (g) await ChitGroup.updateOne({ id: g.id }, { $addToSet: { memberIds: m.id } });
-  res.locals.audit = { memberId: m.id, memberName: m.name, isCompany: !!m.isCompany, ...(g ? { groupId: g.id, groupName: g.name } : {}) };
+  if (g) { await ChitGroup.updateOne({ id: g.id }, { $addToSet: { memberIds: m.id } }); await savePlan(g.id, m.id, plan.plan); }
+  res.locals.audit = { memberId: m.id, memberName: m.name, isCompany: !!m.isCompany, ...(g ? { groupId: g.id, groupName: g.name, paymentPlan: plan.plan } : {}) };
   res.status(201).json((await withGroups([m]))[0]);
 };
 
@@ -576,7 +600,8 @@ function collectedOn(entries, day, month, names = {}, shortOf = null) {
   const byMember = Object.values(people).map(p => ({ memberId: p.memberId, name: p.name, totalPaise: p.totalPaise, lateFeePaise: p.lateFeePaise,
     parts: Object.entries(p.months).map(([m, a]) => ({ month: Number(m), amountPaise: a, kind: Number(m) < month ? 'earlier' : Number(m) === month ? 'this' : 'later' })).sort((a, b) => a.month - b.month), moves: movesOf(p) }))
     .sort((a, b) => b.totalPaise - a.totalPaise || a.name.localeCompare(b.name));
-  return { date: day, totalPaise: sum(got), lateFeePaise: lateFee.lateFeeOf(got),   // the late fees taken with it, on top toEarlierPaise: sum(earlier), toThisMonthPaise: sum(got.filter(e => e.month === month)), toLaterPaise: sum(got.filter(e => e.month > month)),
+  return { date: day, totalPaise: sum(got), lateFeePaise: lateFee.lateFeeOf(got),   // the late fees taken with it, on top
+    toEarlierPaise: sum(earlier), toThisMonthPaise: sum(got.filter(e => e.month === month)), toLaterPaise: sum(got.filter(e => e.month > month)),
     earlierMonths: [...new Set(earlier.map(e => e.month))].sort((a, b) => a - b), members: byMember.length, byMember };
 }
 
@@ -629,7 +654,10 @@ async function collectionView(raw, month) {
   // Money held with each member (received, not in any month or group: Collect from member's held excess), shown beside their row and in the totals.
   const heldBy = {}; for (const w of await ChitWallet.find({ memberId: { $in: raw.memberIds }, status: 'held' }).select('memberId amountPaise status').lean()) heldBy[w.memberId] = (heldBy[w.memberId] || 0) + w.amountPaise;
   const latesOf = memberLates(g, members, ledger, allAuctions, allEntries);
-  const rows = c.rows.map(r => { const k = carried[r.memberId] || { previousShortPaise: 0, previousMonths: [] }; return { ...r, ...k, late: lateRow(latesOf[r.memberId], month), heldPaise: Math.max(0, heldBy[r.memberId] || 0), ...(cum[r.memberId] || {}), excess: excessIds.has(r.memberId), excessOwedPaise: owedBy[r.memberId] || 0, paidBackPaise: paidBackOf(paybacks, r.memberId), paidAllPaise: paidAll[r.memberId] || 0, pendingPaise: k.previousShortPaise + (status === STATUS.FINAL ? Math.max(0, -r.balancePaise) : 0) }; });
+  // How each member pays, and where they stand in the month being collected (only on that month's screen).
+  const plans = Object.fromEntries(ledger.members.map(r => [r.memberId, planProgress({ group: g, member: members.find(m => m.id === r.memberId), months: r.months, today: today() })]));
+  const planOfRow = id => ({ paymentPlan: plans[id].paymentPlan, plan: plans[id].month === month ? plans[id] : null });
+  const rows = c.rows.map(r => { const k = carried[r.memberId] || { previousShortPaise: 0, previousMonths: [] }; return { ...r, ...k, ...planOfRow(r.memberId), late: lateRow(latesOf[r.memberId], month), heldPaise: Math.max(0, heldBy[r.memberId] || 0), ...(cum[r.memberId] || {}), excess: excessIds.has(r.memberId), excessOwedPaise: owedBy[r.memberId] || 0, paidBackPaise: paidBackOf(paybacks, r.memberId), paidAllPaise: paidAll[r.memberId] || 0, pendingPaise: k.previousShortPaise + (status === STATUS.FINAL ? Math.max(0, -r.balancePaise) : 0) }; });
   return {
     group: { id: g.id, name: g.name, valuePaise: g.valuePaise, months: g.months, auctions: g.auctions, memberCount: raw.memberIds.length, settledAt: raw.settledAt || '', allAuctioned: !ledger.months.some(m => !m.isDue), ...lateFee.settingsOf(g) },
     month, date: g.auctions[month - 1], status, estimated: status !== STATUS.FINAL, sharePaise: due.basePaise, ...due,
@@ -695,8 +723,9 @@ exports.collect = async (req, res) => {
   let rows, fee = { fees: [], skippedPaise: 0 }, late = { lateFeePaise: 0, skippedPaise: 0 };
   if (b.all) {
     const v = await collectionView(raw, month);
-    rows = v.rows.filter(r => !r.entered && r.duePaise > 0).map(r => ({ memberId: r.memberId, amountPaise: r.duePaise }));
-    if (!rows.length) fail('Everyone already has a payment entered for this month');
+    // A daily or weekly member's month is still being collected: never marked paid in one go here.
+    rows = v.rows.filter(r => !r.entered && r.duePaise > 0 && !(r.plan && r.paymentPlan !== 'monthly')).map(r => ({ memberId: r.memberId, amountPaise: r.duePaise }));
+    if (!rows.length) fail('Every monthly member already has a payment entered for this month');
   } else {
     const memberId = String(b.memberId || '');
     if (!raw.memberIds.includes(memberId)) fail('Choose a member of this group');
@@ -1149,7 +1178,7 @@ exports.allDues = async (req, res) => {
     for (const r of l.members) {
       const doc = members.find(x => x.id === r.memberId) || {};
       const p = people[r.memberId] || (people[r.memberId] = { memberId: r.memberId, name: r.name, phone: r.phone, kind: doc.kind || 'person', isCompany: !!doc.isCompany, groups: [], ...ZERO_FIGURES, _holderId: doc.holderId || '', _forId: doc.forMemberId || '' });
-      p.groups.push({ id: g.id, name: g.name, number: g.number, won: wonBy(r.memberId), shortPaise: r.grossOverduePaise, paidPaise: r.paidPaise || 0, dueSoFarPaise: r.grossDuePaise || 0, netOutstandingPaise: r.netOutstandingPaise, advanceBalancePaise: r.advanceBalancePaise, overdueMonths: r.overdueMonths, auctionPendingMonths: l.totals.auctionPendingMonths,
+      p.groups.push({ id: g.id, name: g.name, number: g.number, plan: planProgress({ group: g, member: doc, months: r.months, today: t }), won: wonBy(r.memberId), shortPaise: r.grossOverduePaise, paidPaise: r.paidPaise || 0, dueSoFarPaise: r.grossDuePaise || 0, netOutstandingPaise: r.netOutstandingPaise, advanceBalancePaise: r.advanceBalancePaise, overdueMonths: r.overdueMonths, auctionPendingMonths: l.totals.auctionPendingMonths,
         lateFeePaise: lateFee.feesOn(latesOf[r.memberId], t), extraGraceDays: latesOf[r.memberId].extraGraceDays, graceNote: latesOf[r.memberId].graceNote,   // the late fee if all of it were paid today: shown apart, never in shortPaise
         pending: r.months.filter(x => x.overduePaise > 0).map(x => ({ month: x.month, date: (l.months[x.month - 1] || {}).date || '', duePaise: x.duePaise, paidPaise: x.paidPaise, pendingPaise: x.overduePaise, dueDate: (latesOf[r.memberId].months[x.month] || {}).dueDate || '', lateFeePaise: lateFee.feeOn(latesOf[r.memberId], x.month, t) })) });
       p.lateFeePaise = (p.lateFeePaise || 0) + lateFee.feesOn(latesOf[r.memberId], t);
@@ -1235,7 +1264,8 @@ exports.groupsDues = async (req, res) => {
     const lateFigures = r => { const x = latesOf[r.memberId], od = r.months.find(c => c.overduePaise > 0 && x.months[c.month]); return { extraGraceDays: x.extraGraceDays, graceNote: x.graceNote, lateFeePaise: lateFee.feesOn(x, t), lateDueDate: od ? x.months[od.month].dueDate : '' }; };
     const cycleOf = r => { const c = r.months[cy.month - 1], p = lastReceipt.get(r.memberId);
       return { spare: isSpare(g, r.memberId, cy.month), duePaise: c.duePaise, paidPaise: c.paidPaise, shortPaise: c.overduePaise, won: winners.has(r.memberId), receipt: p ? { id: p.id, linkId: p.linkId || '', no: p.receiptNo } : null }; };
-    const all = l.members.map(r => ({ memberId: r.memberId, cycle: cycleOf(r), name: r.name, phone: r.phone, kind: kind[r.memberId], isCompany: coIds.has(r.memberId), dueSoFarPaise: r.grossDuePaise, grossDuePaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
+    const plansOf = r => { const plan = planProgress({ group: g, member: people.find(m => m.id === r.memberId), months: r.months, today: t }); return { paymentPlan: plan.paymentPlan, plan }; };
+    const all = l.members.map(r => ({ memberId: r.memberId, cycle: cycleOf(r), ...plansOf(r), name: r.name, phone: r.phone, kind: kind[r.memberId], isCompany: coIds.has(r.memberId), dueSoFarPaise: r.grossDuePaise, grossDuePaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
       shortPaise: r.grossOverduePaise, grossOverduePaise: r.grossOverduePaise, aheadPaise: r.advanceBalancePaise, advanceBalancePaise: r.advanceBalancePaise, advanceFuturePaise: r.advanceFuturePaise, advancePendingPaise: r.advancePendingPaise,
       advanceOverpaidPaise: r.advanceOverpaidPaise, netOutstandingPaise: r.netOutstandingPaise, futureEstimatedPaise: r.futureEstimatedPaise, auctionPendingEstimatedPaise: r.auctionPendingEstimatedPaise,
       overdueMonths: r.overdueMonths, oldestUnpaidDate: r.oldestUnpaidDate, lastPaid: r.lastPaid, ...lateFigures(r) })).sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name));
