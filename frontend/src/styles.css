@@ -28,6 +28,8 @@ body{margin:0}
   --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
   /* Chit home's next-auction card: deep emerald with gold in both themes, so its text is always light */
   --next-from:#0F5132; --next-to:#0A3622; --next-edge:#0F5132; --next-gold:#F59E0B; --next-gold-hover:#FBBF24; --next-gold-ink:#090D16; --next-box:rgba(0,0,0,.3); --next-line:rgba(255,255,255,.15);
+  /* a WhatsApp chat, for the message preview */
+  --wa-chat:#EFEAE2; --wa-bubble:#D9FDD3; --wa-ink:#111B21;
   /* the short names the rules below use */
   --bg:var(--bg-canvas); --surface:var(--bg-surface); --card:var(--bg-surface); --sunk:var(--bg-canvas); --field:var(--bg-canvas); --field-line:var(--border-subtle);
   --line:var(--border-subtle); --ink:var(--text-primary); --muted:var(--text-secondary);
@@ -50,6 +52,7 @@ body{margin:0}
   --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635;
   --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-vegetables-hover:#BEF264;
   --mod-ink:#090D16;
+  --wa-chat:#0B141A; --wa-bubble:#005C4B; --wa-ink:#E9EDEF;
   --next-from:#04231A; --next-to:#111827; --next-edge:rgba(16,185,129,.4);
   --shadow:none; --shadow-lift:0 6px 18px rgba(0,0,0,.45); --shadow-pop:0 20px 50px rgba(0,0,0,.6);
   color-scheme:dark;
@@ -1411,7 +1414,7 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 @media (max-width:760px){.ac.pb-open>.chit-quick,.ac.pb-open>.head{display:none}}   /* a member is open: their passbook comes first on a phone */
 @media (min-width:761px) and (max-width:1023px){.chit-quick{gap:6px} .chit-quick a{padding:0 9px;font-size:14.5px}}
 @media (min-width:1024px){.chit-quick{display:none}}   /* a computer: the side menu always shows the same eight modules */
-@media print{.pb-share,.pb-tabs,.pb-find{display:none!important}}
+@media print{.pb-share,.pb-tabs,.pb-find,.pb-wa{display:none!important}}
 
 /* ---- Light / dark: the round button beside the shop's name, and the three-way choice on the sign-in page and My account */
 .rail .brand>div:nth-child(2){flex:1;min-width:0}
@@ -1513,3 +1516,18 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .am-row{padding:12px 14px 6px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px} .am-top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:38px;margin-bottom:6px}
 .ac .am-top .btn.sm{padding:6px 12px!important;font-size:13.5px!important} .ac .am-row .bid-grid{align-items:start} .ac .am-row .check{border-top:0;align-self:center}
 .ac .am-row input[aria-invalid="true"]{border-color:var(--bad)!important;box-shadow:0 0 0 1px var(--bad)} .ac .am-row small.am-why{color:var(--bad);font-weight:600;font-size:13.5px}
+
+/* The WhatsApp statement window (chit/WhatsAppStatement.jsx), and its button on each row of the passbook list. */
+.pb-people li{display:flex;align-items:center} .ac .pb-people .chit-nav-item:not(.btn):not([role=tab]){flex:1;min-width:0;width:auto} .ac .pb-people .pb-wa.pb-wa.pb-wa{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--brand);border:1px solid var(--line)!important;flex:none;min-height:44px;margin-right:12px;padding:6px 12px!important;font-size:14px!important}
+.ac .ac-modal.wa-box{padding:0;gap:0;overflow:hidden;max-height:calc(100dvh - 32px)} .wa-box:focus{outline:none}
+.wa-head{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 12px 12px 20px;background:var(--head-bg);color:var(--head-ink);border-bottom:1px solid var(--head-edge)} .ac .wa-head h2{color:inherit;font-size:19px}
+.ac .wa-head .chit-nav-item:not(.btn):not([role=tab]){flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:none;color:inherit;font-size:18px;text-align:center;justify-content:center} .ac .wa-head .chit-nav-item:not(.btn):not([role=tab]):hover{background:var(--rail-hover)}
+.wa-body{display:flex;flex-direction:column;gap:12px;padding:16px 20px;overflow-y:auto;min-height:0}
+.wa-kinds button{padding:6px 8px;line-height:1.25} .wa-kinds button:disabled{opacity:.5;cursor:default}
+.wa-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px} .wa-pick label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--muted)} .wa-pick select{color:var(--ink);min-height:44px;font-size:16px}
+.wa-chat{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--wa-chat)} .wa-top{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted)}
+.wa-bubble{align-self:flex-end;max-width:100%;max-height:42vh;overflow:auto;padding:12px 14px;border-radius:14px 4px 14px 14px;background:var(--wa-bubble);color:var(--wa-ink);font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.wa-bubble code{display:block;overflow-x:auto;white-space:pre;font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:13px;line-height:1.55}
+.ac .wa-body .wa-sign{display:flex!important;flex-direction:row!important;justify-content:flex-start;align-items:center;gap:10px;min-height:32px;font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500;text-align:left;cursor:pointer} .ac .wa-sign input{margin:0;width:18px;height:18px;flex:none;accent-color:var(--brand)}
+.wa-acts{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;position:sticky;bottom:-16px;margin:0 -20px -16px;padding:12px 20px 16px;border-top:1px solid var(--line);background:var(--bg-elevated)} .wa-acts .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;text-decoration:none} .ac .wa-acts .btn.wa-copy.wa-copy.wa-copy{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--ink);border:1px solid var(--muted)!important}
+@media (max-width:560px){.wa-acts{flex-wrap:nowrap} .ac .wa-acts .btn{flex:1 1 0;padding:8px 10px!important;font-size:15px!important;text-align:center} .wa-body{padding:14px} .wa-acts{margin:0 -14px -14px;bottom:-14px;padding:10px 14px 14px}}

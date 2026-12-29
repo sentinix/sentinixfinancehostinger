@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { waNumber } from '../auction/collection.js';
-import { copyText } from '../chit/AuctionReminders.jsx';
+import WhatsAppStatement from '../chit/WhatsAppStatement.jsx';
 import MemberPicker from '../chit/MemberPicker.jsx';
 import { dateText, phoneText, MODE_TEXT } from '../chit/chitBook.js';
 import { collectable } from '../chit/chitHome.js';
@@ -28,8 +28,9 @@ function entryText(L, e) {
 
 // Member passbook: staff find a member by name or phone and see, for each of their groups, what they paid, their dividends and their place in the auction; send the statement
 // to the member's phone, or open Collect for them. Read only. fieldLogin: a Field Collector, who can print only the receipts their login may open.
-export default function ChitPassbook({ L, members, memberId, groupId, onPick, canCollect, canEdit = false, business, toast, fieldLogin = false }) {
+export default function ChitPassbook({ L, members, memberId, groupId, onPick, canCollect, canEdit = false, business, fieldLogin = false }) {
   const people = useMemo(() => collectable(members).filter(m => (m.groups || []).length || m.id === memberId), [members, memberId]);
+  const [wa, setWa] = useState(null);   // the WhatsApp window: { memberId, groupId?, book? }
   const [q, setQ] = useState(''), [state, setState] = useState({ id: '', data: null, error: '' });
   useEffect(() => {
     if (!memberId) return undefined;
@@ -42,17 +43,18 @@ export default function ChitPassbook({ L, members, memberId, groupId, onPick, ca
   const data = memberId && state.id === memberId ? state.data : null;
   return (
     <div className="pb">
+      {wa && <WhatsAppStatement L={L} business={business} {...wa} onClose={() => setWa(null)} />}
       <div className="pb-find"><MemberPicker L={L} members={people} value={memberId} onPick={id => onPick(id)} onQuery={setQ} suggestEmpty={false} autoFocus={!memberId} label={L('Find a member', 'உறுப்பினரைத் தேடு')} /></div>
-      {!memberId ? <People L={L} people={people} q={q} onPick={onPick} />
+      {!memberId ? <People L={L} people={people} q={q} onPick={onPick} onWhatsApp={id => setWa({ memberId: id })} />
         : state.error ? <div className="alert" role="alert">{state.error}</div>
         : !data ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
-        : <Book key={memberId} L={L} data={data} groupId={groupId} onGroup={g => onPick(memberId, g)} canEdit={canEdit} reload={reload} canCollect={canCollect} business={business} toast={toast} fieldLogin={fieldLogin} />}
+        : <Book key={memberId} L={L} data={data} groupId={groupId} onGroup={g => onPick(memberId, g)} canEdit={canEdit} reload={reload} canCollect={canCollect} business={business} onWhatsApp={g => setWa({ memberId, groupId: g, book: data })} fieldLogin={fieldLogin} />}
     </div>
   );
 }
 
 // Everyone in a group, following what is typed, with what each has to pay.
-function People({ L, people, q, onPick }) {
+function People({ L, people, q, onPick, onWhatsApp }) {
   const [dues, setDues] = useState(null);
   useEffect(() => { let live = true; api('/chit/dues').then(r => live && setDues(new Map(r.rows.map(x => [x.memberId, x.shortPaise]))), () => { /* the list still opens a passbook */ }); return () => { live = false; }; }, []);
   const list = suggestMembers(people, q, people.length), shown = list.slice(0, LIST);
@@ -61,12 +63,13 @@ function People({ L, people, q, onPick }) {
     <ul className="pb-people">{shown.map(m => { const due = dues && (dues.get(m.id) || 0);
       return <li key={m.id}><button type="button" className="chit-nav-item" onClick={() => onPick(m.id)}>
         <span><b>{m.name}</b><small>{phoneText(m.phone)} · {(m.groups || []).map(g => g.name).join(', ')}</small></span>
-        {due != null && <span className={due ? 'neg' : 'pos'}>{due ? rupees(due) : L('No dues', 'நிலுவை இல்லை')}</span>}</button></li>; })}</ul>
+        {due != null && <span className={due ? 'neg' : 'pos'}>{due ? rupees(due) : L('No dues', 'நிலுவை இல்லை')}</span>}</button>
+        <button type="button" className="btn sm pb-wa" aria-label={L(`WhatsApp statement for ${m.name}`, `${m.name}: WhatsApp அறிக்கை`)} onClick={() => onWhatsApp(m.id)}>WhatsApp</button></li>; })}</ul>
     {shown.length < list.length && <p className="sub">{L(`Showing ${shown.length} of ${list.length}. Type a name or phone number to find the others.`, `${list.length}-இல் ${shown.length} மட்டும். மற்றவர்களைத் தேட பெயர் அல்லது போன் நம்பரை டைப் செய்யுங்கள்.`)}</p>}
   </>;
 }
 
-function Book({ L, data, groupId, onGroup, canCollect, canEdit, reload, business, toast, fieldLogin }) {
+function Book({ L, data, groupId, onGroup, canCollect, canEdit, reload, business, onWhatsApp, fieldLogin }) {
   const [grace, setGrace] = useState(''), [tab, setTab] = useState('passbook'), { member, groups, today } = data, g = openGroup(groups, groupId);
   if (!g) return <p className="note">{L(`${member.name} is not in any chit group.`, `${member.name} எந்த சீட்டு குழுவிலும் இல்லை.`)}</p>;
   const text = statementText({ business, member, g, today }, L), wa = waNumber(member.phone), won = g.won[0], digits = String(member.phone || '').replace(/[^\d+]/g, '');
@@ -84,9 +87,8 @@ function Book({ L, data, groupId, onGroup, canCollect, canEdit, reload, business
         {(g.advancePaise > 0 || otherPaise > 0) && <p className="pb-group">{g.advancePaise > 0 && L(`${rupees(g.advancePaise)} of what is paid is an advance. `, `செலுத்தியதில் ${rupees(g.advancePaise)} முன்பணம். `)}{otherPaise > 0 && L(`Also owes ${rupees(otherPaise)} in ${others.length === 1 ? others[0].group.name : `${others.length} other groups`}.`, `${others.length === 1 ? others[0].group.name + '-இல்' : `மற்ற ${others.length} குழுக்களில்`} ${rupees(otherPaise)} நிலுவை உள்ளது.`)}</p>}
         {g.group.enableLateFee && !member.isCompany && member.kind !== 'seat' && (grace === g.group.id ? <GraceEditor key={g.group.id} L={L} groupId={g.group.id} member={{ ...member, extraGraceDays: g.extraGraceDays, graceNote: g.graceNote }} onSaved={reload} onClose={() => setGrace('')} />
           : <div className="pb-group lf-line">{L('Late fee', 'தாமதக் கட்டணம்')}: {g.lateFeePaise > 0 ? L(`${rupees(g.lateFeePaise)} if paid today`, `இன்று செலுத்தினால் ${rupees(g.lateFeePaise)}`) : L('none today', 'இன்று இல்லை')} <GraceBadge L={L} days={g.extraGraceDays} note={g.graceNote} showNote />{canEdit && <> <button type="button" className="btn sm quiet" onClick={() => setGrace(g.group.id)}>{g.extraGraceDays ? L('Change extra days', 'கூடுதல் நாட்களை மாற்று') : L('Give extra days', 'கூடுதல் நாட்கள் தரவும்')}</button></>}</div>)}
-        <div className="pb-share"><a className="btn collect" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} title={wa ? '' : L('No valid phone number: pick the member in WhatsApp', 'சரியான போன் நம்பர் இல்லை: WhatsApp-இல் தேர்ந்தெடுக்கவும்')}>{L('Send on WhatsApp', 'WhatsApp-இல் அனுப்பு')}</a>
-          <a className="btn pb-quiet" href={`sms:${wa ? '+' + wa : digits}?body=${encodeURIComponent(text.replace(/\*/g, ''))}`}>SMS</a>
-          <button type="button" className="btn pb-quiet" onClick={() => copyText(text, toast, L, L('Statement copied', 'கணக்கு நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button></div>
+        <div className="pb-share"><button type="button" className="btn collect" onClick={() => onWhatsApp(g.group.id)}>{L('WhatsApp statement', 'WhatsApp அறிக்கை')}</button>
+          <a className="btn pb-quiet" href={`sms:${wa ? '+' + wa : digits}?body=${encodeURIComponent(text.replace(/\*/g, ''))}`}>SMS</a></div>
       </section>
       <section className="pb-main">
         <div className="pb-tabs" role="tablist">{tabs.map(([k, label]) => <button key={k} type="button" role="tab" id={'pb-t-' + k} aria-controls="pb-panel" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>
