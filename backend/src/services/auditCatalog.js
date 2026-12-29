@@ -8,6 +8,7 @@ const RULES = [
   R('PUT /chit/groups/:id', 'chit_group_changed', 'chit_group', 'id', { important: true, label: 'Chit group changed' }),
   R('PUT /chit/groups/:id/grace/:mid', 'chit_grace_changed', 'chit_group', 'id', { important: true, label: 'Chit extra grace days changed' }),
   R('PUT /chit/groups/:id/plans/:mid', 'chit_plan_changed', 'chit_group', 'id', { important: true, label: 'Chit payment plan changed' }),
+  R('PUT /chit/groups/:id/guarantor-check', 'chit_guarantor_check_changed', 'chit_group', 'id', { important: true, label: 'Chit guarantor check turned on or off' }),
   R('PUT /chit/groups/:id/guarantors/:mid', 'chit_guarantor_changed', 'chit_group', 'id', { important: true, label: 'Chit guarantor recorded' }),
   R('PUT /chit/groups/:id/spares/:mid', 'chit_group_spare_changed', 'chit_group', 'id', { important: true, label: 'Chit spare place changed' }),
   R('POST /chit/groups/:id/renew', 'chit_group_renewed', 'chit_group', 'id', { important: true, label: 'Chit group next round started' }),

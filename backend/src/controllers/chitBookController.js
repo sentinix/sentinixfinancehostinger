@@ -74,7 +74,7 @@ exports.listGroups = async (req, res) => {
 
 // POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionDates?, auctionTime?, commissionPct?, minBid? (₹), bidStep? (₹) }: the ending date and the auction dates are worked out from them.
 exports.createGroup = async (req, res) => {
-  const { value, errors } = readGroup({ requireGuarantorBeforePayout: true, ...req.body });
+  const { value, errors } = readGroup(req.body);
   if (errors.length) fail(errors[0]);
   if (await ChitGroup.exists({ number: value.number })) fail(`The group number ${value.number} is already used by another group`, 409);
   let g;
@@ -97,9 +97,9 @@ exports.renewGroup = async (req, res) => {
   const { value, errors } = readGroup({ name: b.name || was.name, number: b.number || base + suffix, value: b.value == null || b.value === '' ? String(was.valuePaise / 100) : b.value,
     startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom,
     auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), minBid: b.minBid ?? (keepsMin ? was.minBidPaise / 100 : ''), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100),
-    requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? raw.requireGuarantorBeforePayout ?? true,
+    requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? was.requireGuarantorBeforePayout,
     collectionDaysInMonth: b.collectionDaysInMonth ?? was.collectionDaysInMonth, enableLateFee: b.enableLateFee ?? was.enableLateFee, cutoffDaysAfterAuction: b.cutoffDaysAfterAuction ?? was.cutoffDaysAfterAuction, groupGraceDays: b.groupGraceDays ?? was.groupGraceDays,
-    lateFeeType: b.lateFeeType ?? was.lateFeeType, lateFeeValue: b.lateFeeValue ?? was.lateFeeValue / 100 });   // a round made before the setting: its next round is a new group, so it starts on
+    lateFeeType: b.lateFeeType ?? was.lateFeeType, lateFeeValue: b.lateFeeValue ?? was.lateFeeValue / 100 });
   if (errors.length) fail(errors[0]);
   if (value.startDate < was.endDate) fail(`The next round cannot start before this round's last month (${was.endDate})`);
   const ids = Array.isArray(b.memberIds) ? [...new Set(b.memberIds.map(String))] : [];
@@ -173,6 +173,15 @@ exports.setSpare = async (req, res) => {
   const m = await ChitMember.findOne({ id: memberId }).select('name').lean();
   res.locals.audit = { groupId: g.id, groupName: g.name, memberId, memberName: m ? m.name : '', spare: !!entry && !entry.fromMonth, fromMonth: entry ? entry.fromMonth : 0 };
   res.json({ spares });
+};
+
+// PUT /api/chit/groups/:id/guarantor-check { on }: only whether this group holds payouts back for a verified guarantor (the switch in Group settings, from the payout itself).
+exports.setGuarantorCheck = async (req, res) => {
+  const g = await group404(req.params.id), on = (req.body || {}).on;
+  if (typeof on !== 'boolean') fail('Say whether the guarantor check is on or off');
+  await ChitGroup.updateOne({ id: g.id }, { $set: { requireGuarantorBeforePayout: on } });
+  res.locals.audit = { groupId: g.id, groupName: g.name, previous: { requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout }, next: { requireGuarantorBeforePayout: on } };
+  res.json({ requireGuarantorBeforePayout: on });
 };
 
 // PUT /api/chit/groups/:id/guarantors/:mid { name, phone?, notes?, verified }: the guarantor of a member's place in this group. Verified, the member's payout can be given out.
