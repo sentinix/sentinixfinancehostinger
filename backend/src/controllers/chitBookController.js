@@ -107,7 +107,8 @@ exports.updateGroup = async (req, res) => {
   const was = await group404(req.params.id), { value, errors } = readGroup(req.body);
   if (errors.length) fail(errors[0]);
   if (value.number !== was.number && await ChitGroup.exists({ number: value.number, id: { $ne: was.id } })) fail(`The group number ${value.number} is already used by another group`, 409);
-  const changed = Object.keys(value).filter(k => String(value[k] || '') !== String(was[k] || ''));
+  const same = v => v === false ? '' : String(v ?? '');   // a setting never saved is the same as off; 0 is not the same as blank
+  const changed = Object.keys(value).filter(k => same(value[k]) !== same(was[k]));
   let g = was;
   if (changed.length) {
     try { g = await ChitGroup.findOneAndUpdate({ id: was.id }, { $set: value }, { new: true }).lean(); }
