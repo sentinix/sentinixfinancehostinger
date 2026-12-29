@@ -1,5 +1,5 @@
 // The Individual Group Report: the office's own 13-column sheet, one line for each member of a chit group, for one auction cycle (the user's layout, 2026-12-29). The auction columns are the
-// Auction report's figures (auctionReport.js), so the two always show the same payable and profit; PREVIOUS AMOUNT (shortage) and PULLS AMOUNT (excess) are the server's
+// Auction report's figures (auctionReport.js), so the two always show the same payable and profit; PENDING (shortage) and EXCESS (paid ahead) are the server's
 // (GET /chit/groups/:id/member-sheet, from the same dues as Dues & shortage and the passbook), in whole rupees.
 import { dateText, heldIn } from './chitBook.js';
 import { aboutGroup, auctionSchedule, interestFigure, noteText, rupeeText } from './auctionReport.js';
@@ -14,7 +14,7 @@ export const COLUMNS = [
   { key: 'tenure', label: ['TENURE', 'மாதங்கள்'], num: true }, { key: 'cycle', label: ['-', '-'], num: true }, { key: 'auctionDate', label: ['AUCTION DATE', 'ஏல தேதி'] },
   { key: 'auction', label: ['AUCTION AMOUNT', 'ஏலத் தொகை'], num: true, show: rupeeText }, { key: 'payable', label: ['MONTH WISE PAYABLE', 'மாதம் செலுத்த வேண்டியது'], num: true, sum: true, show: rupeeText },
   { key: 'interest', label: ['INT', 'வட்டி %'], num: true }, { key: 'profit', label: ['PROFIT', 'லாபம்'], num: true, sum: true, show: rupeeText },
-  { key: 'previous', label: ['PREVIOUS AMOUNT', 'முந்தைய தொகை (நிலுவை)'], num: true, sum: true, mark: true, show: rupeeText }, { key: 'pulls', label: ['PULLS AMOUNT', 'கூடுதல் தொகை (முன்பணம்)'], num: true, sum: true, mark: true, show: rupeeText }
+  { key: 'previous', label: ['PENDING', 'நிலுவை'], num: true, sum: true, mark: true, show: rupeeText }, { key: 'pulls', label: ['EXCESS', 'கூடுதல்'], num: true, sum: true, mark: true, show: rupeeText }
 ];
 export const cellOf = (c, row) => (row[c.key] == null ? '' : c.show ? c.show(row[c.key]) : String(row[c.key]));
 
@@ -39,12 +39,12 @@ export function memberRows({ group, schedule, sheet, cycle }) {
 // What the two highlighted columns are counted up to, and why an auction cell can be blank.
 export function sheetNotes(L, { schedule, sheet, cycle, line }) {
   const next = schedule.months[cycle], asOf = cycle >= sheet.latest || !next
-    ? L(`Previous amount (shortage) and Pulls amount (excess) are as of today, ${dateText(sheet.today)}, for the months already auctioned.`, `முந்தைய தொகையும் (நிலுவை) கூடுதல் தொகையும் (முன்பணம்) இன்று ${dateText(sheet.today)} வரை, ஏலம் முடிந்த மாதங்களுக்கு.`)
-    : L(`Previous amount (shortage) and Pulls amount (excess) are as they stood when month ${cycle} closed: payments before ${dateText(next.date)}.`, `முந்தைய தொகையும் (நிலுவை) கூடுதல் தொகையும் (முன்பணம்) மாதம் ${cycle} முடிந்தபோது இருந்தவை: ${dateText(next.date)}-க்கு முந்தைய வரவுகள்.`);
+    ? L(`Pending and Excess are as of today, ${dateText(sheet.today)}, for the months already auctioned.`, `நிலுவையும் கூடுதலும் இன்று ${dateText(sheet.today)} வரை, ஏலம் முடிந்த மாதங்களுக்கு.`)
+    : L(`Pending and Excess are as they stood when month ${cycle} closed: payments before ${dateText(next.date)}.`, `நிலுவையும் கூடுதலும் மாதம் ${cycle} முடிந்தபோது இருந்தவை: ${dateText(next.date)}-க்கு முந்தைய வரவுகள்.`);
   // A past month with no auction recorded is in nobody's dues yet, so money paid for it shows as excess.
   const waiting = schedule.months.filter(m => m.month <= Math.max(cycle, sheet.latest) && m.date && m.date <= sheet.today && !heldIn(m).length).map(m => m.month).join(', ');
   return [line.note ? `${L(`Month ${cycle}`, `மாதம் ${cycle}`)}: ${noteText(L, line.note)}${line.note === 'none' ? L(', the full share is shown', ', முழுப் பங்கு காட்டப்படுகிறது') : ''}.` : '', asOf,
-    waiting && L(`Auction not recorded yet for month ${waiting}: its share is not in the shortage, and money paid for it shows as excess.`, `மாதம் ${waiting}: ஏலம் இன்னும் பதிவாகவில்லை; அதன் பங்கு நிலுவையில் இல்லை, அதற்குச் செலுத்தியது கூடுதல் தொகையில் வரும்.`)].filter(Boolean);
+    waiting && L(`Auction not recorded yet for month ${waiting}: its share is not in Pending, and money paid for it shows in Excess.`, `மாதம் ${waiting}: ஏலம் இன்னும் பதிவாகவில்லை; அதன் பங்கு நிலுவையில் இல்லை, அதற்குச் செலுத்தியது கூடுதலில் வரும்.`)].filter(Boolean);
 }
 
 const labels = L => COLUMNS.map(c => L(...c.label));
