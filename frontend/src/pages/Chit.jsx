@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SearchSelect from '../components/SearchSelect.jsx';
 import { isSuperAdmin } from '../utils/superAdmin.js';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -6,7 +6,7 @@ import { api } from '../api/client.js';
 import { Head } from '../components/parts.jsx';
 import AuctionDates from '../chit/AuctionDates.jsx';
 import MinBid from '../chit/MinBid.jsx';
-import { hasOwnDates, formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, bidSteps, timeText, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
+import { hasOwnDates, formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, bidSteps, timeText, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, issueText, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
 import { paiseINR, parseCsv } from '../chit/shared.js';
 import { matchMember } from '../chit/memberPay.js';
 import ChitAuctions, { ChitCollection } from './ChitAuctions.jsx';
@@ -289,8 +289,10 @@ function GroupForm({ L, group, onSaved }) {
 }
 
 // A section that is closed until it is needed: a heading line with a chevron, the form or list inside.
+// Opened or closed as it starts, then left as the user has it: saving must not fold it away.
 function Fold({ title, hint, open, children }) {
-  return <details className="fold" open={open}><summary><b>{title}</b>{hint && <span className="sub"> · {hint}</span>}</summary><div className="fold-body">{children}</div></details>;
+  const [start] = useState(!!open);
+  return <details className="fold" open={start}><summary><b>{title}</b>{hint && <span className="sub"> · {hint}</span>}</summary><div className="fold-body">{children}</div></details>;
 }
 
 function GroupDetail({ L, group, members, groups, canEdit, reload, toast, onBack, onSwitch }) {
@@ -336,7 +338,7 @@ function GroupDetail({ L, group, members, groups, canEdit, reload, toast, onBack
           {canEdit && isSuperAdmin() && full.members.length > 0 && <SparePlace L={L} group={full} members={full.members} onDone={changed} />}
         </div>
         <Exits L={L} key={exitsKey} group={full} canEdit={canEdit} toast={toast} onChanged={changed} />
-        {canEdit && <Fold title={L('Add members', 'உறுப்பினர்களைச் சேர்')} hint={L('type them in', 'டைப் செய்து சேர்க்க')} open={!full.members.length}><AddMembers L={L} group={full} groups={groups} everyone={members} onDone={changed} toast={toast} /></Fold>}
+        {canEdit && <Fold title={L('Add members', 'உறுப்பினர்களைச் சேர்')} hint={L('type them in', 'டைப் செய்து சேர்க்க')} open={!full.members.length} key={'add-' + full.id}><AddMembers L={L} group={full} groups={groups} everyone={members} onDone={changed} toast={toast} /></Fold>}
         {canEdit && <Fold title={L('Import from Excel', 'Excel-இல் இருந்து இறக்குமதி')} hint={L('many at once', 'பலரை ஒரே நேரத்தில்')}><ExcelImport L={L} groups={groups} group={full} onDone={changed} toast={toast} /></Fold>}
       </>}
       <Fold title={L('Auctions', 'ஏலங்கள்')} hint={L("record and review this group's auctions", 'இந்த குழுவின் ஏலங்களைப் பதிவு செய்து பார்க்க')}><ChitAuctions L={L} group={group} canEdit={canEdit} toast={toast} /></Fold>
@@ -481,20 +483,26 @@ function RemoveButton({ L, group, member, onDone, onError }) {
 function AddMembers({ L, group, groups, everyone, onDone, toast }) {
   const [into, setInto] = useState('');   // on the Members tab: a group to add them to as well (optional)
   const [rows, setRows] = useState([blankRow()]), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [dups, setDups] = useState([]), [pick, setPick] = useState(''), [pickPlan, setPickPlan] = useState('monthly');
-  const plan = rowsToAdd(rows), set = (i, k) => e => setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
+  const [tried, setTried] = useState(false), form = useRef(null);   // tried: Save was pressed with something missing, so the boxes to correct are marked until they are right
+  const plan = rowsToAdd(rows), issues = tried ? plan.issues : [], set = (i, k) => e => setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: e.target.value, failed: '' } : r)));
+  const issueAt = (i, field) => issues.find(x => x.i === i && x.field === field);
+  const mark = (i, field) => ({ 'data-at': `${i}-${field}`, ...(issueAt(i, field) ? { 'aria-invalid': 'true' } : {}) });
+  const why = (i, field) => { const x = issueAt(i, field); return x ? <small className="am-why">{issueText(x, L)}</small> : null; };
+  const goTo = x => { const el = form.current && form.current.querySelector(`[data-at="${x.i}-${x.field}"]`); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); } };
   const available = group ? notInGroup(everyone, group.id) : [], target = group ? group.id : into;
   const save = async e => {
     e.preventDefault();
-    if (plan.problem || busy) return;
-    setBusy(true); setSaid(''); setDups([]);
+    if (busy) return;
+    if (plan.issues.length) { setTried(true); setSaid(''); goTo(plan.issues[0]); return; }
+    setTried(false); setBusy(true); setSaid(''); setDups([]);
     const results = [];
     for (const r of plan.rows) {
       try { await api(group ? `/chit/groups/${group.id}/members` : '/chit/members', 'POST', { ...memberBody(r), ...(target ? { paymentPlan: r.paymentPlan || 'monthly' } : {}), ...(!group && into ? { groupId: into } : {}) }); results.push({ ok: true, i: r.i }); }
       catch (err) { results.push({ ok: false, i: r.i, error: err.message, exists: err.data && err.data.code === 'member_exists' ? err.data.existing : null }); }
     }
     setSaid(savedText(results)); setDups(results.filter(r => r.exists).map(r => r.exists));
-    const keep = results.filter(r => !r.ok && !r.exists).map(r => r.i);   // rows that failed stay for correcting; saved ones and ones already on the list go
-    setRows(rs => { const k = rs.filter((_, i) => keep.includes(i)); return k.length ? k : [blankRow()]; });
+    const failed = new Map(results.filter(r => !r.ok && !r.exists).map(r => [r.i, r.error]));   // rows that failed stay for correcting; saved ones and ones already on the list go
+    setRows(rs => { const k = rs.map((r, i) => ({ ...r, failed: failed.get(i) || '' })).filter((_, i) => failed.has(i)); return k.length ? k : [blankRow()]; });
     if (results.some(r => r.ok)) { toast?.(L('Members added', 'உறுப்பினர்கள் சேர்க்கப்பட்டனர்')); await onDone(); }
     setBusy(false);
   };
@@ -503,20 +511,24 @@ function AddMembers({ L, group, groups, everyone, onDone, toast }) {
     <div className="panel">
       <h3>{L('Add members', 'உறுப்பினர்களைச் சேர்')}</h3>
       {!group && <p className="note">{L('Add people to the list here; assigning them to groups can be done now or later.', 'இங்கே பட்டியலில் ஆட்களைச் சேருங்கள்; குழுக்களில் சேர்ப்பதை இப்போதோ பின்னரோ செய்யலாம்.')}</p>}
-      <form onSubmit={save}>
-        {rows.map((r, i) => <div key={i} className="bid-grid" style={{ alignItems: 'end' }}>
-          <label>{L('Name', 'பெயர்')}<input value={r.name} maxLength="80" onChange={set(i, 'name')} /></label>
-          <label>{L('Phone number', 'தொலைபேசி எண்')}<input inputMode="tel" value={r.phone} maxLength="20" onChange={set(i, 'phone')} placeholder={L('10 digits', '10 இலக்கங்கள்')} /></label>
+      <form ref={form} onSubmit={save} noValidate>
+        {rows.map((r, i) => <div key={i} className="am-row" role="group" aria-label={L(`Person ${i + 1}`, `நபர் ${i + 1}`)}>
+          <div className="am-top"><b>{L(`Person ${i + 1}`, `நபர் ${i + 1}`)}</b>
+            {rows.length > 1 && <button type="button" className="btn sm quiet" aria-label={L(`Remove person ${i + 1}`, `நபர் ${i + 1}-ஐ நீக்கு`)} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))}>{L('Remove', 'நீக்கு')}</button>}</div>
+          <div className="bid-grid">
+          <label>{L('Name', 'பெயர்')}<input value={r.name} maxLength="80" {...mark(i, 'name')} onChange={set(i, 'name')} />{why(i, 'name')}</label>
+          <label>{L('Phone number', 'தொலைபேசி எண்')}<input inputMode="tel" value={r.phone} maxLength="20" {...mark(i, 'phone')} onChange={set(i, 'phone')} placeholder={L('10 digits', '10 இலக்கங்கள்')} />{why(i, 'phone')}</label>
           {target && !r.isCompany && <label>{L('Payment plan', 'செலுத்தும் முறை')}<PlanSelect L={L} value={r.paymentPlan || 'monthly'} onChange={v => setRows(rs => rs.map((x, j) => (j === i ? { ...x, paymentPlan: v } : x)))} /></label>}
           <label className="check" title={L('The company\'s own member: it may win any number of auctions, even in one month', 'நிறுவனத்தின் சொந்த உறுப்பினர்: எத்தனை ஏலங்களிலும் வெல்லலாம், ஒரே மாதத்திலும்')}><input type="checkbox" checked={!!r.isCompany} onChange={e => { const v = e.target.checked; setRows(rs => rs.map((x, j) => (j === i ? { ...x, isCompany: v } : x))); }} /> {L('Is company?', 'நிறுவனமா?')}</label>
-          {rows.length > 1 && <button type="button" className="btn sm" aria-label={L(`Remove row ${i + 1}`, `வரிசை ${i + 1} நீக்கு`)} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))}>×</button>}
+          </div>
+          {r.failed && <p className="neg" role="alert">{L('Not saved: ', 'சேமிக்கப்படவில்லை: ')}{r.failed}</p>}
         </div>)}
         <div className="row">
           <button type="button" className="btn" aria-label={L('Add another member', 'மற்றொரு உறுப்பினரைச் சேர்')} title={L('Add another member', 'மற்றொரு உறுப்பினரைச் சேர்')} onClick={() => setRows(rs => [...rs, blankRow()])}>{L('+ Another person', '+ மற்றொருவர்')}</button>
-          <button className="btn pri" disabled={!!plan.problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save members', 'உறுப்பினர்களைச் சேமி')}</button>
+          <button className="btn pri" disabled={busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save members', 'உறுப்பினர்களைச் சேமி')}</button>
         </div>
         {!group && groups.length > 0 && <label>{L('Also add them to a group (optional)', 'குழுவிலும் சேர் (விருப்பம்)')}<SearchSelect L={L} value={into} onChange={setInto} emptyLabel={L('Not now', 'இப்போது வேண்டாம்')} options={sortedGroups(groups).map(g => ({ value: g.id, label: `${g.name} · ${g.number}` }))} /></label>}
-        {plan.problem && rows.some(r => r.name || r.phone) && <p className="note">{plan.problem}</p>}
+        {issues.length > 0 && <p className="neg" role="alert">{L(`Not saved yet. Person ${issues[0].i + 1}: ${issueText(issues[0], L)}.`, `இன்னும் சேமிக்கவில்லை. நபர் ${issues[0].i + 1}: ${issueText(issues[0], L)}.`)}{issues.length > 1 && L(` ${issues.length - 1} more to correct.`, ` மேலும் ${issues.length - 1} திருத்த வேண்டும்.`)} <button type="button" className="btn sm quiet" onClick={() => goTo(issues[0])}>{L('Show me', 'காட்டு')}</button></p>}
       </form>
       {said && <p className="note" role="status">{said}</p>}
       {dups.map(d => <p key={d.id} className="note">{L(`${d.name} (${phoneText(d.phone)}) is already on the list.`, `${d.name} (${phoneText(d.phone)}) ஏற்கனவே பட்டியலில் உள்ளார்.`)}{target && <> <button type="button" className="btn sm" onClick={() => assign(d.id)}>{L(`Assign to ${group ? group.name : (groups.find(g => g.id === into) || {}).name}`, `${group ? group.name : (groups.find(g => g.id === into) || {}).name}-இல் சேர்`)}</button></>}</p>)}
