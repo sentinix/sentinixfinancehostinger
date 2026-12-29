@@ -132,27 +132,6 @@ export function duesTable(r, rows = r.rows) {
     foot: ['Total', '', '', sum('overdueMonths'), sum('grossDuePaise'), sum('allocatedPaise'), sum('grossOverduePaise'), sum('advanceBalancePaise'), sum('netOutstandingPaise'), sum('futureEstimatedPaise') + sum('auctionPendingEstimatedPaise'), ...(old ? [old] : [])]
   };
 }
-// WhatsApp text for the dues list, ready to paste: a numbered line per member with what they are short, each group with its months, and the total.
-// duesGroupLines: the groups a member is short in, one line each ("10 L G Group ₹7,900.00 (M1 05-10-2026 ₹7,900.00)").
-const duesGroupLines = x => (x.groups || []).filter(g => g.shortPaise > 0).map(g => `${g.name}${g.seatId ? ` (place of ${g.placeOf || 'a member who left'})` : ''} ${paiseINR(g.shortPaise)}${(g.pending || []).length ? ` (${monthsShortText(g.pending)})` : ''}`);
-export function duesListText(r, rows = r.rows) {
-  const total = rows.reduce((t, x) => t + (x.shortPaise || 0), 0), fee = rows.reduce((t, x) => t + (x.lateFeePaise || 0), 0), lines = [`Dues and shortage · as of ${dateText(r.today)}`, ''];
-  rows.forEach((x, i) => {
-    lines.push(`${i + 1}. ${x.name}${x.phone ? ` · ${String(x.phone).length === 10 ? `${String(x.phone).slice(0, 5)} ${String(x.phone).slice(5)}` : x.phone}` : ''} · ${paiseINR(x.shortPaise)}${x.overdueMonths ? ` (${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'})` : ''}`);
-    for (const g of duesGroupLines(x)) lines.push(`   ${g}`);
-  });
-  lines.push('', `Total ${paiseINR(total)} · ${rows.length} member${rows.length === 1 ? '' : 's'}`);
-  if (fee) lines.push(`Late fees if paid today: ${paiseINR(fee)}`);
-  return lines.join('\n');
-}
-// The message to one member: what they are short as of the day, group by group.
-export function duesMemberText(r, x) {
-  const lines = [`Hello ${x.name},`, `Your chit dues as of ${dateText(r.today)}: ${paiseINR(x.shortPaise)}${x.overdueMonths ? ` (${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'})` : ''}.`];
-  for (const g of duesGroupLines(x)) lines.push(`• ${g}`);
-  if (x.lateFeePaise) lines.push(`Late fee if paid today: ${paiseINR(x.lateFeePaise)}.`);
-  lines.push('Please pay at the earliest. Thank you.');
-  return lines.join('\n');
-}
 // Members matching a search: any word of the name starting with what is typed, the name containing it, or (2 digits or more) the phone number containing those digits.
 export function matchMember(m, q) {
   const s = String(q || '').trim().toLowerCase();

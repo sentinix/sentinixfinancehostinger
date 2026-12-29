@@ -16,9 +16,10 @@ import { ApplyLateFee, LateLine } from '../chit/LateFee.jsx';
 import { feeTotal, splitText } from '../chit/lateFee.js';
 import { PlanBadge, PlanLine, PlanTabs, QuickChips } from '../chit/PaymentPlan.jsx';
 import { PLANS, short, spreads, unitsText } from '../chit/paymentPlan.js';
-import { copyText } from '../chit/AuctionReminders.jsx';
+import WhatsAppStatement from '../chit/WhatsAppStatement.jsx';
+import { shortRows } from '../chit/waStatement.js';
 import { dateText, phoneText, MODE_TEXT, localToday, collectionPath, reportPath } from '../chit/chitBook.js';
-import { wonText, chitCards, lateOf, spreadChit, splitOverChits, chitPaise, chitAllocations, splitSummary, memberPayProblem, memberPayBody, walletLabel, duesTable, duesListText, duesMemberText, matchMember, suggestMembers, memberCollectPath } from '../chit/memberPay.js';
+import { wonText, chitCards, lateOf, spreadChit, splitOverChits, chitPaise, chitAllocations, splitSummary, memberPayProblem, memberPayBody, walletLabel, duesTable, matchMember, suggestMembers, memberCollectPath } from '../chit/memberPay.js';
 
 const MODE_TA = { cash: 'ரொக்கம்', upi: 'UPI', bank: 'வங்கி' };
 const modeText = (L, m) => (MODE_TEXT[m] ? L(MODE_TEXT[m], MODE_TA[m]) : m);
@@ -229,7 +230,8 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onQuick, onTy
 }
 
 // Dues and shortage: every member with what they still owe for months already due, what they paid ahead, and any old amount not in a chit; the most short first.
-export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
+export function ChitDues({ onCollect, L = (en) => en, links = true, business = '' }) {
+  const [wa, setWa] = useState(null);   // the WhatsApp window: { memberId } or {} for the whole list
   const [r, setR] = useState(null), [error, setError] = useState(''), [q, setQ] = useState(''), [onlyShort, setOnlyShort] = useState(true);
   useEffect(() => { api('/chit/dues').then(setR).catch(e => setError(e.message)); }, []);
   if (error) return <div className="alert" role="alert">{error}</div>;
@@ -237,7 +239,8 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
   const rows = r.rows.filter(x => !x.isCompany && x.kind !== 'seat' && (!onlyShort || x.shortPaise > 0) && matchMember(x, q)), T = r.totals, old = r.oldAmounts || [], oldPaise = old.reduce((t, x) => t + x.paise, 0);   // the company's own member and its seats are not members' dues
   return (
     <div className="panel">
-      <div className="toolbar-end"><button type="button" className="btn sm pri" disabled={!rows.length} onClick={() => copyText(duesListText(r, rows), toast, L, L('List copied: paste it in WhatsApp', 'பட்டியல் நகலெடுக்கப்பட்டது'))}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} /></div>
+      {wa && <WhatsAppStatement L={L} business={business} dues={{ ...r, rows }} memberId={wa.memberId} onClose={() => setWa(null)} />}
+      <div className="toolbar-end"><button type="button" className="btn sm pri" disabled={!shortRows(rows).length} onClick={() => setWa({})}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} /></div>
       <p className="note">{L(`As of ${dateText(r.today)}. Only finalized months (auction recorded) are counted. A month whose auction date has passed but is not recorded is Auction Pending, and a month whose date has not come is Not Due Yet: their Estimated Share is shown apart and is in no total. Gross overdue is what is unpaid of finalized months; an advance pays an earlier short month of the same group on its own; what remains of it is shown apart (net = gross overdue − advance).`, `${dateText(r.today)} நிலவரப்படி. ஏலம் பதிவான மாதங்கள் மட்டுமே கணக்கில். ஏல தேதி கடந்தும் பதிவாகாத மாதம் ''ஏலம் பதிவாகவில்லை'', தேதி வராத மாதம் ''இன்னும் தவணை வரவில்லை'': அவற்றின் மதிப்பிட்ட பங்கு தனியாகக் காட்டப்படும்.`)}</p>
       <DuesFigures f={T} L={L} />
       {r.company && r.company.members > 0 && <p className="sub">{L(`The company's own member and the places it took over are not listed and not in these totals (the company's months unpaid: ${paiseINR(r.company.shortPaise)}).`, `நிறுவனத்தின் சொந்த உறுப்பினர் மற்றும் அது எடுத்த இடங்கள் இங்கு இல்லை (நிறுவனத்தின் நிலுவை: ${paiseINR(r.company.shortPaise)}).`)}</p>}
@@ -260,7 +263,7 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
               {g.won && <span className={g.won.length ? 'pos' : 'sub'} style={{ fontWeight: 400 }}> · {wonText(g.won, L)}</span>}
               {g.seatId && g.shortPaise > 0 && <div><button type="button" className="btn sm" style={{ margin: '4px 0' }} onClick={() => onCollect(g.seatId)}>{L(`Collect for ${g.placeOf || 'this'} place`, `${g.placeOf || ''} இடத்துக்கு வசூல்`)}</button></div>}
               {(g.pending || []).length > 0 && <div className="sub" style={{ paddingLeft: 12 }}>{g.pending.map(m => <div key={m.month}>{L(`Month ${m.month}`, `மாதம் ${m.month}`)}{m.date ? ` · ${dateText(m.date)}` : ''} · {L('due', 'தவணை')} {paiseINR(m.duePaise)} · {L('paid', 'செலுத்தியது')} {paiseINR(m.paidPaise)} · <span className="neg">{L('short', 'நிலுவை')} {paiseINR(m.pendingPaise)}</span>{m.dueDate && <> · <LateLine L={L} x={{ ...m, feePaise: m.lateFeePaise, chargedPaise: 0 }} days={g.extraGraceDays} note={g.graceNote} date={r.today} /></>}</div>)}</div>}</div>)}
-            {x.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => copyText(duesMemberText(r, x), toast, L, L('Message copied: paste it in WhatsApp', 'செய்தி நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button>}</td>
+            {x.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => setWa({ memberId: x.memberId })}>WhatsApp</button>}</td>
           <td style={{ whiteSpace: 'normal' }}><b className={x.shortPaise ? 'neg' : 'pos'}>{paiseINR(x.shortPaise)}</b><div className="sub">{L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'}`, `${x.overdueMonths} மாதம்`)}</div>{x.lateFeePaise > 0 && <div className="sub neg">{L(`+ late fee ${paiseINR(x.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(x.lateFeePaise)}`)}</div>}
             {x.advanceBalancePaise > 0 && <div className="sub">{L('advance', 'முன்பணம்')} {paiseINR(x.advanceBalancePaise)} · {L('net', 'நிகர')} {paiseINR(x.netOutstandingPaise)}</div>}{x.walletPaise > 0 && <div className="pos">{L('old amount not in any chit', 'எந்த சீட்டிலும் இல்லாத பழைய தொகை')} {paiseINR(x.walletPaise)}</div>}</td></tr>)}</tbody>
         <tfoot><tr><th className="l">{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</th><th>{paiseINR(rows.reduce((t, x) => t + x.shortPaise, 0))}</th></tr></tfoot>

@@ -27,7 +27,7 @@ export function payoutAt(g, text) {
   return { bidPaise: bid, prizePaise: prize, offPaise: off, netPaise: prize - off };
 }
 
-// The statement for the member's phone: this group's figures as of today and the months still to pay.
+// The statement sent by SMS (WhatsApp has its own window, WhatsAppStatement.jsx): this group's figures as of today and the months still to pay.
 export function statementText({ business, member, g, today }, L = en => en) {
   const due = unpaidMonths(g);
   return [
