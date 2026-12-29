@@ -4,7 +4,7 @@ import SearchSelect from '../components/SearchSelect.jsx';
 import { copyText } from '../chit/AuctionReminders.jsx';
 import { dateText, sortedGroups } from '../chit/chitBook.js';
 import { loadBooks } from '../chit/printPassbook.js';
-import { HEADINGS, aboutGroup, auctionSchedule, interestFigure, noteText, printSchedules, rupeeText, scheduleMessage } from '../chit/auctionReport.js';
+import { HEADINGS, aboutGroup, auctionSchedule, interestFigure, noteText, printSchedules, rupeeText, scheduleMessage, takenBy } from '../chit/auctionReport.js';
 
 const load = id => api(`/chit/groups/${encodeURIComponent(id)}/auctions`);
 
@@ -41,9 +41,9 @@ function Schedule({ L, group }) {
           <button type="button" className="btn" onClick={copy}>{L('Copy Chart (WhatsApp)', 'அட்டவணையை நகலெடு (WhatsApp)')}</button>
           <button type="button" className="btn pri" onClick={() => printSchedules(L, [{ group, data }])}>{L('Print / Save PDF', 'அச்சிடு / PDF சேமி')}</button></span></div>
       <div className="scroll"><table className="gas-table">
-        <thead><tr>{HEADINGS.map(([en, ta]) => <th key={en}>{L(en, ta)}</th>)}</tr></thead>
-        <tbody>{lines.map(l => <tr key={l.key}><td>{dateText(l.date)}{l.note && <div className="sub">{noteText(L, l.note)}</div>}</td><td>{rupeeText(l.auction)}</td><td>{rupeeText(l.payable)}</td><td>{interestFigure(l.interest)}</td><td>{rupeeText(l.profit)}</td></tr>)}</tbody>
-        <tfoot><tr><th>{L('TOTAL', 'மொத்தம்')}</th><th>{rupeeText(T.auction)}</th><th>{rupeeText(T.payable)}</th><th /><th>{rupeeText(T.profit)}</th></tr></tfoot>
+        <thead><tr>{HEADINGS.map(([en, ta], i) => <th key={en} className={i === 1 ? 'gas-who' : undefined}>{L(en, ta)}</th>)}</tr></thead>
+        <tbody>{lines.map(l => <tr key={l.key}><td>{dateText(l.date)}{l.winner && <div className="gas-name">{takenBy(L, l)}</div>}{l.note && <div className="sub">{noteText(L, l.note)}</div>}</td><td className="gas-who">{takenBy(L, l)}</td><td>{rupeeText(l.auction)}</td><td>{rupeeText(l.payable)}</td><td>{interestFigure(l.interest)}</td><td>{rupeeText(l.profit)}</td></tr>)}</tbody>
+        <tfoot><tr><th>{L('TOTAL', 'மொத்தம்')}</th><th className="gas-who" /><th>{rupeeText(T.auction)}</th><th>{rupeeText(T.payable)}</th><th /><th>{rupeeText(T.profit)}</th></tr></tfoot>
       </table></div>
       <p className="note">{L('Payable and profit are for one member, in whole rupees; dues and passbooks keep the paise. A month with no auction counts the full share.', 'செலுத்த வேண்டியதும் லாபமும் ஒரு உறுப்பினருக்கு, முழு ரூபாயில்; நிலுவையும் பாஸ்புக்கும் பைசாவுடன். ஏலம் இல்லாத மாதத்துக்கு முழுப் பங்கு.')}</p>
     </>
