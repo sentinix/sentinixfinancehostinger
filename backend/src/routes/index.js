@@ -531,7 +531,8 @@ r.post('/client-ledger/links', lWrite, ledger.setLink);
 r.post('/client-ledger/pan', lWrite, ledger.setPan);
 r.get('/client-ledger/tds', lRead, ledger.listTds);
 r.post('/client-ledger/tds', lWrite, ledger.createTds);
-r.post('/client-ledger/tds/:id/challan', lWrite, ledger.setChallan);
+r.post('/client-ledger/tds-challan', lWrite, ledger.addChallan);
+r.post('/client-ledger/tds/:id/challan-undo', lWrite, ledger.undoChallan);
 r.post('/client-ledger/tds/:id/credit', lWrite, ledger.setCredit);
 r.post('/client-ledger/tds/:id/reverse', lWrite, ledger.reverseTds);
 

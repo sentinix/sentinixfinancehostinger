@@ -43,6 +43,11 @@ export const PL_TEXT = L => ({
   excess: L('Excess members\' money', 'கூடுதல் உறுப்பினர்கள் பணம்'), other: L('Other chit income', 'மற்ற சீட்டு வருமானம்'), agent: L('Agent commission', 'முகவர் கமிஷன்'), operating: L('Operating expenses', 'நிர்வாகச் செலவுகள்'), bank: L('Bank charges', 'வங்கிக் கட்டணம்'),
   badDebt: L('Bad debt written off', 'வராக்கடன் தள்ளுபடி') });
 export const TDS_KIND = L => ({ commission: L('Agent commission', 'முகவர் கமிஷன்'), interest: L('Interest', 'வட்டி'), bank_interest: L('Bank interest', 'வங்கி வட்டி'), other: L('Other', 'மற்றவை') });
-export const TDS_STATE = L => ({ paid: ['good', L('Paid', 'செலுத்தியது')], due: ['gold', L('To deposit', 'செலுத்த வேண்டும்')], late: ['bad', L('Late', 'தாமதம்')], matched: ['good', L('Matched', 'பொருந்தியது')], differs: ['bad', L('Differs', 'வேறுபடுகிறது')], unseen: ['gold', L('Not checked yet', 'இன்னும் சரிபார்க்கவில்லை')], reversed: ['', L('Reversed', 'ரத்து')] });
+export const TDS_STATE = L => ({ paid: ['good', L('Paid', 'செலுத்தியது')], due: ['gold', L('To deposit', 'செலுத்த வேண்டும்')], late: ['bad', L('Late', 'தாமதம்')], matched: ['good', L('Matched', 'பொருந்தியது')], differs: ['bad', L('Mismatch', 'பொருந்தவில்லை')], pending: ['gold', L('Pending filing', 'தாக்கல் நிலுவை')], unseen: ['gold', L('Not checked yet', 'இன்னும் சரிபார்க்கவில்லை')], reversed: ['', L('Reversed', 'ரத்து')] });
 // '2 tickets · 1 loan', without the kind there is none of.
 export const countText = (L, t, l) => [t > 0 && L(`${t} ticket${t === 1 ? '' : 's'}`, `${t} சீட்டு`), l > 0 && L(`${l} loan${l === 1 ? '' : 's'}`, `${l} கடன்`)].filter(Boolean).join(' · ');
+// The years and forms of TDS: from 1 April 2026 the law says 'tax year' and the challan is ITNS 281N; before that it is the assessment year (one later) and ITNS 281.
+const oldAct = year => year < '2026-27';
+export const yearText = (L, year) => { if (!oldAct(year)) return L(`tax year ${year}`, `வரி ஆண்டு ${year}`); const y = Number(year.slice(0, 4)) + 1, ay = `${y}-${String((y + 1) % 100).padStart(2, '0')}`; return L(`FY ${year}, AY ${ay}`, `நிதியாண்டு ${year}, AY ${ay}`); };
+export const challanName = (L, year) => `${L('challan', 'சலான்')} ITNS ${oldAct(year) ? '281' : '281N'}`;
+export const quarterText = (L, q, year) => { const y = Number(year.slice(0, 4)); return { Q1: L(`Q1, Apr to Jun ${y}`, `Q1, ஏப்ரல்-ஜூன் ${y}`), Q2: L(`Q2, Jul to Sep ${y}`, `Q2, ஜூலை-செப் ${y}`), Q3: L(`Q3, Oct to Dec ${y}`, `Q3, அக்-டிச ${y}`), Q4: L(`Q4, Jan to Mar ${y + 1}`, `Q4, ஜன-மார்ச் ${y + 1}`) }[q]; };

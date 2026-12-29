@@ -20,8 +20,8 @@ const tdsEntrySchema = new Schema({
   rateBp: { type: Number, required: true, min: 0, max: 10000 },
   tdsPaise: { type: Number, required: true, min: 1 },
   note: { type: String, default: '', maxlength: 200 },
-  challan: { date: { type: String, default: '' }, no: { type: String, default: '' }, by: { type: String, default: '' } },            // payable: the deposit
-  credit: { date: { type: String, default: '' }, amountPaise: { type: Number, default: 0 }, by: { type: String, default: '' } },     // receivable: the credit seen in 26AS / 168
+  challan: { date: { type: String, default: '' }, no: { type: String, default: '' }, id: { type: String, default: '' }, by: { type: String, default: '' } },            // payable: the deposit; id: its TdsChallan
+  credit: { date: { type: String, default: '' }, amountPaise: { type: Number, default: 0 }, quarter: { type: String, default: '' }, note: { type: String, default: '', maxlength: 200 }, by: { type: String, default: '' } },     // receivable: the credit seen in 26AS / 168 and the quarter the deductor filed it in
   status: { type: String, enum: ['posted', 'reversed'], default: 'posted' },
   reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' }, reversedDate: { type: String, default: '' },
   by: { type: String, default: '' }

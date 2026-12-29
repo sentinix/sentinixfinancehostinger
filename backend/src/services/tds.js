@@ -29,6 +29,27 @@ function dueDateOf(date) {
 // The tax on an amount at a rate, to the nearest rupee.
 const taxOn = (grossPaise, rateBp) => Number((BigInt(grossPaise) * BigInt(rateBp) + 500000n) / 1000000n) * 100;
 
+// The tax year of a date ('2026-27', April to March) and its quarter ('Q3').
+const yearOf = date => { const y = Number(date.slice(0, 4)) - (date.slice(5, 7) < '04' ? 1 : 0); return `${y}-${String((y + 1) % 100).padStart(2, '0')}`; };
+const quarterOf = date => 'Q' + (Math.floor(((Number(date.slice(5, 7)) + 8) % 12) / 3) + 1);
+
+// A challan for some payable entries: { date, bsr, serial, bank?, interest? (₹), fee? (₹) } -> { value, errors }. One challan is for one year; from tax year 2026-27 (ITNS 281N) it can
+// hold several sections, before that (ITNS 281) one section only.
+function readChallan(b = {}, entries, today) {
+  const errors = [], v = { date: text(b.date, 10), bsr: text(b.bsr, 20), serial: text(b.serial, 20), bank: text(b.bank, 60), year: entries.length ? yearOf(entries[0].date) : '' };
+  if (!entries.length) errors.push('Tick at least one TDS entry');
+  if (!/^\d{7}$/.test(v.bsr)) errors.push('The BSR code is 7 digits');
+  if (!/^\d{5}$/.test(v.serial)) errors.push('The challan serial number is 5 digits');
+  if (!isDate(v.date) || v.date > today) errors.push('Choose the date it was deposited (not in the future)');
+  else if (entries.some(e => v.date < e.date)) errors.push('It cannot be deposited before the TDS was deducted');
+  if (entries.some(e => yearOf(e.date) !== v.year)) errors.push('One challan is for one tax year. Record the other year separately');
+  else if (entries.length && entries[0].date < NEW_ACT && new Set(entries.map(e => e.section)).size > 1) errors.push('Before 1 April 2026 a challan is for one section only');
+  const money = (x, what) => { if (!String(x == null ? '' : x).trim()) return 0; try { const p = toPaise(x); if (p < 0) throw new Error(); return p; } catch (e) { errors.push(`Enter the ${what} as an amount`); return 0; } };
+  v.interestPaise = money(b.interest, 'late interest'); v.feePaise = money(b.fee, 'late filing fee');
+  v.taxPaise = entries.reduce((t, e) => t + e.tdsPaise, 0); v.totalPaise = v.taxPaise + v.interestPaise + v.feePaise;
+  return { value: v, errors };
+}
+
 // { side, business, kind, date, party, pan?, tan?, section?, gross (₹), rate (%), tds? (₹, else worked out), note? } -> { value, errors }.
 function readEntry(b = {}, today) {
   const errors = [], v = { side: b.side, business: b.business, kind: b.kind, date: text(b.date, 10), party: text(b.party, 80), pan: code(b.pan), tan: code(b.tan), section: text(b.section, 60), note: text(b.note, 200) };
@@ -50,14 +71,14 @@ function readEntry(b = {}, today) {
   return { value: v, errors };
 }
 
-// An entry with where it stands. payable: paid | due | late. receivable: matched | differs | unseen.
+// An entry with where it stands. payable: paid | due | late. receivable: unseen (not checked) | matched | differs | pending (checked, not in the form yet).
 function shapeEntry(e, today) {
   const dueDate = e.side === 'payable' ? dueDateOf(e.date) : '', off = e.status === 'reversed';
   const paid = !!(e.challan && e.challan.date), seen = !!(e.credit && e.credit.date);
-  const state = off ? 'reversed' : e.side === 'payable' ? (paid ? 'paid' : dueDate < today ? 'late' : 'due') : !seen ? 'unseen' : e.credit.amountPaise === e.tdsPaise ? 'matched' : 'differs';
+  const state = off ? 'reversed' : e.side === 'payable' ? (paid ? 'paid' : dueDate < today ? 'late' : 'due') : !seen ? 'unseen' : e.credit.amountPaise === e.tdsPaise ? 'matched' : e.credit.amountPaise === 0 ? 'pending' : 'differs';
   return { id: e.id, side: e.side, business: e.business, kind: e.kind, date: e.date, party: e.party, memberId: e.memberId, clientId: e.clientId, pan: e.pan, tan: e.tan, section: e.section, grossPaise: e.grossPaise, rateBp: e.rateBp,
     tdsPaise: e.tdsPaise, note: e.note, dueDate, state, balancePaise: off ? 0 : e.side === 'payable' ? (paid ? 0 : e.tdsPaise) : Math.max(0, e.tdsPaise - (seen ? e.credit.amountPaise : 0)),
-    challanDate: (e.challan || {}).date || '', challanNo: (e.challan || {}).no || '', creditDate: (e.credit || {}).date || '', creditPaise: seen ? e.credit.amountPaise : 0, reverseReason: e.reverseReason || '', by: e.by };
+    challanDate: (e.challan || {}).date || '', challanNo: (e.challan || {}).no || '', challanId: (e.challan || {}).id || '', year: yearOf(e.date), quarter: (e.credit || {}).quarter || quarterOf(e.date), creditNote: (e.credit || {}).note || '', creditDate: (e.credit || {}).date || '', creditPaise: seen ? e.credit.amountPaise : 0, reverseReason: e.reverseReason || '', by: e.by };
 }
 
-module.exports = { KINDS, PAN, TAN, code, maskPan, usual, dueDateOf, taxOn, readEntry, shapeEntry };
+module.exports = { KINDS, PAN, TAN, code, maskPan, usual, dueDateOf, taxOn, yearOf, readChallan, readEntry, shapeEntry };

@@ -135,7 +135,9 @@ Menu → Common to all → **Chit + Finance Ledger**. The buttons at the top (**
 2. **Client Directory.** Everyone's totals. **Open & print** goes to the client. A yellow box asks when a chit member and a Finance client share a phone number under different names: choose **Same person, join** or **Different people**.
 3. **Dues & Shortages.** Who is overdue in chits and loans. Members who took the auction and are not paying come first, in red, with their guarantor.
 4. **Profit & Loss.** For any dates. Put agent commission and bank charges under those categories in Expenses so they land on the right line.
-5. **TDS.** Record TDS you deducted (then enter the challan) and TDS others deducted from you (then check it against Form 26AS / 168). It is a register: the loan itself is not changed.
+5. **TDS.** Record TDS you deducted and TDS others deducted from you. It is a register: the loan itself is not changed.
+   - **Record challan**: tick everything one bank deposit paid, type the BSR code, serial number and date, add any late interest or fee, and save. All ticked entries become Paid. **Undo challan** takes the whole deposit back.
+   - **Check Form 26AS / 168**: choose who deducted, type their TAN and what the form shows (0 if it is not there yet). The app shows Matched, Mismatch or Pending filing, with the difference.
 
 ## Vegetables wholesale
 
