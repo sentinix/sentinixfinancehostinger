@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import SearchSelect from '../components/SearchSelect.jsx';
 import { paiseINR, parsePaise } from './shared.js';
-import { bpText, dateText, collectionPath, sameDividendAsBefore } from './chitBook.js';
+import { bpText, dateText, timeText, collectionPath, sameDividendAsBefore } from './chitBook.js';
 import { payoutsPath } from './tasks.js';
 import { roomMonth, bidders, highest, bidProblem, commissionOf, bidTime, savedRoom, keepRoom } from './auctionRoom.js';
 
 const whole = p => paiseINR(p).replace(/\.00$/, ''), rupees = p => String(p / 100);
-const RAISES = [250000, 500000, 1000000];   // paise
+const RAISES = step => (step ? [step, step * 2, step * 4] : [250000, 500000, 1000000]);   // paise: from the group's minimum raise when it has one
 
 // The bidding room of one group's month: staff key in each bid as it is called; the highest bid's figures are worked out by the server with the group's own rules; declaring
 // the winner records the auction (with its bids) and, when chosen, takes what the winner already owes in this group off the payout. The money itself is paid in Pay winners.
@@ -36,7 +36,7 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
     return () => { live = false; clearTimeout(t); };
   }, [group.id, query]);
 
-  const problem = floor === null ? L('Enter the commission as a percentage, such as 3', 'கமிஷனை சதவீதமாக உள்ளிடவும், எ.கா. 3') : bidProblem({ amount, memberId, bids, floorPaise: floor, valuePaise: value }, L);
+  const problem = floor === null ? L('Enter the commission as a percentage, such as 3', 'கமிஷனை சதவீதமாக உள்ளிடவும், எ.கா. 3') : bidProblem({ amount, memberId, bids, floorPaise: floor, valuePaise: value, stepPaise: group.bidStepPaise }, L);
   const place = e => {
     e.preventDefault();
     if (problem) { setTried(true); return; }
@@ -65,7 +65,7 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
   const base = top ? top.paise : floor || 0;
   return (
     <div className="ov ar-ov"><div className="ar" role="dialog" aria-modal="true" aria-label={L('Bidding room', 'ஏல அறை')} tabIndex={-1} ref={box} onKeyDown={e => { if (e.key === 'Escape' && !busy && e.target.getAttribute('aria-expanded') !== 'true') onClose(); }}>
-      <header><div><span className="ch-flag">{L(`Auction · Month ${month} of ${data.group.months}`, `ஏலம் · மாதம் ${month} / ${data.group.months}`)}</span><h2>{group.name} <span>({group.number})</span></h2><p>{dateText(date)}</p></div>
+      <header><div><span className="ch-flag">{L(`Auction · Month ${month} of ${data.group.months}`, `ஏலம் · மாதம் ${month} / ${data.group.months}`)}</span><h2>{group.name} <span>({group.number})</span></h2><p>{dateText(date)}{group.auctionTime && ` · ${timeText(group.auctionTime)}`}</p></div>
         <div className="ar-value"><span>{L('Total chit value', 'மொத்த சீட்டு மதிப்பு')}</span><b>{whole(value)}</b></div>
         <button type="button" className="btn ar-close" aria-label={L('Close', 'மூடு')} onClick={onClose} disabled={busy}>✕</button></header>
       {!month ? <div className="ar-done"><p className="note">{L('Every month of this group already has its auction.', 'இந்த குழுவின் எல்லா மாதங்களுக்கும் ஏலம் பதிவாகிவிட்டது.')}</p></div>
@@ -85,7 +85,7 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
               <label>{L('Bidding member', 'ஏலம் கேட்பவர்')}<SearchSelect L={L} value={memberId} onChange={setMemberId} emptyLabel={L('Choose the member', 'உறுப்பினரைத் தேர்ந்தெடு')} placeholder={L('Type a name', 'பெயரை எழுதுங்கள்')} options={people.filter(m => !m.lock).map(m => ({ value: m.id, label: m.name }))} /></label>
               <label>{L('Bid (₹ discount)', 'ஏலம் (₹ தள்ளுபடி)')}<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder={L(`${top ? 'More than' : 'From'} ${whole(base)}`, `${whole(base)} ${top ? '-க்கு மேல்' : 'முதல்'}`)} /></label>
               <button className="btn collect">{L('Place bid', 'ஏலம் பதிவு')}</button>
-              <div className="ar-raise"><span className="sub">{L('Quick raise:', 'உயர்த்து:')}</span>{RAISES.map(r => <button key={r} type="button" className="btn sm quiet" onClick={() => setAmount(rupees(base + r))}>+{whole(r)}</button>)}</div>
+              <div className="ar-raise"><span className="sub">{L('Quick raise:', 'உயர்த்து:')}</span>{RAISES(group.bidStepPaise).map(r => <button key={r} type="button" className="btn sm quiet" onClick={() => setAmount(rupees(base + r))}>+{whole(r)}</button>)}</div>
               {problem && (tried || amount) && <p className={tried ? 'neg' : 'sub'} role="status">{problem}</p>}
             </form>
             {people.some(m => m.lock) && <details className="ar-locked"><summary>{L(`Cannot bid (${people.filter(m => m.lock).length})`, `ஏலம் கேட்க முடியாதவர்கள் (${people.filter(m => m.lock).length})`)}</summary><p className="sub">{people.filter(m => m.lock).map(m => `${m.name} (${lockText[m.lock]})`).join(', ')}</p></details>}

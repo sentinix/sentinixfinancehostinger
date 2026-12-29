@@ -363,6 +363,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
                 {allowed.map(([path, , , Page]) => <Route key={path} path={path} element={<Page ctx={ctx} />} />)}
                 {canApprovals && <Route path="/approvals/:biz" element={<PastDates ctx={ctx} waiting={waiting} />} />}
                 {canApprovals && [['/approvals', apprBiz(user)[0]], ['/chit/past-dates', 'chit'], ['/veg/past-dates', 'veg']].map(([p, b]) => <Route key={p} path={p} element={<Navigate to={'/approvals/' + b} replace />} />)}
+                {can('auction') && <Route path="/chit/new" element={<Chit ctx={ctx} />} />}
                 {can('auctionview') && <Route path="/chit/g/:id" element={<Chit ctx={ctx} />} />}
                 {PROP_VIEW.some(can) && <Route path="/property/agreements/:id" element={<Property ctx={ctx} />} />}
                 {can('vegcounter') && !VEG_VIEW.some(can) && !can('vegdesk') && <Route path="/veg/load-invoices/:id" element={<Vegetables ctx={ctx} />} />}

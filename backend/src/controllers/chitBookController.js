@@ -29,7 +29,7 @@ const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : 
 function shape(g) {
   const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
   const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8));
-  return { ...g, status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
+  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
 }
 const paidBackOf = (list, memberId) => list.filter(p => p.status === 'held' && (memberId === undefined || p.memberId === memberId)).reduce((t, p) => t + p.amountPaise, 0);
 const group404 = async id => (await ChitGroup.findOne({ id: String(id || '') }).lean()) || fail('No such chit group', 404);
@@ -62,7 +62,7 @@ exports.listGroups = async (req, res) => {
     return { ...s, auctions: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
 };
 
-// POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay }: the ending date and the auction dates are worked out from them.
+// POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, bidStep? (₹) }: the ending date and the auction dates are worked out from them.
 exports.createGroup = async (req, res) => {
   const { value, errors } = readGroup(req.body);
   if (errors.length) fail(errors[0]);
@@ -70,7 +70,7 @@ exports.createGroup = async (req, res) => {
   let g;
   try { g = await ChitGroup.create({ ...value, createdBy: req.user.username }); }
   catch (e) { if (e.code === 11000) fail(`The group number ${value.number} is already used by another group`, 409); throw e; }
-  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise };
+  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime };
   res.status(201).json(await groupView(g.toObject()));
 };
 
@@ -83,7 +83,8 @@ exports.renewGroup = async (req, res) => {
   const seriesId = was.seriesId, first = seriesId === was.id ? was : (await ChitGroup.findOne({ id: seriesId }).lean()) || was, round = was.round + 1;
   const suffix = `-R${round}`, base = String(first.number).slice(0, 20 - suffix.length);
   const { value, errors } = readGroup({ name: b.name || was.name, number: b.number || base + suffix, value: b.value == null || b.value === '' ? String(was.valuePaise / 100) : b.value,
-    startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom });
+    startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom,
+    auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100) });
   if (errors.length) fail(errors[0]);
   if (value.startDate < was.endDate) fail(`The next round cannot start before this round's last month (${was.endDate})`);
   const ids = Array.isArray(b.memberIds) ? [...new Set(b.memberIds.map(String))] : [];
@@ -104,7 +105,7 @@ exports.updateGroup = async (req, res) => {
   const was = await group404(req.params.id), { value, errors } = readGroup(req.body);
   if (errors.length) fail(errors[0]);
   if (value.number !== was.number && await ChitGroup.exists({ number: value.number, id: { $ne: was.id } })) fail(`The group number ${value.number} is already used by another group`, 409);
-  const changed = Object.keys(value).filter(k => String(value[k]) !== String(was[k]));
+  const changed = Object.keys(value).filter(k => String(value[k] ?? '') !== String(was[k] ?? ''));
   let g = was;
   if (changed.length) {
     try { g = await ChitGroup.findOneAndUpdate({ id: was.id }, { $set: value }, { new: true }).lean(); }
@@ -319,7 +320,7 @@ exports.listAuctions = async (req, res) => {
         setsDividend: a.id === due.dividendFromId, extraWinner: a.status === 'held' && a.id !== due.dividendFromId })) };
     }),
     eligible: members.filter(m => m.isCompany || !won.has(m.id)).map(m => ({ id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', holderId: m.holderId || '', isCompany: !!m.isCompany, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)) })),
-    lastCommissionBp: live.length ? live[live.length - 1].commissionBp : null,
+    lastCommissionBp: g.commissionBp ?? (live.length ? live[live.length - 1].commissionBp : null),   // filled in for the next auction: the group's usual commission, else the last auction's
     held,
     today: today()
   });
@@ -374,7 +375,7 @@ exports.recordAuction = async (req, res) => {
   // The bids called in the bidding room are kept with the auction.
   let bids;
   if (Array.isArray((req.body || {}).bids) && req.body.bids.length && value.type === 'auction') {
-    const names = Object.fromEntries((await ChitMember.find({ id: { $in: raw.memberIds } }).select('id name').lean()).map(x => [x.id, x.name])), r = readBids(req.body.bids, value, names);
+    const names = Object.fromEntries((await ChitMember.find({ id: { $in: raw.memberIds } }).select('id name').lean()).map(x => [x.id, x.name])), r = readBids(req.body.bids, value, names, g.bidStepPaise);
     if (r.error) fail(r.error);
     bids = r.bids;
     if (await ChitAuction.exists({ groupId: g.id, month: value.month, status: 'held' })) fail(`Month ${value.month} already has an auction. Enter another winner on the form`, 409);

@@ -4,7 +4,7 @@ import { isSuperAdmin } from '../utils/superAdmin.js';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Head } from '../components/parts.jsx';
-import { blankGroup, formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
+import { formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, bidSteps, timeText, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
 import { paiseINR, parseCsv } from '../chit/shared.js';
 import { matchMember } from '../chit/memberPay.js';
 import ChitAuctions, { ChitCollection } from './ChitAuctions.jsx';
@@ -27,6 +27,7 @@ import { collectionReportPath } from '../chit/collectionReport.js';
 import { ChitProfit, ChitPending, ChitStanding } from './ChitAnalysis.jsx';
 import ChitGroupDues from './ChitGroupDues.jsx';
 import ChitHome from './ChitHome.jsx';
+import ChitGroupNew from './ChitGroupNew.jsx';
 import ChitPassbook from './ChitPassbook.jsx';
 import { passbookPath } from '../chit/passbook.js';
 import ChitCashBook from './ChitCashBook.jsx';
@@ -52,6 +53,7 @@ import AuctionReminders from '../chit/AuctionReminders.jsx';
 // What each Chit screen is called and what it is for, and how the in-page menu groups the screens: set up, every month, then reports.
 const pageInfo = L => ({
   groups: { title: L('Chit groups', 'சீட்டு குழுக்கள்'), sub: L('Every group, how far it has run and what to do next.', 'ஒவ்வொரு குழுவும், எவ்வளவு நடந்துள்ளது, அடுத்து என்ன செய்ய வேண்டும் என்பதும்.') },
+  new: { title: L('Create a new chit group', 'புதிய சீட்டு குழு உருவாக்கு'), sub: L('Chit value and months, commission and auction rules, then the dates.', 'சீட்டு மதிப்பும் மாதங்களும், கமிஷனும் ஏல விதிகளும், பிறகு தேதிகள்.') },
   members: { title: L('Members', 'உறுப்பினர்கள்'), sub: L('Everyone in your chits: add people, import from Excel and put them in groups.', 'உங்கள் சீட்டுகளில் உள்ள அனைவரும்: சேர்க்க, Excel-இல் இருந்து இறக்குமதி செய்ய, குழுக்களில் சேர்க்க.') },
   auction: { title: L('Monthly auction', 'மாத ஏலம்'), sub: L('Pick the month, record who won and see the figures.', 'மாதத்தைத் தேர்ந்தெடுத்து, வெற்றியாளரைப் பதிவு செய்து, கணக்குகளைப் பாருங்கள்.') },
   collection: { title: L('Collection', 'வசூல்'), sub: L('Collect the month’s instalment from each member of a group.', 'குழுவின் ஒவ்வொரு உறுப்பினரிடமும் மாதத் தவணையை வசூலியுங்கள்.') },
@@ -107,8 +109,8 @@ const inGroupsT = (L, m) => (m.groups.length ? m.groups.map(g => g.name).join(',
 // group. Self-contained: it uses /api/chit only.
 export default function Chit({ ctx }) {
   setBusiness(ctx.data && ctx.data.settings && ctx.data.settings.business);
-  const { L, navigate } = ctx, { pathname: path, state: from } = useLocation(), onMembers = path === '/chit/members', onAuction = path === '/chit/auction', onReport = path === '/chit/report', onCollection = path === '/chit/collection', onMemberPay = path === '/chit/collect', onPassbook = path === '/chit/passbook', onDues = path === '/chit/dues', onGroupDues = path === '/chit/group-dues', onHome = path === '/chit/home', onCashBook = path === '/chit/cashbook', onFund = path === '/chit/fund', onCorrections = path === '/chit/corrections', onDay = path === '/chit/day', onSheet = path === '/chit/sheet', onCompany = path === '/chit/company', onSummary = path === '/chit/summary', onFull = path === '/chit/full-report', onFinal = path === '/chit/final-report', onAdvance = path === '/chit/advance-report', onCheck = path === '/chit/check-report', onColReport = path === '/chit/collection-report', onProfit = path === '/chit/profit', onPending = path === '/chit/pending', onStanding = path === '/chit/standing', onDiscontinued = path === '/chit/discontinued', onBadDebt = path === '/chit/bad-debt', onExtra = path === '/chit/extra-auctions', onPayouts = path === '/chit/payouts', canEdit = ctx.can('auction'), canCollect = canEdit || ctx.can('chitcollect'), { id: openId } = useParams();
-  const [groups, setGroups] = useState(null), [members, setMembers] = useState(null), [error, setError] = useState(''), [creating, setCreating] = useState(!!(from && from.create));   // Chit home's New chit group opens the form at once
+  const { L, navigate } = ctx, { pathname: path } = useLocation(), onMembers = path === '/chit/members', onAuction = path === '/chit/auction', onReport = path === '/chit/report', onCollection = path === '/chit/collection', onMemberPay = path === '/chit/collect', onPassbook = path === '/chit/passbook', onDues = path === '/chit/dues', onGroupDues = path === '/chit/group-dues', onHome = path === '/chit/home', onCashBook = path === '/chit/cashbook', onFund = path === '/chit/fund', onCorrections = path === '/chit/corrections', onDay = path === '/chit/day', onSheet = path === '/chit/sheet', onCompany = path === '/chit/company', onSummary = path === '/chit/summary', onFull = path === '/chit/full-report', onFinal = path === '/chit/final-report', onAdvance = path === '/chit/advance-report', onCheck = path === '/chit/check-report', onColReport = path === '/chit/collection-report', onProfit = path === '/chit/profit', onPending = path === '/chit/pending', onStanding = path === '/chit/standing', onDiscontinued = path === '/chit/discontinued', onBadDebt = path === '/chit/bad-debt', onExtra = path === '/chit/extra-auctions', onPayouts = path === '/chit/payouts', onNew = path === '/chit/new', canEdit = ctx.can('auction'), canCollect = canEdit || ctx.can('chitcollect'), { id: openId } = useParams();
+  const [groups, setGroups] = useState(null), [members, setMembers] = useState(null), [error, setError] = useState('');
   const load = useCallback(async () => {
     try { const [g, m] = await Promise.all([api('/chit/groups'), api('/chit/members')]); setGroups(g.groups); setMembers(m.members); setError(''); }
     catch (e) { setError(e.message); }
@@ -117,22 +119,23 @@ export default function Chit({ ctx }) {
   const open = openId && groups && groups.find(g => g.id === openId);
   const [allScreens, setAllScreens] = useState(false);
   const [search] = useSearchParams(), memberParam = search.get('m') || '';
-  const page = onPassbook ? 'passbook' : onPayouts ? 'payouts' : onExtra ? 'extra' : onBadDebt ? 'baddebt' : onDiscontinued ? 'discontinued' : onHome ? 'home' : onCashBook ? 'cashbook' : onFund ? 'fund' : onCorrections ? 'corrections' : onMembers ? 'members' : onAuction ? 'auction' : onReport ? 'report' : onCollection ? 'collection' : onMemberPay ? 'collect' : onDues ? 'dues' : onGroupDues ? 'groupdues' : onDay ? 'day' : onSheet ? 'sheet' : onCompany ? 'company' : onSummary ? 'summary' : onFull ? 'full' : onFinal ? 'final' : onAdvance ? 'advance' : onCheck ? 'check' : onColReport ? 'colreport' : onProfit ? 'profit' : onPending ? 'pending' : onStanding ? 'standing' : 'groups';
+  const page = onNew ? 'new' : onPassbook ? 'passbook' : onPayouts ? 'payouts' : onExtra ? 'extra' : onBadDebt ? 'baddebt' : onDiscontinued ? 'discontinued' : onHome ? 'home' : onCashBook ? 'cashbook' : onFund ? 'fund' : onCorrections ? 'corrections' : onMembers ? 'members' : onAuction ? 'auction' : onReport ? 'report' : onCollection ? 'collection' : onMemberPay ? 'collect' : onDues ? 'dues' : onGroupDues ? 'groupdues' : onDay ? 'day' : onSheet ? 'sheet' : onCompany ? 'company' : onSummary ? 'summary' : onFull ? 'full' : onFinal ? 'final' : onAdvance ? 'advance' : onCheck ? 'check' : onColReport ? 'colreport' : onProfit ? 'profit' : onPending ? 'pending' : onStanding ? 'standing' : 'groups';
   const onGroups = page === 'groups', info = open && onGroups ? { title: open.name, sub: L(`${open.number} · group details, members and settings`, `${open.number} · குழு விவரம், உறுப்பினர்கள், அமைப்புகள்`) } : pageInfo(L)[page];
 
   return (
     <div className={onPassbook && memberParam ? 'ac pb-open' : 'ac'}>
       <Head title={info.title} sub={error ? L('Not loaded: ', 'ஏற்றப்படவில்லை: ') + error : info.sub}>
-        {canEdit && onGroups && !open && <button type="button" className="btn pri" onClick={() => { navigate('/chit'); setCreating(true); }}>{L('+ New group', '+ புதிய குழு')}</button>}
+        {canEdit && onGroups && !open && <Link className="btn pri" to="/chit/new">{L('+ New group', '+ புதிய குழு')}</Link>}
+        {onNew && <Link className="btn" to="/chit/home">{L('← Back to Chit home', '← சீட்டு முகப்புக்கு')}</Link>}
         {onHome && canCollect && <Link className="btn collect" to={memberCollectPath()}>{L('+ Record collection', '+ வசூல் பதிவு')}</Link>}
-        {onHome && canEdit && <Link className="btn pri" to="/chit" state={{ create: true }}>{L('+ New chit group', '+ புதிய சீட்டு குழு')}</Link>}
+        {onHome && canEdit && <Link className="btn pri" to="/chit/new">{L('+ New chit group', '+ புதிய சீட்டு குழு')}</Link>}
       </Head>
       {error && <div className="alert" role="alert">{error}</div>}
-      {members && !onMemberPay && !onPassbook && <div className="chit-find" style={{ margin: '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>}
+      {members && !onMemberPay && !onPassbook && !onNew && <div className="chit-find" style={{ margin: '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>}
       <div className="chit-quick" role="navigation" aria-label={L('Everyday jobs', 'தினசரி வேலைகள்')}>
         {[['home', L('Chit home', 'சீட்டு முகப்பு'), '/chit/home'], ['collect', L('Collect money', 'வசூல்'), memberCollectPath()], ['auction', L('Auction', 'ஏலம்'), auctionPath()], ['payouts', L('Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு'), payoutsPath()],
           ['groups', L('Groups', 'குழுக்கள்'), '/chit'], ['members', L('Members', 'உறுப்பினர்கள்'), '/chit/members'], ['passbook', L('Passbook', 'பாஸ்புக்'), passbookPath()], ['day', L('Day report', 'நாள் அறிக்கை'), dayPath()]]
-          .map(([k, text, to]) => <Link key={k} to={to} className={['home', 'collect', 'auction', 'payouts'].includes(k) ? 'on-bar' : undefined} aria-current={page === k || (k === 'collect' && onCollection) ? 'page' : undefined}>{text}</Link>)}
+          .map(([k, text, to]) => <Link key={k} to={to} className={['home', 'collect', 'auction', 'payouts'].includes(k) ? 'on-bar' : undefined} aria-current={page === k || (k === 'collect' && onCollection) || (k === 'groups' && onNew) ? 'page' : undefined}>{text}</Link>)}
         <button type="button" className="chit-nav-item" aria-expanded={allScreens} aria-controls="chit-all-screens" onClick={() => setAllScreens(v => !v)}>{L('All screens', 'எல்லா திரைகளும்')} {allScreens ? '▴' : '▾'}</button>
       </div>
       {allScreens && <div className="chit-nav" id="chit-all-screens" role="navigation" aria-label={L('Chit screens', 'சீட்டு திரைகள்')}>
@@ -140,6 +143,7 @@ export default function Chit({ ctx }) {
           <div className="chit-nav-items">{items.filter(x => !x[3] || ctx.can(x[3])).map(([k, text, go]) => <button key={k} type="button" className="chit-nav-item" aria-current={page === k ? 'page' : undefined} onClick={() => navigate(go(open, memberParam))}>{text}</button>)}</div></div>)}
       </div>}
       {!groups || !members ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
+        : onNew ? <ChitGroupNew L={L} groups={groups} reload={load} toast={ctx.toast} />
         : onProfit ? <ChitProfit L={L} />
         : onPassbook ? <ChitPassbook L={L} members={members} canCollect={canCollect} business={ctx.data.settings.business} toast={ctx.toast} memberId={memberParam} groupId={search.get('g') || ''} onPick={(id, g) => navigate(passbookPath(id, g), { replace: !!memberParam })} />
         : onPayouts ? <ChitPayouts L={L} canEdit={canEdit} toast={ctx.toast} auctionId={search.get('a') || ''} onOpen={id => navigate(payoutsPath(id), { replace: true })} />
@@ -170,10 +174,7 @@ export default function Chit({ ctx }) {
         : onMembers ? <MembersView L={L} groups={groups} members={members} canEdit={canEdit} reload={load} toast={ctx.toast} />
         : openId && !open ? <div className="panel"><p className="note">{L('That group was not found. Choose one above.', 'அந்த குழு கிடைக்கவில்லை. மேலே ஒன்றைத் தேர்ந்தெடுங்கள்.')}</p></div>
         : open ? <GroupDetail L={L} key={open.id} group={open} members={members} groups={groups} canEdit={canEdit} reload={load} toast={ctx.toast} onBack={() => navigate('/chit')} onSwitch={id => navigate(groupPath(id))} />
-        : <>
-          {creating && canEdit && <GroupForm L={L} onCancel={() => setCreating(false)} onSaved={g => { setCreating(false); load().then(() => navigate(groupPath(g.id))); ctx.toast?.(L('Group created', 'குழு உருவாக்கப்பட்டது')); }} />}
-          <GroupList L={L} groups={groups} />
-        </>}
+        : <GroupList L={L} groups={groups} />}
     </div>
   );
 }
@@ -279,21 +280,21 @@ function GroupList({ L, groups }) {
   );
 }
 
-// Make a group, or change one: name, number, chit value, starting, ending and auction date.
-function GroupForm({ L, group, onSaved, onCancel }) {
-  const [f, setF] = useState(group ? formOf(group) : blankGroup()), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const problem = groupProblem(f), changed = !group || groupChanged(f, group), set = k => e => setF(v => ({ ...v, [k]: e.target.value }));
+// Change a group: name, number, chit value, dates and auction rules. A new one is made in ChitGroupNew.jsx.
+function GroupForm({ L, group, onSaved }) {
+  const [f, setF] = useState(formOf(group)), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const problem = groupProblem(f), changed = groupChanged(f, group), set = k => e => setF(v => ({ ...v, [k]: e.target.value }));
   const save = async e => {
     e.preventDefault();
     if (problem || busy || !changed) return;
     setBusy(true); setError('');
-    try { onSaved(await api(group ? `/chit/groups/${group.id}` : '/chit/groups', group ? 'PUT' : 'POST', groupBody(f))); }
+    try { onSaved(await api(`/chit/groups/${group.id}`, 'PUT', groupBody(f))); }
     catch (err) { setError(err.message); }
     setBusy(false);
   };
   return (
     <form className="panel" onSubmit={save}>
-      <h2>{group ? L('Group settings', 'குழு அமைப்புகள்') : L('New group', 'புதிய குழு')}</h2>
+      <h2>{L('Group settings', 'குழு அமைப்புகள்')}</h2>
       <div className="bid-grid">
         <label>{L('Group name', 'குழு பெயர்')}<input value={f.name} maxLength="80" onChange={set('name')} /></label>
         <label>{L('Group number', 'குழு எண்')}<input value={f.number} maxLength="20" onChange={set('number')} /></label>
@@ -301,12 +302,14 @@ function GroupForm({ L, group, onSaved, onCancel }) {
         <label>{L('Starting date', 'தொடங்கும் தேதி')}<input type="date" value={f.startDate} onChange={set('startDate')} /></label>
         <label>{L('Number of months', 'மாதங்களின் எண்ணிக்கை')}<input inputMode="numeric" value={f.months} onChange={set('months')} placeholder={L('For example 10', 'உதாரணம் 10')} /></label>
         <label>{L('Auction day of every month (1 to 31)', 'ஒவ்வொரு மாதமும் ஏல தேதி (1 முதல் 31)')}<input inputMode="numeric" value={f.auctionDay} onChange={set('auctionDay')} placeholder={L('For example 10', 'உதாரணம் 10')} /></label>
+        <label>{L('Auction time', 'ஏல நேரம்')}<input type="time" value={f.auctionTime} onChange={set('auctionTime')} /></label>
+        <label>{L('Usual commission (%)', 'வழக்கமான கமிஷன் (%)')}<input inputMode="decimal" value={f.commissionPct} onChange={set('commissionPct')} /></label>
+        <label>{L('Minimum bid raise', 'குறைந்தபட்ச ஏல உயர்வு')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? paiseINR(Number(v) * 100).replace(/\.00$/, '') : L('Any higher bid', 'எந்த உயர்வும்')}</option>)}</select></label>
       </div>
       {!problem && <p className="note" role="status">{schedulePreview(f)}</p>}
-      {!group && f.startDate && f.startDate < localToday() && <p className="note">{L("This group started in the past. Create it, then key in its earlier auctions and collections from the group's page: each month's payments are dated that month's auction day.", 'இந்த குழு கடந்த காலத்தில் தொடங்கியது. இதை உருவாக்கிய பின், குழு பக்கத்தில் முந்தைய ஏலங்களையும் வசூல்களையும் பதிவு செய்யுங்கள்: ஒவ்வொரு மாத தொகையும் அந்த மாத ஏல தேதியில் பதிவாகும்.')}</p>}
       {problem && (f.name || f.number || f.value) && <p className="note">{problem}</p>}
       {error && <p className="neg" role="alert">{error}</p>}
-      <div className="row"><button className="btn pri" disabled={!!problem || busy || !changed}>{busy ? L('Saving…', 'சேமிக்கிறது…') : group ? L('Save', 'சேமி') : L('Create group', 'குழு உருவாக்கு')}</button>{onCancel && <button type="button" className="btn" onClick={onCancel}>{L('Cancel', 'ரத்து செய்')}</button>}</div>
+      <div className="row"><button className="btn pri" disabled={!!problem || busy || !changed}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save', 'சேமி')}</button></div>
     </form>
   );
 }

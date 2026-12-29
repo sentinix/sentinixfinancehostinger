@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { paiseINR } from '../chit/shared.js';
-import { dateText, localToday, phoneText, auctionPath, collectionPath, groupPath } from '../chit/chitBook.js';
+import { dateText, timeText, localToday, phoneText, auctionPath, collectionPath, groupPath } from '../chit/chitBook.js';
 import { dayPath } from '../chit/dayReport.js';
 import { groupDuesPath } from '../chit/groupDues.js';
 import { homeGroups, ledgerRows, filterLedger } from '../chit/chitHome.js';
@@ -26,7 +26,7 @@ function Kpi({ to, label, value, tone = '', state = { data: true }, sub, L }) {
     {state.error ? <span className="neg">{state.error}</span> : !state.data ? <span className="sub">{L('Loading…', 'ஏற்றுகிறது…')}</span> : <><b className={tone}>{value}</b><span className="sub">{sub}</span></>}</Link>;
 }
 
-// The next auction to hold, with the days left to its date (the app keeps an auction's date, not a time), or how late it is.
+// The next auction to hold, with the days left to its date (and its time, when the group has one), or how late it is.
 function NextAuction({ L, x, dues, canEdit }) {
   if (!x) return <div className="ch-next"><h2>{L('No auction is waiting', 'காத்திருக்கும் ஏலம் இல்லை')}</h2></div>;
   const { group: g, next: n } = x, late = n.inDays < 0, bp = dues && dues.cycle.commissionBp;
@@ -36,7 +36,7 @@ function NextAuction({ L, x, dues, canEdit }) {
       <div className="ch-next-top"><div>
         <span className="ch-flag">{late ? L('Auction late', 'ஏலம் தாமதம்') : L('Next auction', 'அடுத்த ஏலம்')} · {L(`Month ${n.month}`, `மாதம் ${n.month}`)}</span>
         <h2>{g.name} <span>({g.number})</span></h2>
-        <p>{L('Pool', 'சீட்டு மதிப்பு')} {whole(g.valuePaise)} · {dateText(n.date)}{bp != null && <> · {L(`Last commission ${bp / 100}%`, `கடைசி கமிஷன் ${bp / 100}%`)}</>}</p></div>
+        <p>{L('Pool', 'சீட்டு மதிப்பு')} {whole(g.valuePaise)} · {dateText(n.date)}{g.auctionTime && ` · ${timeText(g.auctionTime)}`}{bp != null && <> · {L(`Last commission ${bp / 100}%`, `கடைசி கமிஷன் ${bp / 100}%`)}</>}</p></div>
         <div className="ch-count">{n.inDays === 0 ? <b>{L('Today', 'இன்று')}</b> : <><b>{Math.abs(n.inDays)}</b><span>{late ? L(n.inDays === -1 ? 'day late' : 'days late', 'நாள் தாமதம்') : L(n.inDays === 1 ? 'day left' : 'days left', 'நாள் உள்ளது')}</span></>}</div></div>
       <div className="ch-next-foot"><span>{dues ? L(`${free} of ${people.length} members have not won yet`, `${people.length} உறுப்பினர்களில் ${free} பேர் இன்னும் எடுக்கவில்லை`) : ''}</span>
         <Link className="btn collect" to={canEdit ? roomPath(g.id, n.month) : auctionPath(g.id, n.month)}>{canEdit ? L('Enter auction room →', 'ஏல அறைக்குச் செல் →') : L('View auction →', 'ஏலத்தைப் பார் →')}</Link></div>
