@@ -1,7 +1,7 @@
 // The simple "Chit" menu: checking what the browser sends for a group and a member. Pure (no database).
 'use strict';
 const { normalizePhone } = require('./phone');
-const { toPaise } = require('./money');
+const { toPaise, toBasisPoints } = require('./money');
 
 const isDate = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
 const text = v => String(v == null ? '' : v).trim();
@@ -21,7 +21,24 @@ function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 
-// body: { name, number, value (₹), startDate, months, auctionDay }. Answers { value, errors } where value has valuePaise and the worked-out endDate (the last auction) and auctionDate (the first).
+// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹) }. One left out is not in the answer (a group keeps what it has); an empty one clears it.
+function readRules(b, errors) {
+  const out = {}, sent = k => b[k] !== undefined && b[k] !== null, t = text(b.auctionTime);
+  if (sent('auctionTime')) { if (t && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) errors.push('Enter the auction time as hours and minutes'); else out.auctionTime = t; }
+  if (sent('commissionPct')) {
+    let bp = null;
+    try { if (text(b.commissionPct)) bp = toBasisPoints(b.commissionPct); } catch (e) { bp = -1; }
+    if (bp !== null && (bp < 0 || bp > 10000)) errors.push('The commission must be between 0 and 100 %, with up to two decimals'); else out.commissionBp = bp;
+  }
+  if (sent('bidStep')) {
+    let p = null;
+    try { if (text(b.bidStep)) p = toPaise(b.bidStep); } catch (e) { p = -1; }
+    if (p !== null && p < 0) errors.push('Enter the minimum bid raise as an amount of money'); else out.bidStepPaise = p || null;
+  }
+  return out;
+}
+
+// body: { name, number, value (₹), startDate, months, auctionDay, and the rules above }. Answers { value, errors } where value has valuePaise and the worked-out endDate (the last auction) and auctionDate (the first).
 function readGroup(body = {}) {
   const errors = [], b = body || {};
   const name = text(b.name), number = text(b.number);
@@ -35,9 +52,11 @@ function readGroup(body = {}) {
   if (!isDate(startDate)) errors.push('Choose the starting date');
   if (!Number.isInteger(months) || months < 1 || months > 240) errors.push('Enter the number of months (1 to 240)');
   if (!Number.isInteger(auctionDay) || auctionDay < 1 || auctionDay > 31) errors.push('Enter the auction day of the month (1 to 31)');
+  const rules = readRules(b, errors);
+  if (valueOk && rules.bidStepPaise > valuePaise) errors.push('The minimum bid raise cannot be more than the chit value');
   const dates = errors.length ? [] : auctionDates(startDate, months, auctionDay);
   const countFrom = b.countFrom === 'same' ? 'same' : b.countFrom === 'next' ? 'next' : '';   // left out when not sent: a group keeps what it has
-  return { value: { name, number, valuePaise, startDate, months, auctionDay, ...(countFrom ? { countFrom } : {}), endDate: dates.length ? dates[dates.length - 1] : '', auctionDate: dates.length ? dates[0] : '' }, errors };
+  return { value: { name, number, valuePaise, startDate, months, auctionDay, ...rules, ...(countFrom ? { countFrom } : {}), endDate: dates.length ? dates[dates.length - 1] : '', auctionDate: dates.length ? dates[0] : '' }, errors };
 }
 
 // body: { name, phone }. The phone must be a 10-digit number once spaces, signs, +91 and a leading 0 are removed.

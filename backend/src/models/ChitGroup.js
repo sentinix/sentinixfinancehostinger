@@ -15,6 +15,9 @@ const chitGroupSchema = new Schema({
   months: { type: Number, min: 1, max: 240 },                 // how many months (and auctions) the group runs
   countFrom: { type: String, enum: ['next', 'same'], default: 'next' },   // the Final report counts the collection from the day after the auction date ('next') or from the auction date itself ('same')
   auctionDay: { type: Number, min: 1, max: 31 },             // the auction is on this day of every month
+  auctionTime: { type: String, default: '' },                // the time of day of the auctions ('16:00'), '' when not set: shown with the auction date
+  commissionBp: { type: Number, min: 0, max: 10000, default: null },   // the usual commission, filled in for every auction (it can be changed there); null: the last auction's is filled in
+  bidStepPaise: { type: Number, min: 1, default: null },     // in the bidding room each bid must be at least this much above the one before; null: any higher bid
   endDate: { type: String, required: true, match: DATE },     // worked out: the last auction
   auctionDate: { type: String, required: true, match: DATE }, // worked out: the first auction
   memberIds: { type: [String], default: [] },
