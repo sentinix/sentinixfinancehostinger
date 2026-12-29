@@ -1409,7 +1409,8 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .pb .ar-lines{display:flex;flex-direction:column;gap:9px;font-size:14.5px} .pb .ar-line b{font-variant-numeric:tabular-nums;text-align:right} .pb .ar-line.neg b{color:var(--bad)} .pb .ar-line.pos b{color:var(--good)} .ac .pb-payout label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600;color:var(--muted);margin:0} .ac .pb-payout input{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:900px){.pb-cols{grid-template-columns:minmax(0,1fr)} .pb-card{position:static;padding:16px}}
 @media (max-width:760px){.ac.pb-open>.chit-quick,.ac.pb-open>.head{display:none}}   /* a member is open: their passbook comes first on a phone */
-@media (min-width:761px) and (max-width:1500px){.chit-quick{gap:6px} .chit-quick a{padding:0 9px;font-size:14.5px}}   /* the eight modules stay on one line */
+@media (min-width:761px) and (max-width:1023px){.chit-quick{gap:6px} .chit-quick a{padding:0 9px;font-size:14.5px}}
+@media (min-width:1024px){.chit-quick{display:none}}   /* a computer: the side menu always shows the same eight modules */
 @media print{.pb-share,.pb-tabs,.pb-find{display:none!important}}
 
 /* ---- Light / dark: the round button beside the shop's name, and the three-way choice on the sign-in page and My account */
