@@ -1,7 +1,7 @@
 // New chit group: what is still missing on each step, the next free number, and the sums shown beside the form. Pure.
 // The sums are the server's own (services/chitAuction.js figures): the dividend is shared by the group's months and comes off the same month's instalment.
 import { parsePaise } from './shared.js';
-import { blankGroup } from './chitBook.js';
+import { blankGroup, minBidProblem } from './chitBook.js';
 import { commissionOf } from './auctionRoom.js';
 import { lateFeeProblem } from './lateFee.js';
 
@@ -21,6 +21,8 @@ export function stepProblem(step, f, groups, L = en => en) {
   }
   if (step === 2) {
     if (f.commissionPct.trim() && !/^\d{1,3}(\.\d{1,2})?$/.test(f.commissionPct.trim()) || commissionOf(100, f.commissionPct.trim() || 0) === null) return L('Enter the commission as a percentage, such as 5', 'கமிஷனை சதவீதமாக உள்ளிடவும், எ.கா. 5');
+    const min = minBidProblem(f, L);
+    if (min) return min;
     if (Number(f.bidStep) * 100 > parsePaise(f.value)) return L('The minimum raise cannot be more than the chit value', 'குறைந்தபட்ச உயர்வு சீட்டு மதிப்பை விட அதிகமாக இருக்க முடியாது');
     const late = lateFeeProblem(f, L);
     if (late) return late;
@@ -44,7 +46,7 @@ export function nextNumber(groups) {
 export function preview(f) {
   const value = parsePaise(f.value), months = Number(f.months);
   if (!value || !wholeIn(f.months, 1, 240)) return null;
-  const base = Math.floor(value / months), commission = f.commissionPct.trim() ? commissionOf(value, f.commissionPct) : null, bid = Math.round(value * SAMPLE_PCT / 100);
-  const dividend = commission !== null && bid >= commission ? Math.floor((bid - commission) / months) : null;
-  return { value, months, base, uneven: value - base * months, commission, allCommission: commission === null ? null : commission * months, sample: dividend === null ? null : { bid, dividend, pays: base - dividend, gets: value - bid } };
+  const base = Math.floor(value / months), commission = f.commissionPct.trim() ? commissionOf(value, f.commissionPct) : null, bid = Math.round(value * SAMPLE_PCT / 100), floor = Math.max(commission || 0, (f.minBid !== null && parsePaise(f.minBid)) || 0) || commission;
+  const dividend = commission !== null && bid >= floor ? Math.floor((bid - commission) / months) : null;
+  return { value, months, base, uneven: value - base * months, commission, floor, allCommission: commission === null ? null : commission * months, sample: dividend === null ? null : { bid, dividend, pays: base - dividend, gets: value - bid } };
 }

@@ -17,6 +17,7 @@ const chitGroupSchema = new Schema({
   auctionDay: { type: Number, min: 1, max: 31 },             // the auction is on this day of every month
   auctionTime: { type: String, default: '' },                // the time of day of the auctions ('16:00'), '' when not set: shown with the auction date
   commissionBp: { type: Number, min: 0, max: 10000, default: null },   // the usual commission, filled in for every auction (it can be changed there); null: the last auction's is filled in
+  minBidPaise: { type: Number, min: 1, default: null },      // the lowest amount a member can win an auction at; null: the auction's commission (always the least)
   bidStepPaise: { type: Number, min: 1, default: null },     // in the bidding room each bid must be at least this much above the one before; null: any higher bid
   // On: money goes out to a winner only once their guarantor is verified (services/chitGuarantor.js). A new group starts with it on; a group made before this setting has it off until it is turned on.
   requireGuarantorBeforePayout: { type: Boolean, default: false },

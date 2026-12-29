@@ -222,7 +222,7 @@ function EditAuction({ L, a, group, months, monthDate = '', onClose, onSaved }) 
   const [f, setF] = useState({ type: a.type, month: a.month, amount: String(a.auctionPaise / 100), commissionPct: bpText(a.commissionBp), interestPct: bpText(a.interestBp || 0), date: startDate }), [reason, setReason] = useState('');
   const [fg, setFg] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const set = k => e => { const v = e.target.value; setF(x => ({ ...x, [k]: v })); };
-  const problem = auctionProblem({ ...f, memberId: a.winnerId }, group.valuePaise, months), query = figuresQuery(f) + (a.heldByCompany ? '&held=1' : '');
+  const problem = auctionProblem({ ...f, memberId: a.winnerId }, group.valuePaise, months), query = figuresQuery(f) + (a.heldByCompany ? '&held=1' : '') + `&was=${a.auctionPaise / 100}`;
   useEffect(() => {
     if (problem) { setFg(null); return undefined; }
     let live = true;   // a slower answer for an earlier keystroke must not replace the answer for what is typed now

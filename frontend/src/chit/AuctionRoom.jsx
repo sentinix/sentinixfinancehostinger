@@ -18,7 +18,7 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
   const [bids, setBids] = useState(saved ? saved.bids : []), [pct, setPct] = useState(saved ? saved.pct : bpText(data.lastCommissionBp));
   const [memberId, setMemberId] = useState(''), [amount, setAmount] = useState(''), [tried, setTried] = useState(false), [deduct, setDeduct] = useState(true);
   const [fg, setFg] = useState(null), [dues, setDues] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(null), box = useRef(null);
-  const people = bidders(data, month), top = highest(bids), floor = commissionOf(value, pct), date = (data.months[month - 1] || {}).date;
+  const people = bidders(data, month), top = highest(bids), commission = commissionOf(value, pct), floor = commission === null ? null : Math.max(commission, group.minBidPaise || 0), date = (data.months[month - 1] || {}).date;
 
   useEffect(() => { if (!done) keepRoom(group.id, month, { bids, pct }); }, [group.id, month, bids, pct, done]);
   useEffect(() => { api(`/chit/groups-dues?groupId=${encodeURIComponent(group.id)}`).then(r => setDues(new Map(((r.groups[0] || {}).members || []).map(m => [m.memberId, m.shortPaise])))).catch(e => setError(e.message)); }, [group.id]);
@@ -79,7 +79,7 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
         : <div className="ar-cols">
           <section>
             <div className="ar-top"><div><span>{L('Highest bid (discount)', 'அதிகபட்ச ஏலம் (தள்ளுபடி)')}</span>{top ? <><b>{whole(top.paise)}</b> <em>{L('by ', '· ')}<strong>{top.name}</strong></em></> : <b className="none">{L('No bid yet', 'இன்னும் ஏலம் இல்லை')}</b>}</div>
-              <div className="ar-floor"><label>{L('Commission %', 'கமிஷன் %')}<input inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} /></label><span>{L('Lowest first bid', 'குறைந்தபட்ச முதல் ஏலம்')} {floor === null ? '—' : whole(floor)}</span></div></div>
+              <div className="ar-floor"><label>{L('Commission %', 'கமிஷன் %')}<input inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} /></label><span>{L('Minimum bid', 'குறைந்தபட்ச ஏலத் தொகை')} {floor === null ? '—' : whole(floor)}</span></div></div>
             <div className="ar-loghead"><span>{L(`Bids (${bids.length})`, `ஏலக் கேட்புகள் (${bids.length})`)}</span>{bids.length > 0 && <button type="button" className="btn sm quiet" onClick={() => setBids(bids.slice(0, -1))}>{L('Undo last bid', 'கடைசி ஏலத்தை நீக்கு')}</button>}</div>
             {!bids.length ? <p className="sub">{L('Bids show here, the newest first. They are kept on this device until the winner is declared.', 'ஏலக் கேட்புகள் இங்கே வரும், புதியது முதலில். வெற்றியாளரை அறிவிக்கும் வரை இந்தச் சாதனத்தில் இருக்கும்.')}</p>
               : <ul className="ar-log">{[...bids].reverse().map((b, i) => <li key={bids.length - i} className={i ? '' : 'lead'}><div><b>{b.name}</b>{!i && <span className="chip good">{L('Leading', 'முன்னிலை')}</span>}<span className="sub">{bidTime(b.at)}</span></div><div><b>−{whole(b.paise)}</b><span className="sub">{L(`Takes ${whole(value - b.paise)}`, `பெறுவது ${whole(value - b.paise)}`)}</span></div></li>)}</ul>}

@@ -23,7 +23,7 @@ function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 
-// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹), requireGuarantorBeforePayout, collectionDaysInMonth (30 or 26) }, and the late fee (./chitLateFee). One left out is not in the answer (a group keeps what it has); an empty one clears it.
+// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, minBid (₹, blank: the commission), bidStep (₹), requireGuarantorBeforePayout, collectionDaysInMonth (30 or 26) }, and the late fee (./chitLateFee). One left out is not in the answer (a group keeps what it has); an empty one clears it.
 function readRules(b, errors) {
   const out = {}, sent = k => b[k] !== undefined && b[k] !== null, t = text(b.auctionTime);
   if (sent('requireGuarantorBeforePayout')) out.requireGuarantorBeforePayout = b.requireGuarantorBeforePayout === true;
@@ -34,6 +34,11 @@ function readRules(b, errors) {
     if (bp !== null && (bp < 0 || bp > 10000)) errors.push('The commission must be between 0 and 100 %, with up to two decimals'); else out.commissionBp = bp;
   }
   if (sent('collectionDaysInMonth')) { const n = Number(b.collectionDaysInMonth); if (!COLLECTION_DAYS.includes(n)) errors.push('Choose 30 or 26 collection days in a month'); else out.collectionDaysInMonth = n; }
+  if (sent('minBid')) {
+    let p = null;
+    try { if (text(b.minBid)) p = toPaise(b.minBid); } catch (e) { p = -1; }
+    if (p !== null && p <= 0) errors.push('Enter the minimum bid as an amount of money'); else out.minBidPaise = p;
+  }
   if (sent('bidStep')) {
     let p = null;
     try { if (text(b.bidStep)) p = toPaise(b.bidStep); } catch (e) { p = -1; }
@@ -57,6 +62,12 @@ function readGroup(body = {}) {
   if (!Number.isInteger(months) || months < 1 || months > 240) errors.push('Enter the number of months (1 to 240)');
   if (!Number.isInteger(auctionDay) || auctionDay < 1 || auctionDay > 31) errors.push('Enter the auction day of the month (1 to 31)');
   const rules = readRules(b, errors);
+  if (valueOk && rules.minBidPaise) {
+    const commissionPaise = Math.round(valuePaise * (rules.commissionBp || 0) / 10000);
+    if (rules.minBidPaise > valuePaise) errors.push('The minimum bid cannot be more than the chit value');
+    else if (rules.minBidPaise < commissionPaise) errors.push(`The minimum bid cannot be less than the commission, ₹${commissionPaise / 100}`);
+    else if (rules.minBidPaise === commissionPaise) rules.minBidPaise = null;   // the same as the commission: it follows it
+  }
   if (valueOk && rules.bidStepPaise > valuePaise) errors.push('The minimum bid raise cannot be more than the chit value');
   if (valueOk && rules.lateFeeType === 'flat' && rules.lateFeeValue > valuePaise) errors.push('The late fee cannot be more than the chit value');
   const dates = errors.length ? [] : auctionDates(startDate, months, auctionDay);

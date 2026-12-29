@@ -4,6 +4,7 @@ import { isSuperAdmin } from '../utils/superAdmin.js';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Head } from '../components/parts.jsx';
+import MinBid from '../chit/MinBid.jsx';
 import { formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, bidSteps, timeText, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
 import { paiseINR, parseCsv } from '../chit/shared.js';
 import { matchMember } from '../chit/memberPay.js';
@@ -271,7 +272,8 @@ function GroupForm({ L, group, onSaved }) {
         <label>{L('Auction day of every month (1 to 31)', 'ஒவ்வொரு மாதமும் ஏல தேதி (1 முதல் 31)')}<input inputMode="numeric" value={f.auctionDay} onChange={set('auctionDay')} placeholder={L('For example 10', 'உதாரணம் 10')} /></label>
         <label>{L('Auction time', 'ஏல நேரம்')}<input type="time" value={f.auctionTime} onChange={set('auctionTime')} /></label>
         <label>{L('Usual commission (%)', 'வழக்கமான கமிஷன் (%)')}<input inputMode="decimal" value={f.commissionPct} onChange={set('commissionPct')} /></label>
-        <label>{L('Minimum bid raise', 'குறைந்தபட்ச ஏல உயர்வு')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? paiseINR(Number(v) * 100).replace(/\.00$/, '') : L('Any higher bid', 'எந்த உயர்வும்')}</option>)}</select></label>
+        <MinBid L={L} f={f} put={part => setF(v => ({ ...v, ...part }))} />
+        <label>{L('Each new bid must go up by', 'ஒவ்வொரு புதிய ஏலமும் உயர வேண்டிய தொகை')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? paiseINR(Number(v) * 100).replace(/\.00$/, '') : L('Any amount', 'எந்தத் தொகையும்')}</option>)}</select></label>
       </div>
       <label className="check"><input type="checkbox" checked={f.requireGuarantorBeforePayout} onChange={e => { const on = e.target.checked; setF(v => ({ ...v, requireGuarantorBeforePayout: on })); }} /> {L('Guarantor check before payout: no money goes to a winner until their guarantor is verified', 'வழங்கும் முன் ஜாமீன்தாரர் சரிபார்ப்பு: சரிபார்க்கும் வரை வெற்றியாளருக்குப் பணம் வழங்க முடியாது')}</label>
       <CollectionDays L={L} value={f.collectionDaysInMonth} onChange={v => setF(x => ({ ...x, collectionDaysInMonth: v }))} />
