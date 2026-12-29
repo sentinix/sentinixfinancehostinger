@@ -1,12 +1,12 @@
 // Activity log: every change made through the API (any method but GET) that succeeds is recorded
-// with who made it, when, the route and what was sent. Password fields are never stored.
+// with who made it, when, the route and what was sent. Passwords and PANs are never stored.
 const { AuditLog } = require('../models');
 const { today } = require('../utils/dates');
 const { runWithTenant } = require('../services/tenancy');
 const { describe } = require('../services/auditCatalog');
 
 const MAX_BODY = 8000; // characters; an auction group sends its whole sheet, which is fine, but cap the odd huge one
-const hidePasswords = body => JSON.parse(JSON.stringify(body || {}, (k, v) => (/password/i.test(k) ? '***' : v)));
+const hidePasswords = body => JSON.parse(JSON.stringify(body || {}, (k, v) => (/password|^pan$/i.test(k) && v ? '***' : v)));
 
 function audit(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();

@@ -521,6 +521,20 @@ r.get('/veg/reports', vRep, (req, res) => ((req.user.permissions || []).includes
 r.get('/veg/daily-statement', vRep, vegRep.dailyStatement);   // the owner's profit and loss of the dates, as a statement
 r.get('/veg/reports/:key', vRep, vegRep.report);
 
+// ---- Chit + Finance Ledger: one client over both businesses. Every answer holds only the business the user may see (checked inside); joining two records needs both.
+const ledger = require('../controllers/clientLedgerController'), CHIT_READ = ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect'], FIN_READ = ['finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'];
+const lRead = can(...CHIT_READ, ...FIN_READ), lWrite = can('auction', 'finance', 'financeapprove');
+r.get('/client-ledger/clients', lRead, ledger.clients);
+r.get('/client-ledger/client', lRead, ledger.client);
+r.get('/client-ledger/pl', lRead, ledger.profitLoss);
+r.post('/client-ledger/links', lWrite, ledger.setLink);
+r.post('/client-ledger/pan', lWrite, ledger.setPan);
+r.get('/client-ledger/tds', lRead, ledger.listTds);
+r.post('/client-ledger/tds', lWrite, ledger.createTds);
+r.post('/client-ledger/tds/:id/challan', lWrite, ledger.setChallan);
+r.post('/client-ledger/tds/:id/credit', lWrite, ledger.setCredit);
+r.post('/client-ledger/tds/:id/reverse', lWrite, ledger.reverseTds);
+
 // ---- Expenses (what the business spends): signed in AND the 'expenses' permission
 r.use('/expenses', can('expenses'));
 r.get('/expenses', expenses.list);

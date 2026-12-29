@@ -8,7 +8,7 @@ import { RangeBar, ReportTable, Tiles, group, presets, rangeText } from '../repo
 import { money } from '../utils/format.js';
 
 // Shown in the category list before any has been used; the owner can type any other.
-export const STARTER_CATEGORIES = ['Salary', 'Rent', 'Electricity', 'Transport', 'Tea & food', 'Repairs', 'Phone & internet', 'Stationery', 'Other'];
+export const STARTER_CATEGORIES = ['Salary', 'Rent', 'Electricity', 'Transport', 'Tea & food', 'Repairs', 'Phone & internet', 'Stationery', 'Agent commission', 'Bank charges', 'Other'];
 
 // What the business spends: add, change and delete expenses, and see them by date, category and search. They also show up in Reports.
 export default function Expenses({ ctx }) {

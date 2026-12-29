@@ -20,6 +20,7 @@ const finClientSchema = new Schema({
   dupReason: { type: String, default: '' },
   mergedInto: { type: String, default: '' },     // this record was merged into that client: its loans moved there
   history: [new Schema({ at: String, by: String, reason: String, changes: [change] }, { _id: false })],
+  pan: { type: String, default: '' },            // Chit + Finance Ledger: the income-tax PAN
   createdBy: { type: String, default: '' }
 }, withOptions());
 

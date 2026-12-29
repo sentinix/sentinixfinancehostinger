@@ -12,7 +12,7 @@ const { today } = require('../utils/dates');
 const { fail } = require('../utils/http');
 
 const has = (req, k) => req.user.permissions.includes(k);
-const strip = ({ _id, tenantId, createdAt, updatedAt, lock, ...rest }) => rest;
+const strip = ({ _id, tenantId, createdAt, updatedAt, lock, pan, ...rest }) => rest;   // pan: shown on the Chit + Finance Ledger only
 const client404 = async id => (await FinClient.findOne({ id: String(id || '') }).lean()) || fail('No such client', 404);
 const loan404 = async id => (await FinLoan.findOne({ id: String(id || '') }).lean()) || fail('No such finance transaction', 404);
 const amountOf = (v, what = 'the amount') => { try { const p = toPaise(v); if (!(p > 0)) throw new Error(); return p; } catch (e) { return fail(`Enter ${what} as an amount of money, more than zero`); } };

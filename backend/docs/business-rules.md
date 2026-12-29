@@ -337,6 +337,17 @@ Interest is **overdue** when its due date plus the transaction's grace days has 
 ### Legal (to confirm before live use)
 Rates, methods, charges and their limits are the company's to set per agreement. Before production use, confirm with qualified professionals the applicable Indian money-lending / NBFC (RBI) and state licensing rules, the interest and charges permitted, tax and data-protection requirements. The system does not decide any of these.
 
+## Chit + Finance Ledger (`services/clientLedger.js`, `services/tds.js`, `controllers/clientLedgerController.js`, `LedgerLink`, `TdsEntry`)
+One client over both businesses, at `/client-ledger` under Common. Nothing is worked out a second way: chit figures come from `chitDues` / the member passbook, finance figures from `financeBook`.
+- **Who is the same person.** A Finance client and a chit member are joined by themselves only when both the phone and the name match, or the PAN is the same. The same phone with another name is asked about, never joined. A choice made by hand (`LedgerLink`, one for each Finance client; an empty `memberId` means kept apart) wins over both. Joining needs both the chit and the finance permission. Joining changes no member, client or loan.
+- **PAN** is optional, kept on the member and the Finance client, one for each person. It is masked (last four) for those who cannot change it and on paper, is left out of every other screen, and is written as `***` in the activity log.
+- **Billed.** Chit: share less that month's dividend (dividend ÷ number of months), for months with an auction recorded. Finance: interest and charges, net of discounts, plus principal repaid or past its last date. A loan's balance is shown apart from what is overdue.
+- **Combined ledger.** The loan amount given is on the due side, so the running balance is everything owed that day. Company rounds and reversed receipts are not in it.
+- **Total exposure** = chit shortage + loan balance + chit months to come at the full share + bad debt of old rounds. The late fee is shown beside it, not in it.
+- **Profit and loss.** Chit lines add up to Profit & Company Fund, finance lines to the Finance Profit and loss report (interest charged or received). Expenses menu and Cash Management entries carry no business, so they are "Not marked" and count only under All. An expense goes under agent commission, bank charges or bad debt by the words in its category.
+- **Permissions.** Each half needs its own business's permission; finance profit needs `financereports`, shared expenses need `expenses`. The server enforces it, whatever filter is sent.
+- **TDS register.** A record only: it changes no loan, receipt or expense. Entries are reversed with a reason, never deleted. TDS is to the nearest rupee. Deposit by the 7th of the next month, 30 April for March (Rule 218). Usual section and rate by date, both editable: from 01-04-2026 section 393(1), commission 2%, interest 10%; before that 194H (2%, 5% before 01-10-2024) and 194A (10%). Yearly limits are not applied: the office decides whether TDS is due. Chit dividend is not treated as interest. To confirm with the auditor before live use.
+
 ## Agent cash handover (`services/cashHandover.js`, `controllers/cashHandoverController.js`, `CashHandover`)
 
 - A handover records who gave which cash to whom. It is **not** a cash movement: `cashInHand.js` counts a receipt when it is saved, so posting the handover too would count it twice.

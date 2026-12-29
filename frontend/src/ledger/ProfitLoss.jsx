@@ -1,0 +1,42 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../api/client.js';
+import ExportBar from '../chit/ExportBar.jsx';
+import { plOf } from './ledger.js';
+import { PL_TEXT, dateText, filterText, inr } from './text.js';
+import { Fig } from './bits.jsx';
+import Period, { thisYear } from './Period.jsx';
+
+// What both businesses earned and spent in a period, side by side. Chit is the Profit & Company Fund's figures by date, Finance its own Profit and loss.
+export default function ProfitLoss({ L, f, today }) {
+  const [range, setRange] = useState(() => thisYear(today)), [basis, setBasis] = useState('earned'), [d, setD] = useState(null), [error, setError] = useState('');
+  useEffect(() => { let live = true; if (range.from <= range.to) api(`/client-ledger/pl?from=${range.from}&to=${range.to}`).then(r => { if (live) { setD(r); setError(''); } }).catch(e => live && setError(e.message)); return () => { live = false; }; }, [range]);
+  const v = d && plOf(d, f, basis), names = PL_TEXT(L), head = { chit: L('Chit', 'சீட்டு'), finance: L('Finance', 'நிதி'), shared: L('Not marked', 'பிரிக்காதது') }, one = v && v.cols.length === 1;
+  const blocked = d && [...(f !== 'chit' && !d.finance ? [L('Finance profit needs the permission “Finance: reports and exports”.', 'நிதி லாபத்துக்கு “நிதி அறிக்கைகள்” அனுமதி தேவை.')] : []), ...(f === 'all' && !d.shared ? [L('Expenses from the Expenses menu need the Expenses permission, so they are not in this total.', 'செலவுகள் பகுதிக்கு அனுமதி இல்லாததால் அவை இதில் சேரவில்லை.')] : [])];
+  const cells = r => <>{v.cols.map(k => <td key={k} data-label={head[k]}>{r[k] ? inr(r[k]) : '—'}</td>)}{!one && <td data-label={L('All', 'அனைத்தும்')}><b>{r.all ? inr(r.all) : '—'}</b></td>}</>;
+  const row = (r, label, cls) => <tr key={r.key || label} className={cls}><td className="db-name">{label}{r.detail && r.detail.length > 0 && <div className="sub">{r.detail.join(', ')}</div>}</td>{cells(r)}</tr>;
+  const table = () => { const en = PL_TEXT(x => x), H = { chit: 'Chit', finance: 'Finance', shared: 'Not marked' }, line = (label, r) => [label, ...v.cols.map(k => r[k]), ...(one ? [] : [r.all])];
+    return { title: `Profit and loss: ${filterText(x => x, f)}`, subtitle: `${dateText(d.from)} to ${dateText(d.to)}${v.cols.includes('finance') ? ` · Finance interest ${basis}` : ''}`, columns: [{ label: 'Item' }, ...v.cols.map(k => ({ label: H[k], money: true })), ...(one ? [] : [{ label: 'All', money: true }])],
+      rows: [...v.income.map(r => line(en[r.key], r)), line('Total income', v.totalIncome), ...v.costs.map(r => line('Less: ' + en[r.key], r)), line('Total expenses', v.totalCosts)], foot: line('Net operating profit', v.net) }; };
+  return <>
+    <Period L={L} today={today} range={range} onRange={setRange} />
+    {error && <p className="alert" role="alert">{error}</p>}
+    {!v ? !error && <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div> : <>
+      {blocked.map(t => <p key={t} className="cl-ask">{t}</p>)}
+      {v.cols.length > 0 && <>
+      <div className="tiles">
+        <Fig label={L('Net operating profit', 'நிகர லாபம்')} value={v.net.all} tone={v.net.all < 0 ? 'neg' : 'pos'} />
+        {!one && v.cols.map(k => <Fig key={k} label={k === 'shared' ? L('Expenses not marked', 'பிரிக்காத செலவுகள்') : head[k]} value={v.net[k]} tone={v.net[k] < 0 ? 'neg' : ''} />)}
+        {one && <><Fig label={L('Income', 'வருமானம்')} value={v.totalIncome.all} /><Fig label={L('Expenses', 'செலவுகள்')} value={v.totalCosts.all} /></>}
+      </div>
+      <div className="panel"><div className="cl-bar"><h2>{L('Profit and loss', 'லாபம் & நஷ்டம்')}</h2>
+        {v.cols.includes('finance') && <div className="filters seg no-print" role="group" aria-label={L('Finance interest', 'நிதி வட்டி')}>{[['earned', L('Interest charged', 'விதித்த வட்டி')], ['received', L('Interest received', 'பெற்ற வட்டி')]].map(([k, t]) => <button type="button" className="btn" key={k} aria-pressed={basis === k} onClick={() => setBasis(k)}>{t}</button>)}</div>}<ExportBar L={L} make={table} /></div>
+        <div className="scroll db-cardrows cl-pl"><table><thead><tr><th>{L('Item', 'விவரம்')}</th>{v.cols.map(k => <th key={k}>{head[k]}</th>)}{!one && <th>{L('All', 'அனைத்தும்')}</th>}</tr></thead>
+          <tbody><tr className="cl-part"><td className="db-name" colSpan={v.cols.length + 2}>{L('Income', 'வருமானம்')}</td></tr>{v.income.map(r => row(r, names[r.key]))}{row(v.totalIncome, L('Total income', 'மொத்த வருமானம்'), 'cl-sum')}
+            <tr className="cl-part"><td className="db-name" colSpan={v.cols.length + 2}>{L('Less: expenses', 'கழிக்க: செலவுகள்')}</td></tr>{v.costs.map(r => row(r, names[r.key]))}{row(v.totalCosts, L('Total expenses', 'மொத்தச் செலவு'), 'cl-sum')}</tbody>
+          <tfoot>{row(v.net, L('Net operating profit', 'நிகர லாபம்'))}</tfoot></table></div>
+        <ul className="cl-how">{v.cols.includes('chit') && <li>{L('Chit commission counts on the auction date. The Chit lines come to the same total as Profit & Company Fund.', 'சீட்டு கமிஷன் ஏல தேதியில் சேரும். சீட்டு வரிகள் லாபம் & நிறுவன நிதி பக்கத்தின் மொத்தத்துடன் பொருந்தும்.')}</li>}
+          {v.cols.includes('finance') && <li>{L(`Finance interest is after discounts${d.finance.waivedPaise ? ` (${inr(d.finance.waivedPaise)} in this period)` : ''}, the same as the Finance Profit and loss report.`, `நிதி வட்டி தள்ளுபடி${d.finance.waivedPaise ? ` (${inr(d.finance.waivedPaise)})` : ''} கழித்தது; நிதி லாப நஷ்ட அறிக்கையுடன் பொருந்தும்.`)}</li>}
+          {d.shared && <li>{L('Not marked: the Expenses menu and Cash Management do not say which business an expense was for, so those count only under All.', 'பிரிக்காதது: செலவுகள், பண நிர்வாகம் பகுதிகளில் எந்தத் தொழிலுக்கு என்று குறிப்பதில்லை; அவை “அனைத்தும்”-இல் மட்டும் சேரும்.')}</li>}
+          <li>{L('An expense goes under agent commission, bank charges or bad debt by the words in its category.', 'செலவு வகையின் பெயரைப் பொறுத்து முகவர் கமிஷன், வங்கிக் கட்டணம் அல்லது வராக்கடனில் சேரும்.')}</li></ul></div></>}</>}
+  </>;
+}
