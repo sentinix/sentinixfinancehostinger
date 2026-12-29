@@ -16,7 +16,7 @@ import ChitCompany from './ChitCompany.jsx';
 import { companyPath } from '../chit/company.js';
 import { sheetPath } from '../chit/monthSheet.js';
 import ChitReports from './ChitReports.jsx';
-import { REPORTS_PATH } from '../chit/reports.js';
+import { REPORTS_PATH, interestRefPath } from '../chit/reports.js';
 import { MODULES, moduleOf } from '../chit/menu.js';
 import { ChitPending, ChitStanding } from './ChitAnalysis.jsx';
 import ChitGroupDues from './ChitGroupDues.jsx';
@@ -131,7 +131,7 @@ export default function Chit({ ctx }) {
         : onCompany ? <ChitCompany L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} tab={search.get('t') || 'register'} auctionId={search.get('a') || ''} onNav={(t, id) => navigate(companyPath(t, id), { replace: true })} />
         : onSheet ? <ChitSheet L={L} groups={groups} groupId={search.get('g') || ''} month={Number(search.get('m')) || 0} onPick={(id, m) => navigate(sheetPath(id, m), { replace: true })} />
         : onGroupDues ? <ChitGroupDues L={L} onCollect={id => navigate(memberCollectPath(id))} />
-        : onDues ? <ChitDues L={L} business={ctx.data.settings.business} onCollect={id => navigate(memberCollectPath(id))} />
+        : onDues ? <ChitDues L={L} refInterest={canEdit ? interestRefPath() : ''} business={ctx.data.settings.business} onCollect={id => navigate(memberCollectPath(id))} />
         : onMemberPay ? <div className="grid" style={{ gap: 14 }}><CollectSwitch L={L} by="member" /><MemberCollect L={L} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>
         : onCollection ? <CollectionView L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} onPick={(id, m) => navigate(collectionPath(id, m), { replace: true })} onPlan={p => navigate(collectionPlanPath(p), { replace: true })} />
         : onAuction ? <AuctionView L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} onPick={(id, m) => navigate(auctionPath(id, m), { replace: true })} />

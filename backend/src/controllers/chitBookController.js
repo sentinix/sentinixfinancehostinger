@@ -17,6 +17,7 @@ const { guarantorOf, guarantorNeeded, guarantorMissing, readGuarantor } = requir
 const lateFee = require('../services/chitLateFee');
 const { collectionDaysOf, planOf, planProgress, readPlan } = require('../services/chitPlan');
 const { memberPassbook } = require('../services/chitPassbook');
+const interestRef = require('../services/chitInterestRef');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
 const { monthSheet } = require('../services/chitSheet');
@@ -1237,6 +1238,29 @@ async function duesData() {
     company: { members: co.length, shortPaise: co.reduce((s, r) => s + r.shortPaise, 0), aheadPaise: co.reduce((s, r) => s + r.aheadPaise, 0) } };
 }
 
+// GET /api/chit/interest-ref: the internal late interest reference (services/chitInterestRef.js), for managers. It writes nothing: the automatic moves the dues screens would save
+// first are only added up here, so the unpaid amounts are the same as on Dues & shortage. The company's own member and places are left out, as there.
+exports.interestRef = async (req, res) => {
+  const t = today(), rows = [];
+  let notLatePaise = 0;
+  for (const raw of await ChitGroup.find({}).sort({ name: 1 }).lean()) {
+    if (!raw.memberIds.length) continue;
+    const g = shape(raw);
+    const [auctions, payments, members] = await Promise.all([ChitAuction.find({ groupId: g.id }).lean(), ChitPayment.find({ groupId: g.id }).lean(), ChitMember.find({ id: { $in: raw.memberIds } }).lean()]);
+    const { base, want } = wantedMoves(g, auctions, payments, members), entry = (x, month, amountPaise) => ({ memberId: x.memberId, month, amountPaise, status: 'held', kind: amountPaise < 0 ? 'move_out' : 'move_in', date: t });
+    const l = groupLedger({ group: g, members: members.map(m => ({ id: m.id, name: m.name, phone: m.phone, inGroup: true })), auctions, payments: [...base, ...want.flatMap(x => [entry(x, x.from, -x.amt), entry(x, x.to, x.amt)])], today: t });
+    for (const r of l.members) {
+      const member = members.find(m => m.id === r.memberId);
+      if (member.isCompany || member.kind === 'seat') continue;
+      const x = interestRef.memberInterest({ group: g, member, months: r.months, auctions, today: t });
+      notLatePaise += x.notLatePaise;
+      rows.push(...x.rows.map(y => ({ memberId: r.memberId, name: r.name, phone: r.phone, groupId: g.id, groupName: g.name, number: g.number, ...y })));
+    }
+  }
+  rows.sort((a, b) => b.days - a.days || b.unpaidPaise - a.unpaidPaise || a.name.localeCompare(b.name));
+  res.json({ today: t, rateBp: interestRef.RATE_BP, markDays: interestRef.MARKS, rows, notLatePaise });
+};
+
 // How far behind the members who owe are: 1 month, 2 months, 3 or more (months due and unpaid), with how many members and how much is short in each.
 const ageBuckets = members => [1, 2, 3].map(n => {
   const mine = members.filter(m => m.shortPaise > 0 && (n === 3 ? m.overdueMonths >= 3 : m.overdueMonths === n));
@@ -1321,15 +1345,19 @@ async function carryAllOldAdvances(filter) {
 // holds an advance, whenever it was paid. Each part is an
 // ordinary move (move_out / move_in, linked, auto, note "Applied to month N shortage"). The moves are worked out again from the payments every time, so a payment
 // deleted or changed takes its moves with it; they are rewritten only when the result changes. A move someone deleted is not made again for those months.
+// What those moves should be now, from the ordinary payments (base). Reads only.
+function wantedMoves(g, auctions, payments, members) {
+  const base = payments.filter(p => !(p.auto && p.status === 'held'));
+  const undone = new Set(payments.filter(p => p.auto && p.kind === 'move_out' && p.status === 'reversed').map(p => `${p.memberId}|${p.month}|${p.other ? p.other.month : ''}`));
+  const l = groupLedger({ group: g, members: members.map(m => ({ id: m.id, name: m.name, phone: m.phone, inGroup: true })), auctions, payments: base, today: today() });
+  return { base, want: planAutoMoves({ ledger: l, group: g, excessMemberIds: g.excessMemberIds || [], undone, payments: base }) };
+}
 async function applyAdvancesToShortage(groupId) {
   const raw = await ChitGroup.findOne({ id: groupId }).lean();
   if (!raw || !raw.memberIds.length) return;
   const g = shape(raw);
   const [auctions, payments, members] = await Promise.all([ChitAuction.find({ groupId }).lean(), ChitPayment.find({ groupId }).lean(), ChitMember.find({ id: { $in: raw.memberIds } }).select('id name phone').lean()]);
-  const mine = payments.filter(p => p.auto && p.status === 'held'), base = payments.filter(p => !(p.auto && p.status === 'held'));
-  const undone = new Set(payments.filter(p => p.auto && p.kind === 'move_out' && p.status === 'reversed').map(p => `${p.memberId}|${p.month}|${p.other ? p.other.month : ''}`));
-  const l = groupLedger({ group: g, members: members.map(m => ({ id: m.id, name: m.name, phone: m.phone, inGroup: true })), auctions, payments: base, today: today() });
-  const want = planAutoMoves({ ledger: l, group: g, excessMemberIds: raw.excessMemberIds || [], undone, payments: base });
+  const mine = payments.filter(p => p.auto && p.status === 'held'), { want } = wantedMoves(g, auctions, payments, members);
   const key = x => `${x.memberId}|${x.from}|${x.to}|${x.amt}`;
   const have = mine.filter(p => p.kind === 'move_out').map(p => ({ memberId: p.memberId, from: p.month, to: p.other ? p.other.month : 0, amt: -p.amountPaise }));
   if (have.map(key).sort().join() === want.map(key).sort().join()) return;   // nothing changed
