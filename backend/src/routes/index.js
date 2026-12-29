@@ -185,6 +185,7 @@ r.get('/chit/wallet/:wid/linked', chitWrite, chitBook.walletLinked);
 r.get('/chit/wallet/:wid/receipt', chitRead, chitBook.walletReceipt);
 r.get('/chit/collections/:linkId/receipt', chitRead, chitBook.collectionReceipt);
 r.get('/chit/dues', chitRead, chitBook.allDues);
+r.get('/chit/interest-ref', chitWrite, chitBook.interestRef);   // internal late interest reference: managers only, never charged
 r.get('/chit/day', chitRead, chitBook.dayReport);
 r.get('/chit/day-book', chitRead, require('../controllers/cashController').dayBook);   // the day collection and payout summary, group by group and entry by entry
 r.get('/chit/flow', chitRead, chitBook.flow);

@@ -232,7 +232,7 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onQuick, onTy
 }
 
 // Dues and shortage: every member with what they still owe for months already due, what they paid ahead, and any old amount not in a chit; the most short first.
-export function ChitDues({ onCollect, L = (en) => en, links = true, business = '' }) {
+export function ChitDues({ onCollect, L = (en) => en, links = true, business = '', refInterest = '' }) {   // refInterest: the address of the internal interest report, for managers only
   const [wa, setWa] = useState(null);   // the WhatsApp window: { memberId } or {} for the whole list
   const [paper, setPaper] = useState(null);   // the A4 statements: { people, list? }
   const [r, setR] = useState(null), [error, setError] = useState(''), [q, setQ] = useState(''), [onlyShort, setOnlyShort] = useState(true);
@@ -244,7 +244,7 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, business = '
     <div className="panel">
       {wa && <WhatsAppStatement L={L} business={business} dues={{ ...r, rows }} memberId={wa.memberId} onClose={() => setWa(null)} />}
       {paper && <PassbookPrint L={L} business={business} onlyDues={onlyShort} {...paper} onClose={() => setPaper(null)} />}
-      <div className="toolbar-end"><button type="button" className="btn sm pri" disabled={!shortRows(rows).length} onClick={() => setWa({})}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} print={t => setPaper({ people: rows, list: () => printTable(t) })} pdf={t => setPaper({ people: rows, list: () => pdfTable(t) })} /></div>
+      <div className="toolbar-end" style={{ flexWrap: 'wrap', gap: 6 }}>{refInterest && <><Link className="btn sm quiet" to={refInterest} title={L('Internal only, not collected', 'உள் பயன்பாடு மட்டும், வசூலிக்கப்படாது')}>{L('View Ref. Interest', 'குறிப்பு வட்டி')}</Link> </>}<button type="button" className="btn sm pri" disabled={!shortRows(rows).length} onClick={() => setWa({})}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} print={t => setPaper({ people: rows, list: () => printTable(t) })} pdf={t => setPaper({ people: rows, list: () => pdfTable(t) })} /></div>
       <p className="note">{L(`As of ${dateText(r.today)}. Only finalized months (auction recorded) are counted. A month whose auction date has passed but is not recorded is Auction Pending, and a month whose date has not come is Not Due Yet: their Estimated Share is shown apart and is in no total. Gross overdue is what is unpaid of finalized months; an advance pays an earlier short month of the same group on its own; what remains of it is shown apart (net = gross overdue − advance).`, `${dateText(r.today)} நிலவரப்படி. ஏலம் பதிவான மாதங்கள் மட்டுமே கணக்கில். ஏல தேதி கடந்தும் பதிவாகாத மாதம் ''ஏலம் பதிவாகவில்லை'', தேதி வராத மாதம் ''இன்னும் தவணை வரவில்லை'': அவற்றின் மதிப்பிட்ட பங்கு தனியாகக் காட்டப்படும்.`)}</p>
       <DuesFigures f={T} L={L} />
       {r.company && r.company.members > 0 && <p className="sub">{L(`The company's own member and the places it took over are not listed and not in these totals (the company's months unpaid: ${paiseINR(r.company.shortPaise)}).`, `நிறுவனத்தின் சொந்த உறுப்பினர் மற்றும் அது எடுத்த இடங்கள் இங்கு இல்லை (நிறுவனத்தின் நிலுவை: ${paiseINR(r.company.shortPaise)}).`)}</p>}

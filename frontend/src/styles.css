@@ -1502,11 +1502,15 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .rp-parts a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none}
 .rp-parts a:hover{border-color:var(--brand)} .rp-parts a[aria-current]{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,var(--card));color:var(--brand);font-weight:700}
 .rp-handover{margin-left:auto} .rp-title h2{margin:0}
+.rp-tabs.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* Internal late interest reference: the badge that it is never collected, and the days-late choices. */
+.ir-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px} .ac .ir-top h2{margin:0} .ir-badge{padding:4px 12px;border:1px solid var(--bad);border-radius:8px;background:var(--bad-soft);color:var(--bad);font-weight:800;font-size:13px;letter-spacing:.03em}
+.ir-find{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0} .ac .ir-find input{max-width:260px} .ac .ir-table td{white-space:nowrap} .ac .ir-table td.l{white-space:normal;min-width:130px}
 .db-card.bank{--tone:var(--live)}
 .ac .db-count{align-items:flex-end;gap:12px;flex-wrap:wrap} .ac .db-count input{width:200px}
 .ac .rp-profit .rp-open.chit-nav-item:not(.btn):not([role=tab]){border:0;background:none;padding:4px 0;min-height:0;color:var(--brand);font-weight:700;text-align:left;white-space:normal} .rp-more>td{white-space:normal}
 @media (max-width:760px){
-  .rp-tabs{grid-template-columns:1fr 1fr} .rp-tabs a{font-size:14.5px;padding:6px} .rp-handover{width:100%;margin:0;text-align:center}
+  .rp-tabs,.rp-tabs.five{grid-template-columns:1fr 1fr} .rp-tabs.five a:last-child{grid-column:1/-1} .rp-tabs a{font-size:14.5px;padding:6px} .rp-handover{width:100%;margin:0;text-align:center}
   .rp-parts{gap:6px} .rp-parts a{padding:0 12px;font-size:14px}
   .ac .rp-profit .rp-more{display:block} .ac .rp-profit .rp-more>td{display:block}
 }
