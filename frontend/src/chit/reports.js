@@ -2,7 +2,7 @@
 // addresses of the old separate reports lead to their part. d / to: the day, or the first and last day; g / m: the group or member of a Payments report, or the group of an Auction report.
 export const REPORTS_PATH = '/chit/reports';
 export const TABS = ['day', 'groups', 'profit', 'approvals', 'internal'];
-export const PARTS = { day: ['summary', 'sheet', 'position', 'collections', 'payments'], groups: ['full', 'final', 'advance', 'check', 'auctions'], internal: ['interest'] };
+export const PARTS = { day: ['summary', 'sheet', 'position', 'collections', 'payments'], groups: ['advance', 'auctions'], internal: ['interest'] };
 
 // The internal late interest reference, for managers only (pages/ChitInterestRef.jsx).
 export const interestRefPath = () => reportsPath('internal');
@@ -22,10 +22,10 @@ export function reportsPath(tab = 'day', part = '', { d = '', to = '', ...rest }
   return `${REPORTS_PATH}?${q}`;
 }
 
-// The old addresses → [tab, part]. (/approvals/chit and /chit/past-dates lead to the approvals tab too: App.jsx.)
+// The old addresses → [tab, part]. The Full, Final and Check reports were taken off at the owner's request: their addresses open the Advance Report beside which they stood. (/approvals/chit and /chit/past-dates lead to the approvals tab too: App.jsx.)
 export const OLD_REPORTS = {
   '/chit/day': ['day', 'summary'], '/chit/day-report': ['day', 'summary'], '/chit/summary': ['day', 'position'], '/chit/collection-report': ['day', 'collections'], '/chit/report': ['day', 'payments'], '/chit/cashbook': ['day', 'summary'],
-  '/chit/full-report': ['groups', 'full'], '/chit/final-report': ['groups', 'final'], '/chit/advance-report': ['groups', 'advance'], '/chit/check-report': ['groups', 'check'],
+  '/chit/full-report': ['groups', 'advance'], '/chit/final-report': ['groups', 'advance'], '/chit/advance-report': ['groups', 'advance'], '/chit/check-report': ['groups', 'advance'],
   '/chit/profit': ['profit', ''], '/chit/fund': ['profit', ''], '/chit/corrections': ['approvals', '']
 };
 // Where an old address goes, with the day, group or member it carried. The collection sheet was a view (v=sheet) of the Day report.

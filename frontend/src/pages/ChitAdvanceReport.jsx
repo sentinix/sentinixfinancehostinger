@@ -22,7 +22,7 @@ export function advanceTable(r) {
     rows, foot: ['Total', `${r.groups.reduce((t, g) => t + g.members.length, 0)} members`, '', '', '', r.groups.reduce((t, g) => t + sumOf(g.members), 0), ''] };
 }
 
-// Chit module · Advance report (beside the Final report): on a day, every member who has paid more than is due so far, group by group.
+// Chit module · Advance report: on a day, every member who has paid more than is due so far, group by group.
 export default function ChitAdvanceReport({ L, date, onDate }) {
   const day = date || localToday(), [r, setR] = useState(null), [error, setError] = useState(''), [q, setQ] = useState(''), [plan, setPlan] = useState('');
   useEffect(() => { let live = true; setR(null); setError(''); api(`/chit/advance-report?date=${day}`).then(x => live && setR(x)).catch(e => live && setError(e.message)); return () => { live = false; }; }, [day]);

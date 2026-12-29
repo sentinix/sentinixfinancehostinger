@@ -1,10 +1,9 @@
-// Chit → Collection report: the lines behind each group's Collection amount in the Final report (GET /chit/collection-report), one per member and month with the group's total,
+// Chit → Collection report: the lines behind each group's Collection amount (GET /chit/collection-report), one per member and month with the group's total,
 // so the figure can be checked against the paper. Pure helpers: the sections as tables for the screen and for Print / PDF / Excel. Money in paise.
 import { reportsPath } from './reports.js';
 import { dateText } from './chitBook.js';
 import { paiseINR } from './shared.js';
 import { getBusiness, fileBase, printPage } from './exportTable.js';
-import { numbered } from './finalReport.js';
 
 export const collectionReportPath = date => reportsPath('day', 'collections', { d: date });
 const M = true;
@@ -21,8 +20,8 @@ const entryRow = (p, member, month) => [p.date ? dateText(p.date) : '', member, 
 // and the transfers that were reversed. So the figures can be ticked against the receipts and the paper.
 export function collectionSections(r) {
   const lines = g => new Set(g.rows.map(x => x.memberId)).size;
-  const summary = { key: 'summary', title: 'Collection summary (as in the Final report)',
-    note: 'Each group\'s Collection amount, the same figure as in the Final report: what members paid towards the month being collected and the months after it, and above the due on months already auctioned. A transfer between months or groups is not new cash: it is shown apart from the cash received.',
+  const summary = { key: 'summary', title: 'Collection summary',
+    note: 'Each group\'s Collection amount: what members paid towards the month being collected and the months after it, and above the due on months already auctioned. A transfer between months or groups is not new cash: it is shown apart from the cash received.',
     columns: [{ label: 'Group' }, { label: 'Month' }, { label: 'Members' }, { label: 'Cash received', money: M }, { label: 'Transfers, net', money: M }, { label: 'Collection amount', money: M }],
     rows: r.groups.map(g => [g.groupName, g.monthText, lines(g), g.cashPaise || 0, g.transferPaise || 0, g.totalPaise]),
     foot: ['TOTAL', '', r.groups.reduce((t, g) => t + lines(g), 0), r.cashPaise || 0, r.transferPaise || 0, r.totalPaise] };
@@ -70,7 +69,14 @@ export function collectionSections(r) {
   return [summary, ...badDebt, ...groups];
 }
 
-// Every section numbered 1, 2, 3… on its own (as in the Final report), for the screen, print, PDF and Excel; the tests and the figures use collectionSections as it is.
+// Each category (section) numbered 1, 2, 3… on its own, for the screen, print, PDF and Excel, starting again under every group heading.
+// The totals line and empty sections are left as they are.
+export function numbered(s) {
+  if (!s.rows.length || s.key === 'totals') return s;
+  const heads = s.heads || []; let n = 0;
+  const rows = s.rows.map((row, i) => (heads.includes(i) ? (n = 0, ['', ...row]) : [++n, ...row]));
+  return { ...s, numbered: true, titleCol: 1, columns: [{ label: 'No.' }, ...s.columns], rows, foot: s.foot ? ['', ...s.foot] : s.foot };
+}
 export const numberedCollection = r => collectionSections(r).map(numbered);
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

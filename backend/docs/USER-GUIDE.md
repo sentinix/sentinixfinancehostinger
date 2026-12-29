@@ -41,7 +41,7 @@ No group has to be opened first. The row at the top of every Chit screen (the bo
 * **Pay winners:** every payout still to make, in all groups; **Pay** opens the payout form in the list.
 * **Reports & Cash Tally:** every Chit report on one page, in four tabs (old bookmarks still open the right part).
   * **Day Summary & Cash Tally:** cash in hand, the bank / UPI balance, collections and payouts of a day (tick **Several days** for a period), the balances day by day and every entry in order. Type the cash counted to check it at once. **Print / PDF** gives a register with three signature lines. **Agent EOD Cash Handover** opens the note count. The Collection sheet, Daily summary, Collection report and Payments report are beside it.
-  * **Group & Advance Statements:** Full Report, Final Report (with the matured and closed groups on top), Advance Report (choose Daily, Weekly or Monthly payers) and Check Report (payouts still to give; the app does not keep cheques).
+  * **Group & Advance Statements:** Advance Report (choose Daily, Weekly or Monthly payers) and Auction Report.
   * **Profit & Company Fund:** the money available, then what each group earned: commission, late fees, company auctions, other income. Tap a group for its months.
   * **Approvals & Corrections:** past-date requests (the Super Admin approves or rejects), and the entries already edited or reversed.
 * **All screens** lists every other Chit screen and report. Inside a group, the tabs switch between its auction, collection, members, month sheet and payments.
@@ -99,7 +99,7 @@ Payments report shows each group's months, members, grid, history, payouts and p
 
 ## Cash Management (actual cash in hand)
 
-**Cash Management → Actual cash in hand** shows the cash physically in the office for a day, worked out only from money that really moved in cash. It is separate from the Final report, which carries payouts still owed and dues and so can show far more than the cash in the drawer.
+**Cash Management → Actual cash in hand** shows the cash physically in the office for a day, worked out only from money that really moved in cash.
 
 1. The first time, someone who approves cash counts the drawer and enters the **opening physical cash** for that day.
 2. Collections, payouts, refunds, company auction money and expenses already entered in the app are counted from there when they were in cash. Do not enter them again. Enter here only cash that is in no other screen: other cash received, cash paid, cash expenses, cash taken to or brought from the bank.
