@@ -95,7 +95,8 @@ const sum0 = (list, f) => list.reduce((t, x) => t + f(x), 0);
 
 // The day's collection sheet: one row per member with the money received from them that day, cash apart from UPI and bank ("account"), in the order they first
 // paid. payments: ChitPayment entries of the day (payments and old advances); deposits: ChitWallet deposits of the day (money received and kept with the member);
-// reversed ones never count. people: { memberId: { name, phone } }; groupNames: { groupId: name }. An entry with no mode (old advances) counts as cash.
+// reversed ones never count. people: { memberId: { name, phone } }; groupNames: { groupId: name }. An entry with no mode (old advances) is kept apart (unknownPaise): in the total,
+// never guessed to be cash, as in Cash Management.
 // A late fee taken with a payment is money received, so it is in the cash and account figures; lateFeePaise says how much of them it is.
 function dayCollection({ payments = [], deposits = [], people = {}, groupNames = {} }) {
   const live = [...payments.filter(p => p.status === 'held' && (p.kind === 'payment' || p.kind === 'advance' || p.kind === 'deduction')), ...deposits.filter(d => d.status === 'held' && d.kind === 'deposit')]
@@ -105,7 +106,7 @@ function dayCollection({ payments = [], deposits = [], people = {}, groupNames =
     let r = byId[e.memberId];
     if (!r) {
       const who = people[e.memberId] || {};
-      r = byId[e.memberId] = { memberId: e.memberId, name: who.name || '', phone: who.phone || '', cashPaise: 0, accountPaise: 0, upiPaise: 0, bankPaise: 0, deductionPaise: 0, groups: [], receipts: [], heldPaise: 0, lateFeePaise: 0 };
+      r = byId[e.memberId] = { memberId: e.memberId, name: who.name || '', phone: who.phone || '', cashPaise: 0, accountPaise: 0, upiPaise: 0, bankPaise: 0, unknownPaise: 0, deductionPaise: 0, groups: [], receipts: [], heldPaise: 0, lateFeePaise: 0 };
       rows.push(r);
     }
     if (e.kind === 'deduction') {   // kept back from the winner's payout against what they owed: no money changes hands, so cash and account stay as they are
@@ -113,15 +114,15 @@ function dayCollection({ payments = [], deposits = [], people = {}, groupNames =
       if (e.groupId) { const g = groupNames[e.groupId] || ''; if (g && !r.groups.includes(g)) r.groups.push(g); }
       continue;
     }
-    const mode = e.mode || 'cash', got = e.amountPaise + (e.lateFeePaise || 0);
+    const mode = e.mode || 'unknown', got = e.amountPaise + (e.lateFeePaise || 0);
     r.lateFeePaise += e.lateFeePaise || 0;
-    if (mode === 'cash') r.cashPaise += got; else { r.accountPaise += got; if (mode === 'upi') r.upiPaise += got; else r.bankPaise += got; }
+    if (mode === 'cash') r.cashPaise += got; else if (mode === 'unknown') r.unknownPaise += got; else { r.accountPaise += got; if (mode === 'upi') r.upiPaise += got; else r.bankPaise += got; }
     if (e.groupId) { const g = groupNames[e.groupId] || ''; if (g && !r.groups.includes(g)) r.groups.push(g); } else r.heldPaise += e.amountPaise;
     if (e.receiptNo && !r.receipts.includes(e.receiptNo)) r.receipts.push(e.receiptNo);
   }
-  for (const r of rows) { r.totalPaise = r.cashPaise + r.accountPaise; r.collectedPaise = r.totalPaise + r.deductionPaise; }
+  for (const r of rows) { r.totalPaise = r.cashPaise + r.accountPaise + r.unknownPaise; r.collectedPaise = r.totalPaise + r.deductionPaise; }
   const sum = k => rows.reduce((t, r) => t + r[k], 0);
-  return { rows, totals: { cashPaise: sum('cashPaise'), accountPaise: sum('accountPaise'), upiPaise: sum('upiPaise'), bankPaise: sum('bankPaise'), totalPaise: sum('totalPaise'), deductionPaise: sum('deductionPaise'), lateFeePaise: sum('lateFeePaise'), collectedPaise: sum('collectedPaise'), members: rows.length } };
+  return { rows, totals: { cashPaise: sum('cashPaise'), accountPaise: sum('accountPaise'), upiPaise: sum('upiPaise'), bankPaise: sum('bankPaise'), unknownPaise: sum('unknownPaise'), totalPaise: sum('totalPaise'), deductionPaise: sum('deductionPaise'), lateFeePaise: sum('lateFeePaise'), collectedPaise: sum('collectedPaise'), members: rows.length } };
 }
 
 // The consolidated sheet of every group as of a day (Chit → Daily summary). Every entry dated after the day is left out, so any earlier day can be printed again.

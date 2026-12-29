@@ -1,11 +1,12 @@
 // Chit → Final report: the office's daily sheet for one day (the server works everything out: GET /chit/final-report). Pure helpers: the sections as tables for the
 // screen and for Print / PDF / Excel, each with its TOTAL line. Left: each group's month being collected (paid towards it so far), the excess members, the company rows, the payouts not given;
 // right: what members still owe, by group and month; then total = left − dues and grand total = total − that day's payouts. Money in paise.
+import { reportsPath } from './reports.js';
 import { dateText } from './chitBook.js';
 import { paiseINR } from './shared.js';
 import { getBusiness, fileBase, printPage } from './exportTable.js';
 
-export const finalReportPath = date => (date ? `/chit/final-report?d=${encodeURIComponent(date)}` : '/chit/final-report');
+export const finalReportPath = date => reportsPath('groups', 'final', { d: date });
 const M = true;
 // Days a member has been short: from the auction date of the earliest month they still owe for to the report day (blank with no date, e.g. bad debt, or on the day itself).
 export const dueDays = (since, day) => {

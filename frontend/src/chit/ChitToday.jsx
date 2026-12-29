@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { reportsPath } from './reports.js';
 import { money } from '../utils/format.js';
 import { auctionsInMonth, auctionPath, calMonthText, dateText } from './chitBook.js';
 import { memberCollectPath } from './memberPay.js';
@@ -48,7 +49,7 @@ export default function ChitToday({ today, L }) {
             {paid.map(r => <tr key={r.memberId}><td className="l" style={{ whiteSpace: 'normal' }}><Link to={memberCollectPath(r.memberId)}>{r.name}</Link>
               <div className="sub">{r.groups.join(', ') || L('Kept with the member', 'உறுப்பினரிடமே உள்ளது')}</div></td><td>{rupees(r.totalPaise)}</td></tr>)}
           </tbody></table>}
-          <p className="note" style={{ marginTop: 8 }}><Link to="/chit/day">{L('Day report', 'நாள் அறிக்கை')}</Link> · <Link to="/chit/summary">{L('Daily summary', 'தினசரி சுருக்கம்')}</Link></p>
+          <p className="note" style={{ marginTop: 8 }}><Link to={reportsPath('day')}>{L('Day report', 'நாள் அறிக்கை')}</Link> · <Link to={reportsPath('day', 'position')}>{L('Daily summary', 'தினசரி சுருக்கம்')}</Link></p>
         </div>
       </div>
     </>

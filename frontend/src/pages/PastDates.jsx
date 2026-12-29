@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { NavLink, useParams } from 'react-router-dom';
+import { Link, NavLink, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { dateText, localToday } from '../chit/chitBook.js';
 
@@ -12,8 +12,9 @@ const yesterday = () => { const d = new Date(localToday() + 'T00:00:00Z'); d.set
 // (GET /date-unlocks, POST /date-unlocks, POST /date-unlocks/:id/approve | reject).
 export const approvalBusinesses = user => (user.isAdmin ? ['chit', 'veg'] : [...((user.permissions || []).includes('auction') ? ['chit'] : []), ...(['veg', 'vegapprove', 'vegsuperedit'].some(k => (user.permissions || []).includes(k)) ? ['veg'] : [])]);
 
-export default function PastDates({ ctx, waiting = {} }) {
-  const { L, toast } = ctx, tabs = approvalBusinesses(ctx.user), { biz } = useParams(), business = tabs.includes(biz) ? biz : tabs[0];
+// only: one business, inside another page (the Chit Reports page), without the tabs.
+export default function PastDates({ ctx, waiting = {}, only = '' }) {
+  const { L, toast } = ctx, tabs = only ? [only] : approvalBusinesses(ctx.user), { biz } = useParams(), business = tabs.includes(biz) ? biz : tabs[0];
   const [all, setAll] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [f, setF] = useState({ date: yesterday(), reason: '' }), [notes, setNotes] = useState({});
   const load = useCallback(() => api('/date-unlocks').then(x => { setAll(x); setError(''); }).catch(e => setError(e.message)), []);
   const r = all && { ...all, rows: all.rows.filter(x => x.business === business) };
@@ -36,7 +37,7 @@ export default function PastDates({ ctx, waiting = {} }) {
   return (
     <div className="grid" style={{ gap: 14 }}>
       {tabs.length > 1 && <div className="appr-tabs" role="tablist">{tabs.map(b => <NavLink key={b} to={'/approvals/' + b} role="tab" aria-selected={b === business} className={'appr-tab biz-' + b}>{L(BIZ[b][0], BIZ[b][1])}{waiting[b] > 0 && <span className="appr-count">{waiting[b]}</span>}</NavLink>)}</div>}
-      <div className="panel"><div className="head"><h2>{L(`Approvals · ${BIZ[business][0]}`, `அனுமதிகள் · ${BIZ[business][1]}`)}</h2></div>
+      <div className="panel"><div className="head"><h2>{only ? L('Past-date approvals', 'பழைய தேதி அனுமதி') : L(`Approvals · ${BIZ[business][0]}`, `அனுமதிகள் · ${BIZ[business][1]}`)}</h2>{only && approvalBusinesses(ctx.user).filter(b => b !== only).map(b => <Link key={b} to={'/approvals/' + b}>{L(`${BIZ[b][0]} requests`, `${BIZ[b][1]} கோரிக்கைகள்`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''} →</Link>)}</div>
         <p className="note">{L('Collections and changes are for today. To key in or correct an earlier day, ask the Super Admin for that date. Once approved you can work on that date until the end of today. Collection staff work on today only.',
           'வசூலும் திருத்தங்களும் இன்றைய தேதிக்கு மட்டும். முந்தைய நாளுக்குப் பதிவு செய்ய அல்லது திருத்த, அந்தத் தேதிக்கு சூப்பர் அட்மினிடம் அனுமதி கேளுங்கள். அனுமதி கிடைத்ததும் இன்று முழுவதும் அந்தத் தேதியில் பணியாற்றலாம்.')}</p>
         {r && !r.canApprove && r.canAsk.includes(business) && <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={ask}>

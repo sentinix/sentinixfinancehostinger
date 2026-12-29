@@ -1,6 +1,6 @@
 // The simple "Chit" menu: groups (name, number, chit value, starting, ending and auction date) and their members (name and phone, kept apart). A member is one person who can be
 // assigned to several groups. Reading needs any auction permission; changing needs the 'auction' permission. Self-contained: nothing here touches the Auction chit groups.
-const { ChitGroup, ChitMember, ChitAuction, ChitAdvance, ChitPayment, ChitExit, ChitPayout, ChitExcessPayback, ChitWallet, ChitCompanyEntry, ChitBadDebt, ChitCashDraw, Setting } = require('../models');
+const { ChitGroup, ChitMember, ChitAuction, ChitAdvance, ChitPayment, ChitExit, ChitPayout, ChitExcessPayback, ChitWallet, ChitCompanyEntry, ChitBadDebt, ChitCashDraw, CashTxn, Setting } = require('../models');
 const company = require('../services/chitCompany');
 const companyStore = require('../services/chitCompanyStore');
 const { nextNo } = require('../services/financeStore');
@@ -1808,6 +1808,12 @@ exports.dayReport = async (req, res) => {
   const date = String(req.query.date || '').trim() || today();
   if (!isDate(date)) fail('Choose a valid date');
   const [payments, deposits] = await Promise.all([ChitPayment.find({ date, status: 'held', kind: { $in: ['payment', 'advance', 'deduction'] } }).lean(), ChitWallet.find({ date, status: 'held', kind: 'deposit' }).lean()]);
+  // An entry with no payment mode takes the one Cash Management confirmed for it, if any (as in the day book).
+  const bare = [...payments.map(e => ['chit_payment', e]), ...deposits.map(e => ['chit_wallet', e])].filter(([, e]) => !e.mode);
+  if (bare.length) {
+    const said = Object.fromEntries((await CashTxn.find({ kind: 'verify', status: 'confirmed', sourceKey: { $in: bare.map(([s, e]) => `${s}:${e.id}`) } }).select('sourceKey mode').lean()).map(t => [t.sourceKey, t.mode]));
+    for (const [s, e] of bare) e.mode = said[`${s}:${e.id}`] || '';
+  }
   const memberIds = [...new Set([...payments, ...deposits].map(e => e.memberId))];
   const groups = await ChitGroup.find(req.query.all ? {} : { id: { $in: [...new Set(payments.map(p => p.groupId))] } }).lean();
   const running = req.query.all ? groups.map(shape).filter(g => g.status === 'running') : [];

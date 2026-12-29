@@ -52,6 +52,7 @@ export default function ChitCheckReport({ L, date, onDate }) {
             <tr><td className="l">{L('Less short for payouts (payout still to give − collection left for it)', 'கழி: ஏலத் தொகைக்கு குறைவு')}</td><td style={{ whiteSpace: 'nowrap' }} className="neg">{money(T.shortfallPaise)}</td></tr>
             <tr style={{ fontWeight: 800 }}><td className="l">{L('REAL CASH IN HAND', 'உண்மையான கையிருப்பு')}</td><td style={{ whiteSpace: 'nowrap' }} className={T.realCashPaise < 0 ? 'neg' : 'pos'}>{money(T.realCashPaise)}</td></tr>
           </tbody></table>
+          <p className="note">{L('Worked out from the Final report, after everything still owed to winners. It is not the cash counted in the office: that is in Day Summary & Cash Tally.', 'இறுதி அறிக்கையிலிருந்து கணக்கிட்டது, வெற்றியாளர்களுக்கு தர வேண்டியதைக் கழித்த பின். அலுவலகத்தில் எண்ணிய ரொக்கம் அல்ல: அது நாள் சுருக்கத்தில் உள்ளது.')}</p>
         </div>
         {!r.groups.length && <p className="note">{L('No payout to give and nothing collected this chit month.', 'கொடுக்க வேண்டியதும் வசூலும் இல்லை.')}</p>}
         {r.groups.length > 0 && <div className="box" style={{ marginTop: 12, minWidth: 0 }}>

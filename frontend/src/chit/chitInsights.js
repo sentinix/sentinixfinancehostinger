@@ -1,10 +1,8 @@
-// Chit insights: the top pending members across all groups, the cash book and the corrections list as tables. Pure: the server works out the figures
-// (GET /chit/groups-dues, /chit/cashbook, /chit/corrections).
+// Chit insights: the top pending members across all groups and the corrections list as a table. Pure: the server works out the figures
+// (GET /chit/groups-dues, /chit/corrections).
 import { dateText } from './chitBook.js';
 import { paiseINR } from './shared.js';
 
-export const cashBookPath = '/chit/cashbook';
-export const correctionsPath = '/chit/corrections';
 export const AGE_LABELS = { 1: '1 month behind', 2: '2 months behind', 3: '3 or more months behind' };
 // The Group dues page filtered to the members that far behind (1, 2, 3).
 export const ageLink = age => `/chit/group-dues?age=${age}`;
@@ -23,17 +21,6 @@ export function topPending(groups, n = 10) {
   return [...by.values()].sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name)).slice(0, n);
 }
 
-// The cash book as a table (Print / PDF / Excel): one line per day with money moving, then the totals; the opening and closing balances are in the subtitle.
-export function cashBookTable(r) {
-  const T = r.totals;
-  return {
-    title: `Cash book · ${dateText(r.from)} to ${dateText(r.to)}`,
-    subtitle: `Opening cash ${paiseINR(r.opening.cashPaise)} · closing cash ${paiseINR(r.closing.cashPaise)} · opening account ${paiseINR(r.opening.accountPaise)} · closing account ${paiseINR(r.closing.accountPaise)}${r.lateFeePaise ? ` · late fees included in money in ${paiseINR(r.lateFeePaise)}` : ''}`,
-    columns: [{ label: 'Date' }, { label: 'Cash in', money: true }, { label: 'UPI in', money: true }, { label: 'Bank in', money: true }, { label: 'Cash out', money: true }, { label: 'Account out', money: true }, { label: 'Cash in hand', money: true }, { label: 'Account balance', money: true }],
-    rows: r.rows.map(d => [dateText(d.date), d.cashInPaise, d.upiInPaise, d.bankInPaise, d.cashOutPaise, d.accountOutPaise, d.cashBalancePaise, d.accountBalancePaise]),
-    foot: ['Total', T.cashInPaise, T.upiInPaise, T.bankInPaise, T.cashOutPaise, T.accountOutPaise, r.closing.cashPaise, r.closing.accountPaise]
-  };
-}
 // What a correction changed, in words: "₹5,000.00 → ₹500.00" and "1 Oct 2026 → 3 Oct 2026" for an edit; the amount and date of the entry for a reversal.
 export function correctionChange(x) {
   if (x.type !== 'edited') return `${paiseINR(x.amountPaise)}${x.lateFeePaise ? ` + late fee ${paiseINR(x.lateFeePaise)}` : ''} · ${dateText(x.date)}`;

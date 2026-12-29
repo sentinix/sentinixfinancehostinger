@@ -1,5 +1,6 @@
 // The simple Chit menu: what the screen checks, sends and shows. Pure helpers, tested in test/chit-book.test.js.
 // The server checks everything again; these only stop obvious mistakes before a request and word the answers.
+import { reportsPath } from './reports.js';
 import { paiseINR, parsePaise } from './shared.js';
 import { blankLateFee, lateFeeBody, lateFeeForm, lateFeeProblem } from './lateFee.js';
 
@@ -293,7 +294,7 @@ export function moveTargets(group, month, otherGroups = []) {
 }
 
 // ---- Payments reports.
-export const reportPath = (kind, id) => (id ? `/chit/report?${kind === 'member' ? 'm' : 'g'}=${encodeURIComponent(id)}` : '/chit/report');
+export const reportPath = (kind, id) => reportsPath('day', 'payments', { [kind === 'member' ? 'm' : 'g']: id });
 // A member's standing: paid ahead (excess) or overdue (shortage), against what was due so far.
 export const standingText = p => (p > 0 ? `Ahead ${paiseINR(p)}` : p < 0 ? `Overdue ${paiseINR(-p)}` : 'Up to date');
 // A month's state in words (Not Due Yet / Auction Pending / Finalized), the same on every screen and file.
@@ -379,13 +380,13 @@ export function plLines(pl) {
     ['Collected from members', pl.collectedPaise, 'in'],
     ['Paid out to winners', pl.paidOutPaise, 'out'],
     ['Refunds paid to members who left', pl.refundsPaidPaise, 'out'],
-    ['Cash held (collected − paid out − refunds)', pl.cashHeldPaise, 'total'],
+    ['Money held (collected − paid out − refunds)', pl.cashHeldPaise, 'total'],
     ['Commission earned on auctions', pl.commissionPaise, 'income'],
     ['Interest kept in the last month', pl.interestPaise || 0, 'income'],
     ['Dividend left over (does not divide evenly)', pl.leftoverPaise, 'income'],
     ['Extra winners\' discount (winners after the first in a month)', pl.extraWinnersPaise || 0, 'income'],
     ['Kept from refunds (commission on members who left)', pl.refundKeptPaise || 0, 'income'],
-    ...(pl.lateFeePaise ? [['Late fees received (on top of the instalments; not in collected or cash held)', pl.lateFeePaise, 'income']] : []),
+    ...(pl.lateFeePaise ? [['Late fees received (on top of the instalments; not in collected or money held)', pl.lateFeePaise, 'income']] : []),
     [`Income (commission + interest + left over + extra winners + kept from refunds${pl.lateFeePaise ? ' + late fees' : ''})`, pl.incomePaise, 'total'],
     ['Still to pay winners', pl.toPayWinnersPaise, 'owed'],
     ['Refunds pending', pl.refundsPendingPaise, 'owed'],
@@ -393,7 +394,7 @@ export function plLines(pl) {
     ['Advance balance held (paid for months not finalized or above a due; not applied)', pl.advanceBalancePaise || 0, 'owed'],
     ['Net outstanding after advances', pl.netDuesOutstandingPaise || 0, 'owed']];
 }
-const PL_COLUMNS = [['Collected', 'collectedPaise'], ['Paid out', 'paidOutPaise'], ['Refunds paid', 'refundsPaidPaise'], ['Cash held', 'cashHeldPaise'], ['Commission', 'commissionPaise'],
+const PL_COLUMNS = [['Collected', 'collectedPaise'], ['Paid out', 'paidOutPaise'], ['Refunds paid', 'refundsPaidPaise'], ['Money held', 'cashHeldPaise'], ['Commission', 'commissionPaise'],
   ['Interest', 'interestPaise'], ['Left over', 'leftoverPaise'], ['Extra winners', 'extraWinnersPaise'], ['Kept from refunds', 'refundKeptPaise'], ['Late fees', 'lateFeePaise'], ['Income', 'incomePaise'], ['To pay winners', 'toPayWinnersPaise'], ['Refunds pending', 'refundsPendingPaise'], ['Gross overdue', 'duesOutstandingPaise'], ['Advance balance', 'advanceBalancePaise'], ['Net outstanding', 'netDuesOutstandingPaise']];
 // The late fees only once some have been taken. totals: the report's.
 export const plColumns = totals => PL_COLUMNS.filter(([, k]) => k !== 'lateFeePaise' || totals.lateFeePaise > 0);

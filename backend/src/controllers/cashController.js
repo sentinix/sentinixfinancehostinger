@@ -323,7 +323,7 @@ async function schemesDues(date, groupId) {
     schemes.push({ groupId: raw.id, groupName: raw.name, number: raw.number, valuePaise: raw.valuePaise, months: o.group.months, monthsDue: o.dues.monthsDue,
       collectedPaise: o.dues.allocatedPaise, advancePaise: o.dues.advancePaise, unpaidPaise: o.dues.unpaidPaise, dueSoFarPaise: o.dues.dueSoFarPaise, membersUnpaid: o.dues.membersUnpaid,
       members: o.dues.members.map(m => ({ name: m.name, kind: m.kind, dueSoFarPaise: m.dueSoFarPaise, collectedPaise: m.allocatedPaise, advancePaise: m.advancePaise, unpaidPaise: m.unpaidPaise,
-        overdueMonths: m.overdueMonths, unpaidMonths: m.unpaidMonths })).sort((a, b) => b.unpaidPaise - a.unpaidPaise || a.name.localeCompare(b.name)) });
+        overdueMonths: m.overdueMonths, unpaidMonths: m.unpaidMonths, ...m.ahead })).sort((a, b) => b.unpaidPaise - a.unpaidPaise || a.name.localeCompare(b.name)) });
   }
   schemes.sort((a, b) => b.valuePaise - a.valuePaise || a.groupName.localeCompare(b.groupName, undefined, { numeric: true }));
   const sum = k => schemes.reduce((t, x) => t + x[k], 0);
@@ -381,20 +381,24 @@ exports.dayBook = async (req, res) => {
   if (groupId && !data.groups.some(g => g.id === groupId)) fail('No such chit group', 404);
   const auctions = await ChitAuction.find({ status: 'held', groupId: { $in: [...new Set(inPeriod.map(a => a.groupId))] } }).select('id groupId month date status commissionPaise dividendPaise createdAt').lean();
   const seesCash = can(req.user, 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect');
+  const rows = seesCash && !groupId ? rowsOf(data, from, to) : [], drawer = B.drawerFigures({ rows, moves: data.moves, from, to });
+  const banked = data.txns.filter(t => t.status === 'confirmed' && (t.kind === 'to_bank' || t.kind === 'from_bank')).map(t => ({ date: t.date, amountPaise: t.kind === 'to_bank' ? t.amountPaise : -t.amountPaise }));
   res.json({ from, to, today: today(), groupId, ...B.dayBook({ moves: data.moves, about, auctions, groups: data.groups, from, to, groupId }), seesCash, cashStart: seesCash && data.start ? data.start.date : '',
-    drawer: seesCash && !groupId ? B.drawerFigures({ rows: rowsOf(data, from, to), moves: data.moves, from, to }) : null });
+    drawer, balances: B.balances({ moves: data.moves, rows: drawer ? rows : null, banked, from, to, groupId }) });
 };
 
 // GET /api/chit/advance-report?date=&groupId=: (Chit module, near the Final report) the members who paid ahead on that day, group by group: each one's advance
 // (paid beyond what is due so far), with what was due and collected. Groups with no advance are left out. The same figures as the Cash dues and advance report.
+// A daily or weekly member who is ahead of their own plan is listed too (aheadPaise, aheadBy days or weeks: services/chitPlan.js aheadOfPlan), with an advance of 0 when it is
+// all money of a month already due: it is never added to the advance.
 exports.advanceReport = async (req, res) => {
   const date = text(req.query.date, 10) || today(), groupId = text(req.query.groupId, 40);
   if (!isDate(date)) fail('Choose a valid date');
   const all = await schemesDues(date, groupId);
   const groups = all.schemes.map(g => ({ groupId: g.groupId, groupName: g.groupName, number: g.number, valuePaise: g.valuePaise, months: g.months, monthsDue: g.monthsDue,
-    members: g.members.filter(m => m.advancePaise > 0).sort((a, b) => b.advancePaise - a.advancePaise || a.name.localeCompare(b.name)) }))
+    members: g.members.filter(m => m.advancePaise > 0 || m.aheadPaise > 0).sort((a, b) => b.advancePaise - a.advancePaise || b.aheadPaise - a.aheadPaise || a.name.localeCompare(b.name)) }))
     .map(g => ({ ...g, advancePaise: g.members.reduce((t, m) => t + m.advancePaise, 0) })).filter(g => g.members.length);
-  res.json({ date, groups, totals: { advancePaise: groups.reduce((t, g) => t + g.advancePaise, 0), members: groups.reduce((t, g) => t + g.members.length, 0), groups: groups.length } });
+  res.json({ date, groups, totals: { advancePaise: groups.reduce((t, g) => t + g.advancePaise, 0), members: groups.reduce((t, g) => t + g.members.filter(m => m.advancePaise > 0).length, 0), groups: groups.filter(g => g.advancePaise > 0).length } });
 };
 
 // GET /api/cash/commission?date=: the owner's commission scheme by scheme (services/cashInHand.js schemeCommission): earned so far, still to come for the months not

@@ -277,7 +277,8 @@ function memberDuesAsOf({ group, members = [], auctions = [], payments = [], dat
   const upTo = list => list.filter(x => (x.date || '') <= date);
   const l = groupLedger({ group, members: members.map(m => ({ id: m.id, name: m.name, phone: m.phone || '', inGroup: true })), auctions: upTo(auctions), payments: upTo(payments), today: date });
   const kind = Object.fromEntries(members.map(m => [m.id, m.kind || 'person'])), co = new Set(members.filter(m => m.isCompany || m.kind === 'seat').map(m => m.id));
-  const every = l.members.map(r => ({ memberId: r.memberId, name: r.name, kind: kind[r.memberId], isCompany: co.has(r.memberId), dueSoFarPaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
+  const byId = Object.fromEntries(members.map(m => [m.id, m])), { aheadOfPlan } = require('./chitPlan');
+  const every = l.members.map(r => ({ ahead: aheadOfPlan({ group, member: byId[r.memberId], months: r.months, advancePaise: r.advanceBalancePaise, today: date }), memberId: r.memberId, name: r.name, kind: kind[r.memberId], isCompany: co.has(r.memberId), dueSoFarPaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
     unpaidPaise: r.grossOverduePaise, advancePaise: r.advanceBalancePaise, netOutstandingPaise: r.netOutstandingPaise, overdueMonths: r.overdueMonths, oldestUnpaidDate: r.oldestUnpaidDate,
     unpaidMonths: r.months.filter(c => c.overduePaise > 0).map(c => ({ month: c.month, date: (l.months[c.month - 1] || {}).date || '', duePaise: c.duePaise, paidPaise: c.allocatedPaise, unpaidPaise: c.overduePaise })) }))
     .sort((a, b) => b.unpaidPaise - a.unpaidPaise || a.name.localeCompare(b.name));

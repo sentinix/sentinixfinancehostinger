@@ -1,10 +1,11 @@
 // Chit → Full report: the daily paper report for one day (the server works everything out: GET /chit/full-report). Pure helpers: the sections as tables for the
 // screen and for Print / PDF / Excel, each with its TOTAL line. Money in paise.
+import { reportsPath } from './reports.js';
 import { dateText } from './chitBook.js';
 import { paiseINR } from './shared.js';
 import { getBusiness, fileBase, printPage } from './exportTable.js';
 
-export const fullReportPath = date => (date ? `/chit/full-report?d=${encodeURIComponent(date)}` : '/chit/full-report');
+export const fullReportPath = date => reportsPath('groups', 'full', { d: date });
 const STATUS = { finalized: 'Final', auction_pending: 'Auction Pending', not_due: 'Not Due Yet' };
 const sum = (list, k) => list.reduce((t, x) => t + (typeof k === 'function' ? k(x) : x[k] || 0), 0);
 const M = true;
@@ -53,8 +54,8 @@ export function fullSections(r) {
   // The overall summary, like the paper sheet: overall collection − due = cash in hand; less payouts = grand total. One line per group.
   const S = r.summary || { rows: [], totals: {} }, ST = S.totals;
   const summary = { key: 'summary', title: 'Overall summary (every month up to the day)',
-    note: 'Overall collection = what members owe for every month up to the day (auction recorded). Due = still unpaid. Cash in hand = overall collection − due. Less payouts = paid to winners so far. Less excess members = what the members ticked as excess in Collection paid for the months auctioned (still to pay them; a payment for a month not auctioned yet is advance). Excess members paid + this month\'s collection (what every member paid ahead: towards the month still being collected, whose auction is not entered yet, or above the due on months auctioned) = the cash as the office counts it (the last column).',
-    columns: [{ label: 'Group' }, { label: 'Overall collection', money: M }, { label: 'Due', money: M }, { label: 'Cash in hand', money: M }, { label: 'Less payouts', money: M }, { label: 'Less excess members', money: M }, { label: 'Grand total', money: M },
+    note: 'Overall collection = what members owe for every month up to the day (auction recorded). Due = still unpaid. Received = overall collection − due. Less payouts = paid to winners so far. Less excess members = what the members ticked as excess in Collection paid for the months auctioned (still to pay them; a payment for a month not auctioned yet is advance). Excess members paid + this month\'s collection (what every member paid ahead: towards the month still being collected, whose auction is not entered yet, or above the due on months auctioned) = the cash as the office counts it (the last column).',
+    columns: [{ label: 'Group' }, { label: 'Overall collection', money: M }, { label: 'Due', money: M }, { label: 'Received', money: M }, { label: 'Less payouts', money: M }, { label: 'Less excess members', money: M }, { label: 'Grand total', money: M },
       { label: 'Excess members paid', money: M }, { label: 'This month\'s collection', money: M }, { label: 'Total (excess members paid + this month)', money: M }],
     rows: S.rows.map(x => [x.groupName, x.overallPaise, x.duePaise, x.cashInHandPaise, x.payoutsPaise, x.excessOwedPaise || 0, x.grandPaise, x.excessPaidPaise || 0, x.monthCollectionPaise || 0, (x.excessPaidPaise || 0) + (x.monthCollectionPaise || 0)]),
     foot: ['TOTAL', ST.overallPaise || 0, ST.duePaise || 0, ST.cashInHandPaise || 0, ST.payoutsPaise || 0, ST.excessOwedPaise || 0, ST.grandPaise || 0, ST.excessPaidPaise || 0, ST.monthCollectionPaise || 0, (ST.excessPaidPaise || 0) + (ST.monthCollectionPaise || 0)] };

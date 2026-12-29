@@ -21,6 +21,16 @@ export function logRows(rows, mode = '') {
   return rows.filter(r => !mode || r.mode === mode).map(r => { const moved = r.mode !== 'none', inPaise = moved && r.dir === 'in' ? r.amountPaise : 0, outPaise = moved && r.dir === 'out' ? r.amountPaise : 0; run += inPaise - outPaise; return { ...r, inPaise, outPaise, runningPaise: run }; });
 }
 
+// The cash shown: the whole office's when the reader may see it (as in Cash Management), else what the chits' own entries come to.
+export const cashLabel = (r, L = en) => (r.balances.office ? L('Cash in hand (office)', 'கையிருப்பு ரொக்கம் (அலுவலகம்)') : L('Chit cash in hand', 'சீட்டு கையிருப்பு ரொக்கம்'));
+export function balanceTable(r, L = en) {
+  const B = r.balances, other = B.days.some(d => d.otherCashPaise), M = { money: true }, sum = k => B.days.reduce((t, d) => t + d[k], 0), unk = B.days.some(d => d.unknownInPaise || d.unknownOutPaise), keys = ['cashInPaise', 'accountInPaise', ...(unk ? ['unknownInPaise'] : []), 'cashOutPaise', 'accountOutPaise', ...(other ? ['otherCashPaise'] : []), ...(unk ? ['unknownOutPaise'] : [])];
+  return { title: L('Cash and bank, day by day', 'ரொக்கம் & வங்கி, நாள் வாரியாக'), subtitle: periodText(r),
+    columns: [{ label: L('Date', 'தேதி'), nowrap: true }, { label: L('Cash in', 'ரொக்க வரவு'), ...M }, { label: L('Bank / UPI in', 'வங்கி / UPI வரவு'), ...M }, ...(unk ? [{ label: L('In, mode not recorded', 'வரவு, முறை பதிவாகவில்லை'), ...M }] : []), { label: L('Cash out', 'ரொக்க செலவு'), ...M }, { label: L('Bank / UPI out', 'வங்கி / UPI செலவு'), ...M }, ...(other ? [{ label: L('Other cash (expenses, bank)', 'பிற ரொக்கம் (செலவு, வங்கி)'), ...M }] : []), ...(unk ? [{ label: L('Out, mode not recorded', 'செலவு, முறை பதிவாகவில்லை'), ...M }] : []),
+      { label: cashLabel(r, L), ...M }, { label: L('Bank / UPI balance', 'வங்கி / UPI இருப்பு'), ...M }],
+    rows: B.days.map(d => [dateText(d.date), ...keys.map(k => d[k]), d.cashPaise, d.accountPaise]), foot: [L('Total', 'மொத்தம்'), ...keys.map(sum), B.closing.cashPaise, B.closing.accountPaise] };
+}
+
 // Received and paid out, in cash and through the bank; then, when the office cash is known, how it gets from its opening to its closing. [kind, label, cash, account, unknown, total]
 export function tallyRows(r, L = en) {
   const T = r.totals, add = (...list) => ({ cash: list.reduce((t, a) => t + a.cashPaise, 0), acc: list.reduce((t, a) => t + accountPaise(a), 0), unk: list.reduce((t, a) => t + a.unknownPaise, 0) }), i = add(T.collected, T.lateFee, T.otherIn), o = add(T.prize, T.otherOut), d = r.drawer;
@@ -68,15 +78,15 @@ export const signatures = L => [L('Collection agent', 'வசூல் முக
 // The register to sign: the tally, the groups, every entry, and the three signature lines (kept together on the last page).
 export function printDayBook(r, opts, L = en) {
   const H = headings(r, opts, L), part = (title, t) => `<h2 style="margin-top:16px">${esc(title)}</h2>${tableHtml(t, true)}`;
-  printPage(H.title, `<h1>${esc(getBusiness())}</h1><h2>${esc(H.title)}</h2><div class="sub">${esc(H.sub)}</div>${tableHtml(tallyTable(r, L), true)}${part(H.groups, groupTable(r, L))}${part(H.log, logTable(r, opts.mode, L))}
+  printPage(H.title, `<h1>${esc(getBusiness())}</h1><h2>${esc(H.title)}</h2><div class="sub">${esc(H.sub)}</div>${tableHtml(tallyTable(r, L), true)}${r.balances.days.length > 1 ? part(balanceTable(r, L).title, balanceTable(r, L)) : ''}${part(H.groups, groupTable(r, L))}${part(H.log, logTable(r, opts.mode, L))}
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:32px;padding-top:64px;break-inside:avoid">${signatures(L).map(s => `<div style="border-top:1px solid #0F172A;padding-top:6px;text-align:center;font-size:13px">${esc(s)}</div>`).join('')}</div>`, { big: true });
 }
 
-// One CSV with the three parts one under the other, amounts as plain rupees. Text that a spreadsheet would run as a formula is kept as text.
+// One CSV with the parts one under the other, amounts as plain rupees. Text that a spreadsheet would run as a formula is kept as text.
 export function dayBookCsv(r, opts, L = en) {
   const H = headings(r, opts, L), text = v => { const s = String(v == null ? '' : v); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
   const cell = (c, v) => (v == null || v === '' ? '' : c.money ? (v / 100).toFixed(2) : c.num ? String(v) : text(v)), line = cells => cells.join(',');
   const part = (title, t) => ['', text(title), line(t.columns.map(c => text(c.label))), ...t.rows.map(x => line(t.columns.map((c, i) => cell(c, x[i])))), ...(t.foot ? [line(t.columns.map((c, i) => cell(c, t.foot[i])))] : [])];
-  return '\uFEFF' + [text(H.title), text(H.sub), ...part(L('Tally', 'சரிபார்ப்பு'), tallyTable(r, L)), ...part(H.groups, groupTable(r, L)), ...part(H.log, logTable(r, opts.mode, L))].join('\r\n') + '\r\n';
+  return '\uFEFF' + [text(H.title), text(H.sub), ...part(L('Tally', 'சரிபார்ப்பு'), tallyTable(r, L)), ...part(balanceTable(r, L).title, balanceTable(r, L)), ...part(H.groups, groupTable(r, L)), ...part(H.log, logTable(r, opts.mode, L))].join('\r\n') + '\r\n';
 }
 export const csvName = r => `chit-day-summary-${r.from}${r.to === r.from ? '' : '-to-' + r.to}.csv`;
