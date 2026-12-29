@@ -13,6 +13,7 @@ const badDebtSvc = require('../services/chitBadDebt');
 const { planAutoMoves } = require('../services/chitAutoMoves');
 const { groupLedger, isSpare, carriedShort, oldestFirst, STATUS } = require('../services/chitDues');
 const { readMemberCollect, planCollect, memberDues, walletBalance, planDeduction } = require('../services/chitMemberPay');
+const { guarantorOf, guarantorNeeded, guarantorMissing, readGuarantor } = require('../services/chitGuarantor');
 const { memberPassbook } = require('../services/chitPassbook');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
@@ -29,7 +30,7 @@ const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : 
 function shape(g) {
   const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
   const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8));
-  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
+  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
 }
 const paidBackOf = (list, memberId) => list.filter(p => p.status === 'held' && (memberId === undefined || p.memberId === memberId)).reduce((t, p) => t + p.amountPaise, 0);
 const group404 = async id => (await ChitGroup.findOne({ id: String(id || '') }).lean()) || fail('No such chit group', 404);
@@ -48,7 +49,7 @@ async function groupView(g) {
   const wins = await ChitAuction.find({ groupId: g.id, status: 'held' }).select('winnerId month date type auctionPaise dividendPaise netPayablePaise').sort({ month: 1, date: 1 }).lean(), won = {};
   for (const a of wins) (won[a.winnerId] = won[a.winnerId] || []).push({ month: a.month, date: a.date, type: a.type, auctionPaise: a.auctionPaise || 0, dividendPaise: a.dividendPaise || 0, netPayablePaise: a.netPayablePaise || 0 });
   return { ...strip(shape(g)), rounds: rounds.map(r => ({ id: r.id, name: r.name, number: r.number, round: r.round || 1, startDate: r.startDate, endDate: r.endDate, memberCount: r.memberIds.length, status: statusOf(r) })),
-    hasNext: rounds.some(r => (r.round || 1) > (g.round || 1)), memberIds: undefined, members: g.memberIds.map(id => byId[id]).filter(Boolean).map(m => ({ ...m, otherGroups: m.groups.filter(x => x.id !== g.id), spareFrom: ((g.spares || []).find(x => x.memberId === m.id) || {}).fromMonth ?? null, won: won[m.id] || [] })), memberCount: g.memberIds.length };
+    hasNext: rounds.some(r => (r.round || 1) > (g.round || 1)), memberIds: undefined, guarantors: undefined, members: g.memberIds.map(id => byId[id]).filter(Boolean).map(m => ({ ...m, otherGroups: m.groups.filter(x => x.id !== g.id), spareFrom: ((g.spares || []).find(x => x.memberId === m.id) || {}).fromMonth ?? null, guarantor: guarantorOf(g, m.id), won: won[m.id] || [] })), memberCount: g.memberIds.length };
 }
 
 // GET /api/chit/groups
@@ -59,32 +60,33 @@ exports.listGroups = async (req, res) => {
   const held = await ChitAuction.aggregate([{ $match: { status: 'held' } }, { $group: { _id: '$groupId', months: { $addToSet: '$month' } } }]);
   const heldBy = new Map(held.map(h => [h._id, h.months.sort((a, b) => a - b)]));
   res.json({ groups: rows.map(g => { const s = shape(g);
-    return { ...s, auctions: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
+    return { ...s, auctions: undefined, guarantors: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
 };
 
 // POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, bidStep? (₹) }: the ending date and the auction dates are worked out from them.
 exports.createGroup = async (req, res) => {
-  const { value, errors } = readGroup(req.body);
+  const { value, errors } = readGroup({ requireGuarantorBeforePayout: true, ...req.body });
   if (errors.length) fail(errors[0]);
   if (await ChitGroup.exists({ number: value.number })) fail(`The group number ${value.number} is already used by another group`, 409);
   let g;
   try { g = await ChitGroup.create({ ...value, createdBy: req.user.username }); }
   catch (e) { if (e.code === 11000) fail(`The group number ${value.number} is already used by another group`, 409); throw e; }
-  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime };
+  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime, requireGuarantorBeforePayout: g.requireGuarantorBeforePayout };
   res.status(201).json(await groupView(g.toObject()));
 };
 
 // POST /api/chit/groups/:id/renew { startDate, months?, auctionDay?, value?, number?, name?, memberIds: [] }: when a group's months are over (its last auction date has come),
 // run it again as the next round: a new group with the members chosen from this round (more can be added later), linked to the earlier rounds. This round is kept as it is.
 exports.renewGroup = async (req, res) => {
-  const was = shape(await group404(req.params.id)), b = req.body || {};
+  const raw = await group404(req.params.id), was = shape(raw), b = req.body || {};
   if (was.endDate > today()) fail(`This round runs until ${was.endDate}; the next round can start after its last month`);
   if (await ChitGroup.exists({ previousId: was.id })) fail(`Round ${was.round + 1} of this group has already been started`, 409);
   const seriesId = was.seriesId, first = seriesId === was.id ? was : (await ChitGroup.findOne({ id: seriesId }).lean()) || was, round = was.round + 1;
   const suffix = `-R${round}`, base = String(first.number).slice(0, 20 - suffix.length);
   const { value, errors } = readGroup({ name: b.name || was.name, number: b.number || base + suffix, value: b.value == null || b.value === '' ? String(was.valuePaise / 100) : b.value,
     startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom,
-    auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100) });
+    auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100),
+    requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? raw.requireGuarantorBeforePayout ?? true });   // a round made before the setting: its next round is a new group, so it starts on
   if (errors.length) fail(errors[0]);
   if (value.startDate < was.endDate) fail(`The next round cannot start before this round's last month (${was.endDate})`);
   const ids = Array.isArray(b.memberIds) ? [...new Set(b.memberIds.map(String))] : [];
@@ -105,7 +107,7 @@ exports.updateGroup = async (req, res) => {
   const was = await group404(req.params.id), { value, errors } = readGroup(req.body);
   if (errors.length) fail(errors[0]);
   if (value.number !== was.number && await ChitGroup.exists({ number: value.number, id: { $ne: was.id } })) fail(`The group number ${value.number} is already used by another group`, 409);
-  const changed = Object.keys(value).filter(k => String(value[k] ?? '') !== String(was[k] ?? ''));
+  const changed = Object.keys(value).filter(k => String(value[k] || '') !== String(was[k] || ''));
   let g = was;
   if (changed.length) {
     try { g = await ChitGroup.findOneAndUpdate({ id: was.id }, { $set: value }, { new: true }).lean(); }
@@ -154,6 +156,29 @@ exports.setSpare = async (req, res) => {
   const m = await ChitMember.findOne({ id: memberId }).select('name').lean();
   res.locals.audit = { groupId: g.id, groupName: g.name, memberId, memberName: m ? m.name : '', spare: !!entry && !entry.fromMonth, fromMonth: entry ? entry.fromMonth : 0 };
   res.json({ spares });
+};
+
+// PUT /api/chit/groups/:id/guarantors/:mid { name, phone?, notes?, verified }: the guarantor of a member's place in this group. Verified, the member's payout can be given out.
+// Once money has gone out on it, it can be corrected but not taken back.
+exports.setGuarantor = async (req, res) => {
+  const g = await group404(req.params.id), memberId = String(req.params.mid || '');
+  if (!g.memberIds.includes(memberId)) fail('This member is not in the group', 404);
+  const m = await ChitMember.findOne({ id: memberId }).lean();
+  if (!m) fail('No such member', 404);
+  const { value, errors } = readGuarantor(req.body, m), was = guarantorOf(g, memberId);
+  if (errors.length) fail(errors[0]);
+  if (was.verified && !value.verified && g.requireGuarantorBeforePayout) {
+    const out = await ChitPayout.find({ groupId: g.id, memberId, status: 'held', mode: { $nin: ['', 'company'] } }).select('id').limit(1).lean();
+    if (out.length) fail('Money has already been paid out on this guarantor, so the verification stays. The details can be corrected.');
+  }
+  const same = was.verified && value.verified && was.name === value.name && was.phone === value.phone;
+  const entry = { memberId, ...value, verifiedBy: !value.verified ? '' : same ? was.verifiedBy : req.user.username, verifiedAt: !value.verified ? '' : same ? was.verifiedAt : today() };
+  // Written on its own entry, so two members' guarantors saved together never undo each other.
+  const put = () => ChitGroup.updateOne({ id: g.id, 'guarantors.memberId': memberId }, { $set: { 'guarantors.$': entry } });
+  if (!(await put()).matchedCount && !(await ChitGroup.updateOne({ id: g.id, 'guarantors.memberId': { $ne: memberId } }, { $push: { guarantors: entry } })).matchedCount) await put();
+  const { memberId: _m, ...now } = entry;
+  res.locals.audit = { groupId: g.id, groupName: g.name, memberId, memberName: m.name, previous: was, next: now };
+  res.json(now);
 };
 
 // POST /api/chit/groups/:id/members/:mid/remove: the person leaves this group only; they stay on the list and in their other groups.
@@ -301,6 +326,7 @@ exports.listAuctions = async (req, res) => {
   const rows = await ChitAuction.find({ groupId: g.id }).sort({ month: 1, createdAt: 1 }).lean();
   const live = rows.filter(a => a.status === 'held'), won = new Set(live.map(a => a.winnerId));
   const members = await ChitMember.find({ id: { $in: (await group404(g.id)).memberIds } }).sort({ name: 1 }).lean();
+  const memberOf = new Map(members.map(m => [m.id, m]));
   const payouts = await ChitPayout.find({ groupId: g.id }).sort({ date: 1, createdAt: 1 }).lean();
   const usedOf = id => payouts.filter(p => p.fromHeldId === id && p.status === 'held').reduce((t, p) => t + p.amountPaise - (p.deductionPaise || 0), 0);
   const payoutOf = a => { const mine = payouts.filter(p => p.auctionId === a.id), paid = mine.filter(p => p.status === 'held').reduce((t, p) => t + p.amountPaise, 0);
@@ -312,14 +338,15 @@ exports.listAuctions = async (req, res) => {
   const held = live.filter(a => a.heldByCompany).map(a => ({ auctionId: a.id, month: a.month, date: a.date, winnerName: a.winnerName, netPayablePaise: a.netPayablePaise, usedPaise: usedOf(a.id),
     leftPaise: Math.max(0, a.netPayablePaise - usedOf(a.id)) }));
   res.json({
-    group: { id: g.id, name: g.name, valuePaise: g.valuePaise, months: g.months },
+    group: { id: g.id, name: g.name, valuePaise: g.valuePaise, months: g.months, requireGuarantorBeforePayout: g.requireGuarantorBeforePayout },
     months: Array.from({ length: g.months }, (_, i) => {
       const inMonth = rows.filter(a => a.month === i + 1), due = monthDue(g, inMonth);
       // setsDividend: this winner's auction is the month's dividend (the first that stands); an extra winner's discount is kept by the company.
       return { month: i + 1, date: g.auctions[i], ...due, auctions: inMonth.map(a => ({ ...auctionRow(a), ...extraFigures(a, { valuePaise: g.valuePaise, months: g.months, month: a.month }), ...payoutOf(a),
+        guarantorNeeded: guarantorNeeded(g, a, memberOf.get(a.winnerId)), guarantor: guarantorOf(g, a.winnerId),
         setsDividend: a.id === due.dividendFromId, extraWinner: a.status === 'held' && a.id !== due.dividendFromId })) };
     }),
-    eligible: members.filter(m => m.isCompany || !won.has(m.id)).map(m => ({ id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', holderId: m.holderId || '', isCompany: !!m.isCompany, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)) })),
+    eligible: members.filter(m => m.isCompany || !won.has(m.id)).map(m => ({ id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', holderId: m.holderId || '', guarantor: guarantorOf(g, m.id), isCompany: !!m.isCompany, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)) })),
     lastCommissionBp: g.commissionBp ?? (live.length ? live[live.length - 1].commissionBp : null),   // filled in for the next auction: the group's usual commission, else the last auction's
     held,
     today: today()
@@ -1474,6 +1501,10 @@ const payoutRow = ({ _id, __v, createdAt, updatedAt, tenantId, ...p }) => p;
 // (with its own mode, and reversed on its own); all are checked first and saved together, the deduction going with the first.
 // A deduction settles part of the payout without money changing hands: it is entered as the winner's payments for their unpaid due months, oldest first across all
 // their groups, linked to this payout (reversing the payout reverses them).
+async function assertGuarantor(a) {
+  const g = await group404(a.groupId);
+  if (guarantorMissing(g, a, await ChitMember.findOne({ id: a.winnerId }).select('kind isCompany').lean())) fail(`Guarantor verification required before releasing payout. Record and verify a guarantor for ${a.winnerName} first.`, 409, { code: 'guarantor_required', memberId: a.winnerId });
+}
 exports.recordPayout = async (req, res) => {
   const a = await ChitAuction.findOne({ id: String(req.params.aid || '') }).lean();
   if (!a) fail('No such auction', 404);
@@ -1497,6 +1528,7 @@ exports.recordPayout = async (req, res) => {
   const paid = (await ChitPayout.find({ auctionId: a.id, status: 'held' }).lean()).reduce((t, p) => t + p.amountPaise, 0), left = a.netPayablePaise - paid;
   if (left <= 0) fail('The winner has already been paid in full');
   if (amountPaise > left) fail(`Only ${(left / 100).toFixed(2)} is still to pay to ${a.winnerName}`);
+  if (cashPaise) await assertGuarantor(a);   // a deduction alone gives no money out
   // Paid from the money kept on an auction the company took (same group, still standing, never more than is left on it).
   const fromHeldId = String(b.fromHeldId || '').trim();
   if (fromHeldId) {
@@ -1553,6 +1585,7 @@ exports.editPayout = async (req, res) => {
   if (!changed.length) fail('Nothing has changed');
   const a = await ChitAuction.findOne({ id: p.auctionId }).lean();
   if (!a || a.status !== 'held') fail('The auction of this payout was reversed');
+  if (cashPaise > p.amountPaise - deductionPaise) await assertGuarantor(a);   // a correction that gives out more money
   const others = (await ChitPayout.find({ auctionId: a.id, status: 'held', id: { $ne: p.id } }).lean()).reduce((t, x) => t + x.amountPaise, 0);
   if (others + amountPaise > a.netPayablePaise) fail(`Only ${((a.netPayablePaise - others) / 100).toFixed(2)} can be paid on this entry; the net payable is ${(a.netPayablePaise / 100).toFixed(2)}`);
   if (p.fromHeldId) {

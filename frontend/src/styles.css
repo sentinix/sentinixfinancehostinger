@@ -1477,3 +1477,10 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .gw-done{display:flex;flex-direction:column;align-items:center;gap:12px;padding:36px 20px;text-align:center} .gw-done>i{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:28px;font-weight:700;background:var(--good-soft);color:var(--good)} .gw-done .row{justify-content:center}
 @media (max-width:860px){.gw-cols{grid-template-columns:minmax(0,1fr)} .gw-steps small{display:none}}
 @media (max-width:560px){.ac .gw-steps button:not(.btn):not([role=tab]){padding:8px!important;gap:8px;justify-content:center} .gw-steps li button:not([aria-current]) span{display:none} .ac .gw-steps{grid-template-columns:auto auto auto;grid-auto-columns:auto} .gw-pair,.gw-pair.wide{grid-template-columns:minmax(0,1fr)} .gw-foot .btn{flex:1;justify-content:center} .gw-foot span:empty{display:none}}
+
+.ac .gw-form label.gw-tick{align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer} .gw-tick b{display:block;font-size:14.5px}
+/* A winner's guarantor: amber while a payout waits for it, a quiet green line once verified */
+.gu{display:flex;flex-direction:column;gap:10px;margin:10px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14.5px;text-align:left;white-space:normal} .ac .gu p{margin:0}
+.gu.wait{background:var(--pending-bg);border-color:var(--gold)} .gu.wait>b{color:var(--pending)} .gu.ok{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--good-soft);border-color:transparent} .gu.ok b{color:var(--good)}
+.ac .gu .gu-fields input{text-align:left!important} .gu-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px} .ac .gu label:not(.check){margin:0;font-size:13px;letter-spacing:0;text-transform:none} .gu.wait label,.gu.wait .sub{color:var(--ink)!important}
+@media (max-width:760px){.gu-fields{grid-template-columns:minmax(0,1fr)}}

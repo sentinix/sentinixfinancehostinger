@@ -9,6 +9,7 @@ import { memberCollectPath } from '../chit/memberPay.js';
 import { printReceipt } from '../chit/receipt.js';
 import AuctionRoom from '../chit/AuctionRoom.jsx';
 import { roomPath, roomMonth, bidTime } from '../chit/auctionRoom.js';
+import GuarantorCheck from '../chit/GuarantorCheck.jsx';
 import EditPayment from '../chit/EditPayment.jsx';
 import { statusText, estimatedText } from '../chit/duesView.js';
 import { getBusiness } from '../chit/exportTable.js';
@@ -60,7 +61,7 @@ export default function ChitAuctions({ group, canEdit, toast, month, room = fals
       <details className="help"><summary>{L('How auctions work', 'ஏலம் எப்படி நடக்கிறது')}</summary><p className="note">{L(`One auction can be entered for each winner. A month can instead be a company chit (no auction) for the company's own place; a place the company took over from a member who left wins only by auction, and the last month can be taken with commission and interest instead of an auction. A month can have more than one winner, nobody wins twice, and there is no auction after month ${data.group.months}.`, `ஒவ்வொரு வெற்றியாளருக்கும் ஒரு ஏலம் பதிவு செய்யலாம். ஒரு மாதத்தை நிறுவனத்தின் சொந்த இடத்துக்கான நிறுவன சீட்டாகவும் (ஏலம் இல்லாமல்) வைக்கலாம்; விலகிய உறுப்பினரிடமிருந்து நிறுவனம் எடுத்த இடம் ஏலத்தின் மூலம் மட்டுமே வெல்லும்; கடைசி மாதத்தை ஏலத்துக்குப் பதிலாக கமிஷன் மற்றும் வட்டியுடன் எடுக்கலாம். ஒரு மாதத்தில் ஒன்றுக்கு மேற்பட்ட வெற்றியாளர்கள் இருக்கலாம், யாரும் இரண்டு முறை வெல்ல முடியாது, மாதம் ${data.group.months}க்குப் பிறகு ஏலம் இல்லை.`)}</p></details>
       {canEdit && roomMonth(data, month) > 0 && data.eligible.length > 0 && <div className="row" style={{ marginBottom: 12 }}><Link className="btn collect" to={roomPath(group.id, roomMonth(data, month))}>{L('Open bidding room', 'ஏல அறையைத் திற')}</Link><span className="sub">{L('Enter the bids one by one, or type only the final result below.', 'ஏலக் கேட்புகளை ஒவ்வொன்றாகப் பதிவு செய்யலாம், அல்லது இறுதி முடிவை மட்டும் கீழே உள்ளிடலாம்.')}</span></div>}
       {room && canEdit && <AuctionRoom L={L} group={group} data={data} month={month} toast={toast} onSaved={load} onClose={() => onRoom && onRoom(false)} />}
-      {canEdit && <AuctionEntry key={data.months.map(m => heldIn(m).length).join('.')} L={L} group={group} data={data} month={month} onSaved={() => { toast?.(L('Auction saved', 'ஏலம் சேமிக்கப்பட்டது')); load(); }} />}
+      {canEdit && <AuctionEntry key={data.months.map(m => heldIn(m).length).join('.')} L={L} group={group} data={data} month={month} onReload={load} onSaved={() => { toast?.(L('Auction saved', 'ஏலம் சேமிக்கப்பட்டது')); load(); }} />}
       {error && <p className="neg" role="alert">{error}</p>}
       <MonthList L={L} data={data} canEdit={canEdit} onChanged={load} onError={setError} />
       <p className="note" style={{ marginTop: 14 }}>{L('Payments from members are entered in ', 'உறுப்பினர்களின் பணம் ')}<Link to={collectionPath(group.id, latestMonth(data))}>{L('Collection', 'வசூல்')}</Link>{L('.', ' பகுதியில் பதிவு செய்யப்படும்.')}</p>
@@ -69,7 +70,7 @@ export default function ChitAuctions({ group, canEdit, toast, month, room = fals
 }
 
 // month: the month chosen on the Monthly auction list, while it has no auction yet (else the first month not held yet); the form is scrolled into view for it.
-function AuctionEntry({ L, group, data, month, onSaved }) {
+function AuctionEntry({ L, group, data, month, onSaved, onReload }) {
   const months = data.group.months, chosenMonth = Number(month) >= 1 && Number(month) <= months && !heldIn(data.months[Number(month) - 1]).length ? Number(month) : 0, form = useRef(null);
   useEffect(() => { if (chosenMonth && form.current && form.current.scrollIntoView) form.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [f, setF] = useState({ type: 'auction', month: chosenMonth || nextMonth(data.months), memberId: '', amount: '', commissionPct: bpText(data.lastCommissionBp), interestPct: '' }), [fg, setFg] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -136,6 +137,7 @@ function AuctionEntry({ L, group, data, month, onSaved }) {
       </div>}
       {canHold && <label className="check" style={{ margin: '8px 0' }}><input type="checkbox" checked={heldCo} onChange={e => setHeldCo(e.target.checked)} /> {isCo ? L(`Taken by the company (${winner.name}) and kept: not lent out; the payout pays later winners`, `நிறுவனம் (${winner.name}) எடுத்து வைத்தது: கடனாக கொடுக்கவில்லை`) : L(`Taken by the company in ${winner.name}'s name (nobody else bid): the company keeps the payout`, `${winner.name} பெயரில் நிறுவனம் எடுத்தது (வேறு யாரும் ஏலம் கேட்கவில்லை): வழங்கல் தொகை நிறுவனத்திடம்`)}</label>}
       {held && <p className="note">{L('No money is paid out now. The kept amount shows as COMPANY on the Final report, and later winners (for example a month\'s second winner) can be paid from it.', 'இப்போது பணம் வழங்கப்படாது. இறுதி அறிக்கையில் COMPANY என வரும்; பின்னர் வெற்றி பெறுபவர்களுக்கு இதிலிருந்து வழங்கலாம்.')}</p>}
+      {data.group.requireGuarantorBeforePayout && winner && !isCo && !held && winner.kind !== 'seat' && f.type !== 'company' && <GuarantorCheck L={L} key={winner.id + winner.guarantor.verified} groupId={group.id} member={winner} guarantor={winner.guarantor} canEdit onSaved={onReload} />}
       {shownFg && <Figures L={L} fg={shownFg} auctionPaise={f.type === 'auction' ? parsePaise(f.amount) : shownFg.auctionPaise} />}
       {first && f.type === 'auction' && <p className="note">{L(`Month ${f.month} already has a winner, ${first.winnerName}. Their auction sets this month's dividend (${paiseINR(first.dividendPaise)}). This winner gets their net payable; their discount after commission${shownFg ? ` (${paiseINR(extraWinnerPaise(shownFg))})` : ''} is not shared as dividend, it is company income.`, `மாதம் ${f.month}-க்கு ஏற்கனவே ${first.winnerName} வெற்றியாளர். அவரது ஏலமே இந்த மாத ஈவைத் தீர்மானிக்கும் (${paiseINR(first.dividendPaise)}). இந்த வெற்றியாளருக்கு நிகர வழங்கல் கிடைக்கும்; கமிஷன் போக அவரது தள்ளுபடி${shownFg ? ` (${paiseINR(extraWinnerPaise(shownFg))})` : ''} ஈவாகப் பகிரப்படாது, அது நிறுவன வருமானம்.`)}</p>}
       {shownFg && shownFg.leftoverPaise > 0 && <p className="note">{L(`${paiseINR(shownFg.leftoverPaise)} does not divide evenly by the months and is given to no one.`, `${paiseINR(shownFg.leftoverPaise)} மாதங்களால் சமமாகப் பிரியாது, அது யாருக்கும் வழங்கப்படாது.`)}</p>}
@@ -191,7 +193,7 @@ function MonthList({ L, data, canEdit, onChanged, onError }) {
     <>
     <div className="row" style={{ justifyContent: 'flex-end', margin: '6px 0' }}>{data.months.some(m => m.auctions.some(a => a.status === 'reversed')) && <label className="check"><input type="checkbox" checked={showRev} onChange={e => setShowRev(e.target.checked)} /> {L('Show deleted', 'நீக்கியவற்றைக் காட்டு')}</label>}<ExportBar L={L} make={exportAuctions} /></div>
     {marking && (() => { const a = data.months.flatMap(m => m.auctions).find(x => x.id === marking); return a && <HeldMark L={L} key={a.id} a={a} onClose={() => setMarking(null)} onDone={async () => { setMarking(null); await onChanged(); }} onError={onError} />; })()}
-    {paying && <Payout L={L} key={paying.id + paying.payouts.length} a={paying} held={(data.held || []).filter(h => h.auctionId !== paying.id && h.leftPaise > 0)} canEdit={canEdit} onClose={() => setPay(null)} onChanged={onChanged} onError={onError} />}
+    {paying && <Payout L={L} key={paying.id + paying.payouts.length} a={paying} held={(data.held || []).filter(h => h.auctionId !== paying.id && h.leftPaise > 0)} canEdit={canEdit} onClose={() => setPay(null)} onChanged={onChanged} onVerified={onChanged} onError={onError} />}
     {fixing && (() => { const a = data.months.flatMap(m => m.auctions).find(x => x.id === fixing); return a && <EditAuction L={L} key={a.id} a={a} group={data.group} months={data.group.months} monthDate={(data.months.find(m => m.month === a.month) || {}).date || ''} onClose={() => setFixing(null)} onSaved={() => { setFixing(null); onChanged(); }} />; })()}
     {shown && <div className="panel" style={{ margin: '10px 0' }}><div className="head"><h3>{L(`Month ${shown.month}`, `மாதம் ${shown.month}`)} · {shown.winnerName}{typeLabel(shown.type) ? ` · ${tb(L, typeLabel(shown.type))}` : ''}</h3><button type="button" className="btn sm" onClick={() => setOpen(null)}>{L('Close', 'மூடு')}</button></div><Figures L={L} fg={shown} auctionPaise={shown.auctionPaise} />
       {(shown.bids || []).length > 0 && <details className="ar-bids"><summary>{L(`Bids in the room (${shown.bids.length})`, `அறையில் வந்த ஏலக் கேட்புகள் (${shown.bids.length})`)}</summary><ol>{shown.bids.map((b, i) => <li key={i}>{b.name} · {paiseINR(b.amountPaise)}{bidTime(b.at) ? ' · ' + bidTime(b.at) : ''}</li>)}</ol></details>}</div>}
@@ -258,7 +260,7 @@ function EditAuction({ L, a, group, months, monthDate = '', onClose, onSaved }) 
 // The winner's payout: the net payable, what has been paid out (each entry, with Reverse) and what is still to pay; Pay out records an amount (all or part).
 // Paying the winner. What the winner still owes for months already due can be kept back as a deduction: it settles that part of the payout and is entered as the
 // winner's payments (oldest unpaid month first); the rest is paid in cash, UPI or bank.
-export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }) {
+export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onVerified, onError }) {
   // The settlement can be paid in several payments at once (bank, UPI/GPay, cash): one line each, saved together as separate payouts.
   const [f, setF] = useState({ deduction: '', date: localToday(), fromHeldId: '', lines: [{ amount: String(a.toPayPaise / 100), mode: 'bank', note: '' }] }), [rev, setRev] = useState(null), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [ed, setEd] = useState(null);
   const [owed, setOwed] = useState(null), [owedGroups, setOwedGroups] = useState([]), [funds, setFunds] = useState(null);
@@ -266,6 +268,7 @@ export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }
   useEffect(() => { if (canEdit && a.toPayPaise > 0) api(`/chit/members/${a.winnerId}/dues`).then(d => { setOwed(d.totals.shortPaise); setOwedGroups(d.groups || []); }).catch(() => setOwed(0)); }, [a.winnerId, a.toPayPaise, canEdit]);
   const read = t => (String(t || '').trim() ? parsePaise(t) : 0), { cashPaise: cash, body } = payoutLines(f.lines), ded = read(f.deduction);
   const problem = owed === null ? 'Loading…' : payoutProblem({ cashPaise: cash, deductionPaise: ded, toPayPaise: a.toPayPaise, owedPaise: owed });
+  const waits = a.guarantorNeeded && !a.guarantor.verified;   // no money goes out before the guarantor is verified; a deduction alone still can
   const set = k => e => setF(v => ({ ...v, [k]: e.target.value }));
   const setLine = (i, k) => e => { const val = e.target.value; setF(v => ({ ...v, lines: v.lines.map((x, j) => (j === i ? { ...x, [k]: val } : x)) })); };
   const others = (lines, skip) => lines.reduce((t, x, j) => t + (j === skip ? 0 : read(x.amount) || 0), 0);
@@ -284,6 +287,7 @@ export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }
     <div className="panel" style={{ margin: '10px 0', background: 'var(--sunk)' }}>
       <div className="head"><h3>{L(`Pay out · Month ${a.month} · ${a.winnerName}`, `வழங்கல் · மாதம் ${a.month} · ${a.winnerName}`)}</h3><button type="button" className="btn sm" onClick={onClose}>{L('Close', 'மூடு')}</button></div>
       <p className="note">{L(`Net payable ${paiseINR(a.netPayablePaise)} (${netText(a)}) · paid out ${paiseINR(a.paidOutPaise)} · `, `நிகர வழங்கல் ${paiseINR(a.netPayablePaise)} (${tb(L, netText(a))}) · வழங்கியது ${paiseINR(a.paidOutPaise)} · `)}<b>{a.toPayPaise ? L(`still to pay ${paiseINR(a.toPayPaise)}`, `இன்னும் வழங்க வேண்டியது ${paiseINR(a.toPayPaise)}`) : L('paid in full', 'முழுதும் செலுத்தப்பட்டது')}</b></p>
+      {a.guarantorNeeded && <GuarantorCheck L={L} key={'g' + a.guarantor.verified} groupId={a.groupId} member={{ id: a.winnerId, name: a.winnerName }} guarantor={a.guarantor} canEdit={canEdit} onSaved={onVerified} />}
       {payouts.toggle && <div className="row" style={{ justifyContent: 'flex-end' }}>{payouts.toggle}</div>}
       {payouts.shown.length > 0 && <table><tbody>{payouts.shown.map(x => <tr key={x.id} style={x.status === 'reversed' ? { opacity: 0.55 } : undefined}>
         <td className="l">{dateText(x.date)}</td><td className="l">{x.mode ? tb(L, MODE_TEXT[x.mode]) : ''}{x.fromHeldId && <span className="sub">{L(' · from the money kept by the company', ' · நிறுவனம் வைத்த பணத்திலிருந்து')}</span>}{x.deductionPaise > 0 && <span className="sub">{x.mode ? ' · ' : ''}{L(`${paiseINR(x.deductionPaise)} deducted for dues`, `நிலுவைக்கு ${paiseINR(x.deductionPaise)} கழிக்கப்பட்டது`)}</span>}{x.note ? <span className="sub"> · {x.note}</span> : null}{x.status === 'reversed' ? <span className="sub"> · {L('reversed', 'திரும்பப் பெறப்பட்டது')}: {x.reverseReason}</span> : null}</td><td>{paiseINR(x.amountPaise)}</td>
@@ -303,7 +307,7 @@ export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }
         {ed.deduction > 0 && <p className="note" style={{ margin: '6px 0' }}>{L(`The ${paiseINR(ed.deduction)} deducted for dues stays as it is.`, `நிலுவைக்குக் கழித்த ${paiseINR(ed.deduction)} மாறாது.`)}</p>}
         <div className="row"><button type="button" className="btn pri" disabled={busy || ed.reason.trim().length < 5} onClick={() => run(`/chit/payouts/${ed.id}`, { amount: clean(ed.amount), mode: ed.mode, date: ed.date, note: ed.note, reason: ed.reason.trim() }, 'PUT')}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save correction', 'திருத்தத்தைச் சேமி')}</button><button type="button" className="btn sm" onClick={() => setEd(null)}>{L('Cancel', 'ரத்து')}</button></div>
       </div>}
-      {canEdit && a.toPayPaise > 0 && <form onSubmit={e => { e.preventDefault(); if (!problem && !busy) run(`/chit/auctions/${a.id}/payouts`, { ...body, deduction: clean(f.deduction), date: f.date, ...(f.fromHeldId ? { fromHeldId: f.fromHeldId } : {}) }); }}>
+      {canEdit && a.toPayPaise > 0 && <form onSubmit={e => { e.preventDefault(); if (!problem && !busy && !(waits && cash)) run(`/chit/auctions/${a.id}/payouts`, { ...body, deduction: clean(f.deduction), date: f.date, ...(f.fromHeldId ? { fromHeldId: f.fromHeldId } : {}) }); }}>
         {owed > 0 && <p className="note" style={{ margin: '4px 0 8px' }}><b className="neg">{L(`${a.winnerName} owes ${paiseINR(owed)} for months already due.`, `${a.winnerName} நிலுவை மாதங்களுக்கு ${paiseINR(owed)} தர வேண்டும்.`)}</b>{' '}
           <button type="button" className="btn sm" onClick={() => setDeduction(String(Math.min(owed, a.toPayPaise) / 100))}>{L(`Deduct ${paiseINR(Math.min(owed, a.toPayPaise))}`, `${paiseINR(Math.min(owed, a.toPayPaise))} கழி`)}</button></p>}
         {owed > 0 && <PendingDues groups={owedGroups} L={L} />}
@@ -329,7 +333,8 @@ export function Payout({ L, a, held = [], canEdit, onClose, onChanged, onError }
         {f.lines.length < 10 && <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn sm" onClick={addLine}>{L('+ Add another payment (cash, UPI / GPay, bank)', '+ இன்னொரு வழங்கல் சேர் (ரொக்கம், UPI / GPay, வங்கி)')}</button></div>}
         {!problem && <p className="note" style={{ margin: '8px 0' }}>{L('Settlement', 'தீர்வு')}: {paiseINR(a.toPayPaise)}{ded > 0 && <> − <b>{paiseINR(ded)}</b> {L('deducted for dues', 'நிலுவைக்கு கழிவு')}</>} = <b>{paiseINR(cash)}</b> {L('paid', 'வழங்கல்')}{f.lines.filter(x => read(x.amount)).length > 1 && <> ({f.lines.filter(x => read(x.amount)).map(x => `${x.mode === 'upi' ? 'UPI' : tb(L, MODE_TEXT[x.mode])} ${paiseINR(read(x.amount))}`).join(' + ')})</>}{a.toPayPaise - cash - ded > 0 && <> · {L(`${paiseINR(a.toPayPaise - cash - ded)} still to pay after this`, `இதன் பின் இன்னும் ${paiseINR(a.toPayPaise - cash - ded)} வழங்க வேண்டும்`)}</>}</p>}
         {problem && problem !== 'Loading…' && <p className="neg">{L(problem, problem)}</p>}
-        <div className="row"><button className="btn pri" disabled={!!problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Record settlement ${problem ? '' : paiseINR(cash + ded)}`, `தீர்வைப் பதிவு செய் ${problem ? '' : paiseINR(cash + ded)}`)}</button></div>
+        {waits && cash > 0 && <p className="neg" role="status">{L('Verify the guarantor above to release this payout.', 'இந்தத் தொகையை வழங்க மேலே ஜாமீன்தாரரைச் சரிபார்க்கவும்.')}</p>}
+        <div className="row"><button className="btn pri" disabled={!!problem || busy || (waits && cash > 0)}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Record settlement ${problem ? '' : paiseINR(cash + ded)}`, `தீர்வைப் பதிவு செய் ${problem ? '' : paiseINR(cash + ded)}`)}</button></div>
       </form>}
     </div>
   );

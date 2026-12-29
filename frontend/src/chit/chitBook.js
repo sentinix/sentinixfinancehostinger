@@ -20,8 +20,8 @@ export function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 export const ordinal = n => { const v = Number(n), t = v % 100; return v + (t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[v % 10] || 'th'); };
-export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', bidStep: '' });
-export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '' });
+export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', bidStep: '', requireGuarantorBeforePayout: false });
+export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout });
 export function groupProblem(f) {
   const n = String(f.name || '').trim(), num = String(f.number || '').trim();
   if (n.length < 2) return 'Enter the group name';
@@ -35,7 +35,7 @@ export function groupProblem(f) {
   return '';
 }
 export const groupBody = f => ({ name: f.name.trim(), number: f.number.trim(), value: String(f.value).replace(/,/g, '').trim(), startDate: f.startDate, months: Number(f.months), auctionDay: Number(f.auctionDay),
-  auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), bidStep: f.bidStep });
+  auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), bidStep: f.bidStep, requireGuarantorBeforePayout: f.requireGuarantorBeforePayout });
 // The minimum raises a group can choose, in rupees ('' is any higher bid), with the one it has now.
 export const bidSteps = now => [...new Set(['', '500', '1000', '2500', '5000', '10000', String(now || '')])];
 // '16:00' as 4:00 PM.

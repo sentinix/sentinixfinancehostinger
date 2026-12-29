@@ -6,6 +6,7 @@ const R = (key, action, entityType, param, extra = {}) => ({ key, action, entity
 const RULES = [
   R('POST /chit/groups', 'chit_group_created', 'chit_group', null, { important: true, label: 'Chit group created' }),
   R('PUT /chit/groups/:id', 'chit_group_changed', 'chit_group', 'id', { important: true, label: 'Chit group changed' }),
+  R('PUT /chit/groups/:id/guarantors/:mid', 'chit_guarantor_changed', 'chit_group', 'id', { important: true, label: 'Chit guarantor recorded' }),
   R('PUT /chit/groups/:id/spares/:mid', 'chit_group_spare_changed', 'chit_group', 'id', { important: true, label: 'Chit spare place changed' }),
   R('POST /chit/groups/:id/renew', 'chit_group_renewed', 'chit_group', 'id', { important: true, label: 'Chit group next round started' }),
   R('POST /chit/groups/:id/exits', 'chit_member_discontinued', 'chit_group', 'id', { important: true, label: 'Chit member discontinued' }),
