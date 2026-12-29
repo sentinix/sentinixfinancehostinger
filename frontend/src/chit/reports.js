@@ -1,8 +1,8 @@
 // Reports & Cash Tally (/chit/reports): the one page of the Chit reports. The tab (and the part of it) is in the address, so every part can be linked and bookmarked, and the
-// addresses of the old separate reports lead to their part. d / to: the day, or the first and last day; g / m: the group or member of a Payments report.
+// addresses of the old separate reports lead to their part. d / to: the day, or the first and last day; g / m: the group or member of a Payments report, or the group of an Auction report.
 export const REPORTS_PATH = '/chit/reports';
 export const TABS = ['day', 'groups', 'profit', 'approvals'];
-export const PARTS = { day: ['summary', 'sheet', 'position', 'collections', 'payments'], groups: ['full', 'final', 'advance', 'check'] };
+export const PARTS = { day: ['summary', 'sheet', 'position', 'collections', 'payments'], groups: ['full', 'final', 'advance', 'check', 'auctions'] };
 
 // The tab and part an address asks for; anything unknown opens the first.
 export function readPlace(params) {

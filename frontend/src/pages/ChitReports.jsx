@@ -9,6 +9,7 @@ import ChitFullReport from './ChitFullReport.jsx';
 import ChitFinalReport from './ChitFinalReport.jsx';
 import ChitAdvanceReport from './ChitAdvanceReport.jsx';
 import ChitCheckReport from './ChitCheckReport.jsx';
+import GroupAuctionScheduleReport from './GroupAuctionScheduleReport.jsx';
 import ChitProfitFund from './ChitProfitFund.jsx';
 import ChitCorrections from './ChitCorrections.jsx';
 import PastDates from './PastDates.jsx';
@@ -18,7 +19,7 @@ import { PARTS, readPlace, reportsPath } from '../chit/reports.js';
 
 const partNames = L => ({
   summary: L('Summary', 'சுருக்கம்'), sheet: L('Collection sheet', 'வசூல் தாள்'), position: L('Daily summary', 'தினசரி சுருக்கம்'), collections: L('Collection report', 'வசூல் அறிக்கை'), payments: L('Payments report', 'வரவு அறிக்கை'),
-  full: L('Full Report', 'முழு அறிக்கை'), final: L('Final Report', 'இறுதி அறிக்கை'), advance: L('Advance Report', 'முன்பண அறிக்கை'), check: L('Check Report', 'சரிபார்ப்பு அறிக்கை')
+  full: L('Full Report', 'முழு அறிக்கை'), final: L('Final Report', 'இறுதி அறிக்கை'), advance: L('Advance Report', 'முன்பண அறிக்கை'), check: L('Check Report', 'சரிபார்ப்பு அறிக்கை'), auctions: L('Auction Report', 'ஏல அறிக்கை')
 });
 
 // Reports & Cash Tally: every Chit report on one page, in four tabs (chit/reports.js). The day or period chosen is in the address and is kept from one part to the next.
@@ -37,7 +38,7 @@ export default function ChitReports({ ctx, groups, members, canEdit }) {
         {tab === 'day' && HANDOVER_VIEW.some(ctx.can) && <Link className="btn rp-handover" to={'/cash/handover' + (last ? '?d=' + last : '')}>{L('Agent EOD Cash Handover', 'முகவர் நாள் முடிவு ரொக்க ஒப்படைப்பு')}</Link>}</div>}
       {tab === 'day' && (part === 'sheet' ? <ChitDay {...one} groups={groups} /> : part === 'position' ? <ChitSummary {...one} /> : part === 'collections' ? <ChitCollectionReport {...one} />
         : part === 'payments' ? <ChitReport L={L} groups={groups} members={members} canEdit={canEdit} /> : <DayBook key={d + to} L={L} groups={groups} date={d} to={to} onGo={goDay} />)}
-      {tab === 'groups' && (part === 'final' ? <><ClosedGroups L={L} /><ChitFinalReport {...one} /></> : part === 'advance' ? <ChitAdvanceReport {...one} /> : part === 'check' ? <ChitCheckReport {...one} /> : <ChitFullReport {...one} />)}
+      {tab === 'groups' && (part === 'final' ? <><ClosedGroups L={L} /><ChitFinalReport {...one} /></> : part === 'advance' ? <ChitAdvanceReport {...one} /> : part === 'check' ? <ChitCheckReport {...one} /> : part === 'auctions' ? <GroupAuctionScheduleReport L={L} groups={groups} id={params.get('g') || ''} onPick={g => navigate(reportsPath(tab, part, { d, to, g }))} /> : <ChitFullReport {...one} />)}
       {tab === 'profit' && <ChitProfitFund L={L} />}
       {tab === 'approvals' && <>{requests && <PastDates ctx={ctx} waiting={ctx.waiting} only="chit" />}
         <div className="grid" style={{ gap: 8 }}><div className="rp-title"><h2>{L('Corrections', 'திருத்தங்கள்')}</h2><p className="sub">{L('Entries already edited or reversed: who did it, when and why. A record to check, with nothing to approve.', 'ஏற்கனவே திருத்திய அல்லது திரும்பப் பெற்ற பதிவுகள்: யார், எப்போது, ஏன். சரிபார்க்க மட்டும்; அனுமதிக்க எதுவும் இல்லை.')}</p></div><ChitCorrections L={L} /></div></>}
