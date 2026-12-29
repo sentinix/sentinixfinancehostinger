@@ -70,7 +70,7 @@ Use a test group, not live data, or a copy of the database.
 
 1. `GET /api/health` answers `{"ok":true}`.
 2. Sign in as Super Admin. Roles shows Super Admin, Manager, Accountant, Collection Agent, Viewer.
-3. Chit → Groups → **+ New group**: create a group in the three steps (3 months, commission 3%, minimum raise ₹2,500), then add 3 members (or import them from Excel). In the bidding room the commission is filled in and a raise below ₹2,500 is refused. An auction below the commission is refused, except when **Taken by the company** is ticked: it then saves with no dividend, and the commission is only the auction amount.
+3. Chit → Groups → **+ New group**: create a group in the three steps (3 months, commission 3%, each new bid up by ₹2,500; **Minimum bid** fills in the commission amount, follows it, and can be raised), then add 3 members (or import them from Excel). In the bidding room the commission is filled in and a raise below ₹2,500 or a first bid below the minimum bid is refused. An auction below the commission is refused, except when **Taken by the company** is ticked: it then saves with no dividend, and the commission is only the auction amount.
 4. Monthly auction: record month 1 as a company chit and month 2 as an auction; the figures match the calculator.
 5. Collection: collect a part payment and a full payment; print the receipt; move an excess to the next month.
 6. Reverse the part payment with a reason; the member's balance returns.

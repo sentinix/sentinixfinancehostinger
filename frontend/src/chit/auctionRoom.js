@@ -16,7 +16,7 @@ export function bidders(data, month) {
   for (const a of data.months.flatMap(heldIn)) if (!ids.has(a.winnerId)) won.set(a.winnerId, { id: a.winnerId, name: a.winnerName, lock: 'won' });
   return [...can.filter(m => !m.lock), ...can.filter(m => m.lock), ...won.values()];
 }
-// What the next bid is measured from: the highest bid, or the commission before the first bid.
+// What the next bid is measured from: the highest bid, or the minimum bid (the commission, or the group's own higher amount) before the first bid.
 export const highest = bids => (bids.length ? bids[bids.length - 1] : null);
 export function bidProblem({ amount, memberId, bids, floorPaise, valuePaise, stepPaise }, L = en => en) {
   const p = parsePaise(amount), top = highest(bids);
@@ -24,7 +24,7 @@ export function bidProblem({ amount, memberId, bids, floorPaise, valuePaise, ste
   if (!p) return L('Enter the bid amount', 'ஏலத் தொகையை உள்ளிடவும்');
   if (top && p <= top.paise) return L(`The bid must be more than ${paiseINR(top.paise)}`, `ஏலத் தொகை ${paiseINR(top.paise)}-ஐ விட அதிகமாக இருக்க வேண்டும்`);
   if (top && p < top.paise + (stepPaise || 0)) return L(`The bid must be at least ${paiseINR(top.paise + stepPaise)}: this group raises by ${paiseINR(stepPaise)} or more`, `ஏலத் தொகை குறைந்தது ${paiseINR(top.paise + stepPaise)} இருக்க வேண்டும்: இந்த குழுவில் குறைந்தபட்ச உயர்வு ${paiseINR(stepPaise)}`);
-  if (!top && p < floorPaise) return L(`The first bid must be at least the commission, ${paiseINR(floorPaise)}`, `முதல் ஏலம் குறைந்தது கமிஷன் தொகை ${paiseINR(floorPaise)} இருக்க வேண்டும்`);
+  if (!top && p < floorPaise) return L(`The first bid must be at least the minimum bid, ${paiseINR(floorPaise)}`, `முதல் ஏலம் குறைந்தபட்ச ஏலத் தொகை ${paiseINR(floorPaise)} ஆவது இருக்க வேண்டும்`);
   if (p > valuePaise) return L('The bid cannot be more than the chit value', 'ஏலத் தொகை சீட்டு மதிப்பை விட அதிகமாக இருக்க முடியாது');
   return '';
 }

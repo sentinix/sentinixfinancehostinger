@@ -97,7 +97,8 @@ function figuresFor({ type = 'auction', valuePaise, months, auctionPaise = 0, co
 }
 
 // body: { type?, month, memberId, amount (₹, an auction), commissionPct, interestPct (the last month), date }. `group` has months and valuePaise. Answers { value, errors }:
-// value carries the worked-out figures too.
+// value carries the worked-out figures too. A group's own minimum bid (minBidPaise) holds for a member's auction, not for one taken by the company (held).
+const minBidText = p => `The auction amount is less than this group's minimum bid, ₹${(p / 100).toLocaleString('en-IN')}`;
 function readAuction(body = {}, group, held = false) {
   const b = body || {}, errors = [], type = ['company', 'last'].includes(b.type) ? b.type : 'auction';
   const month = Number(b.month);
@@ -113,14 +114,15 @@ function readAuction(body = {}, group, held = false) {
   const date = String(b.date || '').trim();
   if (date && !isDate(date)) errors.push('The auction date is not a valid date');
   let f = {};
-  if (!errors.length) { f = figuresFor({ type, valuePaise: group.valuePaise, months: group.months, auctionPaise, commissionBp, interestBp, held }); if (f.error) errors.push(f.error); }
+  if (!errors.length) { f = figuresFor({ type, valuePaise: group.valuePaise, months: group.months, auctionPaise, commissionBp, interestBp, held }); if (f.error) errors.push(f.error);
+    else if (type === 'auction' && !held && auctionPaise < (group.minBidPaise || 0)) errors.push(minBidText(group.minBidPaise)); }
   return { value: { type, month, memberId, commissionBp, interestBp, date, ...(f.error ? { auctionPaise } : f) }, errors };
 }
 
 // The bids of a bidding room sent with its auction: [{ memberId, amount (₹), at }], each above the one before, the last one the winner's and the auction amount.
 // names: { memberId: name } of the group. stepPaise: the group's minimum raise (none: any higher bid). Answers { bids, error }.
 const MAX_BIDS = 500;
-function readBids(list, { memberId, auctionPaise, commissionPaise }, names, stepPaise = 0) {
+function readBids(list, { memberId, auctionPaise, commissionPaise }, names, stepPaise = 0, minPaise = 0) {
   if (!Array.isArray(list) || !list.length) return { bids: undefined, error: '' };
   if (list.length > MAX_BIDS) return { bids: undefined, error: `At most ${MAX_BIDS} bids can be kept with an auction` };
   const bids = [];
@@ -129,7 +131,7 @@ function readBids(list, { memberId, auctionPaise, commissionPaise }, names, step
     try { amountPaise = toPaise(x && x.amount); } catch (e) { return { bids: undefined, error: 'A bid is not an amount of money' }; }
     const id = String((x && x.memberId) || ''), at = new Date((x && x.at) || NaN);
     if (!names[id]) return { bids: undefined, error: 'Every bid must be from a member of this group' };
-    if (bids.length ? amountPaise <= bids[bids.length - 1].amountPaise : amountPaise < commissionPaise) return { bids: undefined, error: 'Each bid must be higher than the one before, and the first at least the commission' };
+    if (bids.length ? amountPaise <= bids[bids.length - 1].amountPaise : amountPaise < Math.max(commissionPaise, minPaise || 0)) return { bids: undefined, error: 'Each bid must be higher than the one before, and the first at least the minimum bid' };
     if (bids.length && amountPaise - bids[bids.length - 1].amountPaise < (stepPaise || 0)) return { bids: undefined, error: `Each bid must be at least ₹${stepPaise / 100} more than the one before` };
     bids.push({ memberId: id, name: names[id], amountPaise, at: Number.isNaN(at.getTime()) ? undefined : at });
   }
@@ -138,4 +140,4 @@ function readBids(list, { memberId, auctionPaise, commissionPaise }, names, step
   return { bids, error: '' };
 }
 
-module.exports = { readBids, dividendAuction, extraWinnersPaise, figures, figuresFor, extraFigures, monthDue, collection, readAuction };
+module.exports = { minBidText, readBids, dividendAuction, extraWinnersPaise, figures, figuresFor, extraFigures, monthDue, collection, readAuction };

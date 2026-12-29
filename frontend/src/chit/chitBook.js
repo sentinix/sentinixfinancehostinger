@@ -22,8 +22,8 @@ export function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 export const ordinal = n => { const v = Number(n), t = v % 100; return v + (t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[v % 10] || 'th'); };
-export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', bidStep: '', requireGuarantorBeforePayout: false, collectionDaysInMonth: '30', ...blankLateFee() });
-export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: String(g.collectionDaysInMonth || 30), ...lateFeeForm(g) });
+export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', minBid: null, bidStep: '', requireGuarantorBeforePayout: false, collectionDaysInMonth: '30', ...blankLateFee() });
+export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), minBid: g.minBidPaise ? String(g.minBidPaise / 100) : null, bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: String(g.collectionDaysInMonth || 30), ...lateFeeForm(g) });
 export function groupProblem(f) {
   const n = String(f.name || '').trim(), num = String(f.number || '').trim();
   if (n.length < 2) return 'Enter the group name';
@@ -34,10 +34,24 @@ export function groupProblem(f) {
   const m = Number(f.months), d = Number(f.auctionDay);
   if (String(f.months).trim() === '' || !Number.isInteger(m) || m < 1 || m > 240) return 'Enter the number of months (1 to 240)';
   if (String(f.auctionDay).trim() === '' || !Number.isInteger(d) || d < 1 || d > 31) return 'Enter the auction day of the month (1 to 31)';
-  return lateFeeProblem(f);
+  return minBidProblem(f) || lateFeeProblem(f);
 }
+// The commission of the group being filled in, in rupees as text ('' until there is a value and a commission): the minimum bid unless f.minBid has its own amount.
+export function commissionRupees(f) {
+  const v = parsePaise(f.value), n = Number(f.commissionPct);
+  return v && String(f.commissionPct).trim() && n > 0 && n <= 100 ? String(Math.round(v * Math.round(n * 100) / 10000) / 100) : '';
+}
+export function minBidProblem(f, L = en => en) {
+  if (f.minBid === null || !String(f.minBid).trim()) return '';
+  const p = parsePaise(f.minBid), v = parsePaise(f.value), c = Math.round(Number(commissionRupees(f) || 0) * 100);
+  if (!p) return L('Enter the minimum bid as an amount of money', 'குறைந்தபட்ச ஏலத் தொகையைச் சரியாக உள்ளிடவும்');
+  if (p < c) return L(`The minimum bid cannot be less than the commission, ${paiseINR(c)}`, `குறைந்தபட்ச ஏலத் தொகை கமிஷன் ${paiseINR(c)}-ஐ விடக் குறைவாக இருக்க முடியாது`);
+  if (v && p > v) return L('The minimum bid cannot be more than the chit value', 'குறைந்தபட்ச ஏலத் தொகை சீட்டு மதிப்பை விட அதிகமாக இருக்க முடியாது');
+  return '';
+}
+const minBidBody = f => { const p = f.minBid === null ? null : parsePaise(f.minBid); return p && p !== Math.round(Number(commissionRupees(f) || 0) * 100) ? String(p / 100) : ''; };
 export const groupBody = f => ({ name: f.name.trim(), number: f.number.trim(), value: String(f.value).replace(/,/g, '').trim(), startDate: f.startDate, months: Number(f.months), auctionDay: Number(f.auctionDay),
-  auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), bidStep: f.bidStep, requireGuarantorBeforePayout: f.requireGuarantorBeforePayout, collectionDaysInMonth: Number(f.collectionDaysInMonth), ...lateFeeBody(f) });
+  auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), minBid: minBidBody(f), bidStep: f.bidStep, requireGuarantorBeforePayout: f.requireGuarantorBeforePayout, collectionDaysInMonth: Number(f.collectionDaysInMonth), ...lateFeeBody(f) });
 // The minimum raises a group can choose, in rupees ('' is any higher bid), with the one it has now.
 export const bidSteps = now => [...new Set(['', '500', '1000', '2500', '5000', '10000', String(now || '')])];
 // '16:00' as 4:00 PM.

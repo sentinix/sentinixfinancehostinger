@@ -6,6 +6,7 @@ import { auctionDates, bidSteps, dateText, groupBody, groupPath, localToday, ord
 import { LateFeeFields } from '../chit/LateFee.jsx';
 import { CollectionDays } from '../chit/PaymentPlan.jsx';
 import { lateFeeLine } from '../chit/lateFee.js';
+import MinBid from '../chit/MinBid.jsx';
 import { freshGroup, nextNumber, preview, stepProblem, MONTHS, SAMPLE_PCT, VALUES } from '../chit/groupWizard.js';
 
 const whole = p => paiseINR(p).replace(/\.00$/, ''), lakh = L => v => (v >= 10000000 ? L(`₹${v / 10000000} crore`, `₹${v / 10000000} கோடி`) : `₹${v / 100000}L`);
@@ -23,7 +24,7 @@ function Preview({ L, f }) {
           {line(L(`Commission per auction${p.commission === null ? '' : ` (${f.commissionPct.trim()}%)`}`, `ஒரு ஏலத்துக்கு கமிஷன்${p.commission === null ? '' : ` (${f.commissionPct.trim()}%)`}`), dash(p.commission), 'gold')}
           {line(L(`Commission if all ${p.months} months are auctioned`, `எல்லா ${p.months} மாதங்களும் ஏலம் நடந்தால் கமிஷன்`), dash(p.allCommission), 'up')}
           <hr />
-          {line(L('Lowest first bid (the commission)', 'குறைந்தபட்ச முதல் ஏலம் (கமிஷன்)'), dash(p.commission))}
+          {line(p.floor === p.commission ? L('Minimum bid (the commission)', 'குறைந்தபட்ச ஏலம் (கமிஷன்)') : L('Minimum bid (your own amount)', 'குறைந்தபட்ச ஏலம் (நீங்கள் உள்ளிட்டது)'), dash(p.floor))}
           {line(L('Highest bid (no other limit)', 'அதிகபட்ச ஏலம் (வேறு வரம்பு இல்லை)'), whole(p.value))}
         </div>
         {p.sample && <div className="gw-sample"><span className="gw-tag">{L(`Example: a winning bid of ${SAMPLE_PCT}%, ${whole(p.sample.bid)}`, `உதாரணம்: ${SAMPLE_PCT}% ஏலம், ${whole(p.sample.bid)}`)}</span>
@@ -78,7 +79,8 @@ export default function ChitGroupNew({ L, groups, reload, toast }) {
 
           {step === 2 && <><h2>{L('Commission and auction rules', 'கமிஷன் மற்றும் ஏல விதிகள்')}</h2>
             <div className="gw-pair"><label>{L('Usual commission (%)', 'வழக்கமான கமிஷன் (%)')}<input inputMode="decimal" value={f.commissionPct} onChange={set('commissionPct')} autoFocus /><small>{L('Filled in at every auction. You can still change it there.', 'ஒவ்வொரு ஏலத்திலும் தானாக வரும். அங்கே மாற்றலாம்.')}</small></label>
-              <label>{L('Minimum bid raise', 'குறைந்தபட்ச ஏல உயர்வு')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? whole(Number(v) * 100) : L('Any higher bid', 'எந்த உயர்வும்')}</option>)}</select><small>{L('The bidding room refuses a smaller raise.', 'இதைவிடக் குறைந்த உயர்வை ஏல அறை ஏற்காது.')}</small></label></div>
+              <MinBid L={L} f={f} put={put} />
+              <label>{L('Each new bid must go up by', 'ஒவ்வொரு புதிய ஏலமும் உயர வேண்டிய தொகை')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? whole(Number(v) * 100) : L('Any amount', 'எந்தத் தொகையும்')}</option>)}</select><small>{L('In the bidding room, how much more than the last bid.', 'ஏல அறையில், முந்தைய ஏலத்தை விட எவ்வளவு அதிகம்.')}</small></label></div>
             <label className="check gw-tick"><input type="checkbox" checked={f.requireGuarantorBeforePayout} onChange={e => put({ requireGuarantorBeforePayout: e.target.checked })} /><span><b>{L('Guarantor check before payout', 'வழங்கும் முன் ஜாமீன்தாரர் சரிபார்ப்பு')}</b><small>{L("A winner's money cannot be paid out until their guarantor is recorded and verified.", 'வெற்றியாளரின் ஜாமீன்தாரர் பதிவாகி சரிபார்க்கப்படும் வரை பணம் வழங்க முடியாது.')}</small></span></label>
             <CollectionDays L={L} value={f.collectionDaysInMonth} onChange={v => put({ collectionDaysInMonth: v })} />
             <LateFeeFields L={L} f={f} put={put} />
@@ -93,7 +95,7 @@ export default function ChitGroupNew({ L, groups, reload, toast }) {
             {f.startDate && f.startDate < localToday() && <p className="note">{L("This group started in the past. Create it, then key in its earlier auctions and collections from the group's page: each month's payments are dated that month's auction day.", 'இந்த குழு கடந்த காலத்தில் தொடங்கியது. இதை உருவாக்கிய பின், குழு பக்கத்தில் முந்தைய ஏலங்களையும் வசூல்களையும் பதிவு செய்யுங்கள்: ஒவ்வொரு மாத தொகையும் அந்த மாத ஏல தேதியில் பதிவாகும்.')}</p>}
             {dates.length > 0 && !problem && <div className="gw-check"><h3>{L('Check before you create', 'உருவாக்கும் முன் சரிபார்க்கவும்')}</h3>
               <dl>{[[L('Group', 'குழு'), `${f.name.trim()} (${f.number.trim()})`], [L('Chit value', 'சீட்டு மதிப்பு'), whole(p.value)], [L('Instalment', 'தவணை'), L(`${whole(p.base)} × ${p.months} months`, `${whole(p.base)} × ${p.months} மாதம்`)], [L('Commission', 'கமிஷன்'), f.commissionPct.trim() ? `${f.commissionPct.trim()}%` : L('Entered at each auction', 'ஒவ்வொரு ஏலத்திலும் உள்ளிடப்படும்')],
-                [L('Minimum bid raise', 'குறைந்தபட்ச உயர்வு'), f.bidStep ? whole(Number(f.bidStep) * 100) : L('Any higher bid', 'எந்த உயர்வும்')], [L('Guarantor check', 'ஜாமீன்தாரர் சரிபார்ப்பு'), f.requireGuarantorBeforePayout ? L('Before every payout', 'ஒவ்வொரு வழங்கலுக்கும் முன்') : L('Off', 'இல்லை')], [L('Late fee', 'தாமதக் கட்டணம்'), lateFeeLine({ ...f, cutoffDaysAfterAuction: Number(f.cutoffDaysAfterAuction), groupGraceDays: Number(f.groupGraceDays), lateFeeValue: parsePaise(f.lateFeeValue) || 0 }, L)], [L('Auctions', 'ஏலங்கள்'), [L(`${ordinal(f.auctionDay)} of every month`, `ஒவ்வொரு மாதமும் ${f.auctionDay}-ஆம் தேதி`), timeText(f.auctionTime)].filter(Boolean).join(', ')], [L('First auction', 'முதல் ஏலம்'), dateText(dates[0])], [L('Last auction, group ends', 'கடைசி ஏலம், குழு முடிவு'), dateText(dates[dates.length - 1])]]
+                [L('Minimum bid', 'குறைந்தபட்ச ஏலத் தொகை'), p && p.floor !== null ? whole(p.floor) : L("The auction's commission", 'அந்த ஏலத்தின் கமிஷன்')], [L('Each new bid goes up by', 'ஒவ்வொரு புதிய ஏலமும் உயர்வது'), f.bidStep ? L(`${whole(Number(f.bidStep) * 100)} or more`, `குறைந்தது ${whole(Number(f.bidStep) * 100)}`) : L('Any amount', 'எந்தத் தொகையும்')], [L('Guarantor check', 'ஜாமீன்தாரர் சரிபார்ப்பு'), f.requireGuarantorBeforePayout ? L('Before every payout', 'ஒவ்வொரு வழங்கலுக்கும் முன்') : L('Off', 'இல்லை')], [L('Late fee', 'தாமதக் கட்டணம்'), lateFeeLine({ ...f, cutoffDaysAfterAuction: Number(f.cutoffDaysAfterAuction), groupGraceDays: Number(f.groupGraceDays), lateFeeValue: parsePaise(f.lateFeeValue) || 0 }, L)], [L('Auctions', 'ஏலங்கள்'), [L(`${ordinal(f.auctionDay)} of every month`, `ஒவ்வொரு மாதமும் ${f.auctionDay}-ஆம் தேதி`), timeText(f.auctionTime)].filter(Boolean).join(', ')], [L('First auction', 'முதல் ஏலம்'), dateText(dates[0])], [L('Last auction, group ends', 'கடைசி ஏலம், குழு முடிவு'), dateText(dates[dates.length - 1])]]
                 .map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
               <details><summary>{L(`All ${dates.length} auction dates`, `எல்லா ${dates.length} ஏல தேதிகளும்`)}</summary><ol>{dates.map(d => <li key={d}>{dateText(d)}</li>)}</ol></details></div>}
             {foot(busy ? L('Creating…', 'உருவாக்குகிறது…') : L('Create group', 'குழு உருவாக்கு'), 'collect')}</>}

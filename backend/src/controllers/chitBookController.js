@@ -6,7 +6,7 @@ const companyStore = require('../services/chitCompanyStore');
 const { nextNo } = require('../services/financeStore');
 const { newId } = require('../utils/ids');
 const { readGroup, readMember, auctionDates, isDate } = require('../services/chitBook');
-const { figures, extraFigures, monthDue, collection, readAuction, readBids } = require('../services/chitAuction');
+const { minBidText, figures, extraFigures, monthDue, collection, readAuction, readBids } = require('../services/chitAuction');
 const { toPaise } = require('../services/money');
 const { groupPL, dayCollection, dailySummary, chitFlow, excessByMonth, cashBook, correctionRows, fundHistory, excessOwedPaise, excessAuctionedPaise, excessByMember } = require('../services/chitReport');
 const badDebtSvc = require('../services/chitBadDebt');
@@ -32,7 +32,7 @@ const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : 
 function shape(g) {
   const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
   const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8));
-  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: collectionDaysOf(g), ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay),
+  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, minBidPaise: g.minBidPaise ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: collectionDaysOf(g), ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay),
     afterLast: auctionDates(g.startDate, months + 1, auctionDay)[months] || '' };   // where the last month's collection ends (services/chitPlan.js)
 }
 // Writes one member's plan on its own entry (monthly has none), so two members' plans saved together never undo each other.
@@ -72,7 +72,7 @@ exports.listGroups = async (req, res) => {
     return { ...s, auctions: undefined, guarantors: undefined, memberGrace: undefined, memberPlans: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
 };
 
-// POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, bidStep? (₹) }: the ending date and the auction dates are worked out from them.
+// POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, minBid? (₹), bidStep? (₹) }: the ending date and the auction dates are worked out from them.
 exports.createGroup = async (req, res) => {
   const { value, errors } = readGroup({ requireGuarantorBeforePayout: true, ...req.body });
   if (errors.length) fail(errors[0]);
@@ -80,7 +80,7 @@ exports.createGroup = async (req, res) => {
   let g;
   try { g = await ChitGroup.create({ ...value, createdBy: req.user.username }); }
   catch (e) { if (e.code === 11000) fail(`The group number ${value.number} is already used by another group`, 409); throw e; }
-  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime, requireGuarantorBeforePayout: g.requireGuarantorBeforePayout, ...(g.enableLateFee ? lateFee.settingsOf(g) : {}) };
+  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, minBidPaise: g.minBidPaise, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime, requireGuarantorBeforePayout: g.requireGuarantorBeforePayout, ...(g.enableLateFee ? lateFee.settingsOf(g) : {}) };
   res.status(201).json(await groupView(g.toObject()));
 };
 
@@ -92,9 +92,11 @@ exports.renewGroup = async (req, res) => {
   if (await ChitGroup.exists({ previousId: was.id })) fail(`Round ${was.round + 1} of this group has already been started`, 409);
   const seriesId = was.seriesId, first = seriesId === was.id ? was : (await ChitGroup.findOne({ id: seriesId }).lean()) || was, round = was.round + 1;
   const suffix = `-R${round}`, base = String(first.number).slice(0, 20 - suffix.length);
+  // Its own minimum bid goes on to the next round only with the same chit value and commission; else the minimum is the new commission.
+  const keepsMin = was.minBidPaise && (b.value == null || b.value === '' || Number(b.value) * 100 === was.valuePaise) && b.commissionPct == null;
   const { value, errors } = readGroup({ name: b.name || was.name, number: b.number || base + suffix, value: b.value == null || b.value === '' ? String(was.valuePaise / 100) : b.value,
     startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom,
-    auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100),
+    auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), minBid: b.minBid ?? (keepsMin ? was.minBidPaise / 100 : ''), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100),
     requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? raw.requireGuarantorBeforePayout ?? true,
     collectionDaysInMonth: b.collectionDaysInMonth ?? was.collectionDaysInMonth, enableLateFee: b.enableLateFee ?? was.enableLateFee, cutoffDaysAfterAuction: b.cutoffDaysAfterAuction ?? was.cutoffDaysAfterAuction, groupGraceDays: b.groupGraceDays ?? was.groupGraceDays,
     lateFeeType: b.lateFeeType ?? was.lateFeeType, lateFeeValue: b.lateFeeValue ?? was.lateFeeValue / 100 });   // a round made before the setting: its next round is a new group, so it starts on
@@ -402,6 +404,7 @@ exports.listAuctions = async (req, res) => {
 exports.auctionFigures = async (req, res) => {
   const g = shape(await group404(req.params.id));
   const q = req.query, type = ['company', 'last'].includes(q.type) ? q.type : 'auction';
+  if (q.was && Number(q.was) === Number(q.amount)) g.minBidPaise = null;   // correcting an auction without changing its amount
   const month = type === 'last' ? g.months : Math.min(g.months, Math.max(1, Number(q.month) || 1));
   const { value, errors } = readAuction({ type, month, memberId: 'x', amount: q.amount, commissionPct: q.commissionPct, interestPct: q.interestPct }, g, q.held === '1');
   if (errors.length) return res.json({ ok: false, error: errors[0] });
@@ -447,7 +450,7 @@ exports.recordAuction = async (req, res) => {
   // The bids called in the bidding room are kept with the auction.
   let bids;
   if (Array.isArray((req.body || {}).bids) && req.body.bids.length && value.type === 'auction') {
-    const names = Object.fromEntries((await ChitMember.find({ id: { $in: raw.memberIds } }).select('id name').lean()).map(x => [x.id, x.name])), r = readBids(req.body.bids, value, names, g.bidStepPaise);
+    const names = Object.fromEntries((await ChitMember.find({ id: { $in: raw.memberIds } }).select('id name').lean()).map(x => [x.id, x.name])), r = readBids(req.body.bids, value, names, g.bidStepPaise, g.minBidPaise);
     if (r.error) fail(r.error);
     bids = r.bids;
     if (await ChitAuction.exists({ groupId: g.id, month: value.month, status: 'held' })) fail(`Month ${value.month} already has an auction. Enter another winner on the form`, 409);
@@ -478,6 +481,7 @@ exports.editAuction = async (req, res) => {
   const b = req.body || {}, reason = String(b.reason || '').trim();
   if (reason.length < 5) fail('Give the reason for the correction (at least 5 letters)');
   const g = shape(await group404(a.groupId)), pct = bp => ((bp || 0) / 100).toFixed(2), given = v => v !== undefined && v !== null;
+  if (!given(b.amount) || Math.round(Number(String(b.amount).replace(/,/g, '')) * 100) === a.auctionPaise) g.minBidPaise = null;   // a minimum bid set later does not stop another correction
   const { value, errors } = readAuction({ type: a.type, month: a.month, memberId: a.winnerId, amount: given(b.amount) ? b.amount : (a.auctionPaise / 100).toFixed(2),
     commissionPct: given(b.commissionPct) ? b.commissionPct : pct(a.commissionBp), interestPct: given(b.interestPct) ? b.interestPct : pct(a.interestBp), date: given(b.date) && b.date ? b.date : a.date }, g, !!a.heldByCompany);
   if (errors.length) fail(errors[0]);
@@ -525,6 +529,7 @@ exports.markHeld = async (req, res) => {
     if (await heldUsedPaise(a.id)) fail('Money kept on this auction has been paid to other winners; reverse those payouts first');
     const g = shape(await group404(a.groupId));   // a member's own auction cannot be below the commission
     if (figures({ valuePaise: g.valuePaise, months: g.months, auctionPaise: a.auctionPaise, commissionBp: a.commissionBp }).error) fail('The auction amount is less than the commission, which only the company can take. Correct the amount first');
+    if (a.auctionPaise < (g.minBidPaise || 0)) fail(minBidText(g.minBidPaise) + '. Correct the amount first');
   }
   const edit = { at: today(), by, reason, before: { heldByCompany: !!a.heldByCompany }, after: { heldByCompany: held } };
   const done = await ChitAuction.findOneAndUpdate({ id: a.id, status: 'held', heldByCompany: a.heldByCompany ? true : { $ne: true } }, { $set: { heldByCompany: held }, $push: { edits: edit } }, { new: true }).lean();
