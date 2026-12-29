@@ -2,17 +2,19 @@
 import { dateText } from './chitBook.js';
 import { paiseINR as money } from './shared.js';
 
-// Profit by chit: one row per group, most profit first. Profit = commission + last-month interest + undivided amounts + extra winners' discount + what was kept from refunds + the excess members' money collected.
-export const PROFIT_COLS = [['Profit', 'profitPaise'], ['Excess collected', 'excessCollectedPaise'], ['Commission', 'commissionPaise'], ['Interest', 'interestPaise'],
-  ['Undivided', 'leftoverPaise'], ['Extra winners', 'extraWinnersPaise'], ['Kept from refunds', 'refundKeptPaise'], ['Paid above due', 'paidAbovePaise']];
+// Profit by chit: one row per group, most profit first. Profit = commission + last-month interest + undivided amounts + extra winners' discount + what was kept from refunds + late fees + the excess members' money collected.
+const PROFIT_COLS = [['Profit', 'profitPaise'], ['Excess collected', 'excessCollectedPaise'], ['Commission', 'commissionPaise'], ['Interest', 'interestPaise'],
+  ['Undivided', 'leftoverPaise'], ['Extra winners', 'extraWinnersPaise'], ['Kept from refunds', 'refundKeptPaise'], ['Late fees', 'lateFeePaise'], ['Paid above due', 'paidAbovePaise']];
+// The late fees only once some have been taken.
+export const profitCols = totals => PROFIT_COLS.filter(([, k]) => k !== 'lateFeePaise' || totals.lateFeePaise > 0);
 export const profitRows = r => [...r.rows].sort((a, b) => b.profitPaise - a.profitPaise || a.group.name.localeCompare(b.group.name, undefined, { numeric: true }));
 export function profitTable(r) {
-  const rows = profitRows(r);
+  const rows = profitRows(r), cols = profitCols(r.totals);
   return {
     title: 'Profit by chit', subtitle: `As of ${dateText(r.today)}`,
-    columns: [{ label: 'Group' }, { label: 'Members / months' }, { label: 'Excess members', num: true }, ...PROFIT_COLS.map(([label]) => ({ label, money: true }))],
-    rows: rows.map(x => [`${x.group.name} · ${x.group.number}`, `${x.group.memberCount} / ${x.group.months}`, x.excessMembers, ...PROFIT_COLS.map(([, k]) => x[k] || 0)]),
-    foot: ['Total', '', r.totals.excessMembers, ...PROFIT_COLS.map(([, k]) => r.totals[k] || 0)]
+    columns: [{ label: 'Group' }, { label: 'Members / months' }, { label: 'Excess members', num: true }, ...cols.map(([label]) => ({ label, money: true }))],
+    rows: rows.map(x => [`${x.group.name} · ${x.group.number}`, `${x.group.memberCount} / ${x.group.months}`, x.excessMembers, ...cols.map(([, k]) => x[k] || 0)]),
+    foot: ['Total', '', r.totals.excessMembers, ...cols.map(([, k]) => r.totals[k] || 0)]
   };
 }
 

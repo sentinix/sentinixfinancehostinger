@@ -12,7 +12,7 @@ import { paiseINR } from '../chit/shared.js';
 import DuesFigures from '../chit/DuesFigures.jsx';
 import PendingDues from '../chit/PendingDues.jsx';
 import { statusText, estimatedText, isFinalized } from '../chit/duesView.js';
-import { statusName, dateText, phoneText, entryLabel, standingText, reportPath, collectionPath, excelName, groupReportSheets, memberReportSheets, plLines, plColumns, MODE_TEXT, interestText } from '../chit/chitBook.js';
+import { statusName, dateText, phoneText, historyLabel, standingText, reportPath, collectionPath, excelName, groupReportSheets, memberReportSheets, plLines, plColumns, MODE_TEXT, interestText } from '../chit/chitBook.js';
 
 // Payments reports of the Chit menu: a group (month by month, every member, month-wise paid, the full history) or a member (every group they are in). Each can be saved
 // as an Excel file. Worked out on the server; a month counts as due once its auction date has come.
@@ -72,7 +72,7 @@ function GroupReport({ id, L, canEdit }) {
       foot: ['Total', '', T.grossDuePaise, T.allocatedPaise, T.grossOverduePaise, T.advanceBalancePaise, T.netOutstandingPaise, T.movedOutPaise, T.movedInPaise, ''] },
     grid: { title: `${G.name} · month-wise paid`, columns: [{ label: 'Member' }, ...r.months.map(m => ({ label: `M${m.month}`, ...M }))], rows: r.members.map(x => [x.name, ...x.months.map(c => c.paidPaise)]) },
     history: { title: `${G.name} · payment history`, columns: [{ label: 'Date' }, { label: 'Receipt' }, { label: 'Member' }, { label: 'Month', num: true }, { label: 'Entry' }, { label: 'Amount', ...M }, { label: 'Status' }],
-      rows: history.map(h => [dateText(h.date), h.receiptNo || '', h.memberName, h.month, entryLabel(h, G.id) + (h.note ? ' · ' + h.note : ''), h.amountPaise, h.status === 'reversed' ? 'Reversed: ' + h.reverseReason : '']) },
+      rows: history.map(h => [dateText(h.date), h.receiptNo || '', h.memberName, h.month, historyLabel(h, G.id) + (h.note ? ' · ' + h.note : ''), h.amountPaise, h.status === 'reversed' ? 'Reversed: ' + h.reverseReason : '']) },
     payouts: { title: `${G.name} · payouts`, columns: [{ label: 'Date' }, { label: 'Month', num: true }, { label: 'Winner' }, { label: 'Paid by' }, { label: 'Amount', ...M }, { label: 'Note' }, { label: 'Status' }],
       rows: (r.payouts || []).map(p => [dateText(p.date), p.month, p.memberName, MODE_TEXT[p.mode] || p.mode, p.amountPaise, p.note || '', p.status === 'reversed' ? 'Reversed: ' + p.reverseReason : '']),
       foot: ['Total', '', '', '', (r.payouts || []).filter(p => p.status === 'held').reduce((t, p) => t + p.amountPaise, 0), '', ''] },
@@ -138,7 +138,7 @@ function GroupReport({ id, L, canEdit }) {
         {!history.length ? <p className="note">{L('No payments yet.', 'இன்னும் பணம் செலுத்தவில்லை.')}</p> : <div className="scroll"><table>
           <thead><tr><th className="l">{L('Date · member · entry', 'தேதி · உறுப்பினர் · பதிவு')}</th><th>{L('Amount', 'தொகை')}</th></tr></thead>
           <tbody>{history.map(h => <tr key={h.id} style={h.status === 'reversed' ? { opacity: 0.55 } : undefined}>
-            <td className="l" style={{ whiteSpace: 'normal' }}><span className="sub">{dateText(h.date)}</span> · <b>{h.memberName}</b><br />{L(`Month ${h.month}`, `மாதம் ${h.month}`)} · {entryLabel(h, r.group.id)}{(h.kind === 'payment' || h.kind === 'advance') && h.monthStatus && h.monthStatus !== 'finalized' && <span className="pos"> · {L('Advance', 'முன்பணம்')} ({statusText(L, h.monthStatus)})</span>}{h.note ? <span className="sub"> · {h.note}</span> : null}{h.status === 'reversed' ? <span className="sub"> · {L('reversed', 'திரும்பப் பெறப்பட்டது')}: {h.reverseReason}</span> : null}{canEdit && h.status === 'held' && h.kind === 'payment' && <EditPayment L={L} entry={h} busy={busy} onSave={editPayment} />}</td>
+            <td className="l" style={{ whiteSpace: 'normal' }}><span className="sub">{dateText(h.date)}</span> · <b>{h.memberName}</b><br />{L(`Month ${h.month}`, `மாதம் ${h.month}`)} · {historyLabel(h, r.group.id)}{(h.kind === 'payment' || h.kind === 'advance') && h.monthStatus && h.monthStatus !== 'finalized' && <span className="pos"> · {L('Advance', 'முன்பணம்')} ({statusText(L, h.monthStatus)})</span>}{h.note ? <span className="sub"> · {h.note}</span> : null}{h.status === 'reversed' ? <span className="sub"> · {L('reversed', 'திரும்பப் பெறப்பட்டது')}: {h.reverseReason}</span> : null}{canEdit && h.status === 'held' && h.kind === 'payment' && <EditPayment L={L} entry={h} busy={busy} onSave={editPayment} />}</td>
             <td className={h.amountPaise < 0 ? 'neg' : ''}>{signed(h.amountPaise)}{(h.kind === 'payment' || h.kind === 'advance') && <><br /><button type="button" className="btn sm ghost" onClick={() => api(`/chit/payments/${h.id}/receipt`).then(printReceipt).catch(e => alert(e.message))}>{L('Receipt', 'ரசீது')}{h.receiptNo ? ' ' + h.receiptNo : ''}</button></>}</td></tr>)}</tbody>
         </table></div>}
       </>}
@@ -182,7 +182,7 @@ function MemberReport({ id, L }) {
         {g.exit && <p className="note"><b>{L(`Discontinued ${dateText(g.exit.date)}`, `${dateText(g.exit.date)} அன்று நிறுத்தினார்`)}</b> · {L(`refund ${paiseINR(g.exit.refundPaise)}`, `திரும்பத் தந்தது ${paiseINR(g.exit.refundPaise)}`)} · <span className={g.exit.refundStatus === 'paid' ? 'pos' : 'neg'}>{g.exit.refundStatus === 'paid' ? L(`paid ${dateText(g.exit.refundDate)}`, `${dateText(g.exit.refundDate)} அன்று செலுத்தியது`) : L('pending', 'நிலுவையில்')}</span></p>}
         {g.history.length > 0 && <details style={{ marginTop: 8 }}><summary>{L(`Payment history · ${g.group.name} (${g.history.length})`, `செலுத்திய வரலாறு · ${g.group.name} (${g.history.length})`)}</summary>
           <div className="scroll"><table><tbody>{g.history.map(h => <tr key={h.id} style={h.status === 'reversed' ? { opacity: 0.55 } : undefined}>
-            <td className="l" style={{ whiteSpace: 'normal' }}><span className="sub">{dateText(h.date)}{h.receiptNo ? ` · ${h.receiptNo}` : ''}</span><br /><b>{g.group.name}</b> · {L(`Month ${h.month}`, `மாதம் ${h.month}`)} · {entryLabel(h, g.group.id)}{(h.kind === 'payment' || h.kind === 'advance') && h.monthStatus && h.monthStatus !== 'finalized' && <span className="pos"> · {L('Advance', 'முன்பணம்')} ({statusText(L, h.monthStatus)})</span>}{h.status === 'reversed' ? <span className="sub"> · {L('reversed', 'திரும்பப் பெறப்பட்டது')}</span> : null}</td><td className={h.amountPaise < 0 ? 'neg' : ''}>{signed(h.amountPaise)}</td></tr>)}</tbody></table></div>
+            <td className="l" style={{ whiteSpace: 'normal' }}><span className="sub">{dateText(h.date)}{h.receiptNo ? ` · ${h.receiptNo}` : ''}</span><br /><b>{g.group.name}</b> · {L(`Month ${h.month}`, `மாதம் ${h.month}`)} · {historyLabel(h, g.group.id)}{(h.kind === 'payment' || h.kind === 'advance') && h.monthStatus && h.monthStatus !== 'finalized' && <span className="pos"> · {L('Advance', 'முன்பணம்')} ({statusText(L, h.monthStatus)})</span>}{h.status === 'reversed' ? <span className="sub"> · {L('reversed', 'திரும்பப் பெறப்பட்டது')}</span> : null}</td><td className={h.amountPaise < 0 ? 'neg' : ''}>{signed(h.amountPaise)}</td></tr>)}</tbody></table></div>
         </details>}
       </div>)}
     </div>
@@ -205,7 +205,7 @@ function PLStatement({ pl, L }) {
 
 // Profit and loss of every group: a line each and the totals; saved as Excel.
 function AllGroupsPL({ L }) {
-  const [r, error] = useReport('/chit/pl'), cols = plColumns();
+  const [r, error] = useReport('/chit/pl'), cols = r ? plColumns(r.totals) : [];
   if (error) return <div className="alert" role="alert">{error}</div>;
   if (!r) return <div className="panel"><p className="note">{L('Loading…', 'ஏற்றப்படுகிறது…')}</p></div>;
   const T = r.totals;

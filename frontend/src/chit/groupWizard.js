@@ -3,6 +3,7 @@
 import { parsePaise } from './shared.js';
 import { blankGroup } from './chitBook.js';
 import { commissionOf } from './auctionRoom.js';
+import { lateFeeProblem } from './lateFee.js';
 
 export const freshGroup = () => ({ ...blankGroup(), auctionTime: '16:00', commissionPct: '3', bidStep: '2500', requireGuarantorBeforePayout: true });
 export const VALUES = [100000, 200000, 500000, 700000, 1000000, 2500000, 5000000, 7500000, 10000000], MONTHS = [10, 20, 25, 40], SAMPLE_PCT = 20;
@@ -21,6 +22,8 @@ export function stepProblem(step, f, groups, L = en => en) {
   if (step === 2) {
     if (f.commissionPct.trim() && !/^\d{1,3}(\.\d{1,2})?$/.test(f.commissionPct.trim()) || commissionOf(100, f.commissionPct.trim() || 0) === null) return L('Enter the commission as a percentage, such as 5', 'கமிஷனை சதவீதமாக உள்ளிடவும், எ.கா. 5');
     if (Number(f.bidStep) * 100 > parsePaise(f.value)) return L('The minimum raise cannot be more than the chit value', 'குறைந்தபட்ச உயர்வு சீட்டு மதிப்பை விட அதிகமாக இருக்க முடியாது');
+    const late = lateFeeProblem(f, L);
+    if (late) return late;
   }
   if (step === 3) {
     if (!/^[12]\d{3}-\d{2}-\d{2}$/.test(f.startDate)) return L('Choose the starting date', 'தொடங்கும் தேதியைத் தேர்ந்தெடுக்கவும்');

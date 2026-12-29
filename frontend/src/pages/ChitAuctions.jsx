@@ -9,6 +9,8 @@ import { memberCollectPath } from '../chit/memberPay.js';
 import { printReceipt } from '../chit/receipt.js';
 import AuctionRoom from '../chit/AuctionRoom.jsx';
 import { roomPath, roomMonth, bidTime } from '../chit/auctionRoom.js';
+import { ApplyLateFee, LateLine } from '../chit/LateFee.jsx';
+import { feeTotal, lateParts } from '../chit/lateFee.js';
 import GuarantorCheck from '../chit/GuarantorCheck.jsx';
 import EditPayment from '../chit/EditPayment.jsx';
 import { statusText, estimatedText } from '../chit/duesView.js';
@@ -419,6 +421,8 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
       <br /><b>{L(`total short ${paiseINR(now + prev)}`, `மொத்த குறைவு ${paiseINR(now + prev)}`)}</b></div>; };
   const balText = (L, paise) => (paise > 0 && month < lastMonth ? L(`Advance for month ${month + 1} ${paiseINR(paise)}`, `மாதம் ${month + 1}-க்கு முன்பணம் ${paiseINR(paise)}`) : tb(L, balanceText(paise)));
   const toggle = (r, what) => setOpen(o => (o && o.id === r.memberId && o.what === what ? null : { id: r.memberId, what }));
+  // The months this member still owes here, each with its last day without a late fee; and this month when its fee was taken.
+  const lateMonths = r => { const owed = new Set([...(r.previousMonths || []).map(x => x.month), ...(r.balancePaise < 0 ? [month] : [])]); return ((r.late || {}).months || []).filter(x => owed.has(x.month) || (x.month === month && x.chargedPaise > 0)); };
   const notYet = c ? c.rows.filter(r => !r.entered && r.duePaise > 0) : [];
   const panelRef = useRef(null);
   useEffect(() => { if (open && panelRef.current) panelRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [open]);
@@ -426,7 +430,7 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
   const openPanel = r => {
     const nextRow = c.rows.find(x => x.memberId !== r.memberId && !x.entered && x.duePaise > 0 && c.rows.indexOf(x) > c.rows.indexOf(r)) || c.rows.find(x => x.memberId !== r.memberId && !x.entered && x.duePaise > 0);
     const save = (b, goNext) => post(base + '/payments', { memberId: r.memberId, ...b }, L('Payment collected', 'வசூல் செய்யப்பட்டது')).then(ok => { if (ok) { setEntry({ mode: b.mode, date: b.date }); if (goNext && nextRow) setOpen({ id: nextRow.memberId, what: 'collect' }); } return ok; });
-    const body = open.what === 'collect' ? <CollectForm L={L} r={r} modes={c.modes} busy={busy} canPickDate={canEdit} defaults={{ mode: entry.mode, date: entry.date || payDate }} nextName={nextRow ? nextRow.name : ''} onCancel={() => setOpen(null)} onSave={save} />
+    const body = open.what === 'collect' ? <CollectForm L={L} r={r} month={month} modes={c.modes} busy={busy} canPickDate={canEdit} defaults={{ mode: entry.mode, date: entry.date || payDate }} nextName={nextRow ? nextRow.name : ''} onCancel={() => setOpen(null)} onSave={save} />
       : open.what === 'move' ? <MoveForm L={L} r={r} group={c.group} month={month} busy={busy} people={c.rows.filter(x => x.memberId !== r.memberId).map(x => ({ id: x.memberId, name: x.name }))} onCancel={() => setOpen(null)} onSave={b => post(base + '/move', { memberId: r.memberId, ...b }, L('Excess moved', 'கூடுதல் தொகை மாற்றப்பட்டது'))} />
       : <Entries L={L} r={r} groupId={group.id} group={c.group} month={month} canEdit={canEdit} busy={busy} onUndoMoves={why => post(`/chit/groups/${group.id}/members/${r.memberId}/undo-moves`, { reason: why, month }, L(`All moves of ${r.name} undone: the money is back where it was collected`, `${r.name}-இன் எல்லா மாற்றங்களும் ரத்து: பணம் வசூலித்த இடத்துக்குத் திரும்பியது`))} onMove={(e, b) => post(`/chit/payments/${e.id}/move`, b, L('Payment moved', 'பணம் மாற்றப்பட்டது'))} onClose={() => setOpen(null)} onReceipt={receipt} onReverse={(e, reason) => post(`/chit/payments/${e.id}/reverse`, { reason }, L('Deleted: taken off every total', 'நீக்கப்பட்டது: எல்லா மொத்தங்களிலிருந்தும்'))} onEdit={(e, b) => post(`/chit/payments/${e.id}`, b, L('Payment corrected', 'பணம் திருத்தப்பட்டது'), 'PUT')} />;
     return <tr className="open-row"><td colSpan={month > 1 ? 4 : 3}><div ref={panelRef} key={open.id + open.what} className="open-panel">{body}</div></td></tr>;
@@ -463,6 +467,7 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
               {(canEdit || r.excess) && <label className="check" style={{ margin: '2px 0 0', fontSize: 13 }}><input type="checkbox" checked={!!r.excess} disabled={!canEdit} onChange={e => setExcess(r, e.target.checked)} /> {L('Excess member', 'கூடுதல் உறுப்பினர்')}{r.excess && <span className="sub"> · {L(`paid ${paiseINR(r.paidAllPaise || 0)} in this group (still to pay them)`, `இந்த குழுவில் ${paiseINR(r.paidAllPaise || 0)} செலுத்தினார் (தர வேண்டியது)`)}</span>}</label>}
               {r.heldPaise > 0 && <div className="pos" style={{ fontSize: 13, marginTop: 2 }}>{L(`Old amount ${paiseINR(r.heldPaise)} is not in any chit`, `பழைய தொகை ${paiseINR(r.heldPaise)} எந்த சீட்டிலும் இல்லை`)} · <Link to={memberCollectPath(r.memberId)}>{L('Put it in a chit', 'சீட்டில் சேர்')}</Link></div>}
               {r.previousShortPaise > 0 && <div className="neg" style={{ fontSize: 13, marginTop: 2 }}>{carriedText(L, r)}{r.pendingPaise !== r.previousShortPaise && <> · <b>{L(`total pending ${paiseINR(r.pendingPaise)}`, `மொத்த நிலுவை ${paiseINR(r.pendingPaise)}`)}</b></>}</div>}
+              {lateMonths(r).map(x => <div key={x.month} style={{ marginTop: 2 }}><LateLine L={L} x={x} days={r.late.extraGraceDays} note={r.late.graceNote} date={localToday()} month={x.month !== month} /></div>)}
               <div className="row" style={{ marginTop: 4, gap: 6 }}>
                 {canCollect && <button type="button" className={'btn sm' + (r.pendingPaise > 0 ? ' pri' : '')} aria-expanded={o === 'collect'} onClick={() => toggle(r, 'collect')}>{L('Collect', 'வசூல் செய்')}</button>}
                 {canEdit && r.movablePaise > 0 && <button type="button" className="btn sm" aria-expanded={o === 'move'} onClick={() => toggle(r, 'move')}>{L('Move advance', 'முன்பணத்தை மாற்று')}</button>}
@@ -481,14 +486,15 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
           {c.totals.previousShortPaise > 0 && <b className="neg">{L(` · earlier months short ${paiseINR(c.totals.previousShortPaise)}`, ` · முந்தைய மாத குறைவு ${paiseINR(c.totals.previousShortPaise)}`)}{c.totals.pendingPaise !== c.totals.previousShortPaise && L(` · total pending ${paiseINR(c.totals.pendingPaise)}`, ` · மொத்த நிலுவை ${paiseINR(c.totals.pendingPaise)}`)}</b>}</p>}
         {todayLine(c.today, L) && <div className="note" style={{ margin: '4px 0' }}><b>{todayLine(c.today, L)}</b>
           {(c.today.byMember || []).length > 0 && <table style={{ marginTop: 4 }}><thead><tr><th className="l">{L('Paid today', 'இன்று செலுத்தியவர்')}</th><th>{L('Amount', 'தொகை')}</th><th className="l">{L('Filled', 'நிரப்பியது')}</th></tr></thead>
-            <tbody>{c.today.byMember.map(x => <tr key={x.memberId}><td className="l">{x.name}</td><td>{paiseINR(x.totalPaise)}</td><td className="l" style={{ whiteSpace: 'normal' }}>{filledText(x.parts, L)}
+            <tbody>{c.today.byMember.map(x => <tr key={x.memberId}><td className="l">{x.name}</td><td>{paiseINR(x.totalPaise)}{x.lateFeePaise > 0 && <div className="sub">{L(`+ late fee ${paiseINR(x.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(x.lateFeePaise)}`)}</div>}</td><td className="l" style={{ whiteSpace: 'normal' }}>{filledText(x.parts, L)}
               {(x.moves || []).map((mv, k) => <div key={k} className="sub" style={{ marginTop: 3 }}>{mv.kind === 'shortage'
                 ? <>↳ <b>{paiseINR(mv.amountPaise)}</b> {L(`of month ${mv.from} reduced month ${mv.to}'s shortage`, `மாதம் ${mv.from}-இலிருந்து மாதம் ${mv.to} நிலுவையில் கழிந்தது`)}{mv.stillShortPaise != null && <> · {mv.stillShortPaise > 0 ? <span className="neg">{L(`month ${mv.to} still short ${paiseINR(mv.stillShortPaise)}`, `மாதம் ${mv.to} இன்னும் நிலுவை ${paiseINR(mv.stillShortPaise)}`)}</span> : <span className="pos">{L(`month ${mv.to} now paid up`, `மாதம் ${mv.to} முழுதும் செலுத்தப்பட்டது`)}</span>}</>}</>
                 : <>↳ <b>{paiseINR(mv.amountPaise)}</b> {L(`excess of month ${mv.from} moved to month ${mv.to}`, `மாதம் ${mv.from} கூடுதல் மாதம் ${mv.to}-க்கு மாற்றப்பட்டது`)}</>}</div>)}</td></tr>)}</tbody></table>}</div>}
         {canCollect && notYet.length > 0 && <div className="row">
           <button type="button" className="btn" disabled={busy} onClick={() => post(base + '/payments', { all: true, mode: allMode, date: allDate || payDate }, L(`${notYet.length} payments collected`, `${notYet.length} வசூல்கள் செய்யப்பட்டன`))}>{L(`Everyone not yet paid (${notYet.length}) paid ${paiseINR(c.duePaise)} each`, `இன்னும் செலுத்தாத அனைவரும் (${notYet.length}) தலா ${paiseINR(c.duePaise)} செலுத்தினர்`)}</button>
           <select aria-label={L('Paid by', 'செலுத்தும் முறை')} value={allMode} onChange={e => setAllMode(e.target.value)}>{c.modes.map(m => <option key={m} value={m}>{tb(L, MODE_TEXT[m])}</option>)}</select>
-          {canEdit && <input type="date" aria-label={L('Paid on', 'செலுத்திய தேதி')} value={allDate || payDate} max={localToday()} onChange={e => e.target.value && setAllDate(e.target.value)} style={{ width: 'auto' }} />}</div>}
+          {canEdit && <input type="date" aria-label={L('Paid on', 'செலுத்திய தேதி')} value={allDate || payDate} max={localToday()} onChange={e => e.target.value && setAllDate(e.target.value)} style={{ width: 'auto' }} />}
+          {notYet.some(r => lateParts([{ months: (r.late || {}).months, month }], allDate || payDate).length) && <span className="sub">{L('No late fee is added this way. To take one, use Collect on the member.', 'இப்படிப் பதிந்தால் தாமதக் கட்டணம் சேராது. கட்டணம் பெற, உறுப்பினரின் வசூல் செய் பொத்தானைப் பயன்படுத்தவும்.')}</span>}</div>}
       </>}
     </div>
   );
@@ -533,11 +539,13 @@ function ExcessPanel({ L, group, c, canEdit, toast, onChanged }) {
 }
 
 // The amount starts at everything pending: this month's balance plus any earlier month's shortage. Sent with carry, the server pays the oldest month first.
-function CollectForm({ L, r, modes, busy, defaults, nextName, onSave, onCancel, canPickDate = true }) {   // canPickDate: collectors key in today only
+function CollectForm({ L, r, month, modes, busy, defaults, nextName, onSave, onCancel, canPickDate = true }) {   // canPickDate: collectors key in today only
   const owe = r.pendingPaise != null ? r.pendingPaise : Math.max(0, -r.balancePaise);
   const [f, setF] = useState({ amount: owe ? String(owe / 100) : '', mode: defaults.mode, date: defaults.date, note: '' }), set = k => e => setF(v => ({ ...v, [k]: e.target.value }));
   const p = parsePaise(f.amount), ok = p > 0, split = r.previousShortPaise > 0 && ok ? splitOldestFirst(r.previousMonths, p) : null;
-  const send = goNext => onSave({ ...f, amount: f.amount.replace(/,/g, ''), carry: true }, goNext);
+  // Past the last day of a month this pays: its late fee, added unless the switch is turned off for this receipt.
+  const [applyFee, setApplyFee] = useState(true), late = ok ? lateParts((split || [{ month }]).map(x => ({ months: (r.late || {}).months, month: x.month || month })), f.date) : [];
+  const send = goNext => onSave({ ...f, amount: f.amount.replace(/,/g, ''), carry: true, lateFee: applyFee ? String(feeTotal(late) / 100) : '0' }, goNext);
   return (
     <form onSubmit={e => { e.preventDefault(); if (ok && !busy) send(false); }}>
       <b>{L(`Collect from ${r.name}`, `${r.name}-இடம் வசூல் செய்`)}</b>{owe > 0 && <span className="sub"> · {L(`still to pay ${paiseINR(owe)}`, `இன்னும் செலுத்த வேண்டியது ${paiseINR(owe)}`)}</span>}
@@ -548,6 +556,7 @@ function CollectForm({ L, r, modes, busy, defaults, nextName, onSave, onCancel, 
         {canPickDate && <label>{L('Date', 'தேதி')}<input type="date" value={f.date} max={localToday()} onChange={set('date')} /></label>}
         <label>{L('Note (optional)', 'குறிப்பு (விருப்பம்)')}<input value={f.note} maxLength="200" onChange={set('note')} /></label>
       </div>
+      <ApplyLateFee L={L} late={late} on={applyFee} onChange={setApplyFee} paise={p || 0} />
       <div className="row"><button className="btn pri collect" disabled={!ok || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save payment', 'வசூலைச் சேமி')}</button>
         {nextName && <button type="button" className="btn pri collect" disabled={!ok || busy} onClick={() => send(true)}>{L(`Save & next: ${nextName}`, `சேமித்து அடுத்தது: ${nextName}`)}</button>}
         <button type="button" className="btn" onClick={onCancel}>{L('Cancel', 'ரத்து செய்')}</button></div>
@@ -684,7 +693,7 @@ function Entries({ L, r, groupId, group, month, canEdit, busy, onReverse, onEdit
   const startDelete = e => { setRev(e.id); setReason(''); setLinked(null); if (e.linkId) api(`/chit/payments/${e.id}/linked`).then(x => setLinked({ id: e.id, text: linkedText(x, L) })).catch(() => setLinked(null)); };
   const also = e => (linked && linked.id === e.id ? linked.text : '');
   const isMove = e => e.kind === 'move_out' || e.kind === 'move_in';   // a move is deleted without a reason: the money only goes back where it was collected
-  const del = e => window.confirm(L(`Delete this ${e.amountPaise < 0 ? '−' + paiseINR(-e.amountPaise) : paiseINR(e.amountPaise)} entry of ${dateText(e.date)}?${also(e) ? ' ' + also(e) : ''}${isMove(e) ? ' Both sides of the move go: the money goes back where it was.' : ' It comes off every total and report. It stays listed in Corrections with your reason.'}`,
+  const del = e => window.confirm(L(`Delete this ${e.amountPaise < 0 ? '−' + paiseINR(-e.amountPaise) : paiseINR(e.amountPaise)} entry of ${dateText(e.date)}${e.lateFeePaise > 0 ? `, with its late fee of ${paiseINR(e.lateFeePaise)}` : ''}?${also(e) ? ' ' + also(e) : ''}${isMove(e) ? ' Both sides of the move go: the money goes back where it was.' : ' It comes off every total and report. It stays listed in Corrections with your reason.'}`,
     `${dateText(e.date)} அன்றைய ${paiseINR(Math.abs(e.amountPaise))} பதிவை நீக்கவா?${also(e) ? ' ' + also(e) : ''} எல்லா மொத்தங்களிலும் அறிக்கைகளிலும் இருந்து நீங்கும். உங்கள் காரணத்துடன் திருத்தங்களில் பட்டியலிடப்படும்.`)) && onReverse(e, reason.trim());
   return (
     <div>
@@ -697,7 +706,7 @@ function Entries({ L, r, groupId, group, month, canEdit, busy, onReverse, onEdit
           {canEdit && e.status === 'held' && (e.kind === 'payment' || e.kind === 'advance') && group && (moving === e.id
             ? <MovePayment L={L} e={e} r={r} group={group} month={month} busy={busy} onCancel={() => setMoving(null)} onSave={b => onMove(e, b)} />
             : <> <button type="button" className="btn sm ghost" onClick={() => { setMoving(e.id); setRev(null); }}>{L('Move to another month / group', 'வேறு மாதம் / குழுவுக்கு மாற்று')}</button></>)}</td>
-        <td className={e.amountPaise < 0 ? 'neg' : ''}>{e.amountPaise < 0 ? '−' + paiseINR(-e.amountPaise) : paiseINR(e.amountPaise)}</td>
+        <td className={e.amountPaise < 0 ? 'neg' : ''}>{e.amountPaise < 0 ? '−' + paiseINR(-e.amountPaise) : paiseINR(e.amountPaise)}{e.lateFeePaise > 0 && <div className="sub">{L(`+ late fee ${paiseINR(e.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(e.lateFeePaise)}`)}</div>}</td>
         <td>{(e.kind === 'payment' || e.kind === 'advance') && <><button type="button" className="btn sm" onClick={() => onReceipt(e.id)}>{L('Receipt', 'ரசீது')}{e.receiptNo ? ' ' + e.receiptNo : ''}</button> </>}{canEdit && e.status === 'held' && (rev === e.id
           ? <span className="row" style={{ justifyContent: 'flex-end' }}><input aria-label={L('Reason', 'காரணம்')} value={reason} placeholder={L('Why? (5+ letters)', 'ஏன்? (5+ எழுத்துகள்)')} onChange={x => setReason(x.target.value)} style={{ width: '10em' }} /><button type="button" className="btn sm fdanger" disabled={busy || reason.trim().length < 5} onClick={() => del(e)}>{L('Delete', 'நீக்கு')}</button><button type="button" className="btn sm" onClick={() => setRev(null)}>{L('No', 'வேண்டாம்')}</button></span>
           : <button type="button" className="btn sm" onClick={() => (isMove(e) ? del(e) : startDelete(e))}>{L('Delete', 'நீக்கு')}</button>)}

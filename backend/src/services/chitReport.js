@@ -5,6 +5,7 @@ const { monthDue, extraWinnersPaise } = require('./chitAuction');
 
 // The month states and what members owe and have paid are decided in ./chitDues (the one calculation every screen uses).
 const { groupLedger, COLLECTED, STATUS } = require('./chitDues');
+const { lateFeeOf } = require('./chitLateFee');
 
 // A group's profit and loss, from the entries that stand. Money in: what members paid (payments, old advances and
 // excess held with the member used here, less excess moved out to be held; moves between groups and takeovers only shift money inside).
@@ -51,10 +52,12 @@ function groupPL({ auctions = [], payments = [], payouts = [], exits = [], payba
   const refundsPaidPaise = sum(xs.filter(x => x.refundStatus === 'paid'), refundCashPaise), refundKeptPaise = sum(xs.filter(x => x.refundStatus === 'paid'), x => x.keptPaise || 0), refundsPendingPaise = sum(xs.filter(x => x.refundStatus !== 'paid'), x => x.refundPaise);
   const paidBack = paidBackPaise(paybacks);   // excess members paid back: money out of the group's cash held
   const commissionPaise = sum(a, x => x.commissionPaise || 0), leftoverPaise = sum(a, x => x.leftoverPaise || 0), interestPaise = sum(a, x => x.interestPaise || 0);
+  // Late fees: the company's income, kept out of collected and cash held, which are the group's own money (for its winners).
+  const lateFeePaise = lateFeeOf(payments);
   const netPayablePaise = sum(a, x => x.netPayablePaise || 0), extraPaise = extraWinnersPaise(a);
   return {
     collectedPaise, paidOutPaise, refundsPaidPaise, paidBackPaise: paidBack, cashHeldPaise: collectedPaise - paidOutPaise - refundsPaidPaise - paidBack,
-    commissionPaise, interestPaise, leftoverPaise, extraWinnersPaise: extraPaise, refundKeptPaise, incomePaise: commissionPaise + interestPaise + leftoverPaise + extraPaise + refundKeptPaise,
+    commissionPaise, interestPaise, leftoverPaise, extraWinnersPaise: extraPaise, refundKeptPaise, lateFeePaise, incomePaise: commissionPaise + interestPaise + leftoverPaise + extraPaise + refundKeptPaise + lateFeePaise,
     toPayWinnersPaise: Math.max(0, netPayablePaise - settledPaise), refundsPendingPaise, duesOutstandingPaise: shortagePaise, netDuesOutstandingPaise: netOutstandingPaise, advanceBalancePaise,
     auctions: a.length, payouts: outs.length, discontinued: xs.length
   };
@@ -93,6 +96,7 @@ const sum0 = (list, f) => list.reduce((t, x) => t + f(x), 0);
 // The day's collection sheet: one row per member with the money received from them that day, cash apart from UPI and bank ("account"), in the order they first
 // paid. payments: ChitPayment entries of the day (payments and old advances); deposits: ChitWallet deposits of the day (money received and kept with the member);
 // reversed ones never count. people: { memberId: { name, phone } }; groupNames: { groupId: name }. An entry with no mode (old advances) counts as cash.
+// A late fee taken with a payment is money received, so it is in the cash and account figures; lateFeePaise says how much of them it is.
 function dayCollection({ payments = [], deposits = [], people = {}, groupNames = {} }) {
   const live = [...payments.filter(p => p.status === 'held' && (p.kind === 'payment' || p.kind === 'advance' || p.kind === 'deduction')), ...deposits.filter(d => d.status === 'held' && d.kind === 'deposit')]
     .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
@@ -101,7 +105,7 @@ function dayCollection({ payments = [], deposits = [], people = {}, groupNames =
     let r = byId[e.memberId];
     if (!r) {
       const who = people[e.memberId] || {};
-      r = byId[e.memberId] = { memberId: e.memberId, name: who.name || '', phone: who.phone || '', cashPaise: 0, accountPaise: 0, upiPaise: 0, bankPaise: 0, deductionPaise: 0, groups: [], receipts: [], heldPaise: 0 };
+      r = byId[e.memberId] = { memberId: e.memberId, name: who.name || '', phone: who.phone || '', cashPaise: 0, accountPaise: 0, upiPaise: 0, bankPaise: 0, deductionPaise: 0, groups: [], receipts: [], heldPaise: 0, lateFeePaise: 0 };
       rows.push(r);
     }
     if (e.kind === 'deduction') {   // kept back from the winner's payout against what they owed: no money changes hands, so cash and account stay as they are
@@ -109,14 +113,15 @@ function dayCollection({ payments = [], deposits = [], people = {}, groupNames =
       if (e.groupId) { const g = groupNames[e.groupId] || ''; if (g && !r.groups.includes(g)) r.groups.push(g); }
       continue;
     }
-    const mode = e.mode || 'cash';
-    if (mode === 'cash') r.cashPaise += e.amountPaise; else { r.accountPaise += e.amountPaise; if (mode === 'upi') r.upiPaise += e.amountPaise; else r.bankPaise += e.amountPaise; }
+    const mode = e.mode || 'cash', got = e.amountPaise + (e.lateFeePaise || 0);
+    r.lateFeePaise += e.lateFeePaise || 0;
+    if (mode === 'cash') r.cashPaise += got; else { r.accountPaise += got; if (mode === 'upi') r.upiPaise += got; else r.bankPaise += got; }
     if (e.groupId) { const g = groupNames[e.groupId] || ''; if (g && !r.groups.includes(g)) r.groups.push(g); } else r.heldPaise += e.amountPaise;
     if (e.receiptNo && !r.receipts.includes(e.receiptNo)) r.receipts.push(e.receiptNo);
   }
   for (const r of rows) { r.totalPaise = r.cashPaise + r.accountPaise; r.collectedPaise = r.totalPaise + r.deductionPaise; }
   const sum = k => rows.reduce((t, r) => t + r[k], 0);
-  return { rows, totals: { cashPaise: sum('cashPaise'), accountPaise: sum('accountPaise'), upiPaise: sum('upiPaise'), bankPaise: sum('bankPaise'), totalPaise: sum('totalPaise'), deductionPaise: sum('deductionPaise'), collectedPaise: sum('collectedPaise'), members: rows.length } };
+  return { rows, totals: { cashPaise: sum('cashPaise'), accountPaise: sum('accountPaise'), upiPaise: sum('upiPaise'), bankPaise: sum('bankPaise'), totalPaise: sum('totalPaise'), deductionPaise: sum('deductionPaise'), lateFeePaise: sum('lateFeePaise'), collectedPaise: sum('collectedPaise'), members: rows.length } };
 }
 
 // The consolidated sheet of every group as of a day (Chit → Daily summary). Every entry dated after the day is left out, so any earlier day can be printed again.
@@ -165,11 +170,11 @@ function dailySummary({ groups, date }) {
 // auctions held in the range. Reversed entries never count. Lists are already limited to the range; groupNames: { groupId: name }.
 // The money that actually left with a payout: none for a deduction (the winner's dues) or for a payout kept by the company (an auction it took in a member's name).
 const payoutCashPaise = p => (p.mode === 'company' ? 0 : p.amountPaise - (p.deductionPaise || 0));
-const FLOW_KINDS = { payment: 'Collections from members', deposit: 'Kept with members as excess', payout: 'Paid to auction winners', refund: 'Refunds to members who left', payback: 'Excess paid back to members' };
+const FLOW_KINDS = { payment: 'Collections from members', deposit: 'Kept with members as excess', payout: 'Paid to auction winners', refund: 'Refunds to members who left', payback: 'Excess paid back to members', late_fee: 'Late fees from members' };
 function chitFlow({ payments = [], deposits = [], payouts = [], exits = [], paybacks = [], auctions = [], groupNames = {} }) {
   const held = list => list.filter(x => x.status === 'held'), events = [];
   const add = (dir, kind, x, date, amountPaise) => { if (amountPaise > 0) events.push({ date, dir, kind: FLOW_KINDS[kind], groupId: x.groupId || '', groupName: groupNames[x.groupId] || '', amountPaise }); };
-  for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') add('in', 'payment', p, p.date, p.amountPaise);
+  for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') { add('in', 'payment', p, p.date, p.amountPaise); add('in', 'late_fee', p, p.date, p.lateFeePaise || 0); }
   for (const d of held(deposits)) if (d.kind === 'deposit') add('in', 'deposit', d, d.date, d.amountPaise);
   for (const p of held(payouts)) add('out', 'payout', p, p.date, payoutCashPaise(p));   // a deduction, or a payout kept by the company, is no money out (nor in)
   for (const x of held(exits)) if (x.refundStatus === 'paid') add('out', 'refund', x, x.refundDate, refundCashPaise(x));
@@ -178,7 +183,8 @@ function chitFlow({ payments = [], deposits = [], payouts = [], exits = [], payb
   const a = held(auctions), sum = (list, f) => list.reduce((t, x) => t + f(x), 0);
   const income = { commissionPaise: sum(a, x => x.commissionPaise || 0), interestPaise: sum(a, x => x.interestPaise || 0), leftoverPaise: sum(a, x => x.leftoverPaise || 0), extraWinnersPaise: extraWinnersPaise(a), auctions: a.length };
   income.refundKeptPaise = sum(held(exits).filter(x => x.refundStatus === 'paid'), x => x.keptPaise || 0);   // kept back from refunds handed over in the range
-  income.incomePaise = income.commissionPaise + income.interestPaise + income.leftoverPaise + income.extraWinnersPaise + income.refundKeptPaise;
+  income.lateFeePaise = lateFeeOf(payments);   // late fees received in the range
+  income.incomePaise = income.commissionPaise + income.interestPaise + income.leftoverPaise + income.extraWinnersPaise + income.refundKeptPaise + income.lateFeePaise;
   const inPaise = sum(events.filter(e => e.dir === 'in'), e => e.amountPaise), outPaise = sum(events.filter(e => e.dir === 'out'), e => e.amountPaise);
   return { events, income, totals: { inPaise, outPaise, netPaise: inPaise - outPaise } };
 }
@@ -209,7 +215,7 @@ const companyTotals = (entries, from, to) => entries.filter(e => e.date >= from 
 function cashBook({ from, to, payments = [], deposits = [], payouts = [], exits = [], paybacks = [], companyEntries = [] }) {
   const held = list => list.filter(x => x.status === 'held'), moves = [];
   const add = (dir, date, mode, paise) => { if (paise > 0 && date && date <= to) moves.push({ dir, date, mode: payMode(mode), paise }); };
-  for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') add('in', p.date, p.mode, p.amountPaise);
+  for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') add('in', p.date, p.mode, p.amountPaise + (p.lateFeePaise || 0));   // with the late fee taken with it
   for (const d of held(deposits)) if (d.kind === 'deposit') add('in', d.date, d.mode, d.amountPaise);
   for (const p of held(payouts)) add('out', p.date, p.mode, payoutCashPaise(p));
   for (const x of held(exits)) if (x.refundStatus === 'paid') add('out', x.refundDate, x.refundMode, refundCashPaise(x));
@@ -230,7 +236,7 @@ function cashBook({ from, to, payments = [], deposits = [], payouts = [], exits 
   });
   const sum = k => rows.reduce((t, r) => t + r[k], 0);
   return { from, to, opening, rows, closing: { cashPaise: cash, accountPaise: account },
-    company: companyTotals(held(companyEntries), from, to),
+    company: companyTotals(held(companyEntries), from, to), lateFeePaise: lateFeeOf(payments.filter(p => p.date >= from && p.date <= to)),   // the late fees of the period, already inside the totals
     totals: { cashInPaise: sum('cashInPaise'), upiInPaise: sum('upiInPaise'), bankInPaise: sum('bankInPaise'), cashOutPaise: sum('cashOutPaise'), accountOutPaise: sum('accountOutPaise'), inPaise: sum('inPaise'), outPaise: sum('outPaise') } };
 }
 
@@ -240,13 +246,14 @@ function cashBook({ from, to, payments = [], deposits = [], payouts = [], exits 
 function correctionRows({ payments = [], wallets = [], payouts = [], auctions = [], groupNames = {}, memberNames = {}, from = '', to = '9999-12-31' }) {
   const rows = [], inRange = d => d && d >= from && d <= to;
   const base = (x, what) => ({ what, groupName: groupNames[x.groupId] || '', memberName: memberNames[x.memberId || x.winnerId] || x.memberName || x.winnerName || '', month: x.month || null });
-  const reversed = (x, what, amountPaise, date) => { if (x.status === 'reversed' && inRange(x.reversedAt)) rows.push({ ...base(x, what), type: 'reversed', at: x.reversedAt, by: x.reversedBy || '', reason: x.reverseReason || '', amountPaise, date, beforePaise: null, beforeDate: '' }); };
+  const reversed = (x, what, amountPaise, date) => { if (x.status === 'reversed' && inRange(x.reversedAt)) rows.push({ ...base(x, what), type: 'reversed', at: x.reversedAt, by: x.reversedBy || '', reason: x.reverseReason || '', amountPaise, date, beforePaise: null, beforeDate: '', lateFeePaise: x.lateFeePaise || 0 }); };
   for (const p of payments) {
     if (p.kind !== 'payment' && p.kind !== 'advance') continue;
     const edits = p.edits || [];
     edits.forEach((e, i) => {
       const next = edits[i + 1], amountPaise = next ? next.fromAmountPaise : p.amountPaise, date = next ? next.fromDate : p.date;
-      if (inRange(e.at)) rows.push({ ...base(p, 'Payment'), type: 'edited', at: e.at, by: e.by || '', reason: e.reason || '', amountPaise, date, beforePaise: e.fromAmountPaise, beforeDate: e.fromDate });
+      if (inRange(e.at)) rows.push({ ...base(p, 'Payment'), type: 'edited', at: e.at, by: e.by || '', reason: e.reason || '', amountPaise, date, beforePaise: e.fromAmountPaise, beforeDate: e.fromDate,
+        lateFeePaise: (next ? next.fromLateFeePaise : p.lateFeePaise) || 0, beforeLateFeePaise: e.fromLateFeePaise || 0 });
     });
     reversed(p, p.kind === 'advance' ? 'Advance' : 'Payment', p.amountPaise, p.date);
   }

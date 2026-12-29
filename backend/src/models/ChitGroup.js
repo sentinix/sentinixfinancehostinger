@@ -22,6 +22,13 @@ const chitGroupSchema = new Schema({
   requireGuarantorBeforePayout: { type: Boolean, default: false },
   guarantors: { type: [new Schema({ memberId: { type: String, required: true }, name: { type: String, default: '', maxlength: 80 }, phone: { type: String, default: '' }, notes: { type: String, default: '', maxlength: 200 },
     verified: { type: Boolean, default: false }, verifiedBy: { type: String, default: '' }, verifiedAt: { type: String, default: '' } }, { _id: false })], default: [] },   // one for each member's place in this group
+  // The optional late fee (services/chitLateFee.js): off until it is turned on in Group settings. lateFeeValue: paise when flat, basis points of the unpaid instalment when percent.
+  enableLateFee: { type: Boolean, default: false },
+  cutoffDaysAfterAuction: { type: Number, min: 0, max: 365, default: 5 },
+  groupGraceDays: { type: Number, min: 0, max: 365, default: 0 },
+  lateFeeType: { type: String, enum: ['flat', 'percent'], default: 'flat' },
+  lateFeeValue: { type: Number, min: 0, default: 0 },
+  memberGrace: { type: [new Schema({ memberId: { type: String, required: true }, extraGraceDays: { type: Number, default: 0, min: 0, max: 365 }, graceNote: { type: String, default: '', maxlength: 200 } }, { _id: false })], default: [] },   // extra days for one member's place in this group
   endDate: { type: String, required: true, match: DATE },     // worked out: the last auction
   auctionDate: { type: String, required: true, match: DATE }, // worked out: the first auction
   memberIds: { type: [String], default: [] },

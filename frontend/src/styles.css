@@ -1484,3 +1484,9 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .gu.wait{background:var(--pending-bg);border-color:var(--gold)} .gu.wait>b{color:var(--pending)} .gu.ok{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--good-soft);border-color:transparent} .gu.ok b{color:var(--good)}
 .ac .gu .gu-fields input{text-align:left!important} .gu-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px} .ac .gu label:not(.check){margin:0;font-size:13px;letter-spacing:0;text-transform:none} .gu.wait label,.gu.wait .sub{color:var(--ink)!important}
 @media (max-width:760px){.gu-fields{grid-template-columns:minmax(0,1fr)}}
+/* Late fee: the badge beside a due date, the switch on a late receipt, the settings of a group */
+.lf-badge{padding:1px 8px;font-size:12px;vertical-align:baseline} .lf-line{font-size:13px;white-space:normal;font-variant-numeric:tabular-nums}
+.lf-apply{margin:12px 0;padding:12px 14px;border:1px solid var(--gold);border-radius:12px;background:var(--pending-bg);text-align:left;white-space:normal} .ac .lf-apply label.check{align-items:flex-start;gap:10px;margin:0;color:var(--ink)} .lf-apply small{display:block;font-size:13px;color:var(--ink)}
+.lf-sum{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums} .lf-sum .lf-total{margin-left:auto} .lf-total b{font-size:16px}
+.lf-set{display:flex;flex-direction:column;gap:10px;margin:10px 0} .ac .lf-set label.gw-tick{display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer} .lf-set small{display:block} .ac .lf-set .note{margin:0}
+@media (max-width:560px){.lf-sum{flex-direction:column} .lf-sum span{display:flex;justify-content:space-between} .lf-sum .lf-total{margin-left:0}}

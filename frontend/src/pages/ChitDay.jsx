@@ -38,6 +38,7 @@ export default function ChitDay({ date, onDate, groups, L = (en) => en }) {
           <Tile label={L('Cash', 'ரொக்கம்')} value={paiseINR(T.cashPaise + B.cashPaise)} /><Tile label={L('Account (UPI / bank)', 'கணக்கு (UPI / வங்கி)')} value={paiseINR(T.accountPaise + B.accountPaise)} />
           {ded > 0 && <Tile label={L('Deducted from payouts', 'பணப்பட்டுவாடாவில் பிடித்தம்')} value={paiseINR(ded)} />}
           <Tile label={L('Total', 'மொத்தம்')} value={paiseINR(grand + B.totalPaise)} className="pos" /><Tile label={L('Members paid', 'செலுத்திய உறுப்பினர்கள்')} value={T.members} />
+          {T.lateFeePaise > 0 && <Tile label={L('of which late fees', 'இதில் தாமதக் கட்டணம்')} value={paiseINR(T.lateFeePaise)} />}
           {bad && <Tile label={L('of which bad debt', 'இதில் வராக்கடன்')} value={paiseINR(B.totalPaise)} />}
         </Tiles>
         <p className="note">{dateText(r.date)} · {L('money received that day, in the order it was collected.', 'அன்று பெற்ற பணம், வசூலித்த வரிசையில்.')} UPI {paiseINR(T.upiPaise)} · {L('bank', 'வங்கி')} {paiseINR(T.bankPaise)}.</p>
@@ -46,7 +47,7 @@ export default function ChitDay({ date, onDate, groups, L = (en) => en }) {
           <tbody>{rows.map((x, i) => <tr key={x.memberId} style={x.zero ? { opacity: 0.7 } : undefined}>
             <td>{i + 1}</td>
             <td className="l" style={{ whiteSpace: 'normal' }}><Link to={memberCollectPath(x.memberId)}><b>{x.name}</b></Link> <span className="sub">· {phoneText(x.phone)}</span>
-              <div className="sub">{x.groups.map((n, i) => <React.Fragment key={n}>{i > 0 && ', '}{idOf.get(n) ? <Link to={groupDuesLink(idOf.get(n))}>{n}</Link> : n}</React.Fragment>)}{x.receipts.length ? ` · ${x.receipts.join(', ')}` : ''}{x.heldPaise ? L(` · ${paiseINR(x.heldPaise)} kept with the member`, ` · ${paiseINR(x.heldPaise)} உறுப்பினரிடம் வைக்கப்பட்டது`) : ''}</div></td>
+              <div className="sub">{x.groups.map((n, i) => <React.Fragment key={n}>{i > 0 && ', '}{idOf.get(n) ? <Link to={groupDuesLink(idOf.get(n))}>{n}</Link> : n}</React.Fragment>)}{x.receipts.length ? ` · ${x.receipts.join(', ')}` : ''}{x.heldPaise ? L(` · ${paiseINR(x.heldPaise)} kept with the member`, ` · ${paiseINR(x.heldPaise)} உறுப்பினரிடம் வைக்கப்பட்டது`) : ''}{x.lateFeePaise > 0 ? L(` · includes late fee ${short(x.lateFeePaise)}`, ` · தாமதக் கட்டணம் ${short(x.lateFeePaise)} சேர்த்து`) : ''}</div></td>
             <td style={{ whiteSpace: 'nowrap' }}>{x.zero ? <span className="sub">0</span> : <>
               {x.cashPaise > 0 && <div><span className="sub">{L('Cash', 'ரொக்கம்')} </span>{short(x.cashPaise)}</div>}
               {x.accountPaise > 0 && <div><span className="sub">{L('Account', 'கணக்கு')} </span>{short(x.accountPaise)}</div>}

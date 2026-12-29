@@ -13,7 +13,7 @@ export default function ChitFlowReport({ chit, range }) {
   }
   const byGroup = [...groups.values()].map(g => ({ ...g, net: g.in - g.out })).sort((a, b) => a.group.localeCompare(b.group, undefined, { numeric: true }));
   const entries = chit.events.map(e => ({ date: e.date, group: e.groupName || '—', kind: e.kind, in: e.dir === 'in' ? r(e.amountPaise) : 0, out: e.dir === 'out' ? r(e.amountPaise) : 0 }));
-  const income = [['Commission on auctions', inc.commissionPaise], ['Last-month interest', inc.interestPaise], ['Undivided amounts', inc.leftoverPaise], ['Extra winners\' discount', inc.extraWinnersPaise || 0], ['Kept from refunds (commission)', inc.refundKeptPaise || 0]]
+  const income = [['Commission on auctions', inc.commissionPaise], ['Last-month interest', inc.interestPaise], ['Undivided amounts', inc.leftoverPaise], ['Extra winners\' discount', inc.extraWinnersPaise || 0], ['Kept from refunds (commission)', inc.refundKeptPaise || 0], ['Late fees received', inc.lateFeePaise || 0]]
     .filter(([, p]) => p).map(([what, p]) => ({ what, amount: r(p) }));
   return (
     <>
@@ -25,7 +25,7 @@ export default function ChitFlowReport({ chit, range }) {
         { k: 'what', h: 'Income' }, { k: 'amount', h: 'Amount', money: true, sum: true }]} />
       <ReportTable title="Every entry" id="chit-entries" file="chit-entries" range={range} rows={entries} empty="Nothing in this range." cols={[
         { k: 'date', h: 'Date', date: true }, { k: 'group', h: 'Group' }, { k: 'kind', h: 'What' }, { k: 'in', h: 'In', money: true, sum: true }, { k: 'out', h: 'Out', money: true, sum: true }]} />
-      <Note id="chit" text="Money in is what members paid (and money kept with them as excess); money out is what was paid to auction winners and refunds to members who left. Moves between months or groups are not counted. Reversed entries are not counted." />
+      <Note id="chit" text="Money in is what members paid (their late fees, on their own lines, and money kept with them as excess); money out is what was paid to auction winners and refunds to members who left. Moves between months or groups are not counted. Reversed entries are not counted." />
     </>
   );
 }

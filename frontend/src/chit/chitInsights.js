@@ -28,7 +28,7 @@ export function cashBookTable(r) {
   const T = r.totals;
   return {
     title: `Cash book · ${dateText(r.from)} to ${dateText(r.to)}`,
-    subtitle: `Opening cash ${paiseINR(r.opening.cashPaise)} · closing cash ${paiseINR(r.closing.cashPaise)} · opening account ${paiseINR(r.opening.accountPaise)} · closing account ${paiseINR(r.closing.accountPaise)}`,
+    subtitle: `Opening cash ${paiseINR(r.opening.cashPaise)} · closing cash ${paiseINR(r.closing.cashPaise)} · opening account ${paiseINR(r.opening.accountPaise)} · closing account ${paiseINR(r.closing.accountPaise)}${r.lateFeePaise ? ` · late fees included in money in ${paiseINR(r.lateFeePaise)}` : ''}`,
     columns: [{ label: 'Date' }, { label: 'Cash in', money: true }, { label: 'UPI in', money: true }, { label: 'Bank in', money: true }, { label: 'Cash out', money: true }, { label: 'Account out', money: true }, { label: 'Cash in hand', money: true }, { label: 'Account balance', money: true }],
     rows: r.rows.map(d => [dateText(d.date), d.cashInPaise, d.upiInPaise, d.bankInPaise, d.cashOutPaise, d.accountOutPaise, d.cashBalancePaise, d.accountBalancePaise]),
     foot: ['Total', T.cashInPaise, T.upiInPaise, T.bankInPaise, T.cashOutPaise, T.accountOutPaise, r.closing.cashPaise, r.closing.accountPaise]
@@ -36,9 +36,10 @@ export function cashBookTable(r) {
 }
 // What a correction changed, in words: "₹5,000.00 → ₹500.00" and "1 Oct 2026 → 3 Oct 2026" for an edit; the amount and date of the entry for a reversal.
 export function correctionChange(x) {
-  if (x.type !== 'edited') return `${paiseINR(x.amountPaise)} · ${dateText(x.date)}`;
+  if (x.type !== 'edited') return `${paiseINR(x.amountPaise)}${x.lateFeePaise ? ` + late fee ${paiseINR(x.lateFeePaise)}` : ''} · ${dateText(x.date)}`;
   const parts = [];
   if (x.beforePaise !== x.amountPaise) parts.push(`${paiseINR(x.beforePaise)} → ${paiseINR(x.amountPaise)}`);
+  if ((x.beforeLateFeePaise || 0) !== (x.lateFeePaise || 0)) parts.push(`late fee ${paiseINR(x.beforeLateFeePaise || 0)} → ${paiseINR(x.lateFeePaise || 0)}`);
   if (x.beforeDate !== x.date) parts.push(`${dateText(x.beforeDate)} → ${dateText(x.date)}`);
   return parts.join(' · ');
 }

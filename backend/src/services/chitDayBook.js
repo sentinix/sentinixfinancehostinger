@@ -6,15 +6,15 @@
 // off a payout, a payout kept by the company) is listed and never added.
 const { dividendAuction } = require('./chitAuction');
 
-const CHIT_SOURCES = ['chit_payment', 'chit_wallet', 'chit_bad_debt', 'chit_payout', 'chit_payout_kept', 'chit_payout_deduction', 'chit_refund', 'chit_payback', 'chit_company'];
+const CHIT_SOURCES = ['chit_payment', 'chit_late_fee', 'chit_wallet', 'chit_bad_debt', 'chit_payout', 'chit_payout_kept', 'chit_payout_deduction', 'chit_refund', 'chit_payback', 'chit_company'];
 const isChit = m => CHIT_SOURCES.includes(m.source);
-// Which column of the group table a move belongs to. Everything received from members is a collection; money of the company's own auctions is not.
-const COLUMN = { chit_payment: 'collected', chit_wallet: 'collected', chit_bad_debt: 'collected', chit_payout: 'prize', chit_refund: 'otherOut', chit_payback: 'otherOut' };
+// Which column of the group table a move belongs to. Everything received from members is a collection, their late fees apart; money of the company's own auctions is not.
+const COLUMN = { chit_payment: 'collected', chit_late_fee: 'lateFee', chit_wallet: 'collected', chit_bad_debt: 'collected', chit_payout: 'prize', chit_refund: 'otherOut', chit_payback: 'otherOut' };
 const columnOf = m => (m.mode === 'none' ? 'noMoney' : COLUMN[m.source] || (m.dir === 'in' ? 'otherIn' : 'otherOut'));
 const bucketOf = m => (m.counts ? 'cash' : m.mode === 'upi' || m.mode === 'bank' ? m.mode : 'unknown');
 
 const split = () => ({ cashPaise: 0, upiPaise: 0, bankPaise: 0, unknownPaise: 0, totalPaise: 0 });
-const blank = () => ({ collected: split(), otherIn: split(), prize: split(), otherOut: split(), noMoneyPaise: 0, receipts: new Set(), winners: new Set() });
+const blank = () => ({ collected: split(), lateFee: split(), otherIn: split(), prize: split(), otherOut: split(), noMoneyPaise: 0, receipts: new Set(), winners: new Set() });
 function addMove(t, m, about) {
   const col = columnOf(m);
   if (col === 'noMoney') { t.noMoneyPaise += m.amountPaise; return; }
@@ -23,8 +23,8 @@ function addMove(t, m, about) {
   if (col === 'collected') t.receipts.add(m.ref || m.key);
   if (col === 'prize') t.winners.add([m.groupId, (about[m.key] || {}).month, m.memberName].join('|'));   // one winner paid in two parts is one winner
 }
-const closeRow = t => ({ ...t, receipts: t.receipts.size, winners: t.winners.size, inPaise: t.collected.totalPaise + t.otherIn.totalPaise, outPaise: t.prize.totalPaise + t.otherOut.totalPaise,
-  netPaise: t.collected.totalPaise + t.otherIn.totalPaise - t.prize.totalPaise - t.otherOut.totalPaise });
+const closeRow = t => ({ ...t, receipts: t.receipts.size, winners: t.winners.size, inPaise: t.collected.totalPaise + t.lateFee.totalPaise + t.otherIn.totalPaise, outPaise: t.prize.totalPaise + t.otherOut.totalPaise,
+  netPaise: t.collected.totalPaise + t.lateFee.totalPaise + t.otherIn.totalPaise - t.prize.totalPaise - t.otherOut.totalPaise });
 
 // The auctions held in the period, by group: the commission, and the dividend each member gets (a month with two winners gives the dividend of one of them only).
 // auctions: every standing auction of those groups, whatever its date (the month's first one is needed to know which gives the dividend).

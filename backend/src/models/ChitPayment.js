@@ -17,6 +17,7 @@ const chitPaymentSchema = new Schema({
   memberId: { type: String, required: true },
   kind: { type: String, enum: ['payment', 'advance', 'move_out', 'move_in', 'takeover_out', 'takeover_in', 'credit_in', 'credit_out', 'deduction'], required: true },   // deduction: taken off the member's auction payout for what they owed
   amountPaise: { type: Number, required: true },   // + in, − out
+  lateFeePaise: { type: Number, default: 0, min: 0 },   // a payment only: the late fee taken with it, on top of amountPaise (the instalment) and never counted towards the month (services/chitLateFee.js)
   mode: { type: String, enum: ['cash', 'upi', 'bank', ''], default: '' },
   date: { type: String, required: true, match: DATE },
   note: { type: String, default: '', maxlength: 200 },
@@ -31,7 +32,7 @@ const chitPaymentSchema = new Schema({
   reverseReason: { type: String, default: '' },
   reversedBy: { type: String, default: '' },
   reversedAt: { type: String, default: '' },
-  edits: [{ _id: false, by: String, at: String, reason: String, fromAmountPaise: Number, fromDate: String, fromMode: String }],
+  edits: [{ _id: false, by: String, at: String, reason: String, fromAmountPaise: Number, fromDate: String, fromMode: String, fromLateFeePaise: Number }],
   // The whole payment re-filed into another month of its group (Move, Bulk move): each time, the month it left and the one it went to, who, when and why.
   refiles: { type: [{ _id: false, from: Number, to: Number, by: String, at: String, reason: String, bulkId: String }], default: undefined },   // each correction of the amount, date or mode: what it was before, who changed it and why
   createdBy: { type: String, default: '' }

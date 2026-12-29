@@ -128,6 +128,7 @@ r.post('/chit/groups', chitWrite, chitBook.createGroup);
 r.get('/chit/groups/:id', chitRead, chitBook.getGroup);
 r.put('/chit/groups/:id', chitWrite, superAdmin, chitBook.updateGroup);
 r.put('/chit/groups/:id/spares/:mid', chitWrite, superAdmin, chitBook.setSpare);
+r.put('/chit/groups/:id/grace/:mid', chitWrite, chitBook.setGrace);   // extra days for a member before a late fee
 r.put('/chit/groups/:id/guarantors/:mid', chitWrite, chitBook.setGuarantor);   // a member's guarantor in this group, checked before their payout
 r.post('/chit/groups/:id/renew', chitWrite, chitBook.renewGroup);
 r.get('/chit/groups/:id/exits', chitRead, chitBook.listExits);

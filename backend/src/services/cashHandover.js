@@ -2,7 +2,7 @@
 // Pure functions, no database. The entries are the moves of services/cashInHand.js, so the cash here is the same cash Cash Management and the Day report count:
 // a receipt whose payment mode is not recorded is shown apart, never guessed to be cash. Money in paise.
 const NOTES = [500, 200, 100, 50, 20, 10];
-const COLLECTED = ['chit_payment', 'chit_wallet', 'chit_bad_debt'];   // money taken from members; everything else in the cash is the office's own
+const COLLECTED = ['chit_payment', 'chit_late_fee', 'chit_wallet', 'chit_bad_debt'];   // money taken from members; everything else in the cash is the office's own
 const MAX_NOTES = 100000;
 
 const isCollection = m => COLLECTED.includes(m.source) && m.dir === 'in' && !m.pending;

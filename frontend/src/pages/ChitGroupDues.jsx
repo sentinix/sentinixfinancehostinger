@@ -7,6 +7,8 @@ import { paiseINR } from '../chit/shared.js';
 import { dateText, phoneText, localToday } from '../chit/chitBook.js';
 import { collectionRate, membersShown, groupsShown, groupDuesTable, groupMonthsTable, groupDuesPath, daysSince, laggingMonths } from '../chit/groupDues.js';
 import { AGE_LABELS, ageLink } from '../chit/chitInsights.js';
+import { GraceBadge } from '../chit/LateFee.jsx';
+import { dueText } from '../chit/lateFee.js';
 import DuesFigures from '../chit/DuesFigures.jsx';
 import { statusText, estimatedText } from '../chit/duesView.js';
 
@@ -120,9 +122,10 @@ export default function ChitGroupDues({ onCollect, L = en => en }) {
                 <tbody>{members.map(m => <tr key={m.memberId}>
                   <td className="l" style={{ whiteSpace: 'normal' }}><b>{m.name}</b>{m.kind === 'seat' ? <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span> : null} <span className="sub">· {phoneText(m.phone)}</span>
                     {m.shortPaise > 0 && <div className="sub">{L(`${m.overdueMonths} month${m.overdueMonths === 1 ? '' : 's'} pending`, `${m.overdueMonths} மாதம் நிலுவை`)} · {L('oldest due', 'பழைய நிலுவை')} {dateText(m.oldestUnpaidDate)} ({L(`${daysSince(r.today, m.oldestUnpaidDate)} days ago`, `${daysSince(r.today, m.oldestUnpaidDate)} நாட்களுக்கு முன்`)}){m.lastPaid ? ` · ${L('last paid', 'கடைசியாக செலுத்தியது')} ${dateText(m.lastPaid)}` : ` · ${L('nothing paid yet', 'இன்னும் எதுவும் செலுத்தவில்லை')}`}</div>}
+                    {m.lateDueDate && <div className="lf-line"><span className={m.lateFeePaise ? 'neg' : 'sub'}>{dueText({ dueDate: m.lateDueDate }, L)}</span> <GraceBadge L={L} days={m.extraGraceDays} note={m.graceNote} /></div>}
                     {m.shortPaise > 0 && m.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(m.memberId)}>{L('Collect', 'வசூல் செய்')}</button>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{paiseINR(m.allocatedPaise)}<div className="sub">{L('of', 'இல்')} {paiseINR(m.grossDuePaise)}</div>{m.advanceBalancePaise > 0 && <div className="sub pos">{L('advance', 'முன்பணம்')} {paiseINR(m.advanceBalancePaise)}</div>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}><b className={m.shortPaise ? 'neg' : 'pos'}>{m.shortPaise ? paiseINR(m.shortPaise) : L('Paid', 'செலுத்தியது')}</b>{m.shortPaise > 0 && m.advanceBalancePaise > 0 && <div className="sub">{L('net', 'நிகர')} {paiseINR(m.netOutstandingPaise)}</div>}</td></tr>)}</tbody>
+                  <td style={{ whiteSpace: 'nowrap' }}><b className={m.shortPaise ? 'neg' : 'pos'}>{m.shortPaise ? paiseINR(m.shortPaise) : L('Paid', 'செலுத்தியது')}</b>{m.shortPaise > 0 && m.advanceBalancePaise > 0 && <div className="sub">{L('net', 'நிகர')} {paiseINR(m.netOutstandingPaise)}</div>}{m.lateFeePaise > 0 && <div className="sub neg">{L(`+ late fee ${paiseINR(m.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(m.lateFeePaise)}`)}</div>}</td></tr>)}</tbody>
               </table></div>}
             </div>
           );
