@@ -5,6 +5,7 @@
 // every entry of that month added up; dues, shortages, advances and reports do not know about plans. The plan only says how much should have come in by today:
 //   rate      daily: target ÷ the group's collection days (30, or 26 without Sundays); weekly: target ÷ 4; monthly: the target. Rounded up to the next whole rupee.
 //   expected  rate × the days or weeks gone in the collection month, never above the target; the whole target on its last day (a month may have fewer days than 30 or 26).
+//   missed    the days or weeks not paid before today's (or this week's): 0 when only today's is still to come.
 //   catch-up  expected − paid, never above what is left of the month; behind = catch-up ÷ rate, rounded up.
 // The collection month runs from the day after a month's auction to the day of the next auction, or from the auction date itself to the day before the next one when the group
 // counts its collection from the same day (group.countFrom, the Final report's own setting). The last month runs to what would be the next auction date.
@@ -56,8 +57,11 @@ function planProgress({ group, member, months, today }) {
   const ratePaise = paymentPlan === 'monthly' ? targetPaise : Math.min(targetPaise, wholeRupee(targetPaise, of));
   const expectedPaise = elapsed >= of ? targetPaise : Math.min(targetPaise, ratePaise * elapsed);
   const catchUpPaise = Math.min(remainingPaise, Math.max(0, expectedPaise - paidPaise));
+  // What should have come in before today (daily) or before this week (weekly); once the collection month is over, all of it.
+  const before = today > cycle.end ? of : paymentPlan === 'daily' ? elapsedOf(paymentPlan, cycle, addDays(today, -1), collectionDaysOf(group)).elapsed : Math.max(0, elapsed - 1);
+  const missedPaise = Math.max(0, (before >= of ? targetPaise : Math.min(targetPaise, ratePaise * before)) - paidPaise);
   return { paymentPlan, month: cycle.month, start: cycle.start, end: cycle.end, elapsed, of, estimated: !c.isDue, targetPaise, paidPaise, remainingPaise, ratePaise, expectedPaise,
-    catchUpPaise, behind: ratePaise ? Math.ceil(catchUpPaise / ratePaise) : 0,
+    catchUpPaise, missed: ratePaise ? Math.ceil(missedPaise / ratePaise) : 0, behind: ratePaise ? Math.ceil(catchUpPaise / ratePaise) : 0,
     previousShortPaise: months.reduce((t, x) => t + (x.month < cycle.month ? x.overduePaise : 0), 0) };   // earlier months' shortage: apart, never in the catch-up
 }
 

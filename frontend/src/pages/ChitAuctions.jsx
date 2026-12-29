@@ -565,6 +565,7 @@ export function CollectForm({ L, r, month, modes, busy, defaults, nextName = '',
       <PlanLine L={L} plan={r.plan} />
       <QuickChips L={L} plan={r.plan} paise={p} onPick={x => { setF(v => ({ ...v, amount: String(x.paise / 100) })); setCarry(x.carry); }} />
       {askEarlier && <label className="check"><input type="checkbox" checked={carry} onChange={e => setCarry(e.target.checked)} /> {L(`Pay earlier months first (short ${paiseINR(r.previousShortPaise)})`, `முந்தைய மாதங்களுக்கு முதலில் (குறைவு ${paiseINR(r.previousShortPaise)})`)}</label>}
+      {spread && ok && !carry && p > r.plan.remainingPaise && <p className="note" style={{ margin: '4px 0' }}>{L(`${paiseINR(p - r.plan.remainingPaise)} more than this month's balance of ${paiseINR(r.plan.remainingPaise)}: it is kept as an advance.`, `இந்த மாத மீதி ${paiseINR(r.plan.remainingPaise)}-ஐ விட ${paiseINR(p - r.plan.remainingPaise)} அதிகம்: முன்பணமாக இருக்கும்.`)}</p>}
       {split && <p className="note" style={{ margin: '4px 0' }}>{L('Pays ', 'செலுத்துவது: ')}{split.map((x, i) => <span key={i}>{i ? ', ' : ''}{x.month ? L(`month ${x.month} short ${paiseINR(x.amountPaise)}`, `மாதம் ${x.month} குறைவு ${paiseINR(x.amountPaise)}`) : L(`this month ${paiseINR(x.amountPaise)}`, `இந்த மாதம் ${paiseINR(x.amountPaise)}`)}</span>)}{L(' — oldest first, one receipt.', ' — பழையது முதலில், ஒரே ரசீது.')}</p>}
       <div className="bid-grid" style={{ alignItems: 'end' }}>
         <label>{L('Amount (₹)', 'தொகை (₹)')}<input inputMode="decimal" value={f.amount} onChange={set('amount')} autoFocus /></label>

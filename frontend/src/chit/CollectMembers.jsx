@@ -40,7 +40,7 @@ export default function CollectMembers({ L, dues, reload, plan, onPlan, canColle
         : <ul className="pp-list">{shown.map(t => { const p = t.plan, isOpen = open && open.key === t.key;
           return <li key={t.key} className={isOpen ? 'on' : ''}>
             <div className="pp-who"><b>{t.member.name}</b> <PlanBadge L={L} plan={p.paymentPlan} /><div className="sub"><Link to={collectionPath(t.group.id, p.month)}>{t.group.name}</Link> · {L(`month ${p.month}`, `மாதம் ${p.month}`)} · {phoneText(t.member.phone)}</div>
-              {spreads(p) ? <PlanLine L={L} plan={p} /> : <div className="pp-line"><span>{L(`paid ${short(p.paidPaise)} of ${short(p.targetPaise)}`, `${short(p.targetPaise)}-இல் ${short(p.paidPaise)} செலுத்தியது`)}</span>{p.catchUpPaise > 0 && !p.estimated ? <b className="neg">{L(`balance ${short(p.remainingPaise)}`, `மீதி ${short(p.remainingPaise)}`)}</b> : p.remainingPaise === 0 && <b className="pos">{L('Month paid in full', 'மாதம் முழுதும் செலுத்தப்பட்டது')}</b>}</div>}
+              <PlanLine L={L} plan={p} />
               {p.previousShortPaise > 0 && <div className="neg pp-early">{L(`Earlier months short ${short(p.previousShortPaise)}`, `முந்தைய மாத குறைவு ${short(p.previousShortPaise)}`)}</div>}</div>
             {canCollect && <div className="pp-do">{spreads(p) ? <PlanButtons L={L} plan={p} open={!!isOpen} onOpen={x => start(t, x)} /> : <button type="button" className={'btn sm' + (p.catchUpPaise > 0 || p.previousShortPaise > 0 ? ' pri collect' : '')} aria-expanded={!!isOpen} onClick={() => start(t, null)}>{L('Collect', 'வசூல் செய்')}</button>}</div>}
             {isOpen && <div className="open-panel pp-form">{!open.row ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api } from '../api/client.js';
+import { localToday } from './chitBook.js';
 import { PLANS, planText, quickAmounts, short, spreads, unitsText } from './paymentPlan.js';
 
 // Daily / Weekly / Monthly beside a member's name.
@@ -20,13 +21,19 @@ export function PlanEditor({ L, groupId, member, onSaved, toast }) {
   return <span className="pp-edit"><PlanSelect L={L} label={L(`Payment plan of ${member.name}`, `${member.name}-இன் செலுத்தும் முறை`)} value={member.paymentPlan} disabled={busy} onChange={save} />{error && <span className="neg" role="alert">{error}</span>}</span>;
 }
 
-// Where a daily or weekly member stands in the month: "Day 2 of 30 · paid ₹380 of ₹11,400 · balance ₹11,020", and what is missed up to today.
+// Where a member stands in the month being collected: the day or week, a progress bar, "Paid ₹2,450 / ₹9,800 (25%) · Remaining ₹7,350", and a status.
 export function PlanLine({ L, plan }) {
-  if (!spreads(plan) || !plan.targetPaise) return null;
-  const { elapsed: n, of } = plan, unit = plan.paymentPlan === 'daily' ? L(`Day ${n} of ${of}`, `நாள் ${n} / ${of}`) : L(`Week ${n} of ${of}`, `வாரம் ${n} / ${of}`);
+  if (!plan || !plan.targetPaise) return null;
+  const { elapsed: n, of, missed, catchUpPaise: due } = plan, daily = plan.paymentPlan === 'daily', pct = Math.min(100, Math.floor(plan.paidPaise * 100 / plan.targetPaise)), spread = spreads(plan);
+  const at = !spread ? '' : localToday() < plan.start ? L('Collection has not started', 'வசூல் இன்னும் தொடங்கவில்லை') : daily ? L(`Day ${n} of ${of}`, `நாள் ${n} / ${of}`) : L(`Week ${n} of ${of}`, `வாரம் ${n} / ${of}`);
+  const late = daily ? L(`${missed} day${missed === 1 ? '' : 's'} behind`, `${missed} நாள் பின்தங்கியுள்ளது`) : L(`${missed} week${missed === 1 ? '' : 's'} behind`, `${missed} வாரம் பின்தங்கியுள்ளது`);
+  const now = daily ? L("Today's payment due", 'இன்றைய தொகை பாக்கி') : L("This week's payment due", 'இந்த வாரத் தொகை பாக்கி');
+  const status = plan.remainingPaise === 0 ? <b className="pos">{L('Month Cleared', 'மாதம் முடிந்தது')}</b>
+    : !spread ? !plan.estimated && due > 0 && <b className="neg">{L('Not cleared', 'முழுதும் செலுத்தவில்லை')}</b>
+    : due > 0 ? <b className="neg">{missed > 0 ? late : now} · {L(`${short(due)} up to today`, `இன்று வரை ${short(due)}`)}</b> : at && localToday() >= plan.start && <b className="pos">{L('On Track', 'சரியாகச் செல்கிறது')}</b>;
   return (
-    <div className="pp-line"><span>{n ? unit : L('Collection has not started', 'வசூல் இன்னும் தொடங்கவில்லை')} · {L(`paid ${short(plan.paidPaise)} of ${short(plan.targetPaise)}`, `${short(plan.targetPaise)}-இல் ${short(plan.paidPaise)} செலுத்தியது`)}{plan.estimated && L(' (estimate, auction not recorded)', ' (மதிப்பீடு, ஏலம் பதிவாகவில்லை)')} · {L(`balance ${short(plan.remainingPaise)}`, `மீதி ${short(plan.remainingPaise)}`)}</span>
-      {plan.remainingPaise === 0 ? <b className="pos">{L('Month paid in full', 'மாதம் முழுதும் செலுத்தப்பட்டது')}</b> : plan.catchUpPaise > 0 ? <b className="neg">{L(`${short(plan.catchUpPaise)} due up to today (${unitsText(plan, plan.behind)})`, `இன்று வரை ${short(plan.catchUpPaise)} பாக்கி (${unitsText(plan, plan.behind, L)})`)}</b> : n > 0 && <b className="pos">{L('Up to date', 'இன்று வரை சரி')}</b>}</div>
+    <div className="pp-line"><span className="pp-bar" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100" aria-label={L('Paid this month', 'இந்த மாதம் செலுத்தியது')}><i style={{ width: pct + '%' }} /></span>
+      <span>{at && at + ' · '}{L(`Paid ${short(plan.paidPaise)} / ${short(plan.targetPaise)} (${pct}%)`, `செலுத்தியது ${short(plan.paidPaise)} / ${short(plan.targetPaise)} (${pct}%)`)} · {L(`Remaining ${short(plan.remainingPaise)}`, `மீதி ${short(plan.remainingPaise)}`)}{plan.estimated && L(' · estimate, auction not recorded', ' · மதிப்பீடு, ஏலம் பதிவாகவில்லை')}</span>{status}</div>
   );
 }
 
