@@ -5,7 +5,7 @@ import { paiseINR } from '../chit/shared.js';
 import { auctionDates, bidSteps, dateText, groupBody, groupPath, localToday, ordinal, timeText } from '../chit/chitBook.js';
 import { freshGroup, nextNumber, preview, stepProblem, MONTHS, SAMPLE_PCT, VALUES } from '../chit/groupWizard.js';
 
-const whole = p => paiseINR(p).replace(/\.00$/, ''), lakh = v => `₹${v / 100000}L`;
+const whole = p => paiseINR(p).replace(/\.00$/, ''), lakh = L => v => (v >= 10000000 ? L(`₹${v / 10000000} crore`, `₹${v / 10000000} கோடி`) : `₹${v / 100000}L`);
 
 // The sums beside the form, worked out while it is filled in.
 function Preview({ L, f }) {
@@ -66,7 +66,7 @@ export default function ChitGroupNew({ L, groups, reload, toast }) {
             <div className="gw-pair wide"><label>{L('Group number', 'குழு எண்')}<input value={f.number} maxLength="20" onChange={set('number')} autoFocus />{suggested && !f.number && <button type="button" className="btn sm quiet" onClick={() => put({ number: suggested })}>{L(`Use ${suggested}`, `${suggested} பயன்படுத்து`)}</button>}</label>
               <label>{L('Group name', 'குழு பெயர்')}<input value={f.name} maxLength="80" onChange={set('name')} placeholder={L('For example Lakshmi 5L', 'உதாரணம் லட்சுமி 5L')} /></label></div>
             <label>{L('Chit value (₹)', 'சீட்டு மதிப்பு (₹)')}<input className="gw-big" inputMode="decimal" value={f.value} onChange={set('value')} /></label>
-            {chips(VALUES, String(f.value).replace(/,/g, ''), value => put({ value }), lakh)}
+            {chips(VALUES, String(f.value).replace(/,/g, ''), value => put({ value }), lakh(L))}
             <label>{L('Number of months', 'மாதங்களின் எண்ணிக்கை')}<input inputMode="numeric" value={f.months} onChange={set('months')} /></label>
             {chips(MONTHS, f.months, months => put({ months }), v => L(`${v} months`, `${v} மாதம்`))}
             <p className="sub">{L('One auction and one instalment every month. The instalment is the chit value divided by the months.', 'ஒவ்வொரு மாதமும் ஒரு ஏலம், ஒரு தவணை. தவணை = சீட்டு மதிப்பு ÷ மாதங்கள்.')}</p>
