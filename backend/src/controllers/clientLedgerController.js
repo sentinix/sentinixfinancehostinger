@@ -1,7 +1,7 @@
 // The Chit + Finance Ledger: a client's Chit account and Finance account read as one, everyone's dues over both, the profit and loss of both, and the TDS register.
 // The figures are the Chit's and Finance's own (chitBookController, financeController): nothing is worked out a second way. A user sees only the business their role opens.
 'use strict';
-const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, LedgerLink, TdsEntry } = require('../models');
+const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, LedgerLink, TdsEntry, TdsChallan } = require('../models');
 const chitBook = require('./chitBookController');
 const { portfolio } = require('./financeController');
 const companyStore = require('../services/chitCompanyStore');
@@ -149,12 +149,15 @@ const entry404 = async (req, side) => {
 };
 const answer = (e, edits) => { const s = T.shapeEntry(e, today()); return edits.chit || edits.finance ? s : { ...s, pan: T.maskPan(s.pan) }; };
 
-// GET /client-ledger/tds?from&to: the entries of the dates, newest first (reversed ones too, marked), the usual sections and rates, and the unpaid ones of any date.
+// GET /client-ledger/tds?from&to: the entries of the dates, newest first (reversed ones too, marked), and, for any date, the unpaid ones, the receivable ones and the challans.
 exports.listTds = async (req, res) => {
   const { from, to } = range(req), sees = seesOf(req), edits = editsOf(req), business = { $in: Object.keys(sees).filter(k => sees[k]) };
-  const [rows, late] = await Promise.all([TdsEntry.find({ business, date: { $gte: from, $lte: to } }).sort({ date: -1, _id: -1 }).lean(), TdsEntry.find({ business, side: 'payable', status: 'posted', 'challan.date': '', date: { $not: { $gte: from, $lte: to } } }).lean()]);
-  const t = today();
-  res.json({ from, to, today: t, sees, edits, rows: rows.map(e => answer(e, edits)), elsewhere: { count: late.length, tdsPaise: late.reduce((s, e) => s + e.tdsPaise, 0), late: late.filter(e => T.dueDateOf(e.date) < t).length } });
+  const inRange = { $gte: from, $lte: to }, live = { business, status: 'posted' };
+  const [rows, unpaid, toCheck, challans] = await Promise.all([TdsEntry.find({ business, date: inRange }).sort({ date: -1, _id: -1 }).lean(), TdsEntry.find({ ...live, side: 'payable', 'challan.date': '' }).sort({ date: 1, _id: 1 }).lean(),
+    TdsEntry.find({ ...live, side: 'receivable' }).sort({ date: 1, _id: 1 }).lean(), TdsChallan.find({ status: 'posted' }).lean()]);
+  const t = today(), late = unpaid.filter(e => e.date < from || e.date > to), mine = challans.filter(c => c.businesses.every(b => sees[b]));
+  res.json({ from, to, today: t, sees, edits, rows: rows.map(e => answer(e, edits)), elsewhere: { count: late.length, tdsPaise: late.reduce((s, e) => s + e.tdsPaise, 0), late: late.filter(e => T.dueDateOf(e.date) < t).length },
+    unpaid: unpaid.map(e => answer(e, edits)), receivable: toCheck.map(e => answer(e, edits)), challans: mine.map(c => ({ id: c.id, bank: c.bank, count: c.entryIds.length, totalPaise: c.totalPaise, interestPaise: c.interestPaise, feePaise: c.feePaise })) });
 };
 
 // POST /client-ledger/tds { side, business, kind, date, party, memberId?, clientId?, pan?, tan?, section?, gross, rate, tds?, note? }
@@ -170,29 +173,66 @@ exports.createTds = async (req, res) => {
   res.status(201).json(answer(e.toObject(), edits));
 };
 
-// POST /client-ledger/tds/:id/challan { date, no }: the tax was deposited; { undo: true } takes a wrong one back.
-exports.setChallan = async (req, res) => {
-  const e = await entry404(req, 'payable'), b = req.body || {}, date = b.undo ? '' : id(b.date), no = b.undo ? '' : id(b.no).replace(/[<>]/g, '').slice(0, 40);
-  if (!b.undo) { if (!isDate(date) || date > today()) fail('Choose the date it was deposited (not in the future)'); if (date < e.date) fail('It cannot be deposited before it was deducted'); if (no.length < 3) fail('Enter the challan number'); }
-  const challan = { date, no, by: req.user.username };
-  await TdsEntry.updateOne({ id: e.id }, { $set: { challan } });
-  res.locals.audit = { previous: { date: e.challan.date, no: e.challan.no }, next: { date, no } };
-  res.json(answer({ ...e, challan }, editsOf(req)));
+// POST /client-ledger/tds-challan { ids, date, bsr, serial, bank?, interest?, fee? }: one deposit for the ticked payable entries.
+exports.addChallan = async (req, res) => {
+  const b = req.body || {}, edits = editsOf(req), ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).slice(0, 500).map(id))];
+  const entries = await TdsEntry.find({ id: { $in: ids } }).lean();
+  if (entries.length !== ids.length) fail('One of the entries was not found. Load the page again', 404);
+  if (entries.some(e => !edits[e.business])) fail('You do not have permission to change one of these entries', 403);
+  if (entries.some(e => e.side !== 'payable')) fail('Only TDS payable is deposited by challan');
+  if (entries.some(e => e.status !== 'posted' || e.challan.date)) fail('One of the entries is already paid or reversed. Load the page again', 409);
+  const { value: v, errors } = T.readChallan(b, entries, today());
+  if (errors.length) fail(errors[0], 400, { errors });
+  const twice = () => fail('This challan (BSR code, date and serial number) is already recorded', 409);
+  if (await TdsChallan.exists({ bsr: v.bsr, date: v.date, serial: v.serial, status: 'posted' })) twice();
+  let c;
+  try { c = (await TdsChallan.create({ ...v, entryIds: ids, businesses: [...new Set(entries.map(e => e.business))], by: req.user.username })).toObject(); } catch (e) { if (e.code === 11000) twice(); throw e; }
+  // The entries are taken only while still unpaid and unchanged, so two people cannot settle the same one.
+  const challan = { date: v.date, no: `${v.bsr} / ${v.serial}`, id: c.id, by: req.user.username };
+  let taken = 0;
+  for (const e of entries) taken += (await TdsEntry.updateOne({ id: e.id, status: 'posted', 'challan.date': '', tdsPaise: e.tdsPaise }, { $set: { challan } })).modifiedCount;
+  if (taken !== entries.length) { await dropChallan(c.id, req.user.username); fail('Someone else changed one of these entries just now. Load the page again', 409); }
+  res.locals.audit = { entityId: c.id, next: { challan: challan.no, date: v.date, entries: ids.length, taxPaise: v.taxPaise, interestPaise: v.interestPaise, feePaise: v.feePaise, totalPaise: v.totalPaise } };
+  res.status(201).json({ id: c.id, no: challan.no, count: ids.length, totalPaise: v.totalPaise });
+};
+const NO_CHALLAN = { date: '', no: '', id: '', by: '' };
+async function dropChallan(challanId, by) {
+  await TdsEntry.updateMany({ 'challan.id': challanId }, { $set: { challan: NO_CHALLAN } });
+  await TdsChallan.updateOne({ id: challanId }, { $set: { status: 'reversed', reversedBy: by, reversedDate: today() } });
+}
+
+// POST /client-ledger/tds/:id/challan-undo: takes a wrong challan back, for every entry it settled.
+exports.undoChallan = async (req, res) => {
+  const e = await entry404(req, 'payable'), edits = editsOf(req);
+  if (!e.challan.date) fail('This entry has no challan', 409);
+  const c = e.challan.id ? await TdsChallan.findOne({ id: e.challan.id }).lean() : null;
+  if (c && c.businesses.some(b => !edits[b])) fail('This challan also settled entries of the other business. Ask someone who can change both', 403);
+  if (c) await dropChallan(c.id, req.user.username); else await TdsEntry.updateOne({ id: e.id }, { $set: { challan: NO_CHALLAN } });
+  res.locals.audit = { previous: { date: e.challan.date, no: e.challan.no, entries: c ? c.entryIds.length : 1 }, next: { date: '', no: '' } };
+  res.json({ count: c ? c.entryIds.length : 1 });
 };
 
-// POST /client-ledger/tds/:id/credit { date, amount }: the credit found in Form 26AS / Form 168 and the day it was checked; { undo: true } takes it back.
+// POST /client-ledger/tds/:id/credit { date, amount, book?, tan, quarter, note? }: what Form 26AS / Form 168 shows, and the day it was checked. `book` corrects the TDS in our own
+// record. { undo: true } takes the check back.
 exports.setCredit = async (req, res) => {
-  const e = await entry404(req, 'receivable'), b = req.body || {}, date = b.undo ? '' : id(b.date);
-  let amountPaise = 0;
-  if (!b.undo) { if (!isDate(date) || date > today()) fail('Choose the date it was checked (not in the future)'); try { amountPaise = toPaise(b.amount); } catch (x) { fail('Enter the TDS shown in the form'); } if (amountPaise < 0) fail('Enter the TDS shown in the form'); }
-  const credit = { date, amountPaise, by: req.user.username };
-  await TdsEntry.updateOne({ id: e.id }, { $set: { credit } });
-  res.locals.audit = { previous: { date: e.credit.date, amountPaise: e.credit.amountPaise }, next: { date, amountPaise } };
-  res.json(answer({ ...e, credit }, editsOf(req)));
+  const e = await entry404(req, 'receivable'), b = req.body || {}, set = { credit: { date: '', amountPaise: 0, quarter: '', note: '', by: '' } };
+  if (!b.undo) {
+    const date = id(b.date), quarter = id(b.quarter), tan = T.code(b.tan), money = (x, least, what) => { let p; try { p = toPaise(x); } catch (err) { fail(what); } if (p < least) fail(what); return p; };
+    if (!isDate(date) || date > today()) fail('Choose the date it was checked (not in the future)');
+    if (!T.TAN.test(tan)) fail('A TAN is 4 letters, 5 digits and 1 letter');
+    if (!/^Q[1-4]$/.test(quarter)) fail('Choose the quarter');
+    const amountPaise = money(b.amount, 0, 'Enter the TDS shown in the form, or 0'), tdsPaise = id(b.book) ? money(b.book, 1, 'Enter the TDS in our books') : e.tdsPaise;
+    if (tdsPaise > e.grossPaise) fail('The TDS cannot be more than the gross amount');
+    Object.assign(set, { tan, tdsPaise, credit: { date, amountPaise, quarter, note: id(b.note).replace(/[<>]/g, '').slice(0, 200), by: req.user.username } });
+  }
+  await TdsEntry.updateOne({ id: e.id }, { $set: set });
+  res.locals.audit = { previous: { date: e.credit.date, amountPaise: e.credit.amountPaise, tdsPaise: e.tdsPaise, tan: e.tan }, next: { date: set.credit.date, amountPaise: set.credit.amountPaise, tdsPaise: set.tdsPaise || e.tdsPaise, tan: set.tan || e.tan } };
+  res.json(answer({ ...e, ...set }, editsOf(req)));
 };
 
 exports.reverseTds = async (req, res) => {
   const e = await entry404(req), reason = id((req.body || {}).reason).replace(/[<>]/g, '').slice(0, 200);
+  if (e.challan.id) fail('A challan settled this entry. Undo the challan first', 409);
   if (reason.length < 5) fail('Give a reason (at least 5 letters)');
   const set = { status: 'reversed', reverseReason: reason, reversedBy: req.user.username, reversedDate: today() };
   await TdsEntry.updateOne({ id: e.id }, { $set: set });
