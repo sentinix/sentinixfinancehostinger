@@ -354,13 +354,6 @@ nav a.nav-home{display:none}
 .ac .panel>h2,.ac .panel>h3,.ac .panel>.head h3{margin:0}
 .ac .panel>.note,.ac .panel .note{background:none}
 /* in-page menu: Set up / Every month / Reports */
-.chit-nav{display:flex;flex-wrap:wrap;gap:6px 22px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;position:static}
-.chit-nav-group{display:flex;flex-direction:column;gap:5px;min-width:0}
-.chit-nav-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.chit-nav-items{display:flex;flex-wrap:wrap;gap:4px}
-.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]){border:0;background:transparent;border-radius:8px;padding:6px 11px;font-weight:600;font-size:13.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
-.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]):hover{background:var(--sunk);color:var(--ink)}
-.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab])[aria-current]{background:var(--brand);color:var(--brand-ink)}
 /* forms: every field looks the same */
 .ac input:not([type=checkbox]):not([type=radio]):not([type=file]),.ac select,.ac textarea{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:10px 12px;min-width:0;font:inherit}
 .ac input:not([type=checkbox]):not([type=radio]):not([type=file]),.ac textarea{width:100%}
@@ -405,9 +398,6 @@ nav a.nav-home{display:none}
 .ac details summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
 .ac .modal,.ac .ac-modal{border-radius:16px;box-shadow:var(--shadow-pop)}
 @media (max-width:760px){
-  .chit-nav{flex-wrap:nowrap;overflow-x:auto;gap:18px;padding:10px 12px;margin:0 -4px;-webkit-overflow-scrolling:touch}
-  .chit-nav-group{flex:none}
-  .chit-nav-items{flex-wrap:nowrap}
   .ac .panel{padding:14px}
   .ac .group-cards{grid-template-columns:1fr}
   .ac .bid-grid{grid-template-columns:1fr}
@@ -959,8 +949,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden])
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([aria-invalid="true"]),select,textarea{border-color:var(--field-line)!important}
 @media print{input,select,textarea{background:transparent!important;border-color:var(--line)!important}}
 /* Cards (invoices/receipts stay white paper). */
-.panel:not(.vpatti):not(.vinvoice):not(.freceipt),.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.veg .vstick,.veg .vrow,.ac .sheet-grid td:first-child{background:var(--card)!important}
-@media print{.panel,.group-card,.chit-nav,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
+.panel:not(.vpatti):not(.vinvoice):not(.freceipt),.group-card,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.veg .vstick,.veg .vrow,.ac .sheet-grid td:first-child{background:var(--card)!important}
+@media print{.panel,.group-card,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
 /* The quiet boxes (tiles, day bars, tab strips) are the canvas colour with a fine line, so they show on a white card and on the canvas. */
 .ac .tile,.reports .stat,.dash .stat,.ac .daybar,.ac form.entry-card,.ac .filters,.reports .filters.seg,.filters.seg,.filters[role=tablist],.ftabs,.fconfirm,.fmore{border:1px solid var(--line)}
 /* Side menu: bold text; the open page and the open business are a pill in the module's colour. */
@@ -992,9 +982,6 @@ nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="tr
   .brand b{font-size:19px} .brand small{font-size:13px}
 }
 /* Chit screen chips: quiet until chosen, the screen open is emerald. */
-.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]){background:var(--sunk);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:16.5px;padding:10px 19px;border-radius:8px}
-.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab]):hover{border-color:var(--brand)}
-.ac .chit-nav .chit-nav-item:not(.btn):not([role=tab])[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 
 /* Approvals: a highlighted box at the top of the menu, under Today: one link per business (Chit, Vegetables), each with the number waiting. */
 .appr-box{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px;padding:8px;border-radius:0 8px 8px 0;background:rgba(245,158,11,.10);border-left:4px solid #F59E0B}
@@ -1250,12 +1237,11 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 /* Patti rate fixing: the sold kg and sale value marked in red on yellow, the figure only (not the whole cell). */
 .veg .vfix-sold{color:var(--bad);background:var(--gold-soft);font-weight:800;padding:1px 6px;border-radius:5px;white-space:nowrap}
 
-/* ---- Chit: the everyday jobs in one short row, work lists with one button a line, and the screens of one group side by side */
+/* ---- Chit: the eight modules (chit/menu.js) in one short row, the screens of a module as tabs under it, work lists with one button a line, and the screens of one group side by side */
 .chit-quick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.chit-quick a,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
-.chit-quick a:hover,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]):hover{border-color:var(--brand);text-decoration:none}
+.chit-quick a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+.chit-quick a:hover{border-color:var(--brand);text-decoration:none}
 .ac .chit-quick a[aria-current]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
-.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){margin-left:auto}
 .ac .task-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .ac .task-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 18px;padding:12px 0;border-top:1px solid var(--line)}
 .ac .task-row:first-child{border-top:0}
@@ -1270,19 +1256,19 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .group-tabs{display:flex;gap:2px 18px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .ac .group-tabs a{padding:9px 2px;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px;text-decoration:none;white-space:nowrap}
 .ac .group-tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--brand)}
+.chit-tabs{margin:0 0 14px} .menu-section{display:flex;flex-direction:column}
 .nav-phone{display:none}
 @media (max-width:760px){
   .chit-quick{display:grid;grid-template-columns:1fr 1fr} .ac .chit-quick a.on-bar{display:none}   /* already on the bottom bar */
-  .chit-quick a,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){justify-content:center;text-align:center;padding:0 8px;font-size:15px;margin:0}
-  .ac .chit-nav{flex-direction:column;overflow:visible;gap:12px;margin:0}
-  .ac .chit-nav .chit-nav-items{flex-wrap:wrap}
+  .chit-quick a{justify-content:center;text-align:center;padding:0 8px;font-size:15px;margin:0}
   .ac .task-row{grid-template-columns:minmax(0,1fr) auto}
   .ac .task-status{grid-column:1} .ac .task-do{grid-column:2;grid-row:1 / span 2}
   .group-tabs{flex-wrap:nowrap;overflow-x:auto}
-  /* The Chit bottom bar: six fixed buttons. The menu sections stay on the computer's side menu; on a phone they are under All screens. */
+  /* The Chit bottom bar: six fixed buttons. The menu sections stay on the computer's side menu; on a phone the other four modules are at the top of the screen. */
   .app[data-biz=chit] nav[data-quick]>:not(.nav-phone){display:none}
   .app[data-biz=chit] nav[data-quick]{overflow:visible;gap:2px;padding-left:4px;padding-right:4px}
   .app[data-biz=chit] nav[data-quick] .nav-phone{display:flex;flex:1 1 0;align-items:center;justify-content:center;min-width:0;min-height:46px;padding:4px 2px;font-size:12.5px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+  .ac.on-home>.head p{display:none} .ac.on-home>.head .btn{padding:10px 12px!important;font-size:14.5px!important}   /* Chit home on a phone: a short title, so the figures show at once */
   .ac h1{overflow-wrap:anywhere} .ac .box{overflow-x:auto} .ac .box td.l{white-space:normal}   /* long Tamil titles and labels stay inside the phone's width */
 }
 @media print{.chit-quick,.collect-switch,.group-tabs{display:none!important}}
@@ -1423,7 +1409,8 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .pb .ar-lines{display:flex;flex-direction:column;gap:9px;font-size:14.5px} .pb .ar-line b{font-variant-numeric:tabular-nums;text-align:right} .pb .ar-line.neg b{color:var(--bad)} .pb .ar-line.pos b{color:var(--good)} .ac .pb-payout label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600;color:var(--muted);margin:0} .ac .pb-payout input{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 @media (max-width:900px){.pb-cols{grid-template-columns:minmax(0,1fr)} .pb-card{position:static;padding:16px}}
 @media (max-width:760px){.ac.pb-open>.chit-quick,.ac.pb-open>.head{display:none}}   /* a member is open: their passbook comes first on a phone */
-@media (min-width:761px) and (max-width:1500px){.chit-quick a,.ac .chit-quick .chit-nav-item:not(.btn):not([role=tab]){padding:0 12px;font-size:15px}}   /* the row of everyday jobs stays on one line */
+@media (min-width:761px) and (max-width:1023px){.chit-quick{gap:6px} .chit-quick a{padding:0 9px;font-size:14.5px}}
+@media (min-width:1024px){.chit-quick{display:none}}   /* a computer: the side menu always shows the same eight modules */
 @media print{.pb-share,.pb-tabs,.pb-find{display:none!important}}
 
 /* ---- Light / dark: the round button beside the shop's name, and the three-way choice on the sign-in page and My account */
