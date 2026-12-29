@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api/client.js';
 import { dateText, phoneText } from './chitBook.js';
+import { isSuperAdmin } from '../utils/superAdmin.js';
 
 // A member's guarantor in one group: the warning while a payout has to wait for it, with the name, phone and notes to record and verify here. It can sit inside another
 // form, so it is not one itself. member: { id, name }; guarantor: { name, phone, notes, verified, … }; needed: the group holds payouts back for it.
@@ -11,6 +12,13 @@ export default function GuarantorCheck({ L, groupId, member, guarantor: g, neede
     if (busy) return;
     setBusy(true); setError('');
     try { await api(`/chit/groups/${groupId}/guarantors/${member.id}`, 'PUT', f); setOpen(false); await onSaved(); if (onClose) onClose(); } catch (e) { setError(e.message); }
+    setBusy(false);
+  };
+  // The check is each group's own choice, so the Super Admin can turn it off right where it stops them.
+  const turnOff = async () => {
+    if (busy || !window.confirm(L('Turn off the guarantor check for this group? Every winner in this group can then be paid without a guarantor. You can turn it on again in Group settings.', 'இந்த குழுவுக்கு ஜாமீன்தாரர் சரிபார்ப்பை நிறுத்தவா? இந்த குழுவின் எல்லா வெற்றியாளர்களுக்கும் ஜாமீன்தாரர் இல்லாமல் பணம் வழங்கலாம். குழு அமைப்புகளில் மீண்டும் இயக்கலாம்.'))) return;
+    setBusy(true); setError('');
+    try { await api(`/chit/groups/${groupId}/guarantor-check`, 'PUT', { on: false }); await onSaved(); } catch (e) { setError(e.message); }
     setBusy(false);
   };
   const who = [g.name, phoneText(g.phone), g.notes].filter(Boolean).join(' · ');
@@ -26,6 +34,9 @@ export default function GuarantorCheck({ L, groupId, member, guarantor: g, neede
         <div className="row"><label className="check"><input type="checkbox" checked={f.verified} onChange={e => { const verified = e.target.checked; setF(v => ({ ...v, verified })); }} /> {L('I have verified this guarantor', 'இந்த ஜாமீன்தாரரைச் சரிபார்த்தேன்')}</label>
           <button type="button" className="btn sm" disabled={busy || f.name.trim().length < 2} onClick={save}>{busy ? L('Saving…', 'சேமிக்கிறது…') : f.verified ? L('Save as verified', 'சரிபார்த்ததாகச் சேமி') : L('Save', 'சேமி')}</button>
           {(onClose || g.verified) && <button type="button" className="btn sm quiet" disabled={busy} onClick={() => (onClose ? onClose() : setOpen(false))}>{L('Cancel', 'ரத்து செய்')}</button>}</div></>}
+      {needed && !g.verified && (canEdit && isSuperAdmin()
+        ? <div className="row"><span className="sub">{L('No guarantor needed in this group?', 'இந்த குழுவுக்கு ஜாமீன்தாரர் தேவையில்லையா?')}</span><button type="button" className="btn sm quiet" disabled={busy} onClick={turnOff}>{L('Turn off the check for this group', 'இந்த குழுவுக்குச் சரிபார்ப்பை நிறுத்து')}</button></div>
+        : <span className="sub">{L('If this group does not need a guarantor, the Super Admin can turn the check off here or in Group settings.', 'இந்த குழுவுக்கு ஜாமீன்தாரர் தேவையில்லை என்றால், சூப்பர் அட்மின் இங்கே அல்லது குழு அமைப்புகளில் சரிபார்ப்பை நிறுத்தலாம்.')}</span>)}
       {error && <p className="neg" role="alert">{error}</p>}
     </div>
   );

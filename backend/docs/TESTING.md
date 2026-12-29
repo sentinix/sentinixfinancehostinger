@@ -74,7 +74,7 @@ Use a test group, not live data, or a copy of the database.
 4. Monthly auction: record month 1 as a company chit and month 2 as an auction; the figures match the calculator.
 5. Collection: collect a part payment and a full payment; print the receipt; move an excess to the next month.
 6. Reverse the part payment with a reason; the member's balance returns.
-7. Pay out: the amber guarantor banner shows and the payout is refused until a guarantor is recorded and verified (a group with the check on). Then record the winner's payout in two parts; a third over the net payable is refused.
+7. Pay out: the amber guarantor banner shows and the payout is refused until a guarantor is recorded and verified (a group with the check on: it is off for a new group until ticked, a next round keeps its group's choice, and the Super Admin can turn it off in the banner). Then record the winner's payout in two parts; a third over the net payable is refused.
 8. Payments report: the group's months, members, history, payouts and profit and loss agree with steps 4–7.
 9. Activity → Audit trail: steps 3–7 appear with the right user, action and reason.
 10. Sign in as Viewer: the same group is visible, no buttons that change anything, and a direct API write (try `POST /api/chit/groups`) answers 403.

@@ -5,7 +5,7 @@ import { blankGroup, datesProblem, minBidProblem } from './chitBook.js';
 import { commissionOf } from './auctionRoom.js';
 import { lateFeeProblem } from './lateFee.js';
 
-export const freshGroup = () => ({ ...blankGroup(), auctionTime: '16:00', commissionPct: '3', bidStep: '2500', requireGuarantorBeforePayout: true });
+export const freshGroup = () => ({ ...blankGroup(), auctionTime: '16:00', commissionPct: '3', bidStep: '2500' });
 export const VALUES = [100000, 200000, 500000, 700000, 1000000, 2500000, 5000000, 7500000, 10000000], MONTHS = [10, 20, 25, 40], SAMPLE_PCT = 20;
 
 const wholeIn = (v, min, max) => { const n = Number(v); return String(v).trim() !== '' && Number.isInteger(n) && n >= min && n <= max; };
