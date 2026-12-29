@@ -93,9 +93,9 @@ function Ledger({ L, rows, groupName, groupId, onAll, canCollect }) {
   );
 }
 
-// Chit home: the day's figures beside the next auction, the auctions to record and the winners to pay (each opening its own form), the active groups, and what every member
+// Chit home: the day's figures beside the next auction, what the page puts under them (below: Find a member), the auctions to record and the winners to pay (each opening its own form), the active groups, and what every member
 // has to pay for the month. Tapping a group shows only its members.
-export default function ChitHome({ groups, canEdit, canCollect = canEdit, L = en => en }) {
+export default function ChitHome({ groups, canEdit, canCollect = canEdit, below = null, L = en => en }) {
   const today = localToday(), day = useJson(`/chit/day?date=${today}`), dues = useJson('/chit/groups-dues'), summary = useJson(`/chit/summary?date=${today}`);
   const [picked, setPicked] = useState(''), [allCards, setAllCards] = useState(false), D = day.data, G = dues.data, S = summary.data;
   const cards = useMemo(() => homeGroups(groups, today), [groups, today]), byId = useMemo(() => new Map((G ? G.groups : []).map(g => [g.id, g])), [G]);
@@ -112,6 +112,7 @@ export default function ChitHome({ groups, canEdit, canCollect = canEdit, L = en
         </div>
         <NextAuction L={L} x={waiting[0]} dues={waiting[0] && byId.get(waiting[0].group.id)} canEdit={canEdit} />
       </div>
+      {below}
       <div className="grid g2">
         <div className="panel"><h3>{L('Auctions to record', 'பதிவு செய்ய வேண்டிய ஏலங்கள்')}</h3><AuctionTasks L={L} groups={groups || []} canEdit={canEdit} limit={3} /></div>
         <div className="panel"><h3>{L('Winners to pay', 'வழங்க வேண்டிய வெற்றியாளர்கள்')}</h3>

@@ -21,12 +21,12 @@ export function reportsPath(tab = 'day', part = '', { d = '', to = '', ...rest }
 
 // The old addresses → [tab, part]. (/approvals/chit and /chit/past-dates lead to the approvals tab too: App.jsx.)
 export const OLD_REPORTS = {
-  '/chit/day': ['day', 'summary'], '/chit/summary': ['day', 'position'], '/chit/collection-report': ['day', 'collections'], '/chit/report': ['day', 'payments'], '/chit/cashbook': ['day', 'summary'],
+  '/chit/day': ['day', 'summary'], '/chit/day-report': ['day', 'summary'], '/chit/summary': ['day', 'position'], '/chit/collection-report': ['day', 'collections'], '/chit/report': ['day', 'payments'], '/chit/cashbook': ['day', 'summary'],
   '/chit/full-report': ['groups', 'full'], '/chit/final-report': ['groups', 'final'], '/chit/advance-report': ['groups', 'advance'], '/chit/check-report': ['groups', 'check'],
   '/chit/profit': ['profit', ''], '/chit/fund': ['profit', ''], '/chit/corrections': ['approvals', '']
 };
 // Where an old address goes, with the day, group or member it carried. The collection sheet was a view (v=sheet) of the Day report.
 export function oldReportTo(pathname, search = '') {
   const [tab, part] = OLD_REPORTS[pathname], q = new URLSearchParams(search);
-  return reportsPath(tab, pathname === '/chit/day' && q.get('v') === 'sheet' ? 'sheet' : part, Object.fromEntries(['d', 'to', 'g', 'm', 'pl'].map(k => [k, q.get(k) || ''])));
+  return reportsPath(tab, (pathname === '/chit/day' || pathname === '/chit/day-report') && q.get('v') === 'sheet' ? 'sheet' : part, Object.fromEntries(['d', 'to', 'g', 'm', 'pl'].map(k => [k, q.get(k) || ''])));
 }

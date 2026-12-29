@@ -52,6 +52,7 @@ const CollectorApp = lazyPage(() => import('./pages/CollectorApp.jsx'));   // a 
 import Login, { AuthFrame } from './pages/Login.jsx';
 import { ChangePasswordForm } from './pages/Account.jsx';
 import { CHIT_VIEW } from './chit/shared.js';
+import { MODULES, SECTIONS, moduleOf } from './chit/menu.js';
 import { OLD_REPORTS, REPORTS_PATH, oldReportTo, reportsPath } from './chit/reports.js';
 import { CASH_VIEW } from './cash/cashView.js';
 import { HANDOVER_VIEW } from './cash/handoverView.js';
@@ -91,10 +92,8 @@ const BUSINESSES = [
     ['/veg/farmers', 'Farmers', 'விவசாயிகள்', Vegetables, VEG_VIEW, 'masters'], ['/veg/customers', 'Customers & shops', 'வாடிக்கையாளர் & கடைகள்', Vegetables, VEG_VIEW, 'masters'],
     ['/veg/items', 'Vegetables', 'காய்கறிகள்', Vegetables, VEG_VIEW, 'masters'], ['/veg/vendors', 'Transport companies', 'போக்குவரத்து நிறுவனங்கள்', Vegetables, VEG_VIEW, 'masters'],
     ['/veg/settings', 'Settings', 'அமைப்புகள்', Vegetables, VEG_VIEW, 'more']] },
-  // The Chit menu: groups, monthly auctions, collection, reports and members.
-  { key: 'chit', en: 'Chit', ta: 'சீட்டு', hint: 'Groups and members', pages: [
-    ['/chit/home', 'Chit home', 'சீட்டு முகப்பு', Chit, CHIT_VIEW], [REPORTS_PATH, 'Reports & Cash Tally', 'அறிக்கைகள் & ரொக்கச் சரிபார்ப்பு', Chit, CHIT_VIEW], ['/chit/collection', 'Collection', 'வசூல்', Chit, CHIT_VIEW], ['/chit/collect', 'Collect from member', 'உறுப்பினரிடம் வசூல்', Chit, CHIT_VIEW], ['/chit/passbook', 'Member passbook', 'உறுப்பினர் பாஸ்புக்', Chit, CHIT_VIEW], ['/chit/payouts', 'Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு', Chit, CHIT_VIEW], ['/chit/sheet', 'Month sheet', 'மாதத் தாள்', Chit, CHIT_VIEW], ['/chit/group-dues', 'Group dues', 'குழு வாரி நிலுவை', Chit, CHIT_VIEW], ['/chit/auction', 'Monthly auction', 'மாதாந்திர ஏலம்', Chit, CHIT_VIEW], ['/chit/dues', 'Dues & shortage', 'நிலுவை & பற்றாக்குறை', Chit, CHIT_VIEW],
-    ['/chit/pending', 'Pending members', 'நிலுவை உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/standing', 'Member standing', 'உறுப்பினர் நிலை', Chit, CHIT_VIEW, 'more'], ['/chit/discontinued', 'Discontinued', 'விலகியவர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/bad-debt', 'Bad debt', 'வராக்கடன்', Chit, CHIT_VIEW, 'more'], ['/chit/extra-auctions', 'Extra auctions', 'கூடுதல் ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/company', 'Company auctions', 'நிறுவன ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit', 'Groups', 'குழுக்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/members', 'Members', 'உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more']] },
+  // The Chit menu: eight modules, each with its screens (chit/menu.js).
+  { key: 'chit', en: 'Chit', ta: 'சீட்டு', hint: 'Groups and members', pages: MODULES.flatMap(m => m.pages).map(([path, en, ta]) => [path, en, ta, Chit, CHIT_VIEW]) },
   // Property management: shops and houses let daily or monthly, rent and maintenance, deposits, repairs and reports.
   { key: 'property', en: 'Property', ta: 'சொத்து', hint: 'Rent, deposits and repairs', pages: [
     ['/property', 'Dashboard', 'முகப்பு', Property, PROP_VIEW], ['/property/collect', 'Collect rent', 'வாடகை வசூல்', Property, ['property']], ['/property/agreements', 'Agreements', 'ஒப்பந்தங்கள்', Property, PROP_VIEW],
@@ -126,12 +125,6 @@ const MENU_GROUPS = {
     ['reports', 'Reports', 'அறிக்கைகள்', ['/veg/daily-summary', '/veg/collection-report', '/veg/farmer-statement', '/veg/farmer-summary', '/veg/customer-statement', '/veg/owner-sales', '/veg/farmer-status', '/veg/vyapari-status', '/veg/vyapari-daily', '/veg/all-pattis', '/veg/reports']],   // Split Patti report: in no section, so it stays on the main menu under Dashboard
     ['masters', 'Masters', 'முதன்மை பட்டியல்கள்', ['/veg/farmers', '/veg/customers', '/veg/items', '/veg/vendors', '/veg/settings']]
   ],
-  chit: [
-    ['daily', 'Daily work', 'தினசரி பணி', ['/chit/collection', '/chit/collect', '/chit/passbook', '/chit/auction', '/chit/payouts', '/chit/sheet']],
-    ['groups', 'Groups & members', 'குழுக்கள் & உறுப்பினர்கள்', ['/chit', '/chit/members', '/chit/group-dues', '/chit/discontinued', '/chit/bad-debt', '/chit/extra-auctions']],
-    ['dues', 'Dues', 'நிலுவைகள்', ['/chit/dues', '/chit/pending', '/chit/standing']],
-    ['company', 'Company', 'நிறுவனம்', ['/chit/company']]
-  ],   // Reports & Cash Tally is in no group: always on the menu, under Chit home
   property: [
     ['daily', 'Daily work', 'தினசரி பணி', ['/property/collect', '/property/agreements', '/property/expenses']],
     ['reports', 'Reports', 'அறிக்கைகள்', ['/property/deposits', '/property/expense-report', '/property/summary', '/property/statement']]
@@ -335,12 +328,15 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
               .map(([to, en, ta]) => <NavLink key={'q' + to} to={to} end className="nav-phone">{L(en, ta)}</NavLink>)}
             {!deskOnly && <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>}
             {menuApprovals.map(b => <Link key={b} to={apprPath(b)} aria-current={onAppr(b)} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</Link>)}
-            <span className="rail-label">{L(biz.en, biz.ta)}</span>
-            {MENU_GROUPS[biz.key] ? <>
+            {biz.key !== 'chit' && <span className="rail-label">{L(biz.en, biz.ta)}</span>}
+            {biz.key === 'chit' ? SECTIONS.map(([sk, en, ta]) => { const modules = MODULES.filter(m => m.section === sk && biz.pages.some(p => p[0] === m.pages[0][0]));
+              return modules.length > 0 && <div key={sk} className="menu-section" role="group" aria-label={L(en, ta)}><span className="rail-label">{L(en, ta)}</span>
+                {modules.map(m => <Link key={m.key} to={m.pages[0][0]} aria-current={moduleOf(location.pathname) === m ? 'page' : undefined}><NavIcon path={m.pages[0][0]} />{L(m.en, m.ta)}</Link>)}</div>; })
+            : MENU_GROUPS[biz.key] ? <>
               {biz.pages.filter(p => !NOT_IN_MENU.includes(p[0]) && !MENU_GROUPS[biz.key].some(g => g[3].includes(p[0]))).map(link)}
               {MENU_GROUPS[biz.key].map(([gk, en, ta, paths]) => { const pages = paths.map(x => biz.pages.find(p => p[0] === x)).filter(Boolean);
                 if (!pages.length) return null;
-                const id = biz.key + '.' + gk, here = pages.some(p => inPath(location.pathname, p[0])), open = here || (menuOpen[id] === undefined ? id === 'chit.daily' : menuOpen[id]);   // the Chit daily work is open until it is closed by hand
+                const id = biz.key + '.' + gk, here = pages.some(p => inPath(location.pathname, p[0])), open = here || !!menuOpen[id];
                 return <div key={id} className={'menu-group' + (open ? ' open' : '') + (here ? ' here' : '')}>
                   <button type="button" className="menu-head" aria-expanded={open} onClick={() => toggleMenu(id, !open)}><span>{L(en, ta)}</span><small>{pages.length}</small><i aria-hidden="true">{open ? '▾' : '▸'}</i></button>
                   {open && <div className="menu-items">{pages.map(link)}</div>}</div>; })}

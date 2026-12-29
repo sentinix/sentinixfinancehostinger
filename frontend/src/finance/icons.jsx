@@ -62,6 +62,13 @@ const P = {
   '/veg/items': 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   '/veg/settings': SETTINGS,
   '/finance/settings': SETTINGS,
+  '/chit/home': 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',
+  '/chit/collect': 'M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+  '/chit/auction': 'M14 4l6 6M11 7l6 6M12.5 5.5l6 6M13 10l-9 9M4 22h9',
+  '/chit/payouts': 'M2 7h20v12H2zM2 11h20M6 15h4',
+  '/chit': 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  '/chit/passbook': 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 17v5H6.5A2.5 2.5 0 0 1 4 19.5M8 7h8M8 11h6',
+  '/chit/dues': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
   '/chit/reports': 'M4 20V10M10 20V4M16 20v-7M21 20H3'
 };
 export function NavIcon({ path }) {
