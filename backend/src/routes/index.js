@@ -201,6 +201,7 @@ r.post('/chit/auctions/:id/cash-draw', chitWrite, bodyDate('chit', 'Entries'), c
 r.post('/chit/cash-draws/:id/reverse', chitWrite, superAdmin, chitBook.reverseCashDraw);
 r.get('/chit/groups/:id/report', chitRead, chitBook.groupReport);
 r.get('/chit/groups/:id/sheet/:month', chitRead, chitBook.monthSheet);
+r.get('/chit/groups/:id/member-sheet', chitRead, chitBook.memberSheet);   // the Individual Group Report
 r.get('/chit/members/:id/report', chitRead, chitBook.memberReport);
 r.get('/chit/pl', chitRead, chitBook.profitAndLoss);
 // Company auctions: register, reports, terms and settlement entries (controllers/chitCompanyController.js).
