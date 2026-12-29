@@ -1,8 +1,8 @@
 // Reports & Cash Tally (/chit/reports): the one page of the Chit reports. The tab (and the part of it) is in the address, so every part can be linked and bookmarked, and the
-// addresses of the old separate reports lead to their part. d / to: the day, or the first and last day; g / m: the group or member of a Payments report, or the group of an Auction report.
+// addresses of the old separate reports lead to their part. d / to: the day, or the first and last day; g / m: the group or member of a Payments report, or the group of an Auction report; g / c: the group and auction cycle of the Individual Group Report.
 export const REPORTS_PATH = '/chit/reports';
 export const TABS = ['day', 'groups', 'profit', 'approvals', 'internal'];
-export const PARTS = { day: ['summary', 'sheet', 'position', 'collections', 'payments'], groups: ['advance', 'auctions'], internal: ['interest'] };
+export const PARTS = { day: ['summary', 'sheet', 'position', 'collections', 'payments'], groups: ['advance', 'auctions', 'members'], internal: ['interest'] };
 
 // The internal late interest reference, for managers only (pages/ChitInterestRef.jsx).
 export const interestRefPath = () => reportsPath('internal');

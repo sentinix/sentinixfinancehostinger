@@ -21,6 +21,7 @@ const interestRef = require('../services/chitInterestRef');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
 const { monthSheet } = require('../services/chitSheet');
+const { memberSheet } = require('../services/chitMemberSheet');
 const { fullReport } = require('../services/chitFullReport');
 const { finalReport, collectionReport, TRANSFER_KINDS, extraMonths, cashInHand } = require('../services/chitFinalReport');
 const { fail } = require('../utils/http');
@@ -1417,6 +1418,16 @@ exports.monthSheet = async (req, res) => {
   const ids = [...new Set([...raw.memberIds, ...payments.map(p => p.memberId)])];
   const people = Object.fromEntries((await ChitMember.find({ id: { $in: ids } }).select('id name phone').lean()).map(m => [m.id, m]));
   res.json(monthSheet({ group: g, memberIds: raw.memberIds, people, auctions, payments, month, today: today() }));
+};
+
+// GET /api/chit/groups/:id/member-sheet: the Individual Group Report: every member of the group with their joining date and, for each auction cycle, what they are short or ahead
+// (see services/chitMemberSheet.js). The auction figures beside them are GET /chit/groups/:id/auctions.
+exports.memberSheet = async (req, res) => {
+  const raw = await group404(req.params.id), g = shape(raw);
+  await carryAllOldAdvances({ groupId: g.id });
+  const [auctions, payments, exits, people] = await Promise.all([ChitAuction.find({ groupId: g.id }).lean(), ChitPayment.find({ groupId: g.id }).lean(), ChitExit.find({ groupId: g.id }).lean(),
+    ChitMember.find({ id: { $in: raw.memberIds } }).select('id name').lean()]);
+  res.json(memberSheet({ group: g, memberIds: raw.memberIds, people: Object.fromEntries(people.map(m => [m.id, m])), auctions, payments, exits, today: today() }));
 };
 
 // GET /api/chit/groups/:id/report

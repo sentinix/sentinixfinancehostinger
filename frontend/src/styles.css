@@ -945,7 +945,7 @@ nav a{display:flex;align-items:center;gap:9px}
 .head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:rgba(255,255,255,.55)!important}
 @media screen{:root.dark .head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:var(--btn,var(--act))!important}}
 /* Table headings: emerald with bold white text in light, dark slate in dark (not invoices/receipts/print-only tables, nor the highlighted "won" column). */
-main table:not(.asprint):not(.vb-table):not(.vp-table):not(.fmini):not(.vfix-ptable) thead th:not(.won){background:var(--thead-bg)!important;color:var(--thead-ink)!important;border-bottom-color:var(--thead-bg);font-weight:700!important}
+main table:not(.asprint):not(.vb-table):not(.vp-table):not(.fmini):not(.vfix-ptable) thead th:not(.won):not(.gms-hi){background:var(--thead-bg)!important;color:var(--thead-ink)!important;border-bottom-color:var(--thead-bg);font-weight:700!important}
 @media print{main table:not(.vfix-ptable) thead th:not(.won){background:var(--sunk)!important;color:var(--ink)!important}}
 /* Input boxes (read-only/disabled keep their own look, invalid keeps its red border). */
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([readonly]):not(:disabled),select:not(:disabled),textarea:not(:disabled){background:var(--field)!important}
@@ -1610,4 +1610,7 @@ body.mpb-open{overflow:hidden}
 .gas-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:14px} .gas-bar label{flex:0 1 340px;min-width:0}
 .ac .gas-table{border-collapse:collapse;font-variant-numeric:tabular-nums} .ac .gas-table :is(th,td){border:1px solid var(--line);text-align:right;font-size:15px} .ac .gas-table thead th{text-align:center}
 .ac .gas-table :is(tbody td,tfoot th):first-child{text-align:left}
+/* Individual Group Report: the same grid with text columns on the left, and the two highlighted headings in yellow */
+.ac .gms-table :is(th,td){text-align:left;font-size:13.5px;padding:7px 6px} .ac .gms-table :is(td,tfoot th).n{text-align:right;white-space:nowrap} .ac .gms-table thead th{font-size:11.5px;letter-spacing:0;vertical-align:middle}
+.ac .gms-table :is(td:nth-child(2),td:nth-child(7)){white-space:nowrap} .ac .gms-table td:nth-child(3){min-width:130px} .ac .gms-table thead th.gms-hi{background:var(--pending-strong);color:var(--ink)}
 @media (max-width:760px){.gas-bar label{flex:1 1 100%} .ac .gas-table :is(th,td){font-size:13px;padding:7px 4px} .ac .gas-table thead th{font-size:11px}}

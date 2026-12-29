@@ -7,6 +7,7 @@ import ChitCollectionReport from './ChitCollectionReport.jsx';
 import ChitReport from './ChitReport.jsx';
 import ChitAdvanceReport from './ChitAdvanceReport.jsx';
 import GroupAuctionScheduleReport from './GroupAuctionScheduleReport.jsx';
+import GroupMemberLedgerSheet from './GroupMemberLedgerSheet.jsx';
 import ChitProfitFund from './ChitProfitFund.jsx';
 import ChitInterestRef from './ChitInterestRef.jsx';
 import ChitCorrections from './ChitCorrections.jsx';
@@ -16,7 +17,7 @@ import { PARTS, readPlace, reportsPath } from '../chit/reports.js';
 
 const partNames = L => ({
   summary: L('Summary', 'சுருக்கம்'), sheet: L('Collection sheet', 'வசூல் தாள்'), position: L('Daily summary', 'தினசரி சுருக்கம்'), collections: L('Collection report', 'வசூல் அறிக்கை'), payments: L('Payments report', 'வரவு அறிக்கை'),
-  advance: L('Advance Report', 'முன்பண அறிக்கை'), auctions: L('Auction Report', 'ஏல அறிக்கை'), interest: L('Internal Interest Ref. (1.5%)', 'உள் வட்டி குறிப்பு (1.5%)')
+  advance: L('Advance Report', 'முன்பண அறிக்கை'), auctions: L('Auction Report', 'ஏல அறிக்கை'), members: L('Individual Group Report', 'தனிக் குழு அறிக்கை'), interest: L('Internal Interest Ref. (1.5%)', 'உள் வட்டி குறிப்பு (1.5%)')
 });
 
 // Reports & Cash Tally: every Chit report on one page, in its tabs (chit/reports.js). The day or period chosen is in the address and is kept from one part to the next.
@@ -35,7 +36,8 @@ export default function ChitReports({ ctx, groups, members, canEdit }) {
         {tab === 'day' && HANDOVER_VIEW.some(ctx.can) && <Link className="btn rp-handover" to={'/cash/handover' + (last ? '?d=' + last : '')}>{L('Agent EOD Cash Handover', 'முகவர் நாள் முடிவு ரொக்க ஒப்படைப்பு')}</Link>}</div>}
       {tab === 'day' && (part === 'sheet' ? <ChitDay {...one} groups={groups} /> : part === 'position' ? <ChitSummary {...one} /> : part === 'collections' ? <ChitCollectionReport {...one} />
         : part === 'payments' ? <ChitReport L={L} groups={groups} members={members} canEdit={canEdit} /> : <DayBook key={d + to} L={L} groups={groups} date={d} to={to} onGo={goDay} />)}
-      {tab === 'groups' && (part === 'auctions' ? <GroupAuctionScheduleReport L={L} groups={groups} id={params.get('g') || ''} onPick={g => navigate(reportsPath(tab, part, { d, to, g }))} /> : <ChitAdvanceReport {...one} />)}
+      {tab === 'groups' && (part === 'auctions' ? <GroupAuctionScheduleReport L={L} groups={groups} id={params.get('g') || ''} onPick={g => navigate(reportsPath(tab, part, { d, to, g }))} />
+        : part === 'members' ? <GroupMemberLedgerSheet L={L} groups={groups} id={params.get('g') || ''} cycle={Number(params.get('c'))} onPick={(g, c) => navigate(reportsPath(tab, part, { d, to, g, c }), { replace: true })} /> : <ChitAdvanceReport {...one} />)}
       {tab === 'profit' && <ChitProfitFund L={L} />}
       {tab === 'internal' && (canEdit ? <ChitInterestRef L={L} /> : <div className="alert" role="alert">{L('This report is for managers only.', 'இந்த அறிக்கை மேலாளர்களுக்கு மட்டும்.')}</div>)}
       {tab === 'approvals' && <>{requests && <PastDates ctx={ctx} waiting={ctx.waiting} only="chit" />}

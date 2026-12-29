@@ -52,6 +52,7 @@ ${h.nameTa && h.name ? `<div class="en">${esc(h.name)}</div>` : ''}${h.taglineTa
 ${h.phone ? `<div class="ln">Mobile: ${esc(h.phone)}</div>` : ''}${h.proprietor ? `<div class="ln">Proprietor: <b>${esc(h.proprietor)}</b></div>` : ''}</div><div class="sp"></div></div>
 <div class="rt"><h2>${esc(t.title)}</h2><div class="sub">${esc(t.subtitle || '')}</div></div>`;
 };
+// A column marked mark has its heading in yellow.
 // bare: the table alone, for a page that has several under one heading.
 export function tableHtml(t, bare = false) {
   // dropEmpty: a column empty on every row (and in the total) is left off the paper, so the rest print bigger.
@@ -60,7 +61,7 @@ export function tableHtml(t, bare = false) {
   // A column marked lines keeps the line breaks of its text (one item per line).
   const right = c => (c.center ? ' class="c n"' : c.money || c.num ? ' class="r n"' : c.lines ? ' style="white-space:pre"' : c.nowrap ? ' class="n"' : c.wide ? ` style="min-width:${t.wideMm || 42}mm"` : '');   // wide: a reason, given room (t.wideMm: less room, so a wide report keeps its size)
   return `${bare ? '' : t.letterhead ? letterheadHtml(t.letterhead, t) : `<h1>${esc(business)}</h1><h2>${esc(t.title)}</h2><div class="sub">${esc(t.subtitle || '')}</div>`}
-<table><thead><tr>${t.columns.map(c => `<th${right(c).replace(' n"', '"').replace(' class="n"', '')}>${esc(c.label)}</th>`).join('')}</tr></thead>
+<table><thead><tr>${t.columns.map(c => `<th${right(c).replace(' n"', '"').replace(' class="n"', '')}${c.mark ? ' style="background:#FDE68A"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead>
 <tbody>${t.rows.map((r, k) => `<tr${t.rowClass && t.rowClass[k] ? ` class="${esc(t.rowClass[k])}"` : ''}>${t.columns.map((c, i) => { const tx = cellText(c, r[i]), cl = right(c); return `<td${cl || (/^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(String(tx)) ? ' class="n"' : '')}>${esc(tx)}</td>`; }).join('')}</tr>`).join('')}</tbody>
 ${t.foot ? `<tfoot><tr>${t.columns.map((c, i) => `<td${right(c)}>${esc(cellText(c, t.foot[i]))}</td>`).join('')}</tr></tfoot>` : ''}</table>`;
 }

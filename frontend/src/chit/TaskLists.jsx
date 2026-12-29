@@ -6,6 +6,7 @@ import { sheetPath } from './monthSheet.js';
 import { memberCollectPath } from './memberPay.js';
 import { auctionsToRecord } from './tasks.js';
 import { auctionReportPath } from './auctionReport.js';
+import { memberSheetPath } from './memberSheet.js';
 
 const whenText = (L, x) => (x.inDays === 0 ? L('Today', 'இன்று') : x.inDays === 1 ? L('Tomorrow', 'நாளை') : x.inDays > 0 ? L(`In ${x.inDays} days`, `${x.inDays} நாட்களில்`)
   : L(`${-x.inDays} day${x.inDays === -1 ? '' : 's'} late`, `${-x.inDays} நாள் தாமதம்`));
@@ -48,6 +49,6 @@ export function CollectGroups({ L, groups, q, dues: given, failed, canCollect, o
 // The screens of one group side by side, so going from its auction to its collection or members never passes through the group list.
 export function GroupTabs({ L, id, at }) {
   const tabs = [['auction', L('Auction', 'ஏலம்'), auctionPath(id)], ['collection', L('Collection', 'வசூல்'), collectionPath(id)], ['members', L('Members & settings', 'உறுப்பினர்கள் & அமைப்புகள்'), groupPath(id)],
-    ['sheet', L('Month sheet', 'மாதத் தாள்'), sheetPath(id)], ['report', L('Payments report', 'வரவு அறிக்கை'), reportPath('group', id)], ['auctions', L('Auction report', 'ஏல அறிக்கை'), auctionReportPath(id)]];
+    ['sheet', L('Month sheet', 'மாதத் தாள்'), sheetPath(id)], ['report', L('Payments report', 'வரவு அறிக்கை'), reportPath('group', id)], ['auctions', L('Auction report', 'ஏல அறிக்கை'), auctionReportPath(id)], ['individual', L('Individual group report', 'தனிக் குழு அறிக்கை'), memberSheetPath(id)]];
   return <div className="group-tabs" role="navigation" aria-label={L('This group', 'இந்த குழு')}>{tabs.map(([k, text, to]) => <Link key={k} to={to} aria-current={at === k ? 'page' : undefined}>{text}</Link>)}</div>;
 }
