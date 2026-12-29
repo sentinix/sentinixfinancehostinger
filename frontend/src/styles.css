@@ -1490,3 +1490,12 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .lf-sum{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums} .lf-sum .lf-total{margin-left:auto} .lf-total b{font-size:16px}
 .lf-set{display:flex;flex-direction:column;gap:10px;margin:10px 0} .ac .lf-set label.gw-tick{display:flex;align-items:flex-start;gap:12px;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer} .lf-set small{display:block} .ac .lf-set .note{margin:0}
 @media (max-width:560px){.lf-sum{flex-direction:column} .lf-sum span{display:flex;justify-content:space-between} .lf-sum .lf-total{margin-left:0}}
+
+/* Payment plans (daily, weekly, monthly): the badge beside a name, where the member stands in the month, the quick amounts and the list of whom to collect from. */
+.pp-badge{padding:1px 8px;vertical-align:1px} .pp-badge.daily{background:var(--pending-bg);color:var(--pending)} .pp-badge.weekly{background:var(--live-bg);color:var(--live)}
+.pp-line{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:13px;color:var(--muted);white-space:normal;font-variant-numeric:tabular-nums} .pp-early{margin-top:2px;font-size:13px}
+.pp-edit{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:6px} .ac .pp-edit select{width:auto;padding:3px 8px;font-size:13px}
+.pp-chips{margin:8px 0} .pp-tabs{margin:0} .ac .pp-find{max-width:340px;margin:10px 0 4px} .ac label.pp-days{max-width:340px;margin:10px 0}
+.pp-list{list-style:none;margin:0;padding:0} .pp-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:12px 0;border-top:1px solid var(--line)} .pp-list>li:first-child{border-top:0}
+.pp-do{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end} .pp-list .pp-form{grid-column:1/-1;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+@media (max-width:640px){.pp-list>li{grid-template-columns:minmax(0,1fr)} .pp-do{justify-content:flex-start}}

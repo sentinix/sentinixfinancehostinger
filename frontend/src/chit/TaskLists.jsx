@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/client.js';
 import { paiseINR } from './shared.js';
 import { dateText, localToday, auctionPath, collectionPath, reportPath, groupPath, suggestGroups } from './chitBook.js';
 import { sheetPath } from './monthSheet.js';
@@ -33,9 +32,9 @@ export function CollectSwitch({ L, by }) {
 }
 
 // Every group with what its members still owe, the most first, each with a Collect button. Follows what is typed in the group box (q).
-export function CollectGroups({ L, groups, q, canCollect, onPick }) {
-  const [dues, setDues] = useState(null), [failed, setFailed] = useState(false);
-  useEffect(() => { let live = true; api('/chit/groups-dues').then(r => live && setDues(new Map(r.groups.map(g => [g.id, g]))), () => live && setFailed(true)); return () => { live = false; }; }, []);
+// given: GET /chit/groups-dues, null while loading.
+export function CollectGroups({ L, groups, q, dues: given, failed, canCollect, onPick }) {
+  const dues = given && new Map(given.groups.map(g => [g.id, g]));
   const short = g => ((dues && dues.get(g.id)) || {}).shortPaise || 0;
   const list = suggestGroups(groups, q, groups.length), rows = dues ? [...list].sort((a, b) => short(b) - short(a)) : list;
   if (!rows.length) return <p className="note">{L(`No group matches “${q}”.`, `“${q}” என்ற குழு இல்லை.`)}</p>;

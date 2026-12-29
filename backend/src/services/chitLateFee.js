@@ -4,11 +4,13 @@
 //   the last day to pay a month without a fee = the auction date + cutoffDaysAfterAuction + groupGraceDays + the member's own extraGraceDays (group.memberGrace, one entry for
 //   each member's place, for every month until it is changed). A receipt dated after that day carries the fee; one dated on it does not.
 // The auction date is the month's date, or the day its auction was really held when that is later (nobody can know what to pay before the auction).
+// A member who pays daily or weekly pays through the month, so their last day is never before the last day of its collection month (./chitPlan) + the same grace days.
 // The fee is charged once for each late month, with the first receipt that pays towards it after the last day: a flat amount, or a percentage of what is still unpaid of
 // that month then. It is kept on the payment beside the instalment (ChitPayment.lateFeePaise, never inside amountPaise), so what members owe and have paid, the advances
 // and the shortages (./chitDues) do not change with it. It is the company's income. Never for the company's own member or a place it took over.
 'use strict';
 const { addDays } = require('../utils/dates');
+const { planOf, cycleOf } = require('./chitPlan');
 
 const text = v => String(v == null ? '' : v).trim();
 const DEFAULTS = { enableLateFee: false, cutoffDaysAfterAuction: 5, groupGraceDays: 0, lateFeeType: 'flat', lateFeeValue: 0 };   // lateFeeValue: paise (flat) or basis points (percent)
@@ -23,13 +25,14 @@ const feeFor = (s, unpaidPaise) => (unpaidPaise <= 0 ? 0 : s.lateFeeType === 'pe
 // months: { [month]: { dueDate, feePaise, chargedPaise } } }: dueDate the last day without a fee; feePaise what a receipt dated after it adds now (0 once charged or paid up).
 // Only months whose auction is recorded are in it, and none while the late fee is off.
 function memberLateFees({ group, member, months, auctions, payments }) {
-  const s = settingsOf(group), grace = graceOf(group, member.id), out = {};
+  const s = settingsOf(group), grace = graceOf(group, member.id), out = {}, monthly = planOf(group, member) === 'monthly', extra = s.groupGraceDays + grace.extraGraceDays;
   if (!s.enableLateFee || member.isCompany || member.kind === 'seat') return { ...grace, months: out };
   for (const c of months) {
     if (!c.isDue || !(c.duePaise > 0)) continue;
     const base = auctions.filter(a => a.status === 'held' && a.month === c.month).reduce((d, a) => (a.date > d ? a.date : d), group.auctions[c.month - 1] || '');
     const chargedPaise = lateFeeOf(payments.filter(p => p.memberId === member.id && p.month === c.month));
-    out[c.month] = { dueDate: addDays(base, s.cutoffDaysAfterAuction + s.groupGraceDays + grace.extraGraceDays), feePaise: chargedPaise ? 0 : feeFor(s, c.overduePaise), chargedPaise };
+    const usual = addDays(base, s.cutoffDaysAfterAuction + extra), spread = monthly ? '' : addDays(cycleOf(group, c.month).end, extra);
+    out[c.month] = { dueDate: spread > usual ? spread : usual, feePaise: chargedPaise ? 0 : feeFor(s, c.overduePaise), chargedPaise };
   }
   return { ...grace, months: out };
 }

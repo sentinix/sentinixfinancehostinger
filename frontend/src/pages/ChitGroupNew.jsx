@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { paiseINR, parsePaise } from '../chit/shared.js';
 import { auctionDates, bidSteps, dateText, groupBody, groupPath, localToday, ordinal, timeText } from '../chit/chitBook.js';
 import { LateFeeFields } from '../chit/LateFee.jsx';
+import { CollectionDays } from '../chit/PaymentPlan.jsx';
 import { lateFeeLine } from '../chit/lateFee.js';
 import { freshGroup, nextNumber, preview, stepProblem, MONTHS, SAMPLE_PCT, VALUES } from '../chit/groupWizard.js';
 
@@ -79,6 +80,7 @@ export default function ChitGroupNew({ L, groups, reload, toast }) {
             <div className="gw-pair"><label>{L('Usual commission (%)', 'வழக்கமான கமிஷன் (%)')}<input inputMode="decimal" value={f.commissionPct} onChange={set('commissionPct')} autoFocus /><small>{L('Filled in at every auction. You can still change it there.', 'ஒவ்வொரு ஏலத்திலும் தானாக வரும். அங்கே மாற்றலாம்.')}</small></label>
               <label>{L('Minimum bid raise', 'குறைந்தபட்ச ஏல உயர்வு')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? whole(Number(v) * 100) : L('Any higher bid', 'எந்த உயர்வும்')}</option>)}</select><small>{L('The bidding room refuses a smaller raise.', 'இதைவிடக் குறைந்த உயர்வை ஏல அறை ஏற்காது.')}</small></label></div>
             <label className="check gw-tick"><input type="checkbox" checked={f.requireGuarantorBeforePayout} onChange={e => put({ requireGuarantorBeforePayout: e.target.checked })} /><span><b>{L('Guarantor check before payout', 'வழங்கும் முன் ஜாமீன்தாரர் சரிபார்ப்பு')}</b><small>{L("A winner's money cannot be paid out until their guarantor is recorded and verified.", 'வெற்றியாளரின் ஜாமீன்தாரர் பதிவாகி சரிபார்க்கப்படும் வரை பணம் வழங்க முடியாது.')}</small></span></label>
+            <CollectionDays L={L} value={f.collectionDaysInMonth} onChange={v => put({ collectionDaysInMonth: v })} />
             <LateFeeFields L={L} f={f} put={put} />
             <div className="gw-info"><b>{L('If the company takes month 1', 'மாதம் 1-ஐ நிறுவனம் எடுத்தால்')}</b><span>{L('Record it in Monthly auction as a company chit: the company gets the full chit value, with no commission and no dividend.', 'மாத ஏலத்தில் நிறுவன சீட்டாகப் பதிவு செய்யுங்கள்: நிறுவனத்துக்கு முழு சீட்டு மதிப்பும் கிடைக்கும்; கமிஷனும் ஈவும் இல்லை.')}</span></div>
             {foot(L('Next: dates & check →', 'அடுத்து: தேதிகள் & சரிபார்ப்பு →'))}</>}

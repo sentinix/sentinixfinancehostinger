@@ -29,6 +29,9 @@ const chitGroupSchema = new Schema({
   lateFeeType: { type: String, enum: ['flat', 'percent'], default: 'flat' },
   lateFeeValue: { type: Number, min: 0, default: 0 },
   memberGrace: { type: [new Schema({ memberId: { type: String, required: true }, extraGraceDays: { type: Number, default: 0, min: 0, max: 365 }, graceNote: { type: String, default: '', maxlength: 200 } }, { _id: false })], default: [] },   // extra days for one member's place in this group
+  // How each member pays (services/chitPlan.js): one entry for each member's place that is not monthly. collectionDaysInMonth: what a daily member's month is divided by, 30 days or 26 (no Sundays).
+  memberPlans: { type: [new Schema({ memberId: { type: String, required: true }, paymentPlan: { type: String, enum: ['daily', 'weekly', 'monthly'], default: 'monthly' } }, { _id: false })], default: [] },
+  collectionDaysInMonth: { type: Number, enum: [30, 26], default: 30 },
   endDate: { type: String, required: true, match: DATE },     // worked out: the last auction
   auctionDate: { type: String, required: true, match: DATE }, // worked out: the first auction
   memberIds: { type: [String], default: [] },

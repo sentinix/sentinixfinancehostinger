@@ -35,6 +35,9 @@ import ChitFund from './ChitFund.jsx';
 import GuarantorCheck from '../chit/GuarantorCheck.jsx';
 import { GraceBadge, GraceEditor, LateFeeFields } from '../chit/LateFee.jsx';
 import { lateFeeLine } from '../chit/lateFee.js';
+import { CollectionDays, PlanBadge, PlanEditor, PlanSelect, PlanTabs } from '../chit/PaymentPlan.jsx';
+import { collectionPlanPath, PLANS, planText } from '../chit/paymentPlan.js';
+import CollectMembers from '../chit/CollectMembers.jsx';
 import SparePlace from '../chit/SparePlace.jsx';
 import ChitCorrections from './ChitCorrections.jsx';
 import ChitDiscontinued from './ChitDiscontinued.jsx';
@@ -100,9 +103,9 @@ const roundT = (L, g) => L(roundText(g), `சுற்று ${g.round || 1}`);
 const modeT = (L, m) => ({ cash: L('Cash', 'ரொக்கம்'), upi: 'UPI', bank: L('Bank', 'வங்கி') })[m] || m;
 // The group's members as one table for the screen and for Print / PDF / Excel: in the order they took the auction; No., Name, Phone, Auction month, Auction amount.
 const memberSheet = (group, members) => ({ title: `${group.name} · members`, subtitle: `${group.number} · ${members.length} members`,
-  columns: [{ label: 'No.', num: true }, { label: 'Name' }, { label: 'Phone', nowrap: true }, { label: 'Auction month' }, { label: 'Auction amount', money: true }, { label: 'Dividend (paise)', num: true }, { label: 'Net payable', money: true }],
-  rows: byWonMonth(members).map((m, i) => [i + 1, m.name + (m.kind === 'seat' ? ' (company seat)' : ''), phoneText(m.phone), wonMonthText(m.won) || 'Not yet', wonAmountPaise(m.won), wonDividendPaise(m.won), wonNetPaise(m.won)]),
-  foot: ['', 'TOTAL', '', `${members.filter(m => m.won && m.won.length).length} taken`, members.reduce((t, m) => t + (Number(wonAmountPaise(m.won)) || 0), 0), members.reduce((t, m) => t + (Number(wonDividendPaise(m.won)) || 0), 0), members.reduce((t, m) => t + (Number(wonNetPaise(m.won)) || 0), 0)] });
+  columns: [{ label: 'No.', num: true }, { label: 'Name' }, { label: 'Phone', nowrap: true }, { label: 'Payment plan' }, { label: 'Auction month' }, { label: 'Auction amount', money: true }, { label: 'Dividend (paise)', num: true }, { label: 'Net payable', money: true }],
+  rows: byWonMonth(members).map((m, i) => [i + 1, m.name + (m.kind === 'seat' ? ' (company seat)' : ''), phoneText(m.phone), m.kind === 'seat' || m.isCompany ? '' : planText(m.paymentPlan), wonMonthText(m.won) || 'Not yet', wonAmountPaise(m.won), wonDividendPaise(m.won), wonNetPaise(m.won)]),
+  foot: ['', 'TOTAL', '', '', `${members.filter(m => m.won && m.won.length).length} taken`, members.reduce((t, m) => t + (Number(wonAmountPaise(m.won)) || 0), 0), members.reduce((t, m) => t + (Number(wonDividendPaise(m.won)) || 0), 0), members.reduce((t, m) => t + (Number(wonNetPaise(m.won)) || 0), 0)] });
 const groupLineT = (L, g) => L(groupLine(g), `${paiseINR(g.valuePaise)} · ${dateText(g.startDate)} முதல் ${g.months} மாதங்கள் · ஒவ்வொரு மாதமும் ${g.auctionDay}-ஆம் தேதி ஏலம் · ${dateText(g.endDate)} அன்று முடிவு`);
 const refundT = (L, x) => (x.status === 'reversed' ? L('Undone', 'திரும்பப் பெறப்பட்டது') : x.refundStatus === 'paid' ? L(refundText(x), `திருப்பிச் செலுத்தியது ${dateText(x.refundDate)}${x.refundMode ? ' · ' + modeT(L, x.refundMode) : ''}`) : L('Refund pending', 'திருப்பிச் செலுத்த நிலுவை'));
 const importLineT = (L, s) => L(importLine(s), `${s.rows} வரிசை · ${s.new} புதியது · ${s.duplicates} ஏற்கனவே பட்டியலில்/மீண்டும் வந்தது · ${s.errors} சிக்கலுடன்`);
@@ -172,7 +175,7 @@ export default function Chit({ ctx }) {
         : onDues ? <ChitDues L={L} toast={ctx.toast} onCollect={id => navigate(memberCollectPath(id))} />
         : onMemberPay ? <div className="grid" style={{ gap: 14 }}><CollectSwitch L={L} by="member" /><MemberCollect L={L} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>
         : onReport ? <ChitReport L={L} groups={groups} members={members} canEdit={canEdit} />
-        : onCollection ? <CollectionView L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} onPick={(id, m) => navigate(collectionPath(id, m), { replace: true })} />
+        : onCollection ? <CollectionView L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} onPick={(id, m) => navigate(collectionPath(id, m), { replace: true })} onPlan={p => navigate(collectionPlanPath(p), { replace: true })} />
         : onAuction ? <AuctionView L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} onPick={(id, m) => navigate(auctionPath(id, m), { replace: true })} />
         : onMembers ? <MembersView L={L} groups={groups} members={members} canEdit={canEdit} reload={load} toast={ctx.toast} />
         : openId && !open ? <div className="panel"><p className="note">{L('That group was not found. Choose one above.', 'அந்த குழு கிடைக்கவில்லை. மேலே ஒன்றைத் தேர்ந்தெடுங்கள்.')}</p></div>
@@ -231,15 +234,20 @@ function MonthAuctions({ L, groups, q, ym, setYm, onPick }) {
 }
 
 // The Collection tab: choose a group (and month), then collect from its members. Both are kept in the address (?g=&m=), so they come back on reload.
-function CollectionView({ L, groups, canEdit, canCollect, toast, onPick }) {
-  const [params] = useSearchParams(), list = sortedGroups(groups), chosen = list.find(g => g.id === params.get('g')) || (list.length === 1 ? list[0] : null);
+function CollectionView({ L, groups, canEdit, canCollect, toast, onPick, onPlan }) {
+  const [params] = useSearchParams(), list = sortedGroups(groups), chosen = list.find(g => g.id === params.get('g')) || (list.length === 1 && !params.get('plan') ? list[0] : null);
+  const plan = PLANS.includes(params.get('plan')) ? params.get('plan') : 'all', [dues, setDues] = useState(null), [failed, setFailed] = useState(false), showing = !chosen;
+  const loadDues = useCallback(() => api('/chit/groups-dues').then(r => { setDues(r); setFailed(false); }, () => setFailed(true)), []);
+  useEffect(() => { if (showing) loadDues(); }, [showing, loadDues]);
   if (!list.length) return <div className="panel"><p className="note">{L('No chit group yet. Make one on the Groups tab first.', 'இன்னும் சீட்டு குழு இல்லை. முதலில் குழுக்கள் தாவலில் ஒன்றை உருவாக்குங்கள்.')}</p></div>;
   return (
     <div className="grid" style={{ gap: 14 }}>
       <CollectSwitch L={L} by="group" />
+      {chosen ? <PlanTabs L={L} value="" counts={null} onPick={onPlan} /> : failed && !dues ? <p className="neg" role="alert">{L('The members could not be loaded. Open the page again.', 'உறுப்பினர்களை ஏற்ற முடியவில்லை. பக்கத்தை மீண்டும் திறக்கவும்.')}</p>
+        : <CollectMembers L={L} dues={dues} reload={loadDues} plan={plan} onPlan={onPlan} canCollect={canCollect} canEdit={canEdit} toast={toast} />}
       <div className="panel">
         <GroupPicker L={L} groups={list} value={chosen ? chosen.id : ''} onPick={id => onPick(id)} action={L('Collect', 'வசூல்')}
-          renderList={q => <CollectGroups L={L} groups={list} q={q} canCollect={canCollect} onPick={id => onPick(id)} />} />
+          renderList={q => <CollectGroups L={L} groups={list} dues={dues} failed={failed} q={q} canCollect={canCollect} onPick={id => onPick(id)} />} />
         {chosen && <><p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="collection" /></>}
       </div>
       {chosen && <ChitCollection L={L} key={chosen.id} group={chosen} canEdit={canEdit} canCollect={canCollect} toast={toast} month={params.get('m')} onMonth={m => onPick(chosen.id, m)} />}
@@ -310,6 +318,7 @@ function GroupForm({ L, group, onSaved }) {
         <label>{L('Minimum bid raise', 'குறைந்தபட்ச ஏல உயர்வு')}<select value={f.bidStep} onChange={set('bidStep')}>{bidSteps(f.bidStep).map(v => <option key={v} value={v}>{v ? paiseINR(Number(v) * 100).replace(/\.00$/, '') : L('Any higher bid', 'எந்த உயர்வும்')}</option>)}</select></label>
       </div>
       <label className="check"><input type="checkbox" checked={f.requireGuarantorBeforePayout} onChange={e => { const on = e.target.checked; setF(v => ({ ...v, requireGuarantorBeforePayout: on })); }} /> {L('Guarantor check before payout: no money goes to a winner until their guarantor is verified', 'வழங்கும் முன் ஜாமீன்தாரர் சரிபார்ப்பு: சரிபார்க்கும் வரை வெற்றியாளருக்குப் பணம் வழங்க முடியாது')}</label>
+      <CollectionDays L={L} value={f.collectionDaysInMonth} onChange={v => setF(x => ({ ...x, collectionDaysInMonth: v }))} />
       <LateFeeFields L={L} f={f} put={part => setF(v => ({ ...v, ...part }))} />
       {!problem && <p className="note" role="status">{schedulePreview(f)}</p>}
       {problem && (f.name || f.number || f.value) && <p className="note">{problem}</p>}
@@ -356,13 +365,13 @@ function GroupDetail({ L, group, members, groups, canEdit, reload, toast, onBack
           {full.enableLateFee && <p className="note">{L('Late fee', 'தாமதக் கட்டணம்')}: {lateFeeLine(full, L)}.</p>}
           {!full.members.length ? <p className="note">{L('No member yet. Add them below.', 'இன்னும் உறுப்பினர் இல்லை. கீழே சேருங்கள்.')}</p> : (
             <div className="scroll"><table className="stack asprint"><thead><tr><th>{L('No.', 'எண்')}</th><th className="l">{L('Name', 'பெயர்')}</th><th className="l">{L('Phone', 'தொலைபேசி')}</th><th className="l">{L('Auction month', 'ஏல மாதம்')}</th><th>{L('Auction amount', 'ஏலத் தொகை')}</th><th>{L('Dividend (paise)', 'ஈவுத்தொகை (பைசா)')}</th><th>{L('Net payable', 'நிகர வழங்கல்')}</th><th /></tr></thead>
-              <tbody>{byWonMonth(full.members).map((m, i) => <React.Fragment key={m.id}><tr><td className="num">{i + 1}</td><td className="l">{m.name}{m.kind === 'seat' && <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span>}{m.spareFrom !== null && m.spareFrom !== undefined && <span className="pos"> · {m.spareFrom ? L(`spare place, collected from month ${m.spareFrom}`, `மாற்று இடம், மாதம் ${m.spareFrom} முதல் வசூல்`) : L('spare place, not collecting yet', 'மாற்று இடம், இன்னும் வசூல் இல்லை')}</span>}{m.guarantor.name && <div className="sub">{L('Guarantor', 'ஜாமீன்தாரர்')}: {m.guarantor.name} {m.guarantor.verified ? <span className="pos">✓ {L('verified', 'சரிபார்த்தது')}</span> : L('(not verified)', '(சரிபார்க்கவில்லை)')}</div>}{full.enableLateFee && m.extraGraceDays > 0 && <div><GraceBadge L={L} days={m.extraGraceDays} note={m.graceNote} showNote /></div>}</td><td className="l" style={{ whiteSpace: 'nowrap' }}>{phoneText(m.phone)}</td><td className="l">{wonMonthText(m.won) || L('Not yet', 'இன்னும் இல்லை')}</td><td className="num" style={{ whiteSpace: 'nowrap' }}>{wonAmountPaise(m.won) === '' ? '' : paiseINR(wonAmountPaise(m.won))}</td><td className="num" style={{ whiteSpace: 'nowrap' }}>{wonDividendPaise(m.won) === '' ? '' : wonDividendPaise(m.won)}</td><td className="num" style={{ whiteSpace: 'nowrap' }}>{wonNetPaise(m.won) === '' ? '' : paiseINR(wonNetPaise(m.won))}</td>
+              <tbody>{byWonMonth(full.members).map((m, i) => <React.Fragment key={m.id}><tr><td className="num">{i + 1}</td><td className="l">{m.name}{m.kind !== 'seat' && !m.isCompany && <> {canEdit ? <PlanEditor L={L} groupId={group.id} member={m} onSaved={changed} toast={toast} /> : <PlanBadge L={L} plan={m.paymentPlan} />}</>}{m.kind === 'seat' && <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span>}{m.spareFrom !== null && m.spareFrom !== undefined && <span className="pos"> · {m.spareFrom ? L(`spare place, collected from month ${m.spareFrom}`, `மாற்று இடம், மாதம் ${m.spareFrom} முதல் வசூல்`) : L('spare place, not collecting yet', 'மாற்று இடம், இன்னும் வசூல் இல்லை')}</span>}{m.guarantor.name && <div className="sub">{L('Guarantor', 'ஜாமீன்தாரர்')}: {m.guarantor.name} {m.guarantor.verified ? <span className="pos">✓ {L('verified', 'சரிபார்த்தது')}</span> : L('(not verified)', '(சரிபார்க்கவில்லை)')}</div>}{full.enableLateFee && m.extraGraceDays > 0 && <div><GraceBadge L={L} days={m.extraGraceDays} note={m.graceNote} showNote /></div>}</td><td className="l" style={{ whiteSpace: 'nowrap' }}>{phoneText(m.phone)}</td><td className="l">{wonMonthText(m.won) || L('Not yet', 'இன்னும் இல்லை')}</td><td className="num" style={{ whiteSpace: 'nowrap' }}>{wonAmountPaise(m.won) === '' ? '' : paiseINR(wonAmountPaise(m.won))}</td><td className="num" style={{ whiteSpace: 'nowrap' }}>{wonDividendPaise(m.won) === '' ? '' : wonDividendPaise(m.won)}</td><td className="num" style={{ whiteSpace: 'nowrap' }}>{wonNetPaise(m.won) === '' ? '' : paiseINR(wonNetPaise(m.won))}</td>
                 <td><span className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>{canEdit && m.kind !== 'seat' && !m.isCompany && (full.requireGuarantorBeforePayout || m.guarantor.name) && <button type="button" className="btn sm" aria-expanded={vouch === m.id} onClick={() => setVouch(vouch === m.id ? '' : m.id)}>{L('Guarantor', 'ஜாமீன்தாரர்')}</button>}{canEdit && full.enableLateFee && m.kind !== 'seat' && !m.isCompany && <button type="button" className="btn sm" aria-expanded={grace === m.id} onClick={() => setGrace(grace === m.id ? '' : m.id)}>{L('Extra days', 'கூடுதல் நாட்கள்')}</button>}{canEdit && m.kind !== 'seat' && <button type="button" className="btn sm" onClick={() => setLeaving(m)}>{L('Discontinue', 'விலகல்')}</button>}{canEdit && isSuperAdmin() && <RemoveButton L={L} group={full} member={m} onDone={changed} onError={setError} />}</span></td></tr>
                 {vouch === m.id && <tr><td colSpan="8" className="l"><GuarantorCheck L={L} groupId={group.id} member={m} guarantor={m.guarantor} needed={false} canEdit onSaved={changed} onClose={() => setVouch('')} /></td></tr>}
                 {grace === m.id && <tr><td colSpan="8" className="l"><GraceEditor L={L} groupId={group.id} member={m} onSaved={changed} onClose={() => setGrace('')} /></td></tr>}
                 {leaving && leaving.id === m.id && <tr><td colSpan="8" className="l" style={{ padding: 0 }}><Discontinue L={L} key={leaving.id} group={full} member={leaving} onCancel={() => setLeaving(null)} onDone={async () => { setLeaving(null); toast?.(L('Discontinued; refund recorded as pending', 'விலகல் பதிவானது; திருப்பிச் செலுத்தல் நிலுவையில்')); setExitsKey(k => k + 1); await changed(); }} /></td></tr>}
               </React.Fragment>)}</tbody>
-              <tfoot><tr><th /><th className="l">{L('TOTAL', 'மொத்தம்')}</th><th /><th className="l">{memberSheet(group, full.members).foot[3]}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(memberSheet(group, full.members).foot[4])}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{memberSheet(group, full.members).foot[5]}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(memberSheet(group, full.members).foot[6])}</th><th /></tr></tfoot></table></div>
+              <tfoot><tr><th /><th className="l">{L('TOTAL', 'மொத்தம்')}</th><th /><th className="l">{memberSheet(group, full.members).foot[4]}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(memberSheet(group, full.members).foot[5])}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{memberSheet(group, full.members).foot[6]}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(memberSheet(group, full.members).foot[7])}</th><th /></tr></tfoot></table></div>
           )}
           {canEdit && isSuperAdmin() && full.members.length > 0 && <SparePlace L={L} group={full} members={full.members} onDone={changed} />}
         </div>
@@ -371,7 +380,7 @@ function GroupDetail({ L, group, members, groups, canEdit, reload, toast, onBack
         {canEdit && <Fold title={L('Import from Excel', 'Excel-இல் இருந்து இறக்குமதி')} hint={L('many at once', 'பலரை ஒரே நேரத்தில்')}><ExcelImport L={L} groups={groups} group={full} onDone={changed} toast={toast} /></Fold>}
       </>}
       <Fold title={L('Auctions', 'ஏலங்கள்')} hint={L("record and review this group's auctions", 'இந்த குழுவின் ஏலங்களைப் பதிவு செய்து பார்க்க')}><ChitAuctions L={L} group={group} canEdit={canEdit} toast={toast} /></Fold>
-      {canEdit && isSuperAdmin() && <Fold title={L('Group settings', 'குழு அமைப்புகள்')} hint={L('name, value, dates, late fee', 'பெயர், மதிப்பு, தேதிகள், தாமதக் கட்டணம்')}><GroupForm L={L} group={full || group} key={full ? [full.name, full.number, full.valuePaise, full.startDate, full.months, full.auctionDay, full.enableLateFee, full.lateFeeType, full.lateFeeValue, full.cutoffDaysAfterAuction, full.groupGraceDays].join('|') : 'x'} onSaved={() => { toast?.(L('Saved', 'சேமிக்கப்பட்டது')); changed(); }} /></Fold>}
+      {canEdit && isSuperAdmin() && <Fold title={L('Group settings', 'குழு அமைப்புகள்')} hint={L('name, value, dates, collection days, late fee', 'பெயர், மதிப்பு, தேதிகள், வசூல் நாட்கள், தாமதக் கட்டணம்')}><GroupForm L={L} group={full || group} key={full ? [full.name, full.number, full.valuePaise, full.startDate, full.months, full.auctionDay, full.collectionDaysInMonth, full.enableLateFee, full.lateFeeType, full.lateFeeValue, full.cutoffDaysAfterAuction, full.groupGraceDays].join('|') : 'x'} onSaved={() => { toast?.(L('Saved', 'சேமிக்கப்பட்டது')); changed(); }} /></Fold>}
     </div>
   );
 }
@@ -511,16 +520,16 @@ function RemoveButton({ L, group, member, onDone, onError }) {
 // New members: a name and a phone in separate boxes; + adds another row. Someone already on the list is not added twice: they can be assigned instead.
 function AddMembers({ L, group, groups, everyone, onDone, toast }) {
   const [into, setInto] = useState('');   // on the Members tab: a group to add them to as well (optional)
-  const [rows, setRows] = useState([blankRow()]), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [dups, setDups] = useState([]), [pick, setPick] = useState('');
+  const [rows, setRows] = useState([blankRow()]), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [dups, setDups] = useState([]), [pick, setPick] = useState(''), [pickPlan, setPickPlan] = useState('monthly');
   const plan = rowsToAdd(rows), set = (i, k) => e => setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: e.target.value } : r)));
-  const available = group ? notInGroup(everyone, group.id) : [];
+  const available = group ? notInGroup(everyone, group.id) : [], target = group ? group.id : into;
   const save = async e => {
     e.preventDefault();
     if (plan.problem || busy) return;
     setBusy(true); setSaid(''); setDups([]);
     const results = [];
     for (const r of plan.rows) {
-      try { await api(group ? `/chit/groups/${group.id}/members` : '/chit/members', 'POST', { ...memberBody(r), ...(!group && into ? { groupId: into } : {}) }); results.push({ ok: true, i: r.i }); }
+      try { await api(group ? `/chit/groups/${group.id}/members` : '/chit/members', 'POST', { ...memberBody(r), ...(target ? { paymentPlan: r.paymentPlan || 'monthly' } : {}), ...(!group && into ? { groupId: into } : {}) }); results.push({ ok: true, i: r.i }); }
       catch (err) { results.push({ ok: false, i: r.i, error: err.message, exists: err.data && err.data.code === 'member_exists' ? err.data.existing : null }); }
     }
     setSaid(savedText(results)); setDups(results.filter(r => r.exists).map(r => r.exists));
@@ -529,8 +538,7 @@ function AddMembers({ L, group, groups, everyone, onDone, toast }) {
     if (results.some(r => r.ok)) { toast?.(L('Members added', 'உறுப்பினர்கள் சேர்க்கப்பட்டனர்')); await onDone(); }
     setBusy(false);
   };
-  const target = group ? group.id : into;
-  const assign = async id => { try { await api(`/chit/groups/${target}/members`, 'POST', { memberId: id }); setPick(''); setDups(d => d.filter(x => x.id !== id)); toast?.(L('Assigned', 'குழுவில் சேர்க்கப்பட்டது')); await onDone(); } catch (err) { setSaid(err.message); } };
+  const assign = async id => { try { await api(`/chit/groups/${target}/members`, 'POST', { memberId: id, paymentPlan: pickPlan }); setPick(''); setPickPlan('monthly'); setDups(d => d.filter(x => x.id !== id)); toast?.(L('Assigned', 'குழுவில் சேர்க்கப்பட்டது')); await onDone(); } catch (err) { setSaid(err.message); } };
   return (
     <div className="panel">
       <h3>{L('Add members', 'உறுப்பினர்களைச் சேர்')}</h3>
@@ -539,6 +547,7 @@ function AddMembers({ L, group, groups, everyone, onDone, toast }) {
         {rows.map((r, i) => <div key={i} className="bid-grid" style={{ alignItems: 'end' }}>
           <label>{L('Name', 'பெயர்')}<input value={r.name} maxLength="80" onChange={set(i, 'name')} /></label>
           <label>{L('Phone number', 'தொலைபேசி எண்')}<input inputMode="tel" value={r.phone} maxLength="20" onChange={set(i, 'phone')} placeholder={L('10 digits', '10 இலக்கங்கள்')} /></label>
+          {target && !r.isCompany && <label>{L('Payment plan', 'செலுத்தும் முறை')}<PlanSelect L={L} value={r.paymentPlan || 'monthly'} onChange={v => setRows(rs => rs.map((x, j) => (j === i ? { ...x, paymentPlan: v } : x)))} /></label>}
           <label className="check" title={L('The company\'s own member: it may win any number of auctions, even in one month', 'நிறுவனத்தின் சொந்த உறுப்பினர்: எத்தனை ஏலங்களிலும் வெல்லலாம், ஒரே மாதத்திலும்')}><input type="checkbox" checked={!!r.isCompany} onChange={e => { const v = e.target.checked; setRows(rs => rs.map((x, j) => (j === i ? { ...x, isCompany: v } : x))); }} /> {L('Is company?', 'நிறுவனமா?')}</label>
           {rows.length > 1 && <button type="button" className="btn sm" aria-label={L(`Remove row ${i + 1}`, `வரிசை ${i + 1} நீக்கு`)} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))}>×</button>}
         </div>)}
@@ -553,6 +562,7 @@ function AddMembers({ L, group, groups, everyone, onDone, toast }) {
       {dups.map(d => <p key={d.id} className="note">{L(`${d.name} (${phoneText(d.phone)}) is already on the list.`, `${d.name} (${phoneText(d.phone)}) ஏற்கனவே பட்டியலில் உள்ளார்.`)}{target && <> <button type="button" className="btn sm" onClick={() => assign(d.id)}>{L(`Assign to ${group ? group.name : (groups.find(g => g.id === into) || {}).name}`, `${group ? group.name : (groups.find(g => g.id === into) || {}).name}-இல் சேர்`)}</button></>}</p>)}
       {available.length > 0 && <div className="row">
         <label>{L('Assign someone already on the list', 'பட்டியலில் உள்ளவரை குழுவில் சேர்')}<SearchSelect L={L} value={pick} onChange={setPick} emptyLabel={L('Choose…', 'தேர்ந்தெடுங்கள்…')} placeholder={L('Type a name or number', 'பெயர் அல்லது எண்ணை டைப் செய்யுங்கள்')} options={available.map(m => ({ value: m.id, label: `${m.name} · ${phoneText(m.phone)}` }))} /></label>
+        <label>{L('Payment plan', 'செலுத்தும் முறை')}<PlanSelect L={L} value={pickPlan} onChange={setPickPlan} /></label>
         <button type="button" className="btn" disabled={!pick} onClick={() => assign(pick)}>{L('Assign', 'குழுவில் சேர்')}</button>
       </div>}
     </div>
