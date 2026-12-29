@@ -5,52 +5,19 @@ import { api } from '../api/client.js';
 import { paiseINR } from '../chit/shared.js';
 import { dateText, reportPath, phoneText } from '../chit/chitBook.js';
 import { memberCollectPath, matchMember } from '../chit/memberPay.js';
-import { profitCols, profitRows, profitTable, excessRows, excessMonths, excessTable, pendingRows, pendingTable, isRed, RED_MONTHS, shownGroups, byAuction } from '../chit/analysis.js';
+import { excessRows, excessMonths, excessTable, pendingRows, pendingTable, isRed, RED_MONTHS, shownGroups, byAuction } from '../chit/analysis.js';
 import ExportBar from '../chit/ExportBar.jsx';
 import { standingRows, standingTable, SORTS, auctionText, moneyOrDash } from '../chit/standing.js';
 
-const PROFIT_TA = { 'Profit': 'லாபம்', 'Excess collected': 'கூடுதல் உறுப்பினர் வசூல்', 'Commission': 'கமிஷன்', 'Interest': 'வட்டி', 'Undivided': 'பிரிக்கப்படாதது', 'Extra winners': 'கூடுதல் வெற்றியாளர்கள்', 'Paid above due': 'நிலுவைக்கு மேல் செலுத்தியது' };
 function useLoad(path) {
   const [r, setR] = useState(null), [error, setError] = useState('');
   useEffect(() => { api(path).then(setR).catch(e => setError(e.message)); }, [path]);
   return [r, error];
 }
 
-// Profit by chit: for every group, the excess members' money collected, the commission, the last-month interest and undivided amounts, and the profit; what members paid
-// above the due is shown apart (it is money for later months, not profit).
-export function ChitProfit({ L = (en) => en }) {
-  const [r, error] = useLoad('/chit/pl');
-  if (error) return <div className="alert" role="alert">{error}</div>;
-  if (!r) return <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>;
-  const T = r.totals, rows = profitRows(r);
-  return (
-    <div className="panel">
-      <div className="toolbar-end"><ExportBar make={() => profitTable(r)} L={L} /></div>
-      <p className="note">{L(`As of ${dateText(r.today)} · ${rows.length} group${rows.length === 1 ? '' : 's'}. Profit = excess members' money collected + commission + interest + undivided amounts + extra winners' discount (winners after the first in a month).`, `${dateText(r.today)} நிலவரப்படி · ${rows.length} குழு. லாபம் = கூடுதல் உறுப்பினர் வசூல் + கமிஷன் + வட்டி + பிரிக்கப்படாத தொகை + கூடுதல் வெற்றியாளர்களின் தள்ளுபடி (ஒரு மாதத்தில் முதல்வருக்குப் பின் வென்றவர்கள்).`)}</p>
-      <Tiles>
-        <Tile label={L('Profit, all chits', 'லாபம், எல்லா சீட்டுகளும்')} value={paiseINR(T.profitPaise)} className="pos" />
-        <Tile label={L(`Excess members (${T.excessMembers}): due so far`, `கூடுதல் உறுப்பினர்கள் (${T.excessMembers}): இதுவரை நிலுவை`)} value={paiseINR(T.excessMembersPaise)} />
-        <Tile label={L('Excess members: collected', 'கூடுதல் உறுப்பினர்: வசூல்')} value={paiseINR(T.excessCollectedPaise || 0)} className="pos" />
-        <Tile label={L('Commission', 'கமிஷன்')} value={paiseINR(T.commissionPaise)} />
-        <Tile label={L('Interest (last month)', 'வட்டி (கடைசி மாதம்)')} value={paiseINR(T.interestPaise)} />
-        <Tile label={L('Paid above due (not profit)', 'நிலுவைக்கு மேல் செலுத்தியது (லாபம் அல்ல)')} value={paiseINR(T.paidAbovePaise)} />
-      </Tiles>
-      {!rows.length ? <p className="note">{L('No group yet.', 'இன்னும் குழு இல்லை.')}</p> : <div className="scroll"><table>
-        <thead><tr><th className="l">{L('Group', 'குழு')}</th><th>{L('Members / months', 'உறுப்பினர்கள் / மாதங்கள்')}</th><th>{L('Excess', 'கூடுதல்')}</th>{profitCols(T).map(([l]) => <th key={l}>{L(l, PROFIT_TA[l])}</th>)}</tr></thead>
-        <tbody>{rows.map(x => <tr key={x.group.id}><td className="l"><Link to={reportPath('group', x.group.id)}>{x.group.name}</Link> <span className="sub">· {x.group.number}</span></td>
-          <td>{x.group.memberCount} / {x.group.months}</td><td>{x.excessMembers || '—'}</td>
-          {profitCols(T).map(([l, k]) => <td key={l} className={k === 'profitPaise' ? 'pos' : k === 'paidAbovePaise' ? 'sub' : ''}>{k === 'profitPaise' ? <b>{paiseINR(x[k] || 0)}</b> : paiseINR(x[k] || 0)}</td>)}</tr>)}</tbody>
-        <tfoot><tr><th className="l">{L('Total', 'மொத்தம்')}</th><th /><th>{T.excessMembers}</th>{profitCols(T).map(([l, k]) => <th key={l}>{paiseINR(T[k] || 0)}</th>)}</tr></tfoot>
-      </table></div>}
-      <ExcessByMonth r={r} L={L} />
-      <p className="note">{L("Excess members: members beyond the number of months (13 members in a 10-month chit = 3); their share is 3 × what one member owes so far. Interest: the interest kept on the last month. Paid above due: members' advance payments for later months, so it is not counted as profit.", 'கூடுதல் உறுப்பினர்கள்: மாதங்களின் எண்ணிக்கைக்கு மேல் உள்ள உறுப்பினர்கள் (10 மாத சீட்டில் 13 உறுப்பினர்கள் = 3); அவர்களின் பங்கு = ஒரு உறுப்பினர் இதுவரை செலுத்த வேண்டியதைப் போல 3 மடங்கு. வட்டி: கடைசி மாதத்தில் வைத்துக்கொண்ட வட்டி. நிலுவைக்கு மேல் செலுத்தியது: உறுப்பினர்கள் பின்வரும் மாதங்களுக்கு முன்கூட்டியே செலுத்தியது, அதனால் லாபத்தில் சேராது.')}</p>
-    </div>
-  );
-}
-
 // The excess members' money month by month: one row per chit with members beyond its months, one column per month. Green when the month's excess is in
 // full, red when short (with what was due), a dash when the month is not due yet.
-function ExcessByMonth({ r, L }) {
+export function ExcessByMonth({ r, L }) {
   const rows = excessRows(r), n = excessMonths(rows);
   if (!rows.length) return null;
   return (

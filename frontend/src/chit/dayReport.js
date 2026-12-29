@@ -1,10 +1,10 @@
 // The day's collection sheet (Chit → Day report): No., name, cash, account (UPI and bank) and the total, the way it is written by hand and submitted every day.
 import { dateText } from './chitBook.js';
+import { reportsPath } from './reports.js';
 
 // The Day report opens on the collection and payout summary; view 'sheet' is the collection sheet. to: the last day, when the summary covers more than one.
 export function dayPath(date, { view = '', to = '' } = {}) {
-  const q = new URLSearchParams({ ...(date ? { d: date } : {}), ...(to && to !== date ? { to } : {}), ...(view ? { v: view } : {}) }).toString();
-  return '/chit/day' + (q ? '?' + q : '');
+  return reportsPath('day', view, { d: date, to });
 }
 // The day before or after 'YYYY-MM-DD' (calendar days, no time zone involved).
 export function shiftDay(date, by) {
@@ -27,15 +27,16 @@ export function dayTable(r, withZero = false) {
   // it gets its own column, and only on a day that has one, so the other days print as before.
   const ded = T.deductionPaise || 0, all = x => x.collectedPaise == null ? x.totalPaise : x.collectedPaise;
   const nameOf = x => x.name + (x.lateFeePaise ? ` (with late fee ${money(x.lateFeePaise)})` : '');
-  const lines = rows.map((x, i) => ded ? [i + 1, nameOf(x), x.cashPaise, x.accountPaise, x.deductionPaise || 0, all(x)] : [i + 1, nameOf(x), x.cashPaise, x.accountPaise, x.totalPaise]);
-  if (bad) bad.rows.forEach((x, i) => lines.push(ded ? [i + 1, 'Bad debt · ' + badName(x), x.cashPaise, x.accountPaise, 0, x.totalPaise] : [i + 1, 'Bad debt · ' + badName(x), x.cashPaise, x.accountPaise, x.totalPaise]));
+  const unk = T.unknownPaise || 0, apart = v => (unk ? [v || 0] : []);   // money whose payment mode was never recorded: its own column, only on a day that has any
+  const lines = rows.map((x, i) => [i + 1, nameOf(x), x.cashPaise, x.accountPaise, ...apart(x.unknownPaise), ...(ded ? [x.deductionPaise || 0, all(x)] : [x.totalPaise])]);
+  if (bad) bad.rows.forEach((x, i) => lines.push([i + 1, 'Bad debt · ' + badName(x), x.cashPaise, x.accountPaise, ...apart(0), ...(ded ? [0] : []), x.totalPaise]));
   const total = (T.collectedPaise == null ? T.totalPaise : T.collectedPaise) + B.totalPaise, label = bad ? 'Total (members + bad debt)' : 'Total';
   return {
     title: `Collection · ${dateText(r.date)}`,
-    subtitle: `${T.members} member${T.members === 1 ? '' : 's'} paid${bad ? ` · bad debt collected ${money(B.totalPaise)}` : ''}${T.lateFeePaise ? ` · late fees included ${money(T.lateFeePaise)}` : ''} · cash ${money(T.cashPaise + B.cashPaise)} · account ${money(T.accountPaise + B.accountPaise)}${ded ? ` · deducted from payouts ${money(ded)}` : ''} · total ${money(total)}`,
-    columns: [{ label: 'No.', center: true }, { label: 'Name' }, { label: 'Cash', money: true }, { label: 'Account (UPI / bank)', money: true }, ...(ded ? [{ label: 'Deducted from payout', money: true }] : []), { label: 'Total', money: true }],
+    subtitle: `${T.members} member${T.members === 1 ? '' : 's'} paid${bad ? ` · bad debt collected ${money(B.totalPaise)}` : ''}${T.lateFeePaise ? ` · late fees included ${money(T.lateFeePaise)}` : ''} · cash ${money(T.cashPaise + B.cashPaise)} · account ${money(T.accountPaise + B.accountPaise)}${unk ? ` · mode not recorded ${money(unk)}` : ''}${ded ? ` · deducted from payouts ${money(ded)}` : ''} · total ${money(total)}`,
+    columns: [{ label: 'No.', center: true }, { label: 'Name' }, { label: 'Cash', money: true }, { label: 'Account (UPI / bank)', money: true }, ...(unk ? [{ label: 'Mode not recorded', money: true }] : []), ...(ded ? [{ label: 'Deducted from payout', money: true }] : []), { label: 'Total', money: true }],
     rows: lines,
-    foot: ded ? ['', label, T.cashPaise + B.cashPaise, T.accountPaise + B.accountPaise, ded, total] : ['', label, T.cashPaise + B.cashPaise, T.accountPaise + B.accountPaise, total]
+    foot: ['', label, T.cashPaise + B.cashPaise, T.accountPaise + B.accountPaise, ...apart(unk), ...(ded ? [ded] : []), total]
   };
 }
 const money = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });

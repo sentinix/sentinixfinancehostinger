@@ -61,7 +61,8 @@ const P = {
   '/veg/rates': 'M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82zM7 7h.01',
   '/veg/items': 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   '/veg/settings': SETTINGS,
-  '/finance/settings': SETTINGS
+  '/finance/settings': SETTINGS,
+  '/chit/reports': 'M4 20V10M10 20V4M16 20v-7M21 20H3'
 };
 export function NavIcon({ path }) {
   const d = P[path];

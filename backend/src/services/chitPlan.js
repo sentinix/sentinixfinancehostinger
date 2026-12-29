@@ -65,4 +65,14 @@ function planProgress({ group, member, months, today }) {
     previousShortPaise: months.reduce((t, x) => t + (x.month < cycle.month ? x.overduePaise : 0), 0) };   // earlier months' shortage: apart, never in the catch-up
 }
 
-module.exports = { PLANS, COLLECTION_DAYS, collectionDaysOf, planOf, readPlan, cycleOf, planProgress };
+// How far a member is ahead of their own plan on a day: a daily or weekly member's money above what should have come in by then, less any earlier month's shortage, and
+// how many whole days or weeks that is. A monthly member's is their advance. advancePaise: the member's advance from groupLedger (money of a month not finalized is in it).
+function aheadOfPlan({ group, member, months, advancePaise, today }) {
+  const p = planProgress({ group, member, months, today });
+  if (p.paymentPlan === 'monthly') return { paymentPlan: p.paymentPlan, aheadPaise: advancePaise, aheadBy: 0 };
+  const later = advancePaise - months[p.month - 1].advancePaise + Math.max(0, p.paidPaise - p.targetPaise);   // for the months after this one, and above this month's target
+  const aheadPaise = Math.max(0, later + Math.max(0, Math.min(p.paidPaise, p.targetPaise) - p.expectedPaise) - p.previousShortPaise);
+  return { paymentPlan: p.paymentPlan, aheadPaise, aheadBy: p.ratePaise ? Math.floor(aheadPaise / p.ratePaise) : 0 };
+}
+
+module.exports = { PLANS, COLLECTION_DAYS, collectionDaysOf, planOf, readPlan, cycleOf, planProgress, aheadOfPlan };

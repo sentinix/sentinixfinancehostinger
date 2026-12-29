@@ -94,7 +94,7 @@ export default function ChitDiscontinued({ L, canEdit, toast }) {
           </React.Fragment>)}</tbody>
           <tfoot><tr><th className="l">{L(`Total · ${rows.length}`, `மொத்தம் · ${rows.length}`)}</th><th /><th>{paiseINR(rows.reduce((t, x) => t + x.refundPaise, 0))}</th><th /><th /></tr></tfoot>
         </table></div>}
-        <p className="note">{L('What a member paid is refunded when they discontinue. Hand over records the money paid back (money out in the cash book); if less is handed over, the rest is kept by the company as income (shown in Profit by chit and the cash flow). To undo a discontinuation, open its group.', 'விலகும் உறுப்பினர் செலுத்திய முழுத் தொகையும் திருப்பித் தரப்படும். வழங்கு அந்தத் தொகையைப் பதிவு செய்யும் (பண புத்தகத்தில் வெளிச்செல்லும் பணம்).')}</p>
+        <p className="note">{L('What a member paid is refunded when they discontinue. Hand over records the money paid back (money out in Reports & Cash Tally); if less is handed over, the rest is kept by the company as income (shown in Profit by chit and the cash flow). To undo a discontinuation, open its group.', 'விலகும் உறுப்பினர் செலுத்திய முழுத் தொகையும் திருப்பித் தரப்படும். வழங்கு அந்தத் தொகையைப் பதிவு செய்யும் (பண புத்தகத்தில் வெளிச்செல்லும் பணம்).')}</p>
       </div>
     </div>
   );

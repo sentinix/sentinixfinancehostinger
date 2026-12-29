@@ -36,6 +36,7 @@ export default function ChitDay({ date, onDate, groups, L = (en) => en }) {
       {r && <>
         <Tiles>
           <Tile label={L('Cash', 'ரொக்கம்')} value={paiseINR(T.cashPaise + B.cashPaise)} /><Tile label={L('Account (UPI / bank)', 'கணக்கு (UPI / வங்கி)')} value={paiseINR(T.accountPaise + B.accountPaise)} />
+          {T.unknownPaise > 0 && <Tile label={L('Mode not recorded (not counted as cash)', 'முறை பதிவாகவில்லை (ரொக்கத்தில் சேரவில்லை)')} value={paiseINR(T.unknownPaise)} />}
           {ded > 0 && <Tile label={L('Deducted from payouts', 'பணப்பட்டுவாடாவில் பிடித்தம்')} value={paiseINR(ded)} />}
           <Tile label={L('Total', 'மொத்தம்')} value={paiseINR(grand + B.totalPaise)} className="pos" /><Tile label={L('Members paid', 'செலுத்திய உறுப்பினர்கள்')} value={T.members} />
           {T.lateFeePaise > 0 && <Tile label={L('of which late fees', 'இதில் தாமதக் கட்டணம்')} value={paiseINR(T.lateFeePaise)} />}
@@ -51,9 +52,10 @@ export default function ChitDay({ date, onDate, groups, L = (en) => en }) {
             <td style={{ whiteSpace: 'nowrap' }}>{x.zero ? <span className="sub">0</span> : <>
               {x.cashPaise > 0 && <div><span className="sub">{L('Cash', 'ரொக்கம்')} </span>{short(x.cashPaise)}</div>}
               {x.accountPaise > 0 && <div><span className="sub">{L('Account', 'கணக்கு')} </span>{short(x.accountPaise)}</div>}
+              {x.unknownPaise > 0 && <div><span className="sub">{L('Mode not recorded', 'முறை பதிவாகவில்லை')} </span>{short(x.unknownPaise)}</div>}
               {x.deductionPaise > 0 && <div><span className="sub">{L('Deducted from payout', 'பணப்பட்டுவாடாவில் பிடித்தம்')} </span>{short(x.deductionPaise)}</div>}
-              {(x.cashPaise > 0 ? 1 : 0) + (x.accountPaise > 0 ? 1 : 0) + (x.deductionPaise > 0 ? 1 : 0) > 1 && <div><b>{short(x.collectedPaise == null ? x.totalPaise : x.collectedPaise)}</b></div>}</>}</td></tr>)}</tbody>
-          <tfoot><tr><th /><th className="l">{bad ? L('Members total', 'உறுப்பினர்கள் மொத்தம்') : L('Total', 'மொத்தம்')}</th><th style={{ whiteSpace: 'nowrap' }}><div><span className="sub">{L('Cash', 'ரொக்கம்')} </span>{short(T.cashPaise)}</div><div><span className="sub">{L('Account', 'கணக்கு')} </span>{short(T.accountPaise)}</div>{ded > 0 && <div><span className="sub">{L('Deducted from payout', 'பணப்பட்டுவாடாவில் பிடித்தம்')} </span>{short(ded)}</div>}<div>{short(grand)}</div></th></tr></tfoot>
+              {(x.unknownPaise > 0 ? 1 : 0) + (x.cashPaise > 0 ? 1 : 0) + (x.accountPaise > 0 ? 1 : 0) + (x.deductionPaise > 0 ? 1 : 0) > 1 && <div><b>{short(x.collectedPaise == null ? x.totalPaise : x.collectedPaise)}</b></div>}</>}</td></tr>)}</tbody>
+          <tfoot><tr><th /><th className="l">{bad ? L('Members total', 'உறுப்பினர்கள் மொத்தம்') : L('Total', 'மொத்தம்')}</th><th style={{ whiteSpace: 'nowrap' }}><div><span className="sub">{L('Cash', 'ரொக்கம்')} </span>{short(T.cashPaise)}</div><div><span className="sub">{L('Account', 'கணக்கு')} </span>{short(T.accountPaise)}</div>{T.unknownPaise > 0 && <div><span className="sub">{L('Mode not recorded', 'முறை பதிவாகவில்லை')} </span>{short(T.unknownPaise)}</div>}{ded > 0 && <div><span className="sub">{L('Deducted from payout', 'பணப்பட்டுவாடாவில் பிடித்தம்')} </span>{short(ded)}</div>}<div>{short(grand)}</div></th></tr></tfoot>
         </table></div>}
         {ded > 0 && <div className="box" style={{ marginTop: 12 }}>
           <h3>{L('Deducted from payouts (kept back for their shortage)', 'பணப்பட்டுவாடாவில் பிடித்தம் (பாக்கிக்காக)')}</h3>

@@ -1,11 +1,12 @@
 // Chit → Collection report: the lines behind each group's Collection amount in the Final report (GET /chit/collection-report), one per member and month with the group's total,
 // so the figure can be checked against the paper. Pure helpers: the sections as tables for the screen and for Print / PDF / Excel. Money in paise.
+import { reportsPath } from './reports.js';
 import { dateText } from './chitBook.js';
 import { paiseINR } from './shared.js';
 import { getBusiness, fileBase, printPage } from './exportTable.js';
 import { numbered } from './finalReport.js';
 
-export const collectionReportPath = date => (date ? `/chit/collection-report?d=${encodeURIComponent(date)}` : '/chit/collection-report');
+export const collectionReportPath = date => reportsPath('day', 'collections', { d: date });
 const M = true;
 const MODE = { cash: 'Cash', upi: 'UPI', bank: 'Bank' };
 const ENTRY = { payment: 'Payment', advance: 'Payment (advance)', move_in: 'Moved in', move_out: 'Moved out', takeover_in: 'Taken over (in)', takeover_out: 'Taken over (out)', credit_in: 'Held excess used', credit_out: 'Held excess given', deduction: 'Deducted from payout' };

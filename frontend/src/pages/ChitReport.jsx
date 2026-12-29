@@ -19,16 +19,18 @@ import { statusName, dateText, phoneText, historyLabel, standingText, reportPath
 export default function ChitReport({ groups, members, canEdit = false, L = en => en }) {
   const [params, setParams] = useSearchParams(), gid = params.get('g'), mid = params.get('m');
   const kind = mid ? 'member' : params.get('pl') ? 'pl' : 'group', [mode, setMode] = useState(kind);
-  const pick = (k, id) => setParams(id ? { [k === 'member' ? 'm' : 'g']: id } : {}, { replace: true });
+  const put = own => setParams(p => { for (const k of ['g', 'm', 'pl']) p.delete(k); for (const [k, v] of Object.entries(own)) p.set(k, v); return p; }, { replace: true });   // the tab stays in the address
+  const pick = (k, id) => put(id ? { [k === 'member' ? 'm' : 'g']: id } : {});
+  useEffect(() => { if (gid || mid) setMode(kind); }, [gid, mid]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="grid" style={{ gap: 14 }}>
       <div className="panel">
         <div className="filters" role="tablist" aria-label={L('Report for', 'யாருக்கான அறிக்கை')} style={{ marginBottom: 8 }}>
           <button type="button" role="tab" aria-pressed={mode === 'group'} onClick={() => { setMode('group'); if (mid) pick('group', ''); }}>{L('A group', 'ஒரு குழு')}</button>
           <button type="button" role="tab" aria-pressed={mode === 'member'} onClick={() => { setMode('member'); if (gid) pick('member', ''); }}>{L('A member', 'ஒரு உறுப்பினர்')}</button>
-          <button type="button" role="tab" aria-pressed={mode === 'pl'} onClick={() => { setMode('pl'); setParams({ pl: '1' }, { replace: true }); }}>{L('Profit & loss · all groups', 'லாப நஷ்டம் · அனைத்து குழுக்கள்')}</button>
+          <button type="button" role="tab" aria-pressed={mode === 'pl'} onClick={() => { setMode('pl'); put({ pl: '1' }); }}>{L('Profit & loss · all groups', 'லாப நஷ்டம் · அனைத்து குழுக்கள்')}</button>
         </div>
-        {mode === 'pl' ? <p className="note">{L("Every group's money in and out, cash held, income and what is still owed.", 'ஒவ்வொரு குழுவின் வரவு செலவு, கையிருப்பு ரொக்கம், வருமானம், இன்னும் வர வேண்டிய நிலுவை.')}</p> : mode === 'group'
+        {mode === 'pl' ? <p className="note">{L("Every group's money in and out, money held, income and what is still owed.", 'ஒவ்வொரு குழுவின் வரவு செலவு, கையிருப்பு ரொக்கம், வருமானம், இன்னும் வர வேண்டிய நிலுவை.')}</p> : mode === 'group'
           ? <GroupPicker L={L} groups={groups} value={gid || ''} onPick={id => pick('group', id)} action="Report" />
           : <MemberPicker L={L} members={members} value={mid || ''} onPick={id => pick('member', id)} />}
       </div>
@@ -217,7 +219,7 @@ function AllGroupsPL({ L }) {
       <Tiles>
         <Tile label={L('Collected', 'வசூலானது')} value={paiseINR(T.collectedPaise)} />
         <Tile label={L('Paid out + refunds', 'வழங்கல் + திரும்பத் தந்தது')} value={paiseINR(T.paidOutPaise + T.refundsPaidPaise)} />
-        <Tile label={L('Cash held', 'கையிருப்பு ரொக்கம்')} value={paiseINR(T.cashHeldPaise)} className={tone(T.cashHeldPaise)} />
+        <Tile label={L('Money held (cash + bank)', 'உள்ள பணம் (ரொக்கம் + வங்கி)')} value={paiseINR(T.cashHeldPaise)} className={tone(T.cashHeldPaise)} />
         <Tile label={L('Income (commission)', 'வருமானம் (கமிஷன்)')} value={paiseINR(T.incomePaise)} className="pos" />
         <Tile label={L('Still to pay winners', 'வெற்றியாளர்களுக்கு இன்னும் வழங்க வேண்டியது')} value={paiseINR(T.toPayWinnersPaise)} className={T.toPayWinnersPaise ? 'neg' : ''} />
         <Tile label={L('Gross overdue dues', 'மொத்த தாமத நிலுவை')} value={paiseINR(T.duesOutstandingPaise)} className={T.duesOutstandingPaise ? 'neg' : ''} />

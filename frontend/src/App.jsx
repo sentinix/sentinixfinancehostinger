@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { setSuperAdmin, setVegAdmin } from './utils/superAdmin.js';
 import { useScrollRestore } from './utils/scrollRestore.js';
 import { api, getToken, setToken, whenSignedOut } from './api/client.js';
@@ -52,6 +52,7 @@ const CollectorApp = lazyPage(() => import('./pages/CollectorApp.jsx'));   // a 
 import Login, { AuthFrame } from './pages/Login.jsx';
 import { ChangePasswordForm } from './pages/Account.jsx';
 import { CHIT_VIEW } from './chit/shared.js';
+import { OLD_REPORTS, REPORTS_PATH, oldReportTo, reportsPath } from './chit/reports.js';
 import { CASH_VIEW } from './cash/cashView.js';
 import { HANDOVER_VIEW } from './cash/handoverView.js';
 import { FIN_VIEW } from './finance/fin.js';
@@ -92,8 +93,8 @@ const BUSINESSES = [
     ['/veg/settings', 'Settings', 'அமைப்புகள்', Vegetables, VEG_VIEW, 'more']] },
   // The Chit menu: groups, monthly auctions, collection, reports and members.
   { key: 'chit', en: 'Chit', ta: 'சீட்டு', hint: 'Groups and members', pages: [
-    ['/chit/home', 'Chit home', 'சீட்டு முகப்பு', Chit, CHIT_VIEW], ['/chit/collection', 'Collection', 'வசூல்', Chit, CHIT_VIEW], ['/chit/collect', 'Collect from member', 'உறுப்பினரிடம் வசூல்', Chit, CHIT_VIEW], ['/chit/passbook', 'Member passbook', 'உறுப்பினர் பாஸ்புக்', Chit, CHIT_VIEW], ['/chit/payouts', 'Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு', Chit, CHIT_VIEW], ['/chit/day', 'Day report', 'தினசரி அறிக்கை', Chit, CHIT_VIEW], ['/chit/sheet', 'Month sheet', 'மாதத் தாள்', Chit, CHIT_VIEW], ['/chit/cashbook', 'Cash book', 'பண புத்தகம்', Chit, CHIT_VIEW], ['/chit/fund', 'Company fund', 'நிறுவன நிதி', Chit, CHIT_VIEW], ['/chit/group-dues', 'Group dues', 'குழு வாரி நிலுவை', Chit, CHIT_VIEW], ['/chit/auction', 'Monthly auction', 'மாதாந்திர ஏலம்', Chit, CHIT_VIEW], ['/chit/dues', 'Dues & shortage', 'நிலுவை & பற்றாக்குறை', Chit, CHIT_VIEW],
-    ['/chit/pending', 'Pending members', 'நிலுவை உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/standing', 'Member standing', 'உறுப்பினர் நிலை', Chit, CHIT_VIEW, 'more'], ['/chit/discontinued', 'Discontinued', 'விலகியவர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/bad-debt', 'Bad debt', 'வராக்கடன்', Chit, CHIT_VIEW, 'more'], ['/chit/extra-auctions', 'Extra auctions', 'கூடுதல் ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/corrections', 'Corrections', 'திருத்தங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/summary', 'Daily summary', 'தினசரி சுருக்கம்', Chit, CHIT_VIEW, 'more'], ['/chit/full-report', 'Full report', 'முழு அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/final-report', 'Final report', 'இறுதி அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/check-report', 'Check report', 'சரிபார்ப்பு அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/advance-report', 'Advance report', 'முன்பண அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/collection-report', 'Collection report', 'வசூல் அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/report', 'Payments report', 'பணம் செலுத்திய அறிக்கை', Chit, CHIT_VIEW, 'more'], ['/chit/profit', 'Profit by chit', 'சீட்டு வாரி லாபம்', Chit, CHIT_VIEW, 'more'], ['/chit/company', 'Company auctions', 'நிறுவன ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit', 'Groups', 'குழுக்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/members', 'Members', 'உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more']] },
+    ['/chit/home', 'Chit home', 'சீட்டு முகப்பு', Chit, CHIT_VIEW], [REPORTS_PATH, 'Reports & Cash Tally', 'அறிக்கைகள் & ரொக்கச் சரிபார்ப்பு', Chit, CHIT_VIEW], ['/chit/collection', 'Collection', 'வசூல்', Chit, CHIT_VIEW], ['/chit/collect', 'Collect from member', 'உறுப்பினரிடம் வசூல்', Chit, CHIT_VIEW], ['/chit/passbook', 'Member passbook', 'உறுப்பினர் பாஸ்புக்', Chit, CHIT_VIEW], ['/chit/payouts', 'Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு', Chit, CHIT_VIEW], ['/chit/sheet', 'Month sheet', 'மாதத் தாள்', Chit, CHIT_VIEW], ['/chit/group-dues', 'Group dues', 'குழு வாரி நிலுவை', Chit, CHIT_VIEW], ['/chit/auction', 'Monthly auction', 'மாதாந்திர ஏலம்', Chit, CHIT_VIEW], ['/chit/dues', 'Dues & shortage', 'நிலுவை & பற்றாக்குறை', Chit, CHIT_VIEW],
+    ['/chit/pending', 'Pending members', 'நிலுவை உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/standing', 'Member standing', 'உறுப்பினர் நிலை', Chit, CHIT_VIEW, 'more'], ['/chit/discontinued', 'Discontinued', 'விலகியவர்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/bad-debt', 'Bad debt', 'வராக்கடன்', Chit, CHIT_VIEW, 'more'], ['/chit/extra-auctions', 'Extra auctions', 'கூடுதல் ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/company', 'Company auctions', 'நிறுவன ஏலங்கள்', Chit, CHIT_VIEW, 'more'], ['/chit', 'Groups', 'குழுக்கள்', Chit, CHIT_VIEW, 'more'], ['/chit/members', 'Members', 'உறுப்பினர்கள்', Chit, CHIT_VIEW, 'more']] },
   // Property management: shops and houses let daily or monthly, rent and maintenance, deposits, repairs and reports.
   { key: 'property', en: 'Property', ta: 'சொத்து', hint: 'Rent, deposits and repairs', pages: [
     ['/property', 'Dashboard', 'முகப்பு', Property, PROP_VIEW], ['/property/collect', 'Collect rent', 'வாடகை வசூல்', Property, ['property']], ['/property/agreements', 'Agreements', 'ஒப்பந்தங்கள்', Property, PROP_VIEW],
@@ -126,12 +127,11 @@ const MENU_GROUPS = {
     ['masters', 'Masters', 'முதன்மை பட்டியல்கள்', ['/veg/farmers', '/veg/customers', '/veg/items', '/veg/vendors', '/veg/settings']]
   ],
   chit: [
-    ['daily', 'Daily work', 'தினசரி பணி', ['/chit/collection', '/chit/collect', '/chit/passbook', '/chit/auction', '/chit/payouts', '/chit/day', '/chit/sheet', '/chit/cashbook']],
+    ['daily', 'Daily work', 'தினசரி பணி', ['/chit/collection', '/chit/collect', '/chit/passbook', '/chit/auction', '/chit/payouts', '/chit/sheet']],
     ['groups', 'Groups & members', 'குழுக்கள் & உறுப்பினர்கள்', ['/chit', '/chit/members', '/chit/group-dues', '/chit/discontinued', '/chit/bad-debt', '/chit/extra-auctions']],
     ['dues', 'Dues', 'நிலுவைகள்', ['/chit/dues', '/chit/pending', '/chit/standing']],
-    ['reports', 'Reports', 'அறிக்கைகள்', ['/chit/summary', '/chit/full-report', '/chit/final-report', '/chit/check-report', '/chit/advance-report', '/chit/collection-report', '/chit/report', '/chit/profit', '/chit/corrections']],
-    ['company', 'Company', 'நிறுவனம்', ['/chit/company', '/chit/fund']]
-  ],
+    ['company', 'Company', 'நிறுவனம்', ['/chit/company']]
+  ],   // Reports & Cash Tally is in no group: always on the menu, under Chit home
   property: [
     ['daily', 'Daily work', 'தினசரி பணி', ['/property/collect', '/property/agreements', '/property/expenses']],
     ['reports', 'Reports', 'அறிக்கைகள்', ['/property/deposits', '/property/expense-report', '/property/summary', '/property/statement']]
@@ -173,8 +173,11 @@ function OutOfHours({ ctx, access }) {
 const PAGES = [HOME, ...BUSINESSES.flatMap(b => b.pages), ...COMMON];
 const BUSINESS_OF = Object.fromEntries(BUSINESSES.flatMap(b => b.pages.map(p => [p[0], b.key])));
 // Old links used #collect, #members… — send them to the new paths.
-const OLD_HASH = Object.fromEntries(PAGES.map(p => [p[0] === '/' ? 'today' : p[0].slice(1), p[0]]));
+const OLD_HASH = Object.fromEntries(PAGES.map(p => [p[0] === '/' ? 'today' : p[0].slice(1), p[0]]).concat(Object.keys(OLD_REPORTS).map(p => [p.slice(1), p])));
 const readBiz = () => { try { return localStorage.getItem('nf-biz') || 'daily'; } catch (e) { return 'daily'; } };
+
+// An old Chit report address, saved as a bookmark: opens its part of Reports & Cash Tally, with the day, group or member it carried.
+function OldReport() { const { pathname, search } = useLocation(); return <Navigate to={oldReportTo(pathname, search)} replace />; }
 
 export default function App() {
   const [lang, setLangState] = useState(() => { try { return localStorage.getItem('nf-lang') || 'en'; } catch (e) { return 'en'; } });
@@ -290,7 +293,9 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
   // its rail, Account and Sign out, and the Access denied notice.
   const biz = businesses.find(b => b.key === here) || menuBusinesses.find(b => b.key === lastBiz) || menuBusinesses[0] || { key: 'none', en: 'No menus open', ta: 'பகுதிகள் இல்லை', hint: '', pages: [] };
   const menuApprovals = canApprovals ? apprBiz(user).filter(b => !shown.length || !HIDDEN_BUSINESSES.includes(b)) : [];
-  const ctx = { data, ...lookups(data), reload, act, toast, lang, setLang, L, navigate, openSheet: setSheet, closeSheet: () => setSheet(null), user, setUser, can, signOut };
+  // The Chit requests are answered on Reports & Cash Tally; a user who cannot open that page now (outside their office hours) keeps the page of the requests alone.
+  const apprPath = b => (b === 'chit' && allowed.some(p => p[0] === REPORTS_PATH) ? reportsPath('approvals') : '/approvals/' + b), onAppr = b => (location.pathname + location.search).startsWith(apprPath(b)) ? 'page' : undefined;
+  const ctx = { waiting, data, ...lookups(data), reload, act, toast, lang, setLang, L, navigate, openSheet: setSheet, closeSheet: () => setSheet(null), user, setUser, can, signOut };
   const overlays = <>
     {sheet && <div className="ov" data-in={here} onClick={e => { if (e.target === e.currentTarget) setSheet(null); }}><div className="sheet" role="dialog" aria-modal="true">{sheet}</div></div>}
     {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
@@ -315,7 +320,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
           </div>
           {!deskOnly && <NavLink to="/" end className="home-link">{L('Today', 'இன்று')}<small>{L('All businesses at a glance', 'அனைத்து தொழில்களும் ஒரே பார்வையில்')}</small></NavLink>}
           {menuApprovals.length > 0 && <div className="appr-box"><span className="appr-title">{L('Approvals', 'அனுமதிகள்')}<small>{L('Past dates', 'பழைய தேதிகள்')}</small></span>
-            {menuApprovals.map(b => <NavLink key={b} to={'/approvals/' + b} className={'appr-link biz-' + b}>{L(APPR[b][0], APPR[b][1])}{waiting[b] > 0 && <span className="appr-count" aria-label={L(`${waiting[b]} waiting`, `${waiting[b]} காத்திருக்கிறது`)}>{waiting[b]}</span>}</NavLink>)}</div>}
+            {menuApprovals.map(b => <Link key={b} to={apprPath(b)} aria-current={onAppr(b)} className={'appr-link biz-' + b}>{L(APPR[b][0], APPR[b][1])}{waiting[b] > 0 && <span className="appr-count" aria-label={L(`${waiting[b]} waiting`, `${waiting[b]} காத்திருக்கிறது`)}>{waiting[b]}</span>}</Link>)}</div>}
           {menuBusinesses.length > 1 && <div className="biz-switch" role="group" aria-label={L('Business', 'தொழில்')}>
             <span className="rail-label">{L('Business', 'தொழில்')}</span>
             {menuBusinesses.map(b => (
@@ -329,7 +334,7 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
             {biz.key === 'chit' && here === 'chit' && [['/', 'Today', 'இன்று'], ['/chit/home', 'Chit home', 'சீட்டு முகப்பு'], ['/chit/collect', 'Collect', 'வசூல்'], ['/chit/auction', 'Auction', 'ஏலம்'], ['/chit/payouts', 'Pay', 'வழங்கு'], ['/account', 'Account', 'கணக்கு']]
               .map(([to, en, ta]) => <NavLink key={'q' + to} to={to} end className="nav-phone">{L(en, ta)}</NavLink>)}
             {!deskOnly && <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>}
-            {menuApprovals.map(b => <NavLink key={b} to={'/approvals/' + b} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</NavLink>)}
+            {menuApprovals.map(b => <Link key={b} to={apprPath(b)} aria-current={onAppr(b)} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</Link>)}
             <span className="rail-label">{L(biz.en, biz.ta)}</span>
             {MENU_GROUPS[biz.key] ? <>
               {biz.pages.filter(p => !NOT_IN_MENU.includes(p[0]) && !MENU_GROUPS[biz.key].some(g => g[3].includes(p[0]))).map(link)}
@@ -362,6 +367,8 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
                 {deskOnly && <Route path="/" element={<Navigate to="/veg/arrival-entry" replace />} />}
                 {allowed.map(([path, , , Page]) => <Route key={path} path={path} element={<Page ctx={ctx} />} />)}
                 {canApprovals && <Route path="/approvals/:biz" element={<PastDates ctx={ctx} waiting={waiting} />} />}
+                {canApprovals && apprBiz(user).includes('chit') && apprPath('chit') !== '/approvals/chit' && <Route path="/approvals/chit" element={<Navigate to={apprPath('chit')} replace />} />}
+                {can('auctionview') && Object.keys(OLD_REPORTS).map(p => <Route key={p} path={p} element={<OldReport />} />)}
                 {canApprovals && [['/approvals', apprBiz(user)[0]], ['/chit/past-dates', 'chit'], ['/veg/past-dates', 'veg']].map(([p, b]) => <Route key={p} path={p} element={<Navigate to={'/approvals/' + b} replace />} />)}
                 {can('auction') && <Route path="/chit/new" element={<Chit ctx={ctx} />} />}
                 {can('auctionview') && <Route path="/chit/g/:id" element={<Chit ctx={ctx} />} />}
