@@ -50,19 +50,3 @@ export function profitFundTable(f) {
     columns: [{ label: 'Group' }, { label: 'Months' }, { label: 'Commission rate' }, ...cols.map(([, label]) => ({ label, money: true }))],
     rows: f.rows.map(g => [`${g.name} · ${g.number}`, scheduleText(g.schedule), g.auctions ? rateText(g.rateBp) : '', ...cols.map(([k]) => g[k])]), foot: ['Total', '', '', ...cols.map(([k]) => f.totals[k])] };
 }
-
-// The groups whose months are over, for the Final Report: what came in, what went out, and what is still open before the group can be settled.
-export function closedGroups(pl) {
-  return pl.rows.filter(x => x.settledAt || x.group.status === 'completed').map(x => {
-    const s = x.schedule || {}, outPaise = x.paidOutPaise + (x.refundsPaidPaise || 0) + (x.paidBackPaise || 0);
-    const open = (s.auctionPending || s.left ? 1 : 0) + [x.duesOutstandingPaise, x.toPayWinnersPaise, x.refundsPendingPaise, x.excessOwedPaise].filter(p => p > 0).length;
-    return { id: x.group.id, name: x.group.name, number: x.group.number, endDate: s.endDate || '', settledAt: x.settledAt || '', auctionPending: s.auctionPending || 0, collectedPaise: x.collectedPaise, outPaise, heldPaise: x.cashHeldPaise,
-      duePaise: x.duesOutstandingPaise, toPayPaise: x.toPayWinnersPaise + (x.refundsPendingPaise || 0) + (x.excessOwedPaise || 0), status: x.settledAt ? 'settled' : open ? 'open' : 'ready' };
-  }).sort((a, b) => ({ open: 0, ready: 1, settled: 2 })[a.status] - ({ open: 0, ready: 1, settled: 2 })[b.status] || b.endDate.localeCompare(a.endDate) || a.name.localeCompare(b.name));
-}
-export const CLOSED_STATUS = { open: ['Money still open', 'இன்னும் முடியவில்லை', 'bad'], ready: ['Ready to settle', 'முடிக்கத் தயார்', 'gold'], settled: ['Settled', 'முடிக்கப்பட்டது', 'good'] };
-export function closedTable(rows, today) {
-  const M = { money: true }, sum = k => rows.reduce((t, g) => t + g[k], 0), keys = ['collectedPaise', 'outPaise', 'heldPaise', 'duePaise', 'toPayPaise'];
-  return { title: 'Matured and closed groups', subtitle: `As of ${dateText(today)}`, columns: [{ label: 'Group' }, { label: 'Ended' }, { label: 'Collected', ...M }, { label: 'Paid out', ...M }, { label: 'Left in the group', ...M }, { label: 'Members still owe', ...M }, { label: 'Still to pay', ...M }, { label: 'Status' }],
-    rows: rows.map(g => [`${g.name} · ${g.number}`, dateText(g.endDate), ...keys.map(k => g[k]), CLOSED_STATUS[g.status][0] + (g.settledAt ? ' ' + dateText(g.settledAt) : '')]), foot: ['Total', '', ...keys.map(sum), ''] };
-}

@@ -55,8 +55,8 @@ function CashDay({ ctx, L }) {
         <Link className="btn sm" to="/cash/history">{L('History', 'வரலாறு')}</Link>
         {s && s.company && <ExportBar make={() => summaryTable(s, scheme)} L={L} />}
       </div>
-      <p className="note">{L('Brought together automatically from the chit collections, payouts, refunds, company auctions, bad-debt collections and expenses already entered: nothing is entered twice. Only money actually received or paid in cash changes the cash; payouts still to pay, unpaid dues and expected collections never do. UPI and bank are shown apart. This is separate from the Final report.',
-        'ஏற்கனவே பதிந்த சீட்டு வசூல், வழங்கல், திருப்பித் தரல், நிறுவன ஏலம், வராக்கடன் வசூல், செலவுகள் தானாக சேர்க்கப்படுகின்றன: எதையும் மீண்டும் பதிய வேண்டாம். ரொக்கமாக உண்மையில் வந்த / கொடுத்த பணம் மட்டும் கணக்கில். UPI, வங்கி தனியாக. இது இறுதி அறிக்கையிலிருந்து தனி.')}</p>
+      <p className="note">{L('Brought together automatically from the chit collections, payouts, refunds, company auctions, bad-debt collections and expenses already entered: nothing is entered twice. Only money actually received or paid in cash changes the cash; payouts still to pay, unpaid dues and expected collections never do. UPI and bank are shown apart.',
+        'ஏற்கனவே பதிந்த சீட்டு வசூல், வழங்கல், திருப்பித் தரல், நிறுவன ஏலம், வராக்கடன் வசூல், செலவுகள் தானாக சேர்க்கப்படுகின்றன: எதையும் மீண்டும் பதிய வேண்டாம். ரொக்கமாக உண்மையில் வந்த / கொடுத்த பணம் மட்டும் கணக்கில். UPI, வங்கி தனியாக.')}</p>
       {msg && <div className="alert" role="alert">{msg}</div>}
       {!r.start ? <OpeningForm L={L} can={can('cashapprove')} date={date} busy={busy} onSave={b => run(() => api('/cash/opening', 'POST', b), L('Opening cash saved', 'தொடக்க ரொக்கம் சேமிக்கப்பட்டது'))} />
         : !s ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
@@ -156,7 +156,7 @@ function OpeningForm({ L, can, date, busy, onSave }) {
   return (
     <form className="panel" style={{ background: 'var(--gold-soft)' }} onSubmit={e => { e.preventDefault(); if (p != null) onSave({ ...f }); }}>
       <h3>{L('Enter the opening physical cash', 'தொடக்க ரொக்கத்தைப் பதியவும்')}</h3>
-      <p className="sub">{L('Count the cash in the office and enter it. Do not use the Final report total: it includes money that is owed, not cash in the drawer.', 'அலுவலகத்திலுள்ள ரொக்கத்தை எண்ணிப் பதியவும். இறுதி அறிக்கையின் மொத்தத்தைப் பயன்படுத்த வேண்டாம்.')}</p>
+      <p className="sub">{L('Count the cash in the office and enter it. Count only the notes and coins in the drawer, not money that is owed.', 'அலுவலகத்திலுள்ள ரொக்கத்தை எண்ணிப் பதியவும். பெட்டியில் உள்ள ரொக்கம் மட்டும்; வர வேண்டிய தொகை சேராது.')}</p>
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         <label>{L('Date counted', 'எண்ணிய தேதி')}<input type="date" value={f.date} max={localToday()} onChange={e => setF({ ...f, date: e.target.value })} /></label>
         <label>{L('Cash counted (₹)', 'எண்ணிய ரொக்கம் (₹)')}<input inputMode="decimal" value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} required /></label>
