@@ -86,7 +86,7 @@ function AuctionEntry({ L, group, data, month, onSaved, onReload }) {
   const [heldCo, setHeldCo] = useState(false), canHold = f.type === 'auction' && !!winner, held = heldCo && canHold;
   const problem = auctionProblem(f, data.group.valuePaise, months) || seatProblem(f.type, winner) || (isCo && !(heldCo && f.type === 'auction') ? termsProblem(ct) || giveProblem(give) : '');
   const figuresOk = !auctionProblem({ ...f, memberId: 'x' }, data.group.valuePaise, months);
-  const query = figuresQuery(f);
+  const query = figuresQuery(f) + (held ? '&held=1' : '');   // taken by the company: the amount may be below the commission
   useEffect(() => {
     if (!figuresOk) { setFg(null); return undefined; }
     let live = true;   // a slower answer for an earlier keystroke must not replace the answer for what is typed now
@@ -218,7 +218,7 @@ function EditAuction({ L, a, group, months, monthDate = '', onClose, onSaved }) 
   const [f, setF] = useState({ type: a.type, month: a.month, amount: String(a.auctionPaise / 100), commissionPct: bpText(a.commissionBp), interestPct: bpText(a.interestBp || 0), date: startDate }), [reason, setReason] = useState('');
   const [fg, setFg] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const set = k => e => { const v = e.target.value; setF(x => ({ ...x, [k]: v })); };
-  const problem = auctionProblem({ ...f, memberId: a.winnerId }, group.valuePaise, months), query = figuresQuery(f);
+  const problem = auctionProblem({ ...f, memberId: a.winnerId }, group.valuePaise, months), query = figuresQuery(f) + (a.heldByCompany ? '&held=1' : '');
   useEffect(() => {
     if (problem) { setFg(null); return undefined; }
     let live = true;   // a slower answer for an earlier keystroke must not replace the answer for what is typed now
