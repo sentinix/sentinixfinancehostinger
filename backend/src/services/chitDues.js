@@ -90,7 +90,7 @@ function groupLedger({ group, members, auctions, payments, today }) {
     history: [...payments].sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
       .map(p => ({ id: p.id, date: p.date, month: p.month, memberId: p.memberId, memberName: byId[p.memberId] || '', kind: p.kind, mode: p.mode || '', receiptNo: p.receiptNo || '', amountPaise: p.amountPaise,
         note: p.note || '', other: p.other && p.other.groupId ? p.other : null, status: p.status, reverseReason: p.reverseReason || '', by: p.createdBy || '',
-        monthStatus: (months[p.month - 1] || {}).status || '' }))
+        lateFeePaise: p.lateFeePaise || 0, monthStatus: (months[p.month - 1] || {}).status || '' }))
   };
 }
 

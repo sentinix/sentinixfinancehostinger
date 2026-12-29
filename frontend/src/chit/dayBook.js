@@ -6,7 +6,7 @@ import { getBusiness, printPage, tableHtml } from './exportTable.js';
 const en = e => e;
 export const modeName = (m, L = en) => ({ cash: L('Cash', 'ரொக்கம்'), upi: 'UPI', bank: L('Bank', 'வங்கி'), unknown: L('Not recorded', 'பதிவாகவில்லை'), none: L('No money moved', 'பணம் நகரவில்லை') })[m] || m;
 export const entryName = (r, L = en) => ({
-  chit_payment: L('Collection', 'வசூல்'), chit_wallet: L('Collection, not in any chit', 'வசூல், எந்த சீட்டிலும் இல்லை'), chit_bad_debt: L('Bad debt collected', 'வராக்கடன் வசூல்'),
+  chit_payment: L('Collection', 'வசூல்'), chit_late_fee: L('Late fee', 'தாமதக் கட்டணம்'), chit_wallet: L('Collection, not in any chit', 'வசூல், எந்த சீட்டிலும் இல்லை'), chit_bad_debt: L('Bad debt collected', 'வராக்கடன் வசூல்'),
   chit_payout: L('Prize payout', 'ஏலத் தொகை வழங்கல்'), chit_payout_kept: L('Payout kept by the company', 'நிறுவனம் வைத்துக்கொண்ட தொகை'), chit_payout_deduction: L('Dues taken off the payout', 'வழங்கலில் நிலுவை பிடித்தம்'),
   chit_refund: L('Refund to a member who left', 'விலகியவருக்கு திருப்பியது'), chit_payback: L('Excess paid back', 'கூடுதல் திருப்பியது'),
   chit_company: r.dir === 'in' ? L('Company auction money received back', 'நிறுவன ஏலப் பணம் திரும்பியது') : L('Company auction money given out', 'நிறுவன ஏலப் பணம் கொடுத்தது') })[r.source] || '';
@@ -23,7 +23,7 @@ export function logRows(rows, mode = '') {
 
 // Received and paid out, in cash and through the bank; then, when the office cash is known, how it gets from its opening to its closing. [kind, label, cash, account, unknown, total]
 export function tallyRows(r, L = en) {
-  const T = r.totals, add = (a, b) => ({ cash: a.cashPaise + b.cashPaise, acc: accountPaise(a) + accountPaise(b), unk: a.unknownPaise + b.unknownPaise }), i = add(T.collected, T.otherIn), o = add(T.prize, T.otherOut), d = r.drawer;
+  const T = r.totals, add = (...list) => ({ cash: list.reduce((t, a) => t + a.cashPaise, 0), acc: list.reduce((t, a) => t + accountPaise(a), 0), unk: list.reduce((t, a) => t + a.unknownPaise, 0) }), i = add(T.collected, T.lateFee, T.otherIn), o = add(T.prize, T.otherOut), d = r.drawer;
   const rows = [['in', L('Received (+)', 'வரவு (+)'), i.cash, i.acc, i.unk, T.inPaise], ['out', L('Paid out (−)', 'செலவு (−)'), o.cash, o.acc, o.unk, T.outPaise], ['net', L('Net of the chits', 'சீட்டுகளின் நிகரம்'), i.cash - o.cash, i.acc - o.acc, i.unk - o.unk, T.netPaise]];
   if (!d) return rows;
   const cash = (kind, label, p) => rows.push([kind, label, p, null, null, null]);
@@ -38,18 +38,18 @@ export function tallyRows(r, L = en) {
 }
 
 // What the group table shows besides its fixed columns: only what the period has.
-export const extraColumns = t => ({ unknown: t.collected.unknownPaise > 0, otherIn: t.otherIn.totalPaise > 0, otherOut: t.otherOut.totalPaise > 0 });
+export const extraColumns = t => ({ unknown: t.collected.unknownPaise > 0, lateFee: t.lateFee.totalPaise > 0, otherIn: t.otherIn.totalPaise > 0, otherOut: t.otherOut.totalPaise > 0 });
 
 function tallyTable(r, L) {
-  const unk = r.totals.collected.unknownPaise + r.totals.otherIn.unknownPaise + r.totals.prize.unknownPaise + r.totals.otherOut.unknownPaise > 0;
+  const unk = r.totals.collected.unknownPaise + r.totals.lateFee.unknownPaise + r.totals.otherIn.unknownPaise + r.totals.prize.unknownPaise + r.totals.otherOut.unknownPaise > 0;
   return { columns: [{ label: L('Cash and bank tally', 'ரொக்கம் & வங்கி சரிபார்ப்பு') }, { label: L('Cash', 'ரொக்கம்'), money: true }, { label: L('Bank / UPI', 'வங்கி / UPI'), money: true }, ...(unk ? [{ label: L('Mode not recorded', 'முறை பதிவாகவில்லை'), money: true }] : []), { label: L('Total', 'மொத்தம்'), money: true }],
     rows: tallyRows(r, L).map(([, label, c, a, u, t]) => [label, c, a, ...(unk ? [u] : []), t]) };
 }
 function groupTable(r, L) {
   const T = r.totals, X = extraColumns(T), M = { money: true };
-  const line = g => [g.receipts, g.collected.cashPaise, accountPaise(g.collected), ...(X.unknown ? [g.collected.unknownPaise] : []), g.collected.totalPaise, ...(X.otherIn ? [g.otherIn.totalPaise] : []), g.prize.totalPaise, ...(X.otherOut ? [g.otherOut.totalPaise] : [])];
+  const line = g => [g.receipts, g.collected.cashPaise, accountPaise(g.collected), ...(X.unknown ? [g.collected.unknownPaise] : []), g.collected.totalPaise, ...(X.lateFee ? [g.lateFee.totalPaise] : []), ...(X.otherIn ? [g.otherIn.totalPaise] : []), g.prize.totalPaise, ...(X.otherOut ? [g.otherOut.totalPaise] : [])];
   return { columns: [{ label: L('Chit group', 'சீட்டுக் குழு') }, { label: L('Receipts', 'ரசீதுகள்'), num: true }, { label: L('Cash', 'ரொக்கம்'), ...M }, { label: L('Bank / UPI', 'வங்கி / UPI'), ...M }, ...(X.unknown ? [{ label: L('Mode not recorded', 'முறை பதிவாகவில்லை'), ...M }] : []), { label: L('Total collected', 'மொத்த வசூல்'), ...M },
-    ...(X.otherIn ? [{ label: L('Company money back', 'நிறுவனப் பணம் வரவு'), ...M }] : []), { label: L('Prize payout', 'ஏல வழங்கல்'), ...M }, ...(X.otherOut ? [{ label: L('Other paid out', 'பிற செலவு'), ...M }] : []), { label: L('Dividend, each', 'தள்ளுபடி, ஒருவருக்கு'), ...M }, { label: L('Commission', 'கமிஷன்'), ...M }],
+    ...(X.lateFee ? [{ label: L('Late fees', 'தாமதக் கட்டணம்'), ...M }] : []), ...(X.otherIn ? [{ label: L('Company money back', 'நிறுவனப் பணம் வரவு'), ...M }] : []), { label: L('Prize payout', 'ஏல வழங்கல்'), ...M }, ...(X.otherOut ? [{ label: L('Other paid out', 'பிற செலவு'), ...M }] : []), { label: L('Dividend, each', 'தள்ளுபடி, ஒருவருக்கு'), ...M }, { label: L('Commission', 'கமிஷன்'), ...M }],
     rows: r.groups.map(g => [groupTitle(g, L) + (g.number ? ` (${g.number})` : ''), ...line(g), g.auctions ? g.dividendPaise : '', g.auctions ? g.commissionPaise : '']), foot: [L('Total', 'மொத்தம்'), ...line(T), '', T.commissionPaise] };
 }
 function logTable(r, mode, L) {

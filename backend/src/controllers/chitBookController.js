@@ -14,6 +14,7 @@ const { planAutoMoves } = require('../services/chitAutoMoves');
 const { groupLedger, isSpare, carriedShort, oldestFirst, STATUS } = require('../services/chitDues');
 const { readMemberCollect, planCollect, memberDues, walletBalance, planDeduction } = require('../services/chitMemberPay');
 const { guarantorOf, guarantorNeeded, guarantorMissing, readGuarantor } = require('../services/chitGuarantor');
+const lateFee = require('../services/chitLateFee');
 const { memberPassbook } = require('../services/chitPassbook');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
@@ -30,7 +31,7 @@ const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : 
 function shape(g) {
   const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
   const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8));
-  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
+  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay) };
 }
 const paidBackOf = (list, memberId) => list.filter(p => p.status === 'held' && (memberId === undefined || p.memberId === memberId)).reduce((t, p) => t + p.amountPaise, 0);
 const group404 = async id => (await ChitGroup.findOne({ id: String(id || '') }).lean()) || fail('No such chit group', 404);
@@ -49,7 +50,7 @@ async function groupView(g) {
   const wins = await ChitAuction.find({ groupId: g.id, status: 'held' }).select('winnerId month date type auctionPaise dividendPaise netPayablePaise').sort({ month: 1, date: 1 }).lean(), won = {};
   for (const a of wins) (won[a.winnerId] = won[a.winnerId] || []).push({ month: a.month, date: a.date, type: a.type, auctionPaise: a.auctionPaise || 0, dividendPaise: a.dividendPaise || 0, netPayablePaise: a.netPayablePaise || 0 });
   return { ...strip(shape(g)), rounds: rounds.map(r => ({ id: r.id, name: r.name, number: r.number, round: r.round || 1, startDate: r.startDate, endDate: r.endDate, memberCount: r.memberIds.length, status: statusOf(r) })),
-    hasNext: rounds.some(r => (r.round || 1) > (g.round || 1)), memberIds: undefined, guarantors: undefined, members: g.memberIds.map(id => byId[id]).filter(Boolean).map(m => ({ ...m, otherGroups: m.groups.filter(x => x.id !== g.id), spareFrom: ((g.spares || []).find(x => x.memberId === m.id) || {}).fromMonth ?? null, guarantor: guarantorOf(g, m.id), won: won[m.id] || [] })), memberCount: g.memberIds.length };
+    hasNext: rounds.some(r => (r.round || 1) > (g.round || 1)), memberIds: undefined, guarantors: undefined, memberGrace: undefined, members: g.memberIds.map(id => byId[id]).filter(Boolean).map(m => ({ ...m, otherGroups: m.groups.filter(x => x.id !== g.id), spareFrom: ((g.spares || []).find(x => x.memberId === m.id) || {}).fromMonth ?? null, guarantor: guarantorOf(g, m.id), ...lateFee.graceOf(g, m.id), won: won[m.id] || [] })), memberCount: g.memberIds.length };
 }
 
 // GET /api/chit/groups
@@ -60,7 +61,7 @@ exports.listGroups = async (req, res) => {
   const held = await ChitAuction.aggregate([{ $match: { status: 'held' } }, { $group: { _id: '$groupId', months: { $addToSet: '$month' } } }]);
   const heldBy = new Map(held.map(h => [h._id, h.months.sort((a, b) => a - b)]));
   res.json({ groups: rows.map(g => { const s = shape(g);
-    return { ...s, auctions: undefined, guarantors: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
+    return { ...s, auctions: undefined, guarantors: undefined, memberGrace: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
 };
 
 // POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, bidStep? (₹) }: the ending date and the auction dates are worked out from them.
@@ -71,7 +72,7 @@ exports.createGroup = async (req, res) => {
   let g;
   try { g = await ChitGroup.create({ ...value, createdBy: req.user.username }); }
   catch (e) { if (e.code === 11000) fail(`The group number ${value.number} is already used by another group`, 409); throw e; }
-  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime, requireGuarantorBeforePayout: g.requireGuarantorBeforePayout };
+  res.locals.audit = { groupId: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months, commissionBp: g.commissionBp, bidStepPaise: g.bidStepPaise, auctionTime: g.auctionTime, requireGuarantorBeforePayout: g.requireGuarantorBeforePayout, ...(g.enableLateFee ? lateFee.settingsOf(g) : {}) };
   res.status(201).json(await groupView(g.toObject()));
 };
 
@@ -86,7 +87,9 @@ exports.renewGroup = async (req, res) => {
   const { value, errors } = readGroup({ name: b.name || was.name, number: b.number || base + suffix, value: b.value == null || b.value === '' ? String(was.valuePaise / 100) : b.value,
     startDate: b.startDate, months: b.months == null || b.months === '' ? was.months : b.months, auctionDay: b.auctionDay == null || b.auctionDay === '' ? was.auctionDay : b.auctionDay, countFrom: b.countFrom || was.countFrom,
     auctionTime: b.auctionTime ?? was.auctionTime, commissionPct: b.commissionPct ?? (was.commissionBp === null ? '' : was.commissionBp / 100), bidStep: b.bidStep ?? (was.bidStepPaise === null ? '' : was.bidStepPaise / 100),
-    requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? raw.requireGuarantorBeforePayout ?? true });   // a round made before the setting: its next round is a new group, so it starts on
+    requireGuarantorBeforePayout: b.requireGuarantorBeforePayout ?? raw.requireGuarantorBeforePayout ?? true,
+    enableLateFee: b.enableLateFee ?? was.enableLateFee, cutoffDaysAfterAuction: b.cutoffDaysAfterAuction ?? was.cutoffDaysAfterAuction, groupGraceDays: b.groupGraceDays ?? was.groupGraceDays,
+    lateFeeType: b.lateFeeType ?? was.lateFeeType, lateFeeValue: b.lateFeeValue ?? was.lateFeeValue / 100 });   // a round made before the setting: its next round is a new group, so it starts on
   if (errors.length) fail(errors[0]);
   if (value.startDate < was.endDate) fail(`The next round cannot start before this round's last month (${was.endDate})`);
   const ids = Array.isArray(b.memberIds) ? [...new Set(b.memberIds.map(String))] : [];
@@ -180,6 +183,23 @@ exports.setGuarantor = async (req, res) => {
   const { memberId: _m, ...now } = entry;
   res.locals.audit = { groupId: g.id, groupName: g.name, memberId, memberName: m.name, previous: was, next: now };
   res.json(now);
+};
+
+// PUT /api/chit/groups/:id/grace/:mid { extraGraceDays, graceNote? }: extra days for one member's place in this group before a late fee is due (services/chitLateFee.js). Stays for every month until
+// it is changed; 0 days takes it away.
+exports.setGrace = async (req, res) => {
+  const g = await group404(req.params.id), memberId = String(req.params.mid || '');
+  if (!g.memberIds.includes(memberId)) fail('This member is not in the group', 404);
+  const m = await ChitMember.findOne({ id: memberId }).select('name').lean();
+  if (!m) fail('No such member', 404);
+  const { value, errors } = lateFee.readGrace(req.body), was = lateFee.graceOf(g, memberId);
+  if (errors.length) fail(errors[0]);
+  const entry = { memberId, ...value };
+  // Written on its own entry, as setGuarantor does.
+  const put = () => ChitGroup.updateOne({ id: g.id, 'memberGrace.memberId': memberId }, { $set: { 'memberGrace.$': entry } });
+  if (!(await put()).matchedCount && !(await ChitGroup.updateOne({ id: g.id, 'memberGrace.memberId': { $ne: memberId } }, { $push: { memberGrace: entry } })).matchedCount) await put();
+  res.locals.audit = { groupId: g.id, groupName: g.name, memberId, memberName: m.name, previous: was, next: value };
+  res.json(value);
 };
 
 // POST /api/chit/groups/:id/members/:mid/remove: the person leaves this group only; they stay on the list and in their other groups.
@@ -544,8 +564,8 @@ function collectedOn(entries, day, month, names = {}, shortOf = null) {
   const sum = list => list.reduce((t, e) => t + e.amountPaise, 0), earlier = got.filter(e => e.month < month);
   const people = {};
   for (const e of got) {
-    const p = people[e.memberId] || (people[e.memberId] = { memberId: e.memberId, name: names[e.memberId] || '', totalPaise: 0, months: {} });
-    p.totalPaise += e.amountPaise; p.months[e.month] = (p.months[e.month] || 0) + e.amountPaise;
+    const p = people[e.memberId] || (people[e.memberId] = { memberId: e.memberId, name: names[e.memberId] || '', totalPaise: 0, lateFeePaise: 0, months: {} });
+    p.totalPaise += e.amountPaise; p.lateFeePaise += e.lateFeePaise || 0; p.months[e.month] = (p.months[e.month] || 0) + e.amountPaise;
   }
   // moves: where the money of the months they paid went on its own (an advance applied to an earlier month's shortage, an excess moved to the next month), with
   // what that month is still short after it (shortOf), so each payment says how much it took off which month.
@@ -553,11 +573,22 @@ function collectedOn(entries, day, month, names = {}, shortOf = null) {
     .map(e => { const to = e.other ? e.other.month : 0, amountPaise = -e.amountPaise, back = to < e.month;
       return { from: e.month, to, amountPaise, kind: back ? 'shortage' : 'excess', ...(back && shortOf ? { stillShortPaise: shortOf(p.memberId, to) } : {}) }; })
     .sort((a, b) => a.from - b.from || a.to - b.to);
-  const byMember = Object.values(people).map(p => ({ memberId: p.memberId, name: p.name, totalPaise: p.totalPaise,
+  const byMember = Object.values(people).map(p => ({ memberId: p.memberId, name: p.name, totalPaise: p.totalPaise, lateFeePaise: p.lateFeePaise,
     parts: Object.entries(p.months).map(([m, a]) => ({ month: Number(m), amountPaise: a, kind: Number(m) < month ? 'earlier' : Number(m) === month ? 'this' : 'later' })).sort((a, b) => a.month - b.month), moves: movesOf(p) }))
     .sort((a, b) => b.totalPaise - a.totalPaise || a.name.localeCompare(b.name));
-  return { date: day, totalPaise: sum(got), toEarlierPaise: sum(earlier), toThisMonthPaise: sum(got.filter(e => e.month === month)), toLaterPaise: sum(got.filter(e => e.month > month)),
+  return { date: day, totalPaise: sum(got), lateFeePaise: lateFee.lateFeeOf(got),   // the late fees taken with it, on top toEarlierPaise: sum(earlier), toThisMonthPaise: sum(got.filter(e => e.month === month)), toLaterPaise: sum(got.filter(e => e.month > month)),
     earlierMonths: [...new Set(earlier.map(e => e.month))].sort((a, b) => a - b), members: byMember.length, byMember };
+}
+
+// The late fee of every member of a group (services/chitLateFee.js), by member id. members: the people's records; ledger: the group's (services/chitDues.js).
+const memberLates = (g, members, ledger, auctions, payments) => Object.fromEntries(ledger.members.map(r => [r.memberId, lateFee.memberLateFees({ group: g, member: members.find(m => m.id === r.memberId) || { id: r.memberId }, months: r.months, auctions, payments })]));
+// As sent to a screen: the member's extra days, and each month up to this one: { month, dueDate, feePaise, chargedPaise }. The screen adds the fee of the months a receipt pays when its date is after dueDate.
+const lateRow = (late, upTo = Infinity) => ({ extraGraceDays: late.extraGraceDays, graceNote: late.graceNote, months: Object.entries(late.months).map(([m, x]) => ({ month: Number(m), ...x })).filter(x => x.month <= upTo) });
+// The late fee a screen asks for with a receipt (₹, blank or 0: not applied), checked against the rules: see planFees.
+function feesOf(parts, date, sent) {
+  const f = lateFee.planFees(parts, date, sent === undefined || sent === null || !String(sent).trim() || Number(sent) === 0 ? 0 : moneyOf(sent, 'late fee'));
+  if (f.changed) fail(f.duePaise ? `The late fee for this receipt is ${(f.duePaise / 100).toFixed(2)}. Look again and save.` : 'There is no late fee on this receipt now. Look again and save.', 409, { code: 'late_fee_changed', lateFeePaise: f.duePaise });
+  return f;
 }
 
 async function collectionView(raw, month) {
@@ -597,9 +628,10 @@ async function collectionView(raw, month) {
   const curMonth = (ledger.months.find(m => !m.isDue) || {}).month, owedBy = excessByMember(ledger, [...excessIds], allEntries, '9999-12-31', curMonth, paybacks);   // what each ticked member is still owed (months auctioned, less paid back)
   // Money held with each member (received, not in any month or group: Collect from member's held excess), shown beside their row and in the totals.
   const heldBy = {}; for (const w of await ChitWallet.find({ memberId: { $in: raw.memberIds }, status: 'held' }).select('memberId amountPaise status').lean()) heldBy[w.memberId] = (heldBy[w.memberId] || 0) + w.amountPaise;
-  const rows = c.rows.map(r => { const k = carried[r.memberId] || { previousShortPaise: 0, previousMonths: [] }; return { ...r, ...k, heldPaise: Math.max(0, heldBy[r.memberId] || 0), ...(cum[r.memberId] || {}), excess: excessIds.has(r.memberId), excessOwedPaise: owedBy[r.memberId] || 0, paidBackPaise: paidBackOf(paybacks, r.memberId), paidAllPaise: paidAll[r.memberId] || 0, pendingPaise: k.previousShortPaise + (status === STATUS.FINAL ? Math.max(0, -r.balancePaise) : 0) }; });
+  const latesOf = memberLates(g, members, ledger, allAuctions, allEntries);
+  const rows = c.rows.map(r => { const k = carried[r.memberId] || { previousShortPaise: 0, previousMonths: [] }; return { ...r, ...k, late: lateRow(latesOf[r.memberId], month), heldPaise: Math.max(0, heldBy[r.memberId] || 0), ...(cum[r.memberId] || {}), excess: excessIds.has(r.memberId), excessOwedPaise: owedBy[r.memberId] || 0, paidBackPaise: paidBackOf(paybacks, r.memberId), paidAllPaise: paidAll[r.memberId] || 0, pendingPaise: k.previousShortPaise + (status === STATUS.FINAL ? Math.max(0, -r.balancePaise) : 0) }; });
   return {
-    group: { id: g.id, name: g.name, valuePaise: g.valuePaise, months: g.months, auctions: g.auctions, memberCount: raw.memberIds.length, settledAt: raw.settledAt || '', allAuctioned: !ledger.months.some(m => !m.isDue) },
+    group: { id: g.id, name: g.name, valuePaise: g.valuePaise, months: g.months, auctions: g.auctions, memberCount: raw.memberIds.length, settledAt: raw.settledAt || '', allAuctioned: !ledger.months.some(m => !m.isDue), ...lateFee.settingsOf(g) },
     month, date: g.auctions[month - 1], status, estimated: status !== STATUS.FINAL, sharePaise: due.basePaise, ...due,
     auctions: auctions.map(a => ({ id: a.id, winnerName: a.winnerName, auctionPaise: a.auctionPaise, dividendPaise: a.dividendPaise, netPayablePaise: a.netPayablePaise, setsDividend: a.id === due.dividendFromId })),
     rows: rows.map(r => ({ ...r, advancePaise: movable(r), movablePaise: movable(r), entries: mine.filter(e => e.memberId === r.memberId).map(entryRow),
@@ -623,15 +655,15 @@ exports.collectionActivity = async (req, res) => {
   const pays = await ChitPayment.find({ groupId: g.id, month, memberId }).lean();
   const froms = await ChitPayment.find({ id: { $in: pays.map(p => p.fromPaymentId).filter(Boolean) } }).select('id receiptNo date amountPaise mode month groupId').lean();
   const iso = d => (d instanceof Date ? d.toISOString() : String(d || ''));
-  const entry = p => ({ id: p.id, kind: p.kind, amountPaise: p.amountPaise, date: p.date, mode: p.mode || '', receiptNo: p.receiptNo || '', note: p.note || '', other: p.other || null, auto: !!p.auto, linkId: p.linkId || '',
+  const entry = p => ({ id: p.id, kind: p.kind, amountPaise: p.amountPaise, lateFeePaise: p.lateFeePaise || 0, date: p.date, mode: p.mode || '', receiptNo: p.receiptNo || '', note: p.note || '', other: p.other || null, auto: !!p.auto, linkId: p.linkId || '',
     status: p.status, ...(p.fromPaymentId && froms.find(x => x.id === p.fromPaymentId) ? { source: { ...froms.find(x => x.id === p.fromPaymentId), groupName: g.name } } : {}) });
   const events = [];
   for (const p of pays) {
     const e = entry(p), edits = p.edits || [];
-    const first = edits.length ? { amountPaise: edits[0].fromAmountPaise, date: edits[0].fromDate, mode: edits[0].fromMode || e.mode } : { amountPaise: e.amountPaise, date: e.date, mode: e.mode };
+    const first = edits.length ? { amountPaise: edits[0].fromAmountPaise, lateFeePaise: edits[0].fromLateFeePaise ?? e.lateFeePaise, date: edits[0].fromDate, mode: edits[0].fromMode || e.mode } : { amountPaise: e.amountPaise, lateFeePaise: e.lateFeePaise, date: e.date, mode: e.mode };
     events.push({ at: iso(p.createdAt), type: 'added', by: p.createdBy || (p.auto ? 'system' : ''), entry: { ...e, ...first } });
-    edits.forEach((x, i) => { const nx = edits[i + 1], to = nx ? { amountPaise: nx.fromAmountPaise, date: nx.fromDate, mode: nx.fromMode || e.mode } : { amountPaise: e.amountPaise, date: e.date, mode: e.mode };
-      events.push({ at: iso(x.at), type: 'edited', by: x.by || '', reason: x.reason || '', entry: e, from: { amountPaise: x.fromAmountPaise, date: x.fromDate, mode: x.fromMode || '' }, to }); });
+    edits.forEach((x, i) => { const nx = edits[i + 1], to = nx ? { amountPaise: nx.fromAmountPaise, lateFeePaise: nx.fromLateFeePaise ?? e.lateFeePaise, date: nx.fromDate, mode: nx.fromMode || e.mode } : { amountPaise: e.amountPaise, lateFeePaise: e.lateFeePaise, date: e.date, mode: e.mode };
+      events.push({ at: iso(x.at), type: 'edited', by: x.by || '', reason: x.reason || '', entry: e, from: { amountPaise: x.fromAmountPaise, lateFeePaise: x.fromLateFeePaise ?? to.lateFeePaise, date: x.fromDate, mode: x.fromMode || '' }, to }); });
     if (p.status === 'reversed') events.push({ at: iso(p.reversedAt), type: 'deleted', by: p.reversedBy || '', reason: p.reverseReason || '', entry: e });
   }
   events.sort((a, b) => b.at.localeCompare(a.at) || (a.type === 'added' ? 1 : -1));
@@ -647,6 +679,8 @@ exports.getCollection = async (req, res) => {
 // POST /api/chit/groups/:id/collection/:month/payments { memberId, amount (₹), mode, date?, note?, carry? }: money collected from a member for the month. Several add up.
 // With carry: true the amount first pays the member's shortage of earlier months, oldest first, and the rest goes to this month: one receipt for all of it, the parts
 // linked so that deleting the payment deletes every part. Or { all: true, mode, date? }: every member with nothing entered for the month pays what they owe.
+// lateFee (₹, one member only): the late fee taken on top of the amount, as the screen shows it; checked against the group's rules and kept apart on each late month's part
+// (services/chitLateFee.js). Left out or 0: none is taken, and what was due is noted in the activity log.
 exports.collect = async (req, res) => {
   const raw = await group404(req.params.id), g = shape(raw), month = monthOf(g, req.params.month), b = req.body || {};
   const mode = String(b.mode || '').toLowerCase();
@@ -658,7 +692,7 @@ exports.collect = async (req, res) => {
   // The money goes into the month it is collected on, whatever its date (an earlier month's money is often entered later). The rule that sent money dated after
   // the month's auction to the next month is switched off; `earlier` is still accepted and ignored.
   const into = month;
-  let rows;
+  let rows, fee = { fees: [], skippedPaise: 0 }, late = { lateFeePaise: 0, skippedPaise: 0 };
   if (b.all) {
     const v = await collectionView(raw, month);
     rows = v.rows.filter(r => !r.entered && r.duePaise > 0).map(r => ({ memberId: r.memberId, amountPaise: r.duePaise }));
@@ -669,21 +703,26 @@ exports.collect = async (req, res) => {
     const amountPaise = moneyOf(b.amount, 'amount collected');
     if (amountPaise > g.valuePaise) fail('The amount cannot be more than the chit value');
     rows = [{ memberId, amountPaise }];
+    const row = b.carry || g.enableLateFee ? (await collectionView(raw, month)).rows.find(r => r.memberId === memberId) : null;
+    const lateOf = row ? { months: Object.fromEntries(row.late.months.map(x => [x.month, x])) } : null;
+    const auditFee = () => ({ ...(fee.fees.some(Boolean) ? { lateFeePaise: fee.duePaise } : {}), ...(fee.skippedPaise ? { lateFeeSkippedPaise: fee.skippedPaise } : {}) });
     if (b.carry) {
-      const row = (await collectionView(raw, month)).rows.find(r => r.memberId === memberId);
       const parts = oldestFirst(row.previousMonths, month, amountPaise);
       if (parts.length > 1 || parts[0].month !== month) {
+        fee = feesOf(parts.map(p => ({ month: p.month, late: lateOf })), date, b.lateFee);
         const linkId = newId('col'), receiptNo = receiptText(await nextReceipts(1));
-        await ChitPayment.insertMany(parts.map(p => ({ id: newId('cp'), groupId: g.id, month: p.month, memberId, kind: 'payment', amountPaise: p.amountPaise, mode, date, note, receiptNo, linkId, createdBy: req.user.username })));
-        res.locals.audit = { groupId: g.id, groupName: g.name, month, memberId, memberName: row.name, amountPaise, mode, receiptNo, linkId, parts };
+        await ChitPayment.insertMany(parts.map((p, i) => ({ id: newId('cp'), groupId: g.id, month: p.month, memberId, kind: 'payment', amountPaise: p.amountPaise, lateFeePaise: fee.fees[i], mode, date, note, receiptNo, linkId, createdBy: req.user.username })));
+        res.locals.audit = { groupId: g.id, groupName: g.name, month, memberId, memberName: row.name, amountPaise, ...auditFee(), mode, receiptNo, linkId, parts };
         return res.status(201).json({ ...(await collectionView(raw, month)), saved: { linkId, receiptNo, parts } });
       }
     }
+    fee = feesOf([{ month, late: lateOf }], date, b.lateFee);
+    late = auditFee();
   }
   const first = await nextReceipts(rows.length);
-  await ChitPayment.insertMany(rows.map((r, i) => ({ id: newId('cp'), groupId: g.id, month: into, memberId: r.memberId, kind: 'payment', amountPaise: r.amountPaise, mode, date, note,
+  await ChitPayment.insertMany(rows.map((r, i) => ({ id: newId('cp'), groupId: g.id, month: into, memberId: r.memberId, kind: 'payment', amountPaise: r.amountPaise, lateFeePaise: fee.fees[i] || 0, mode, date, note,
     receiptNo: receiptText(first + i), createdBy: req.user.username })));
-  res.locals.audit = { groupId: g.id, groupName: g.name, month: into, members: rows.length, amountPaise: rows.reduce((t, r) => t + r.amountPaise, 0), mode, all: !!b.all };
+  res.locals.audit = { groupId: g.id, groupName: g.name, month: into, members: rows.length, amountPaise: rows.reduce((t, r) => t + r.amountPaise, 0), ...late, mode, all: !!b.all };
   res.status(201).json(await collectionView(raw, month));
 };
 
@@ -768,7 +807,7 @@ exports.reversePayment = async (req, res) => {
   if (await ChitPayment.exists({ fromPaymentId: p.id, kind: 'move_out', status: 'held' })) fail('Part of this payment was moved to another month or group. Delete that move first.');
   await assertDate(req.user, 'chit', p.date, 'Deleting payments');
   await reverseLinked(p, reason, req.user.username);
-  res.locals.audit = { groupId: p.groupId, month: p.month, memberId: p.memberId, kind: p.kind, amountPaise: p.amountPaise, linkId: p.linkId || '', reason };
+  res.locals.audit = { groupId: p.groupId, month: p.month, memberId: p.memberId, kind: p.kind, amountPaise: p.amountPaise, ...(p.lateFeePaise ? { lateFeePaise: p.lateFeePaise } : {}), linkId: p.linkId || '', reason };
   res.json(await collectionView(await group404(p.groupId), p.month));
 };
 
@@ -889,7 +928,7 @@ async function linkedParts(e) {
   const held = e.linkId ? await ChitWallet.find({ linkId: e.linkId, status: 'held' }).lean() : [];
   const names = Object.fromEntries((await ChitGroup.find({ id: { $in: [...new Set(pays.map(x => x.groupId))] } }).select('id name').lean()).map(g => [g.id, g.name]));
   const parts = pays.filter(x => ['payment', 'credit_in', 'move_out', 'move_in'].includes(x.kind)).sort((a, b) => (names[a.groupId] || '').localeCompare(names[b.groupId] || '') || a.month - b.month)
-    .map(x => ({ id: x.id, groupId: x.groupId, groupName: names[x.groupId] || '', month: x.month, amountPaise: x.amountPaise, kind: x.kind }));
+    .map(x => ({ id: x.id, groupId: x.groupId, groupName: names[x.groupId] || '', month: x.month, amountPaise: x.amountPaise, lateFeePaise: x.lateFeePaise || 0, kind: x.kind }));
   return { receiptNo: (pays.find(x => x.receiptNo) || held.find(x => x.receiptNo) || e).receiptNo || '', parts,
     keptPaise: held.filter(w => w.kind === 'deposit').reduce((t, w) => t + w.amountPaise, 0), usedExcessPaise: -held.filter(w => w.kind === 'apply').reduce((t, w) => t + w.amountPaise, 0) };
 }
@@ -905,7 +944,7 @@ exports.walletLinked = async (req, res) => {
   res.json(await linkedParts(w));
 };
 
-// PUT /api/chit/payments/:pid { amount?, date?, mode?, reason }: corrects the amount and/or date of a payment collected from a member. The old values stay on the entry (edits).
+// PUT /api/chit/payments/:pid { amount?, lateFee? (₹, only when one was taken; 0 takes it away), date?, mode?, reason }: corrects the amount and/or date of a payment collected from a member. The old values stay on the entry (edits).
 // A payment collected together with other months or groups (one receipt) changes only this part: the receipt's total is the sum of its parts, so it follows; the date changes
 // for every part of the receipt. An old receipt that kept money outside the chits: raising the part takes from that money first (keptChangePaise below zero); lowering it
 // again gives back only what such a correction took.
@@ -924,7 +963,11 @@ exports.editPayment = async (req, res) => {
   if (amountPaise > g.valuePaise) fail('The amount cannot be more than the chit value');
   const mode = b.mode === undefined || b.mode === null || String(b.mode).trim() === '' ? (p.mode || 'cash') : String(b.mode).toLowerCase();
   if (!MODES.includes(mode)) fail('Choose how it was paid: cash, UPI or bank');
-  if (amountPaise === p.amountPaise && date === p.date && mode === (p.mode || 'cash')) fail('Nothing was changed');
+  const wasFee = p.lateFeePaise || 0, feeSent = b.lateFee !== undefined && b.lateFee !== null && String(b.lateFee).trim() !== '';
+  const lateFeePaise = !feeSent ? wasFee : Number(b.lateFee) === 0 ? 0 : moneyOf(b.lateFee, 'late fee');
+  if (lateFeePaise !== wasFee && !wasFee) fail('This payment has no late fee to correct');
+  if (lateFeePaise > g.valuePaise) fail('The late fee cannot be more than the chit value');
+  if (amountPaise === p.amountPaise && lateFeePaise === wasFee && date === p.date && mode === (p.mode || 'cash')) fail('Nothing was changed');
   // Today's payments: the Chit admin may correct them; an earlier day's (or moving one to an earlier day) needs the Super Admin's approval for that date.
   await assertDate(req.user, 'chit', p.date, 'Changes to payments');
   if (date !== p.date) await assertDate(req.user, 'chit', date, 'Payments');
@@ -932,8 +975,8 @@ exports.editPayment = async (req, res) => {
     const moved = (await ChitPayment.find({ fromPaymentId: p.id, kind: 'move_out', status: 'held' }).lean()).reduce((t, x) => t - x.amountPaise, 0);
     if (amountPaise < moved) fail(`${(moved / 100).toFixed(2)} of this payment was moved to another month or group; delete that move first or keep the amount at least that`);
   }
-  const edit = { by: req.user.username, at: today(), reason: reason.slice(0, 200), fromAmountPaise: p.amountPaise, fromDate: p.date, fromMode: p.mode || '' };
-  const done = await ChitPayment.findOneAndUpdate({ id: p.id, status: 'held', amountPaise: p.amountPaise, date: p.date }, { $set: { amountPaise, date, mode }, $push: { edits: edit } }, { new: true }).lean();
+  const edit = { by: req.user.username, at: today(), reason: reason.slice(0, 200), fromAmountPaise: p.amountPaise, fromDate: p.date, fromMode: p.mode || '', fromLateFeePaise: wasFee };
+  const done = await ChitPayment.findOneAndUpdate({ id: p.id, status: 'held', amountPaise: p.amountPaise, date: p.date }, { $set: { amountPaise, lateFeePaise, date, mode }, $push: { edits: edit } }, { new: true }).lean();
   if (!done) fail('This entry was changed meanwhile. Look again and retry.', 409);
   // An old receipt that kept money with the member (no new one does): its total is what was received, so raising this part's amount comes out of what was kept, not on top of it.
   // Raising the part takes from the kept money first (never below what is still held for them: if it was used, only the rest is added on top); lowering it
@@ -963,7 +1006,7 @@ exports.editPayment = async (req, res) => {
   if (p.linkId && date !== p.date) await Promise.all([ChitPayment, ChitWallet].map(M => M.updateMany({ linkId: p.linkId, status: 'held' }, { $set: { date } })));
   // One receipt is paid one way: a new mode applies to every part of it (the other months' payments and what was kept with the member).
   if (p.linkId && mode !== (p.mode || 'cash')) await Promise.all([ChitPayment.updateMany({ linkId: p.linkId, status: 'held', kind: 'payment' }, { $set: { mode } }), ChitWallet.updateMany({ linkId: p.linkId, status: 'held', kind: 'deposit' }, { $set: { mode } })]);
-  res.locals.audit = { groupId: p.groupId, month: p.month, memberId: p.memberId, receiptNo: p.receiptNo || '', previous: { amountPaise: p.amountPaise, date: p.date, mode: p.mode || '' }, next: { amountPaise, date, mode }, ...(keptChangePaise ? { keptChangePaise } : {}), reason };
+  res.locals.audit = { groupId: p.groupId, month: p.month, memberId: p.memberId, receiptNo: p.receiptNo || '', previous: { amountPaise: p.amountPaise, ...(wasFee ? { lateFeePaise: wasFee } : {}), date: p.date, mode: p.mode || '' }, next: { amountPaise, ...(wasFee ? { lateFeePaise } : {}), date, mode }, ...(keptChangePaise ? { keptChangePaise } : {}), reason };
   res.json({ ...(await collectionView(await group404(p.groupId), p.month)), ...(keptChangePaise ? { keptChangePaise } : {}) });
 };
 
@@ -1032,7 +1075,7 @@ exports.memberPassbook = async (req, res) => {
     groups: memberPassbook({ groups, member: m, taken, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)), today: today() }) });
 };
 
-// POST /api/chit/members/:id/collect { amount (₹ received), useExcess (₹ of an old held amount), mode, date?, note?, allocations: [{ groupId, month, amount }] }
+// POST /api/chit/members/:id/collect { amount (₹ received), useExcess (₹ of an old held amount), mode, date?, note?, allocations: [{ groupId, month, amount }], lateFee? (₹, on top of the amount: as in collect) }
 exports.collectFromMember = async (req, res) => {
   const m = await memberOr404(req.params.id), wallet = await walletOf(m.id);
   const { value: v, errors } = readMemberCollect(req.body, { walletPaise: wallet.balancePaise, today: today() });
@@ -1046,16 +1089,19 @@ exports.collectFromMember = async (req, res) => {
     }
     monthOf(groups[a.groupId], a.month);
   }
-  const plan = planCollect(v), linkId = newId('col'), by = req.user.username;
+  const plan = planCollect(v), lates = {};
+  if (Object.values(groups).some(g => g.enableLateFee)) for (const d of (await duesOf(m)).groups) lates[d.group.id] = { months: Object.fromEntries(d.months.filter(x => x.late.dueDate).map(x => [x.month, x.late])) };
+  const fee = feesOf(plan.parts.map(p => ({ month: p.month, late: p.cashPaise ? lates[p.groupId] : null })), v.date, (req.body || {}).lateFee), lateFeePaise = fee.fees.reduce((t, x) => t + x, 0);
+  const linkId = newId('col'), by = req.user.username;
   const receiptNo = v.cashPaise ? receiptText(await nextReceipts(1)) : '';
   const pays = [], held = [];
-  for (const part of plan.parts) {
+  for (const [i, part] of plan.parts.entries()) {
     const g = groups[part.groupId];
     if (part.creditPaise) {
       pays.push({ id: newId('cp'), groupId: g.id, month: part.month, memberId: m.id, kind: 'credit_in', amountPaise: part.creditPaise, date: v.date, note: v.note, linkId, createdBy: by });
       held.push({ id: newId('cw'), memberId: m.id, kind: 'apply', amountPaise: -part.creditPaise, date: v.date, note: v.note, linkId, other: { groupId: g.id, groupName: g.name, month: part.month }, createdBy: by });
     }
-    if (part.cashPaise) pays.push({ id: newId('cp'), groupId: g.id, month: part.month, memberId: m.id, kind: 'payment', amountPaise: part.cashPaise, mode: v.mode, date: v.date, note: v.note, receiptNo, linkId, createdBy: by });
+    if (part.cashPaise) pays.push({ id: newId('cp'), groupId: g.id, month: part.month, memberId: m.id, kind: 'payment', amountPaise: part.cashPaise, lateFeePaise: fee.fees[i], mode: v.mode, date: v.date, note: v.note, receiptNo, linkId, createdBy: by });
   }
   if (pays.length) await ChitPayment.insertMany(pays);
   if (held.length) await ChitWallet.insertMany(held);
@@ -1063,9 +1109,9 @@ exports.collectFromMember = async (req, res) => {
     await Promise.all([ChitPayment.deleteMany({ linkId }), ChitWallet.deleteMany({ linkId })]);
     fail('The old amount changed while this was entered. Look again and retry.', 409);
   }
-  res.locals.audit = { memberId: m.id, memberName: m.name, receiptNo, linkId, amountPaise: v.cashPaise, excessUsedPaise: v.excessPaise,
+  res.locals.audit = { memberId: m.id, memberName: m.name, receiptNo, linkId, amountPaise: v.cashPaise, ...(lateFeePaise ? { lateFeePaise } : {}), ...(fee.skippedPaise ? { lateFeeSkippedPaise: fee.skippedPaise } : {}), excessUsedPaise: v.excessPaise,
     parts: plan.parts.map(x => ({ groupId: x.groupId, groupName: groups[x.groupId].name, month: x.month, amountPaise: x.creditPaise + x.cashPaise })) };
-  res.status(201).json({ ...(await memberCollectView(m)), saved: { linkId, receiptNo, amountPaise: v.cashPaise, excessUsedPaise: v.excessPaise } });
+  res.status(201).json({ ...(await memberCollectView(m)), saved: { linkId, receiptNo, amountPaise: v.cashPaise, lateFeePaise, excessUsedPaise: v.excessPaise } });
 };
 
 // POST /api/chit/wallet/:wid/reverse { reason }: a held-excess entry and everything linked to it.
@@ -1095,6 +1141,7 @@ exports.allDues = async (req, res) => {
     const [auctions, payments, members, payouts] = await Promise.all([ChitAuction.find({ groupId: g.id }).lean(), ChitPayment.find({ groupId: g.id }).lean(), ChitMember.find({ id: { $in: raw.memberIds } }).lean(),
       ChitPayout.find({ groupId: g.id, status: 'held' }).select('auctionId amountPaise').lean()]);
     const l = groupLedger({ group: g, members: members.map(m => ({ id: m.id, name: m.name, phone: m.phone, inGroup: true })), auctions, payments, today: t });
+    const latesOf = memberLates(g, members, l, auctions, payments);
     // The auctions each member has taken in this group, with what has been paid out to them.
     const paidOut = a => payouts.filter(p => p.auctionId === a.id).reduce((s2, p) => s2 + p.amountPaise, 0);
     const wonBy = id => auctions.filter(a => a.status === 'held' && a.winnerId === id).sort((a, b) => a.month - b.month)
@@ -1103,7 +1150,9 @@ exports.allDues = async (req, res) => {
       const doc = members.find(x => x.id === r.memberId) || {};
       const p = people[r.memberId] || (people[r.memberId] = { memberId: r.memberId, name: r.name, phone: r.phone, kind: doc.kind || 'person', isCompany: !!doc.isCompany, groups: [], ...ZERO_FIGURES, _holderId: doc.holderId || '', _forId: doc.forMemberId || '' });
       p.groups.push({ id: g.id, name: g.name, number: g.number, won: wonBy(r.memberId), shortPaise: r.grossOverduePaise, paidPaise: r.paidPaise || 0, dueSoFarPaise: r.grossDuePaise || 0, netOutstandingPaise: r.netOutstandingPaise, advanceBalancePaise: r.advanceBalancePaise, overdueMonths: r.overdueMonths, auctionPendingMonths: l.totals.auctionPendingMonths,
-        pending: r.months.filter(x => x.overduePaise > 0).map(x => ({ month: x.month, date: (l.months[x.month - 1] || {}).date || '', duePaise: x.duePaise, paidPaise: x.paidPaise, pendingPaise: x.overduePaise })) });
+        lateFeePaise: lateFee.feesOn(latesOf[r.memberId], t), extraGraceDays: latesOf[r.memberId].extraGraceDays, graceNote: latesOf[r.memberId].graceNote,   // the late fee if all of it were paid today: shown apart, never in shortPaise
+        pending: r.months.filter(x => x.overduePaise > 0).map(x => ({ month: x.month, date: (l.months[x.month - 1] || {}).date || '', duePaise: x.duePaise, paidPaise: x.paidPaise, pendingPaise: x.overduePaise, dueDate: (latesOf[r.memberId].months[x.month] || {}).dueDate || '', lateFeePaise: lateFee.feeOn(latesOf[r.memberId], x.month, t) })) });
+      p.lateFeePaise = (p.lateFeePaise || 0) + lateFee.feesOn(latesOf[r.memberId], t);
       for (const k of FIGURE_KEYS) p[k] += r[k] || 0;
       p.shortPaise += r.grossOverduePaise; p.aheadPaise += r.advanceBalancePaise; p.overdueMonths += r.overdueMonths; p.auctionPendingMonths += l.totals.auctionPendingMonths;
     }
@@ -1181,17 +1230,20 @@ exports.groupsDues = async (req, res) => {
     const cycle = { month: cy.month, date: cy.date, isDue: cy.isDue, over: !!(cy.isDue && nextOfCy && nextOfCy.datePassed), basePaise: cy.basePaise, dividendPaise: cy.dividendsPaise, duePaise: cy.duePaise, commissionBp: lastAuction ? lastAuction.commissionBp : null };
     const lastReceipt = new Map();
     for (const p of upTo(payments)) if (p.status === 'held' && p.kind === 'payment' && p.receiptNo) { const o = lastReceipt.get(p.memberId); if (!o || p.receiptNo.localeCompare(o.receiptNo, undefined, { numeric: true }) > 0) lastReceipt.set(p.memberId, p); }
+    const latesOf = memberLates(g, people, l, upTo(auctions), upTo(payments));
+    // The late fee if everything were paid on that day, and the oldest unpaid month's last day without one (with the member's extra days).
+    const lateFigures = r => { const x = latesOf[r.memberId], od = r.months.find(c => c.overduePaise > 0 && x.months[c.month]); return { extraGraceDays: x.extraGraceDays, graceNote: x.graceNote, lateFeePaise: lateFee.feesOn(x, t), lateDueDate: od ? x.months[od.month].dueDate : '' }; };
     const cycleOf = r => { const c = r.months[cy.month - 1], p = lastReceipt.get(r.memberId);
       return { spare: isSpare(g, r.memberId, cy.month), duePaise: c.duePaise, paidPaise: c.paidPaise, shortPaise: c.overduePaise, won: winners.has(r.memberId), receipt: p ? { id: p.id, linkId: p.linkId || '', no: p.receiptNo } : null }; };
     const all = l.members.map(r => ({ memberId: r.memberId, cycle: cycleOf(r), name: r.name, phone: r.phone, kind: kind[r.memberId], isCompany: coIds.has(r.memberId), dueSoFarPaise: r.grossDuePaise, grossDuePaise: r.grossDuePaise, paidPaise: r.paidPaise, allocatedPaise: r.allocatedPaise,
       shortPaise: r.grossOverduePaise, grossOverduePaise: r.grossOverduePaise, aheadPaise: r.advanceBalancePaise, advanceBalancePaise: r.advanceBalancePaise, advanceFuturePaise: r.advanceFuturePaise, advancePendingPaise: r.advancePendingPaise,
       advanceOverpaidPaise: r.advanceOverpaidPaise, netOutstandingPaise: r.netOutstandingPaise, futureEstimatedPaise: r.futureEstimatedPaise, auctionPendingEstimatedPaise: r.auctionPendingEstimatedPaise,
-      overdueMonths: r.overdueMonths, oldestUnpaidDate: r.oldestUnpaidDate, lastPaid: r.lastPaid })).sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name));
+      overdueMonths: r.overdueMonths, oldestUnpaidDate: r.oldestUnpaidDate, lastPaid: r.lastPaid, ...lateFigures(r) })).sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name));
     // The company's own member and its seats are the company's, not members' dues: left out of the list and the sums, their shortage given apart.
     const members = all.filter(m => !m.isCompany), company = all.filter(m => m.isCompany);
     const sum = k => members.reduce((s, m) => s + m[k], 0), next = l.months.find(m => !m.datePassed);
     const shownMonths = l.months.filter(inRange);
-    groups.push({ id: g.id, cycle, name: g.name, number: g.number, valuePaise: g.valuePaise, status: g.status, months: g.months, monthsDue: shownMonths.filter(m => m.isDue).length, auctionPendingMonths: shownMonths.filter(m => m.status === 'auction_pending').length, notDueMonths: l.totals.notDueMonths,
+    groups.push({ id: g.id, cycle, enableLateFee: g.enableLateFee, lateFeePaise: sum('lateFeePaise'), name: g.name, number: g.number, valuePaise: g.valuePaise, status: g.status, months: g.months, monthsDue: shownMonths.filter(m => m.isDue).length, auctionPendingMonths: shownMonths.filter(m => m.status === 'auction_pending').length, notDueMonths: l.totals.notDueMonths,
       nextAuction: next ? next.date : '', memberCount: members.length, dueSoFarPaise: sum('dueSoFarPaise'), receivedPaise: sum('paidPaise'), ...Object.fromEntries(FIGURE_KEYS.filter(k => k !== 'paidPaise').map(k => [k, sum(k)])),
       shortPaise: sum('shortPaise'), aheadPaise: sum('aheadPaise'), membersShort: members.filter(m => m.shortPaise > 0).length, ageBuckets: ageBuckets(members),
       companyShortPaise: company.reduce((t, m) => t + m.shortPaise, 0), companyMembers: company.length, monthRows: shownMonths.map(m => {
@@ -1641,7 +1693,7 @@ exports.profitAndLoss = async (req, res) => {
       settledAt: raw.settledAt || '',
       schedule: scheduleOf(r.months, raw.endDate || '') });
   }
-  const keys = ['collectedPaise', 'paidOutPaise', 'refundsPaidPaise', 'cashHeldPaise', 'commissionPaise', 'interestPaise', 'leftoverPaise', 'extraWinnersPaise', 'refundKeptPaise', 'incomePaise', 'toPayWinnersPaise', 'refundsPendingPaise', 'duesOutstandingPaise', 'netDuesOutstandingPaise', 'advanceBalancePaise',
+  const keys = ['collectedPaise', 'paidOutPaise', 'refundsPaidPaise', 'cashHeldPaise', 'commissionPaise', 'interestPaise', 'leftoverPaise', 'extraWinnersPaise', 'refundKeptPaise', 'lateFeePaise', 'incomePaise', 'toPayWinnersPaise', 'refundsPendingPaise', 'duesOutstandingPaise', 'netDuesOutstandingPaise', 'advanceBalancePaise',
     'excessMembers', 'excessMembersPaise', 'excessCollectedPaise', 'paidAbovePaise', 'profitPaise', 'excessOwedPaise'];
   // Money collected and held with members (Collect from member), not yet used for any group month: cash the business holds outside the groups.
   const heldWithMembersPaise = walletBalance(await ChitWallet.find({ status: 'held' }).select('amountPaise status').lean());
@@ -1669,7 +1721,7 @@ exports.receipt = async (req, res) => {
   const raw = await group404(p.groupId), g = shape(raw), m = await ChitMember.findOne({ id: p.memberId }).lean(), s = await Setting.findOne().lean();
   const v = await collectionView(raw, p.month), row = v.rows.find(r => r.memberId === p.memberId);
   res.json({
-    business: s ? s.business : '', receiptNo: p.receiptNo, date: p.date, amountPaise: p.amountPaise, mode: p.mode || '', note: p.note || '', kind: p.kind, status: p.status,
+    business: s ? s.business : '', receiptNo: p.receiptNo, date: p.date, amountPaise: p.amountPaise, lateFeePaise: p.lateFeePaise || 0, mode: p.mode || '', note: p.note || '', kind: p.kind, status: p.status,
     reverseReason: p.reverseReason || '', by: p.createdBy || '',
     member: { name: m ? m.name : '', phone: m ? m.phone : '' },
     group: { name: g.name, number: g.number, valuePaise: g.valuePaise, months: g.months }, month: p.month, monthDate: g.auctions[p.month - 1] || '',
@@ -1688,7 +1740,8 @@ async function collectionReceipt(linkId) {
   const parts = {};
   for (const p of pays) {
     const k = p.groupId + '|' + p.month, g = groups[p.groupId] || { name: '', number: '', auctions: [] };
-    const x = parts[k] || (parts[k] = { groupName: g.name, groupNumber: g.number, month: p.month, monthDate: (g.auctions || [])[p.month - 1] || '', cashPaise: 0, excessPaise: 0 });
+    const x = parts[k] || (parts[k] = { groupName: g.name, groupNumber: g.number, month: p.month, monthDate: (g.auctions || [])[p.month - 1] || '', cashPaise: 0, excessPaise: 0, lateFeePaise: 0 });
+    x.lateFeePaise += p.lateFeePaise || 0;
     if (p.kind === 'credit_in') x.excessPaise += p.amountPaise; else x.cashPaise += p.amountPaise;
   }
   const cash = [...pays.filter(p => p.kind === 'payment'), ...held.filter(w => w.kind === 'deposit')];
@@ -1696,7 +1749,7 @@ async function collectionReceipt(linkId) {
     business: s ? s.business : '', kind: 'collection', receiptNo: first.receiptNo || '', date: first.date, mode: (cash[0] && cash[0].mode) || '', note: first.note || '',
     status: first.status, reverseReason: first.reverseReason || '', by: first.createdBy || '',
     member: { name: m ? m.name : '', phone: m ? m.phone : '' },
-    amountPaise: cash.reduce((t, x) => t + x.amountPaise, 0),
+    amountPaise: cash.reduce((t, x) => t + x.amountPaise, 0), lateFeePaise: pays.reduce((t, p) => t + (p.lateFeePaise || 0), 0),   // the fee is on top of the amount
     excessUsedPaise: -held.filter(w => w.kind === 'apply').reduce((t, w) => t + w.amountPaise, 0),
     keptPaise: held.filter(w => w.kind === 'deposit').reduce((t, w) => t + w.amountPaise, 0),
     parts: Object.values(parts),
@@ -1743,7 +1796,7 @@ exports.dayReport = async (req, res) => {
 const loadCashBook = async (from, to) => {
   const held = { status: 'held' }, upTo = { $lte: to };
   const [payments, deposits, payouts, exits, companyEntries] = await Promise.all([
-    ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('kind mode date amountPaise status').lean(), ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('kind mode date amountPaise status').lean(),
+    ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('kind mode date amountPaise lateFeePaise status').lean(), ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('kind mode date amountPaise status').lean(),
     ChitPayout.find({ ...held, date: upTo }).select('mode date amountPaise deductionPaise status').lean(), ChitExit.find({ ...held, refundStatus: 'paid', refundDate: upTo }).select('refundMode refundDate refundPaise keptPaise refundStatus status').lean(),
     ChitCompanyEntry.find({ ...held, date: upTo }).select('kind mode date cashPaise status').lean()]);
   const paybacks = await ChitExcessPayback.find({ ...held, date: upTo }).select('mode date amountPaise status').lean();
@@ -1826,19 +1879,19 @@ exports.fullReport = async (req, res) => {
   const { raws, groups } = await reportGroups(date);
   const held = { status: 'held' }, upTo = { $lte: date };
   const [bookPayments, deposits, bookPayouts, bookExits, companyEntries, wallets, companyAuctions] = await Promise.all([
-    ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('kind mode date amountPaise status').lean(), ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('kind mode date amountPaise status').lean(),
+    ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('kind mode date amountPaise lateFeePaise status').lean(), ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('kind mode date amountPaise status').lean(),
     ChitPayout.find({ ...held, date: upTo }).select('mode date amountPaise deductionPaise status').lean(), ChitExit.find({ ...held, refundStatus: 'paid', refundDate: upTo }).select('refundMode refundDate refundPaise keptPaise refundStatus status').lean(),
     ChitCompanyEntry.find({}).lean(), ChitWallet.find({ ...held, date: upTo }).select('amountPaise status date').lean(), companyStore.companyAuctions()]);
   const bookPaybacks = await ChitExcessPayback.find({ ...held, date: upTo }).select('mode date amountPaise status').lean();
   const r = fullReport({ groups, companyAuctions, companyEntries, wallets, date,
     book: { payments: bookPayments, deposits, payouts: bookPayouts, exits: bookExits, paybacks: bookPaybacks, companyEntries: companyEntries.filter(e => e.status === 'held' && e.date <= date) } });
   // Checks against the existing reports (computed on their own).
-  const daySum = (list, k) => list.filter(x => x.date === date).reduce((t, x) => t + x[k], 0);
+  const daySum = (list, k) => list.filter(x => x.date === date).reduce((t, x) => t + (x[k] || 0), 0);
   const summary = dailySummary({ groups, date });
   const startedIn = new Set(raws.map(g => g.id)), dayCollected = (await ChitPayment.find({ ...held, date, kind: { $in: ['payment', 'advance'] } }).select('groupId amountPaise').lean()).filter(p => startedIn.has(p.groupId)).reduce((t, p) => t + p.amountPaise, 0);
   r.checks = [
     { what: 'Collected that day = Day report', a: r.totals.collections.receivedTodayPaise, b: dayCollected },
-    { what: 'Money in that day = cash book (collections + kept with members + company recoveries)', a: r.fund.inPaise, b: dayCollected + daySum(deposits, 'amountPaise') + r.fund.companyInTodayPaise },
+    { what: 'Money in that day = cash book (collections + late fees + kept with members + company recoveries)', a: r.fund.inPaise, b: dayCollected + daySum(bookPayments, 'lateFeePaise') + daySum(deposits, 'amountPaise') + r.fund.companyInTodayPaise },
     { what: 'Still to pay to winners = Daily summary', a: r.fund.reserved.winnersPaise, b: summary.totals.toPayPaise },
     { what: 'Summary: overall collection = Daily summary (gross due, all groups)', a: r.summary.totals.overallPaise, b: summary.groups.reduce((t, g) => t + g.grossDuePaise, 0) },
     { what: 'Summary: due = Daily summary (short, all groups)', a: r.summary.totals.duePaise, b: summary.totals.shortPaise },

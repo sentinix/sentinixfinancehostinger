@@ -9,6 +9,7 @@ import { collectable } from '../chit/chitHome.js';
 import { memberCollectPath, suggestMembers } from '../chit/memberPay.js';
 import { openGroup, shownMonths, dividendMonths, unpaidMonths, payoutAt, statementText, rupees } from '../chit/passbook.js';
 import { printReceipt } from '../chit/receipt.js';
+import { GraceBadge, GraceEditor, LateLine } from '../chit/LateFee.jsx';
 
 const LIST = 30;   // members listed before something is typed
 const PILL = L => ({ paid: ['good', L('Paid', 'செலுத்தியது')], pending: ['gold', L('Pending', 'நிலுவை')], overdue: ['bad', L('Overdue', 'தாமதம்')], auction_pending: ['', L('Auction not recorded', 'ஏலம் பதிவாகவில்லை')], not_due: ['', L('Not due yet', 'தவணை வரவில்லை')] });
@@ -27,7 +28,7 @@ function entryText(L, e) {
 
 // Member passbook: staff find a member by name or phone and see, for each of their groups, what they paid, their dividends and their place in the auction; send the statement
 // to the member's phone, or open Collect for them. Read only. fieldLogin: a Field Collector, who can print only the receipts their login may open.
-export default function ChitPassbook({ L, members, memberId, groupId, onPick, canCollect, business, toast, fieldLogin = false }) {
+export default function ChitPassbook({ L, members, memberId, groupId, onPick, canCollect, canEdit = false, business, toast, fieldLogin = false }) {
   const people = useMemo(() => collectable(members).filter(m => (m.groups || []).length || m.id === memberId), [members, memberId]);
   const [q, setQ] = useState(''), [state, setState] = useState({ id: '', data: null, error: '' });
   useEffect(() => {
@@ -37,6 +38,7 @@ export default function ChitPassbook({ L, members, memberId, groupId, onPick, ca
     api(`/chit/members/${encodeURIComponent(memberId)}/passbook`).then(data => live && setState({ id: memberId, data, error: '' }), e => live && setState({ id: memberId, data: null, error: e.message }));
     return () => { live = false; };
   }, [memberId]);
+  const reload = () => api(`/chit/members/${encodeURIComponent(memberId)}/passbook`).then(data => setState({ id: memberId, data, error: '' }));
   const data = memberId && state.id === memberId ? state.data : null;
   return (
     <div className="pb">
@@ -44,7 +46,7 @@ export default function ChitPassbook({ L, members, memberId, groupId, onPick, ca
       {!memberId ? <People L={L} people={people} q={q} onPick={onPick} />
         : state.error ? <div className="alert" role="alert">{state.error}</div>
         : !data ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
-        : <Book key={memberId} L={L} data={data} groupId={groupId} onGroup={g => onPick(memberId, g)} canCollect={canCollect} business={business} toast={toast} fieldLogin={fieldLogin} />}
+        : <Book key={memberId} L={L} data={data} groupId={groupId} onGroup={g => onPick(memberId, g)} canEdit={canEdit} reload={reload} canCollect={canCollect} business={business} toast={toast} fieldLogin={fieldLogin} />}
     </div>
   );
 }
@@ -64,8 +66,8 @@ function People({ L, people, q, onPick }) {
   </>;
 }
 
-function Book({ L, data, groupId, onGroup, canCollect, business, toast, fieldLogin }) {
-  const [tab, setTab] = useState('passbook'), { member, groups, today } = data, g = openGroup(groups, groupId);
+function Book({ L, data, groupId, onGroup, canCollect, canEdit, reload, business, toast, fieldLogin }) {
+  const [grace, setGrace] = useState(''), [tab, setTab] = useState('passbook'), { member, groups, today } = data, g = openGroup(groups, groupId);
   if (!g) return <p className="note">{L(`${member.name} is not in any chit group.`, `${member.name} எந்த சீட்டு குழுவிலும் இல்லை.`)}</p>;
   const text = statementText({ business, member, g, today }, L), wa = waNumber(member.phone), won = g.won[0], digits = String(member.phone || '').replace(/[^\d+]/g, '');
   const tabs = [['passbook', L('Passbook', 'பாஸ்புக்')], ['dividends', L('Dividends', 'ஈவு')], ['auction', L('Auction', 'ஏலம்')]];
@@ -80,6 +82,8 @@ function Book({ L, data, groupId, onGroup, canCollect, business, toast, fieldLog
         <dl><div><dt>{L('Paid so far', 'செலுத்தியது')}</dt><dd>{rupees(g.paidPaise)}</dd></div><div><dt>{L('Dividend', 'ஈவு')}</dt><dd className="gold">{rupees(g.dividendPaise)}</dd></div>
           <div><dt>{L('Balance due', 'நிலுவை')}</dt><dd className={g.shortPaise ? 'due' : 'clear'}>{rupees(g.shortPaise)}</dd></div></dl>
         {(g.advancePaise > 0 || otherPaise > 0) && <p className="pb-group">{g.advancePaise > 0 && L(`${rupees(g.advancePaise)} of what is paid is an advance. `, `செலுத்தியதில் ${rupees(g.advancePaise)} முன்பணம். `)}{otherPaise > 0 && L(`Also owes ${rupees(otherPaise)} in ${others.length === 1 ? others[0].group.name : `${others.length} other groups`}.`, `${others.length === 1 ? others[0].group.name + '-இல்' : `மற்ற ${others.length} குழுக்களில்`} ${rupees(otherPaise)} நிலுவை உள்ளது.`)}</p>}
+        {g.group.enableLateFee && !member.isCompany && member.kind !== 'seat' && (grace === g.group.id ? <GraceEditor key={g.group.id} L={L} groupId={g.group.id} member={{ ...member, extraGraceDays: g.extraGraceDays, graceNote: g.graceNote }} onSaved={reload} onClose={() => setGrace('')} />
+          : <div className="pb-group lf-line">{L('Late fee', 'தாமதக் கட்டணம்')}: {g.lateFeePaise > 0 ? L(`${rupees(g.lateFeePaise)} if paid today`, `இன்று செலுத்தினால் ${rupees(g.lateFeePaise)}`) : L('none today', 'இன்று இல்லை')} <GraceBadge L={L} days={g.extraGraceDays} note={g.graceNote} showNote />{canEdit && <> <button type="button" className="btn sm quiet" onClick={() => setGrace(g.group.id)}>{g.extraGraceDays ? L('Change extra days', 'கூடுதல் நாட்களை மாற்று') : L('Give extra days', 'கூடுதல் நாட்கள் தரவும்')}</button></>}</div>)}
         <div className="pb-share"><a className="btn collect" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} title={wa ? '' : L('No valid phone number: pick the member in WhatsApp', 'சரியான போன் நம்பர் இல்லை: WhatsApp-இல் தேர்ந்தெடுக்கவும்')}>{L('Send on WhatsApp', 'WhatsApp-இல் அனுப்பு')}</a>
           <a className="btn pb-quiet" href={`sms:${wa ? '+' + wa : digits}?body=${encodeURIComponent(text.replace(/\*/g, ''))}`}>SMS</a>
           <button type="button" className="btn pb-quiet" onClick={() => copyText(text, toast, L, L('Statement copied', 'கணக்கு நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button></div>
@@ -87,14 +91,14 @@ function Book({ L, data, groupId, onGroup, canCollect, business, toast, fieldLog
       <section className="pb-main">
         <div className="pb-tabs" role="tablist">{tabs.map(([k, label]) => <button key={k} type="button" role="tab" id={'pb-t-' + k} aria-controls="pb-panel" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>
         <div id="pb-panel" role="tabpanel" aria-labelledby={'pb-t-' + tab} className="pb-panel">
-          {tab === 'passbook' ? <Passbook L={L} g={g} member={member} canCollect={canCollect} fieldLogin={fieldLogin} /> : tab === 'dividends' ? <Dividends L={L} g={g} /> : <Auction key={g.group.id} L={L} g={g} member={member} today={today} />}
+          {tab === 'passbook' ? <Passbook L={L} g={g} member={member} canCollect={canCollect} fieldLogin={fieldLogin} today={today} /> : tab === 'dividends' ? <Dividends L={L} g={g} /> : <Auction key={g.group.id} L={L} g={g} member={member} today={today} />}
         </div>
       </section>
     </div>
   );
 }
 
-function Passbook({ L, g, member, canCollect, fieldLogin }) {
+function Passbook({ L, g, member, canCollect, fieldLogin, today }) {
   const [error, setError] = useState(''), rows = shownMonths(g), due = unpaidMonths(g), pill = PILL(L);
   const print = async e => { setError(''); try { printReceipt(await api(e.linkId ? `/chit/collections/${e.linkId}/receipt` : `/chit/payments/${e.id}/receipt`)); } catch (x) { setError(x.message); } };
   const log = canCollect && <Link className="btn collect" to={memberCollectPath(member.id)}>{L('+ Log receipt', '+ வசூல் பதிவு')}</Link>;
@@ -106,10 +110,10 @@ function Passbook({ L, g, member, canCollect, fieldLogin }) {
     <ul className="pb-months">{rows.map(m => { const [tone, label] = pill[m.state], final = !['auction_pending', 'not_due'].includes(m.state);
       return <li key={m.month}>
         <div className="pb-row"><div><b>{monthText(L, m.month)}</b> <span className={'chip ' + tone}>{label}</span>
-          <small>{dateText(m.date)}{m.spare ? ` · ${L('spare place, nothing to pay', 'காலி இடம், செலுத்த வேண்டியதில்லை')}` : m.dividendPaise > 0 ? ` · ${L('dividend', 'ஈவு')} −${rupees(m.dividendPaise)}` : ''}</small></div>
+          <small>{dateText(m.date)}{m.spare ? ` · ${L('spare place, nothing to pay', 'காலி இடம், செலுத்த வேண்டியதில்லை')}` : m.dividendPaise > 0 ? ` · ${L('dividend', 'ஈவு')} −${rupees(m.dividendPaise)}` : ''}</small>{(m.shortPaise > 0 || m.late.chargedPaise > 0) && <small><LateLine L={L} x={{ month: m.month, ...m.late, ...(m.shortPaise > 0 ? {} : { feePaise: 0 }) }} days={m.shortPaise > 0 ? g.extraGraceDays : 0} note={g.graceNote} date={today} /></small>}</div>
           <div className="pb-amt"><b>{rupees(m.duePaise)}</b>{!final && !m.spare ? <small>{L('estimate', 'மதிப்பீடு')}</small> : m.shortPaise > 0 && m.paidPaise > 0 ? <small className="neg">{L(`${rupees(m.shortPaise)} left`, `${rupees(m.shortPaise)} பாக்கி`)}</small> : m.advancePaise > 0 ? <small className="pos">{L(`${rupees(m.advancePaise)} extra`, `${rupees(m.advancePaise)} கூடுதல்`)}</small> : null}</div></div>
         {m.entries.length > 0 && <ul className="pb-entries">{m.entries.map(e => <li key={e.id}><span>{dateText(e.date)} · {entryText(L, e)}
-          {e.receiptNo && (!fieldLogin || e.linkId ? <> · <button type="button" className="chit-nav-item pb-link" onClick={() => print(e)}>{e.receiptNo}</button></> : ` · ${e.receiptNo}`)}</span><span>{e.amountPaise < 0 ? '−' : ''}{rupees(Math.abs(e.amountPaise))}</span></li>)}</ul>}
+          {e.receiptNo && (!fieldLogin || e.linkId ? <> · <button type="button" className="chit-nav-item pb-link" onClick={() => print(e)}>{e.receiptNo}</button></> : ` · ${e.receiptNo}`)}</span><span>{e.amountPaise < 0 ? '−' : ''}{rupees(Math.abs(e.amountPaise))}{e.lateFeePaise > 0 && ` + ${L('late fee', 'தாமதக் கட்டணம்')} ${rupees(e.lateFeePaise)}`}</span></li>)}</ul>}
       </li>; })}</ul>
   </>;
 }

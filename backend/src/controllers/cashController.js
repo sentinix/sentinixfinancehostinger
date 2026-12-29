@@ -28,7 +28,7 @@ function range(q) {
 async function load(to) {
   const held = { status: 'held' }, upTo = { $lte: to };
   const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups] = await Promise.all([
-    ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('id kind mode date amountPaise status groupId memberId month receiptNo').lean(),
+    ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('id kind mode date amountPaise lateFeePaise status groupId memberId month receiptNo').lean(),
     ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('id kind mode date amountPaise status memberId receiptNo').lean(),
     ChitBadDebt.find({ 'entries.0': { $exists: true } }).select('id name entries').lean(),
     ChitPayout.find({ ...held, date: upTo }).select('id mode date amountPaise deductionPaise status groupId memberId memberName month').lean(),
@@ -363,7 +363,7 @@ async function aboutEntries(from, to) {
     ChitPayment.find({ ...held, kind: { $in: ['payment', 'advance'] } }).select(pick).lean(), ChitWallet.find({ ...held, kind: 'deposit' }).select(pick).lean(), ChitBadDebt.find({ 'entries.date': date }).select('id entries').lean(),
     ChitPayout.find(held).select(pick).lean(), ChitExit.find({ status: 'held', refundStatus: 'paid', refundDate: date }).select('id refundBy').lean(), ChitExcessPayback.find(held).select(pick).lean(), ChitCompanyEntry.find(held).select(pick).lean()]);
   const about = {}, put = (key, x) => { about[key] = { by: x.createdBy || '', month: x.month || 0, ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), enteredOn: dayOf(x.createdAt), time: timeOf(x.createdAt) } : {}) }; };
-  for (const [source, list] of [['chit_payment', payments], ['chit_wallet', deposits], ['chit_payout', payouts], ['chit_payout_kept', payouts], ['chit_payout_deduction', payouts], ['chit_payback', paybacks], ['chit_company', company]]) for (const x of list) put(`${source}:${x.id}`, x);
+  for (const [source, list] of [['chit_payment', payments], ['chit_late_fee', payments], ['chit_wallet', deposits], ['chit_payout', payouts], ['chit_payout_kept', payouts], ['chit_payout_deduction', payouts], ['chit_payback', paybacks], ['chit_company', company]]) for (const x of list) put(`${source}:${x.id}`, x);
   for (const b of badDebts) for (const e of b.entries || []) about[`chit_bad_debt:${b.id}:${e.id}`] = { by: e.by || '' };
   for (const x of exits) about[`chit_refund:${x.id}`] = { by: x.refundBy || '' };
   const users = await User.find({ username: { $in: [...new Set(Object.values(about).map(x => x.by).filter(Boolean))] } }).select('username name').lean(), names = Object.fromEntries(users.map(u => [u.username, u.name]));

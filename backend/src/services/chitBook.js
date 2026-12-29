@@ -2,6 +2,7 @@
 'use strict';
 const { normalizePhone } = require('./phone');
 const { toPaise, toBasisPoints } = require('./money');
+const { readLateFee } = require('./chitLateFee');
 
 const isDate = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return false; const d = new Date(s + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
 const text = v => String(v == null ? '' : v).trim();
@@ -21,7 +22,7 @@ function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 
-// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹), requireGuarantorBeforePayout }. One left out is not in the answer (a group keeps what it has); an empty one clears it.
+// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹), requireGuarantorBeforePayout }, and the late fee (./chitLateFee). One left out is not in the answer (a group keeps what it has); an empty one clears it.
 function readRules(b, errors) {
   const out = {}, sent = k => b[k] !== undefined && b[k] !== null, t = text(b.auctionTime);
   if (sent('requireGuarantorBeforePayout')) out.requireGuarantorBeforePayout = b.requireGuarantorBeforePayout === true;
@@ -36,7 +37,7 @@ function readRules(b, errors) {
     try { if (text(b.bidStep)) p = toPaise(b.bidStep); } catch (e) { p = -1; }
     if (p !== null && p < 0) errors.push('Enter the minimum bid raise as an amount of money'); else out.bidStepPaise = p || null;
   }
-  return out;
+  return { ...out, ...readLateFee(b, errors, toPaise) };   // two decimals either way: 100 paise to the rupee, 100 basis points to the percent
 }
 
 // body: { name, number, value (₹), startDate, months, auctionDay, and the rules above }. Answers { value, errors } where value has valuePaise and the worked-out endDate (the last auction) and auctionDate (the first).
@@ -55,6 +56,7 @@ function readGroup(body = {}) {
   if (!Number.isInteger(auctionDay) || auctionDay < 1 || auctionDay > 31) errors.push('Enter the auction day of the month (1 to 31)');
   const rules = readRules(b, errors);
   if (valueOk && rules.bidStepPaise > valuePaise) errors.push('The minimum bid raise cannot be more than the chit value');
+  if (valueOk && rules.lateFeeType === 'flat' && rules.lateFeeValue > valuePaise) errors.push('The late fee cannot be more than the chit value');
   const dates = errors.length ? [] : auctionDates(startDate, months, auctionDay);
   const countFrom = b.countFrom === 'same' ? 'same' : b.countFrom === 'next' ? 'next' : '';   // left out when not sent: a group keeps what it has
   return { value: { name, number, valuePaise, startDate, months, auctionDay, ...rules, ...(countFrom ? { countFrom } : {}), endDate: dates.length ? dates[dates.length - 1] : '', auctionDate: dates.length ? dates[0] : '' }, errors };

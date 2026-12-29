@@ -20,11 +20,11 @@ function Card({ label, chip, tone, value, children }) {
 }
 
 function Cards({ r, L }) {
-  const T = r.totals, d = r.drawer, C = T.collected, cashIn = C.cashPaise + T.otherIn.cashPaise, cashOut = T.prize.cashPaise + T.otherOut.cashPaise;
+  const T = r.totals, d = r.drawer, C = T.collected, cashIn = C.cashPaise + T.lateFee.cashPaise + T.otherIn.cashPaise, cashOut = T.prize.cashPaise + T.otherOut.cashPaise;
   return (
     <div className="db-cards">
       <Card tone="in" label={L('Total collections (+)', 'மொத்த வசூல் (+)')} chip={<span className="chip good">{L(`${T.receipts} receipt${T.receipts === 1 ? '' : 's'}`, `${T.receipts} ரசீது`)}</span>} value={short(C.totalPaise)}>
-        <span>{L('Cash', 'ரொக்கம்')} {short(C.cashPaise)}</span><span>{L('Bank / UPI', 'வங்கி / UPI')} {short(accountPaise(C))}</span></Card>
+        <span>{L('Cash', 'ரொக்கம்')} {short(C.cashPaise)}</span><span>{L('Bank / UPI', 'வங்கி / UPI')} {short(accountPaise(C))}</span>{T.lateFee.totalPaise > 0 && <span>{L('Late fees, on top', 'கூடுதலாக தாமதக் கட்டணம்')} {short(T.lateFee.totalPaise)}</span>}</Card>
       <Card tone="out" label={L('Paid out (−)', 'வழங்கியது (−)')} chip={<span className="chip gold">{L(`${T.winners} winner${T.winners === 1 ? '' : 's'} paid`, `${T.winners} வெற்றியாளர்`)}</span>} value={short(T.outPaise)}>
         {T.otherOut.totalPaise > 0 && <span>{L('Prizes', 'ஏலத் தொகை')} {short(T.prize.totalPaise)} · {L('other', 'பிற')} {short(T.otherOut.totalPaise)}</span>}<span>{L('Commission earned', 'கமிஷன்')} {short(T.commissionPaise)}</span></Card>
       {d ? <Card tone="cash" label={L('Cash that should be in the office', 'அலுவலகத்தில் இருக்க வேண்டிய ரொக்கம்')} chip={<i />} value={short(d.closingPaise)}>
@@ -52,13 +52,13 @@ function Tally({ r, L }) {
 }
 
 function Groups({ r, L }) {
-  const T = r.totals, X = extraColumns(T), th = { rec: L('Receipts', 'ரசீதுகள்'), cash: L('Cash collected', 'ரொக்க வசூல்'), acc: L('Bank / UPI', 'வங்கி / UPI'), unk: L('Mode not recorded', 'முறை பதிவாகவில்லை'), tot: L('Total collected', 'மொத்த வசூல்'), oin: L('Company money back', 'நிறுவனப் பணம் வரவு'), prize: L('Prize payout', 'ஏல வழங்கல்'), oout: L('Other paid out', 'பிற செலவு'), div: L('Dividend, each', 'தள்ளுபடி, ஒருவருக்கு'), com: L('Commission', 'கமிஷன்') };
+  const T = r.totals, X = extraColumns(T), th = { rec: L('Receipts', 'ரசீதுகள்'), cash: L('Cash collected', 'ரொக்க வசூல்'), acc: L('Bank / UPI', 'வங்கி / UPI'), unk: L('Mode not recorded', 'முறை பதிவாகவில்லை'), tot: L('Total collected', 'மொத்த வசூல்'), fee: L('Late fees', 'தாமதக் கட்டணம்'), oin: L('Company money back', 'நிறுவனப் பணம் வரவு'), prize: L('Prize payout', 'ஏல வழங்கல்'), oout: L('Other paid out', 'பிற செலவு'), div: L('Dividend, each', 'தள்ளுபடி, ஒருவருக்கு'), com: L('Commission', 'கமிஷன்') };
   const cells = g => <><td data-label={th.rec}>{g.receipts}</td><td data-label={th.cash}>{some(g.collected.cashPaise)}</td><td data-label={th.acc}>{some(accountPaise(g.collected))}</td>{X.unknown && <td data-label={th.unk}>{some(g.collected.unknownPaise)}</td>}<td data-label={th.tot} className="db-in">{some(g.collected.totalPaise)}</td>
-    {X.otherIn && <td data-label={th.oin} className="db-in">{some(g.otherIn.totalPaise)}</td>}<td data-label={th.prize} className="db-out">{some(g.prize.totalPaise)}</td>{X.otherOut && <td data-label={th.oout} className="db-out">{some(g.otherOut.totalPaise)}</td>}</>;
+    {X.lateFee && <td data-label={th.fee} className="db-in">{some(g.lateFee.totalPaise)}</td>}{X.otherIn && <td data-label={th.oin} className="db-in">{some(g.otherIn.totalPaise)}</td>}<td data-label={th.prize} className="db-out">{some(g.prize.totalPaise)}</td>{X.otherOut && <td data-label={th.oout} className="db-out">{some(g.otherOut.totalPaise)}</td>}</>;
   return (
     <div className="panel"><h3>{L('By chit group', 'குழு வாரியாக')}</h3><p className="sub">{L('Commission and dividend are of the auctions held in this period. A receipt that covers two groups counts in both, and once in the total.', 'கமிஷனும் தள்ளுபடியும் இந்தக் காலத்தில் நடந்த ஏலங்களுக்கு. இரண்டு குழுக்களுக்கான ஒரே ரசீது இரண்டிலும் எண்ணப்படும், மொத்தத்தில் ஒரு முறை.')}</p>
       {!r.groups.length ? <p className="note">{L('No money moved and no auction was held.', 'பண நடமாட்டமும் ஏலமும் இல்லை.')}</p> : <div className="scroll db-cardrows" style={{ marginTop: 10 }}><table>
-        <thead><tr><th className="l">{L('Chit group', 'சீட்டுக் குழு')}</th>{['rec', 'cash', 'acc', X.unknown && 'unk', 'tot', X.otherIn && 'oin', 'prize', X.otherOut && 'oout', 'div', 'com'].filter(Boolean).map(k => <th key={k}>{th[k]}</th>)}</tr></thead>
+        <thead><tr><th className="l">{L('Chit group', 'சீட்டுக் குழு')}</th>{['rec', 'cash', 'acc', X.unknown && 'unk', 'tot', X.lateFee && 'fee', X.otherIn && 'oin', 'prize', X.otherOut && 'oout', 'div', 'com'].filter(Boolean).map(k => <th key={k}>{th[k]}</th>)}</tr></thead>
         <tbody>{r.groups.map(g => <tr key={g.groupId || 'none'}><td className="l db-name">{g.groupId ? <Link to={groupPath(g.groupId)}><b>{groupTitle(g, L)}</b></Link> : <b>{groupTitle(g, L)}</b>}<div className="sub">{g.number || L('Bad debt and old amounts', 'வராக்கடன் மற்றும் பழைய தொகைகள்')}</div></td>{cells(g)}
           <td data-label={th.div}>{g.auctions ? short(g.dividendPaise) : '—'}</td><td data-label={th.com}>{g.auctions ? short(g.commissionPaise) : '—'}</td></tr>)}</tbody>
         <tfoot><tr><td className="l db-name"><b>{L('Total', 'மொத்தம்')}</b></td>{cells(T)}<td className="db-skip" /><td data-label={th.com}>{some(T.commissionPaise)}</td></tr></tfoot></table></div>}

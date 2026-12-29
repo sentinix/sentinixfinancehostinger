@@ -40,6 +40,7 @@ export function statementText({ business, member, g, today }, L = en => en) {
     ...(g.advancePaise > 0 ? [`${L('Of it, paid in advance', 'இதில் முன்பணம்')}: ${rupees(g.advancePaise)}`] : []),
     `*${L('Balance due', 'செலுத்த வேண்டியது')}: ${rupees(g.shortPaise)}*`,
     ...due.map(m => `• ${L(`Month ${m.month}`, `மாதம் ${m.month}`)} (${dateText(m.date)}): ${rupees(m.shortPaise)}`),
+    ...(g.lateFeePaise > 0 ? [`${L('Late fee if paid today', 'இன்று செலுத்தினால் தாமதக் கட்டணம்')}: ${rupees(g.lateFeePaise)}`] : []),
     '', L('Thank you.', 'நன்றி.')
   ].join('\n');
 }

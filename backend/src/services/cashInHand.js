@@ -44,8 +44,11 @@ const refundMoneyPaise = x => Math.max(0, (x.refundPaise || 0) - (x.keptPaise ||
 function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], groupNames = {}, memberNames = {} }) {
   const out = [], held = list => list.filter(x => x.status === 'held');
   const add = (source, id, x) => { if (x.amountPaise > 0 && x.date) out.push({ key: `${source}:${id}`, source, sourceId: id, dir: HEADS[x.head].dir, groupName: groupNames[x.groupId] || '', ...x, mode: x.mode === 'none' ? 'none' : modeOf(x.mode) }); };
-  for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance')
+  for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') {
     add('chit_payment', p.id, { date: p.date, head: 'collection', mode: p.mode, amountPaise: p.amountPaise, groupId: p.groupId, memberName: memberNames[p.memberId] || '', what: p.kind === 'advance' ? 'Old advance' : `Collection · month ${p.month}`, ref: p.receiptNo || '' });
+    // The late fee taken with it: money received too, on its own line, so the collections stay the instalments.
+    add('chit_late_fee', p.id, { date: p.date, head: 'other_in', mode: p.mode, amountPaise: p.lateFeePaise || 0, groupId: p.groupId, memberName: memberNames[p.memberId] || '', what: `Late fee · month ${p.month}`, ref: p.receiptNo || '' });
+  }
   for (const d of held(deposits)) if (d.kind === 'deposit')
     add('chit_wallet', d.id, { date: d.date, head: 'collection', mode: d.mode, amountPaise: d.amountPaise, groupId: '', memberName: memberNames[d.memberId] || '', what: 'Collected, kept with the member (excess)', ref: d.receiptNo || '' });
   for (const b of badDebts) for (const e of held(b.entries || []))
@@ -190,6 +193,7 @@ function chitMonthFrom(auctionDates = [], date) {
 // What each source is, for the breakdown (every amount of the summary traces back to these lines and, through them, to its records).
 const SOURCES = {
   chit_payment: 'Chit collections from members (payments and old advances)',
+  chit_late_fee: 'Late fees from chit members',
   chit_wallet: 'Collected and kept with the member (excess, Collect from member)',
   chit_bad_debt: 'Bad debt collected',
   chit_payout: 'Payouts to auction winners',

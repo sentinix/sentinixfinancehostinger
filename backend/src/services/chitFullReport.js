@@ -116,7 +116,7 @@ function fullReport({ groups, companyAuctions = [], companyEntries = [], book, w
   const fund = {
     openingPaise: cb.opening.cashPaise + cb.opening.accountPaise, inPaise: day.inPaise, outPaise: day.outPaise, closingPaise: closing, cashPaise: cb.closing.cashPaise, accountPaise: cb.closing.accountPaise,
     collectionsTodayPaise: sum(collections, 'receivedTodayPaise'), payoutsTodayPaise: dayPayouts,
-    companyOutTodayPaise: cb.company.outPaise, companyInTodayPaise: cb.company.inPaise,
+    companyOutTodayPaise: cb.company.outPaise, companyInTodayPaise: cb.company.inPaise, lateFeesTodayPaise: cb.lateFeePaise,
     reserved: { winnersPaise: reservedWinners, refundsPaise: reservedRefunds, heldWithMembersPaise: heldWithMembers, advancesPaise: reservedAdvances, totalPaise: reserved },
     eligiblePaise: closing - reserved
   };

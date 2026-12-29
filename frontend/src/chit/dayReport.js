@@ -26,12 +26,13 @@ export function dayTable(r, withZero = false) {
   // Money kept back from an auction winner's payout against what they owed is part of the day's collection (it cuts their shortage) but is no cash or account money:
   // it gets its own column, and only on a day that has one, so the other days print as before.
   const ded = T.deductionPaise || 0, all = x => x.collectedPaise == null ? x.totalPaise : x.collectedPaise;
-  const lines = rows.map((x, i) => ded ? [i + 1, x.name, x.cashPaise, x.accountPaise, x.deductionPaise || 0, all(x)] : [i + 1, x.name, x.cashPaise, x.accountPaise, x.totalPaise]);
+  const nameOf = x => x.name + (x.lateFeePaise ? ` (with late fee ${money(x.lateFeePaise)})` : '');
+  const lines = rows.map((x, i) => ded ? [i + 1, nameOf(x), x.cashPaise, x.accountPaise, x.deductionPaise || 0, all(x)] : [i + 1, nameOf(x), x.cashPaise, x.accountPaise, x.totalPaise]);
   if (bad) bad.rows.forEach((x, i) => lines.push(ded ? [i + 1, 'Bad debt · ' + badName(x), x.cashPaise, x.accountPaise, 0, x.totalPaise] : [i + 1, 'Bad debt · ' + badName(x), x.cashPaise, x.accountPaise, x.totalPaise]));
   const total = (T.collectedPaise == null ? T.totalPaise : T.collectedPaise) + B.totalPaise, label = bad ? 'Total (members + bad debt)' : 'Total';
   return {
     title: `Collection · ${dateText(r.date)}`,
-    subtitle: `${T.members} member${T.members === 1 ? '' : 's'} paid${bad ? ` · bad debt collected ${money(B.totalPaise)}` : ''} · cash ${money(T.cashPaise + B.cashPaise)} · account ${money(T.accountPaise + B.accountPaise)}${ded ? ` · deducted from payouts ${money(ded)}` : ''} · total ${money(total)}`,
+    subtitle: `${T.members} member${T.members === 1 ? '' : 's'} paid${bad ? ` · bad debt collected ${money(B.totalPaise)}` : ''}${T.lateFeePaise ? ` · late fees included ${money(T.lateFeePaise)}` : ''} · cash ${money(T.cashPaise + B.cashPaise)} · account ${money(T.accountPaise + B.accountPaise)}${ded ? ` · deducted from payouts ${money(ded)}` : ''} · total ${money(total)}`,
     columns: [{ label: 'No.', center: true }, { label: 'Name' }, { label: 'Cash', money: true }, { label: 'Account (UPI / bank)', money: true }, ...(ded ? [{ label: 'Deducted from payout', money: true }] : []), { label: 'Total', money: true }],
     rows: lines,
     foot: ded ? ['', label, T.cashPaise + B.cashPaise, T.accountPaise + B.accountPaise, ded, total] : ['', label, T.cashPaise + B.cashPaise, T.accountPaise + B.accountPaise, total]

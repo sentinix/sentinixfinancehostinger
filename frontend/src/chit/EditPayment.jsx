@@ -6,24 +6,27 @@ import { localToday, MODE_TEXT } from './chitBook.js';
 // groups (linkId, one receipt): the amount changes this part only and the receipt's total follows; the date changes for every part. onSave(entry, { amount, date, reason })
 // returns true when it was saved.
 export default function EditPayment({ L = en => en, entry: e, busy, onSave }) {
-  const [open, setOpen] = useState(false), [f, setF] = useState({ amount: '', date: '', mode: 'cash', reason: '' }), [error, setError] = useState('');
+  const [open, setOpen] = useState(false), [f, setF] = useState({ amount: '', lateFee: '', date: '', mode: 'cash', reason: '' }), [error, setError] = useState('');
   const set = k => ev => setF(v => ({ ...v, [k]: ev.target.value }));
-  const start = () => { setF({ amount: String(e.amountPaise / 100), date: e.date, mode: e.mode || 'cash', reason: '' }); setError(''); setOpen(true); };
+  const start = () => { setF({ amount: String(e.amountPaise / 100), lateFee: String((e.lateFeePaise || 0) / 100), date: e.date, mode: e.mode || 'cash', reason: '' }); setError(''); setOpen(true); };
   if (!open) return <button type="button" className="btn sm ghost" onClick={start}>{L('Edit', 'திருத்து')}</button>;
   const save = async () => {
     const p = parsePaise(f.amount);
     if (!p || p <= 0) return setError(L('Enter the amount', 'தொகையை உள்ளிடவும்'));
+    const fee = e.lateFeePaise ? parsePaise(f.lateFee.trim() || '0') : 0;
+    if (fee === null || fee < 0) return setError(L('Enter the late fee as money, or 0', 'தாமதக் கட்டணத்தை உள்ளிடவும், அல்லது 0'));
     if (!f.date || f.date > localToday()) return setError(L('Choose a date that is not in the future', 'எதிர்கால தேதி வேண்டாம்'));
     if (f.reason.trim().length < 5) return setError(L('Give a reason of at least 5 characters', 'குறைந்தது 5 எழுத்துகளில் காரணம் தரவும்'));
-    if (p === e.amountPaise && f.date === e.date && f.mode === (e.mode || 'cash')) return setError(L('Nothing was changed', 'எதுவும் மாற்றப்படவில்லை'));
+    if (p === e.amountPaise && fee === (e.lateFeePaise || 0) && f.date === e.date && f.mode === (e.mode || 'cash')) return setError(L('Nothing was changed', 'எதுவும் மாற்றப்படவில்லை'));
     setError('');
-    const body = { date: f.date, mode: f.mode, reason: f.reason.trim(), amount: f.amount };
+    const body = { date: f.date, mode: f.mode, reason: f.reason.trim(), amount: f.amount, ...(e.lateFeePaise ? { lateFee: String(fee / 100) } : {}) };
     if (await onSave(e, body)) setOpen(false);
   };
   return (
     <div className="edit-payment" style={{ textAlign: 'left', marginTop: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <label>{L('Amount', 'தொகை')}<input inputMode="decimal" value={f.amount} onChange={set('amount')} style={{ width: '8em' }} /></label>
+        {e.lateFeePaise > 0 && <label>{L('Late fee (0 takes it away)', 'தாமதக் கட்டணம் (0 = நீக்கு)')}<input inputMode="decimal" value={f.lateFee} onChange={set('lateFee')} style={{ width: '8em' }} /></label>}
         <label>{L('Paid by', 'செலுத்திய முறை')}<select value={f.mode} onChange={set('mode')}>{['cash', 'upi', 'bank'].map(m => <option key={m} value={m}>{m === 'upi' ? 'UPI / GPay' : L(MODE_TEXT[m], m === 'cash' ? 'ரொக்கம்' : 'வங்கி')}</option>)}</select></label>
         <label>{L('Date', 'தேதி')}<input type="date" value={f.date} max={localToday()} onChange={set('date')} style={{ width: 'auto' }} /></label>
         <label>{L('Reason', 'காரணம்')}<input value={f.reason} placeholder={L('Why? (5+ letters)', 'ஏன்? (5+ எழுத்துகள்)')} onChange={set('reason')} style={{ width: '11em' }} /></label>
@@ -34,7 +37,7 @@ export default function EditPayment({ L = en => en, entry: e, busy, onSave }) {
         <button type="button" className="btn sm pri" disabled={busy} onClick={save}>{L('Save', 'சேமி')}</button>
         <button type="button" className="btn sm" onClick={() => setOpen(false)}>{L('Cancel', 'ரத்து')}</button>
       </div>
-      {(e.edits || []).length > 0 && <p className="sub">{L('Was', 'முன்பு')}: {e.edits.map(x => `${paiseINR(x.fromAmountPaise)} · ${x.fromDate}${x.fromMode ? ' · ' + (MODE_TEXT[x.fromMode] || x.fromMode) : ''}`).join(' → ')}</p>}
+      {(e.edits || []).length > 0 && <p className="sub">{L('Was', 'முன்பு')}: {e.edits.map(x => `${paiseINR(x.fromAmountPaise)}${x.fromLateFeePaise ? ` + ${L('late fee', 'தாமதக் கட்டணம்')} ${paiseINR(x.fromLateFeePaise)}` : ''} · ${x.fromDate}${x.fromMode ? ' · ' + (MODE_TEXT[x.fromMode] || x.fromMode) : ''}`).join(' → ')}</p>}
     </div>
   );
 }

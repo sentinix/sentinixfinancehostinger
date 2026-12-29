@@ -12,9 +12,11 @@ import MemberPicker from '../chit/MemberPicker.jsx';
 import { passbookPath } from '../chit/passbook.js';
 import { printReceipt } from '../chit/receipt.js';
 import { paiseINR } from '../chit/shared.js';
+import { ApplyLateFee, LateLine } from '../chit/LateFee.jsx';
+import { feeTotal, splitText } from '../chit/lateFee.js';
 import { copyText } from '../chit/AuctionReminders.jsx';
 import { dateText, phoneText, MODE_TEXT, localToday, collectionPath, reportPath } from '../chit/chitBook.js';
-import { wonText, chitCards, spreadChit, splitOverChits, chitPaise, chitAllocations, splitSummary, memberPayProblem, memberPayBody, walletLabel, duesTable, duesListText, duesMemberText, matchMember, suggestMembers, memberCollectPath } from '../chit/memberPay.js';
+import { wonText, chitCards, lateOf, spreadChit, splitOverChits, chitPaise, chitAllocations, splitSummary, memberPayProblem, memberPayBody, walletLabel, duesTable, duesListText, duesMemberText, matchMember, suggestMembers, memberCollectPath } from '../chit/memberPay.js';
 
 const MODE_TA = { cash: 'ரொக்கம்', upi: 'UPI', bank: 'வங்கி' };
 const modeText = (L, m) => (MODE_TEXT[m] ? L(MODE_TEXT[m], MODE_TA[m]) : m);
@@ -86,12 +88,13 @@ function MemberList({ people, q, dues, onPick, L }) {
 function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = true }) {
   const [d, setD] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [saved, setSaved] = useState(null);
   const blank = () => ({ amount: '', useExcess: '', mode: 'cash', date: localToday(), note: '' });
-  const [f, setF] = useState(blank), [typed, setTyped] = useState({}), [manual, setManual] = useState(false), [first, setFirst] = useState({});
+  const [f, setF] = useState(blank), [typed, setTyped] = useState({}), [manual, setManual] = useState(false), [applyFee, setApplyFee] = useState(true), [first, setFirst] = useState({});
   useEffect(() => { api(`/chit/members/${member.id}/dues`).then(setD).catch(e => setError(e.message)); }, [member.id]);
   const cards = useMemo(() => (d ? chitCards(d) : []), [d]);
   const { paise, bad } = chitPaise(cards, typed), { allocations, over } = chitAllocations(cards, paise, first, f.date);
   const s = splitSummary(f, paise), wallet = d ? d.wallet.balancePaise : 0;
   const problem = d ? memberPayProblem(f, s, wallet, bad, over, L) : '';
+  const late = problem ? [] : lateOf(cards, allocations, s.excessPaise, f.date), feePaise = applyFee ? feeTotal(late) : 0;
   const fill = (ff = f) => { const t = splitSummary(ff, {}); const { byChit } = splitOverChits(cards, t.cashPaise + t.excessPaise, ff.date); setTyped(Object.fromEntries(Object.entries(byChit).map(([k, p]) => [k, String(p / 100)]))); setManual(false); };
   const setField = k => e => { const ff = { ...f, [k]: e.target.value }; setF(ff); if (!manual && k === 'amount') fill(ff); };
   // An old amount held outside the chits (from before): put it in the chits, as much as they have left to pay, together with anything received now.
@@ -106,9 +109,10 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
       `${late.map(a => `${a.name} மாதம் ${a.month} (${paiseINR(a.paise)})`).join(', ')}: அந்த மாத ஏலம் முடிந்துவிட்டது. இப்போது வசூலிக்கும் பணம் வழக்கமாக அடுத்த மாதத்துக்குச் செல்லும்.\n\nபாக்கியை அடைக்க வேண்டுமென்றே அங்கே வைக்கவா?`))) return;
     setBusy(true); setError('');
     try {
-      const r = await api(`/chit/members/${member.id}/collect`, 'POST', memberPayBody(f, allocations));
-      setD(r); setSaved(r.saved); setF(blank()); setTyped({}); setFirst({}); setManual(false);
-      toast?.(L(`Saved ${paiseINR(r.saved.amountPaise + r.saved.excessUsedPaise)} for ${member.name}`, `${member.name}-க்கு ${paiseINR(r.saved.amountPaise + r.saved.excessUsedPaise)} சேமிக்கப்பட்டது`));
+      const r = await api(`/chit/members/${member.id}/collect`, 'POST', { ...memberPayBody(f, allocations), lateFee: String(feePaise / 100) });
+      setD(r); setSaved(r.saved); setF(blank()); setTyped({}); setFirst({}); setManual(false); setApplyFee(true);
+      const all = r.saved.amountPaise + r.saved.excessUsedPaise + (r.saved.lateFeePaise || 0);
+      toast?.(L(`Saved ${paiseINR(all)} for ${member.name}`, `${member.name}-க்கு ${paiseINR(all)} சேமிக்கப்பட்டது`));
     } catch (err) { setError(err.message); }
     setBusy(false);
   };
@@ -125,7 +129,7 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
       <div className="head"><h3>{member.name} <span className="sub">· {phoneText(member.phone)}</span></h3><span className="row" style={{ gap: 14, padding: 0 }}><Link to={passbookPath(member.id)}>{L('Passbook', 'பாஸ்புக்')}</Link>{links && <Link to={reportPath('member', member.id)}>{L('Member report', 'உறுப்பினர் அறிக்கை')}</Link>}</span></div>
       <DuesFigures f={T} L={L} />
       {saved && <div className="row" style={{ background: 'var(--good-soft)', padding: '8px 12px', borderRadius: 8, margin: '6px 0' }}>
-        <span>{L('Saved', 'சேமிக்கப்பட்டது')}{saved.receiptNo ? <> · {L('receipt', 'ரசீது')} <b>{saved.receiptNo}</b></> : null}</span>
+        <span>{L('Saved', 'சேமிக்கப்பட்டது')}{saved.receiptNo ? <> · {L('receipt', 'ரசீது')} <b>{saved.receiptNo}</b></> : null}{saved.lateFeePaise > 0 && <> · {splitText(saved.amountPaise, saved.lateFeePaise, L)}</>}</span>
         {saved.receiptNo && <button type="button" className="btn sm pri" onClick={() => receipt(`/chit/collections/${saved.linkId}/receipt`)}>{L('Print receipt', 'ரசீது அச்சிடு')}</button>}
         <button type="button" className="btn sm" onClick={() => setSaved(null)}>{L('Close', 'மூடு')}</button></div>}
       {error && <p className="neg" role="alert">{error}</p>}
@@ -148,7 +152,8 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
           {s.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(s.overPaise)} more than received`, `பெற்றதை விட ${paiseINR(s.overPaise)} அதிகம்`)}</b>}
         </p>
         {problem && (f.amount || f.useExcess) && <p className="note">{problem}</p>}
-        <div className="row"><button className="btn pri collect" disabled={!!problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Save ${paiseINR(s.cashPaise + s.excessPaise)}`, `சேமி ${paiseINR(s.cashPaise + s.excessPaise)}`)}</button></div>
+        <ApplyLateFee L={L} late={late} on={applyFee} onChange={setApplyFee} paise={s.cashPaise} />
+        <div className="row"><button className="btn pri collect" disabled={!!problem || busy}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L(`Save ${paiseINR(s.cashPaise + s.excessPaise + feePaise)}`, `சேமி ${paiseINR(s.cashPaise + s.excessPaise + feePaise)}`)}</button></div>
       </form> : <><p className="note">{L('You can see dues, but recording payments needs the Chit permission.', 'நிலுவையை பார்க்கலாம், ஆனால் பணம் பதிவு செய்ய சீட்டு அனுமதி வேண்டும்.')}</p><ChitList cards={cards} member={member} L={L} links={links} /></>}
       <Tiles>
         <Tile label={L('Months short', 'நிலுவை மாதங்கள்')} value={T.overdueMonths} />
@@ -197,12 +202,13 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onType, L, li
       </div>
       <DuesFigures f={c} L={L} min={130} />
       {c.overdueMonths > 0 && <div className="sub">{L(`${c.overdueMonths} month${c.overdueMonths === 1 ? '' : 's'} overdue`, `${c.overdueMonths} மாதம் தாமதம்`)}</div>}
+      {c.lateMonths.filter(x => c.open.some(m => m.month === x.month)).map(x => <div key={x.month} style={{ marginTop: 2 }}><LateLine L={L} x={x} days={c.extraGraceDays} note={c.graceNote} date={date || localToday()} month /></div>)}
       {spread && spread.parts.length > 0 && <p className="note" style={{ margin: '8px 0 0' }}>{L('This pays', 'இது செலுத்துவது')}: {spread.parts.map(x => `${L('Month', 'மாதம்')} ${x.month} ${paiseINR(x.paise)}`).join(' · ')}{spread.advancePaise > 0 && L(` (${paiseINR(spread.advancePaise)} of it is an advance)`, ` (இதில் ${paiseINR(spread.advancePaise)} முன்பணம்)`)}
         {spread.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(spread.overPaise)} more than all its months`, `எல்லா மாதங்களை விட ${paiseINR(spread.overPaise)} அதிகம்`)}</b>}</p>}
       <details style={{ marginTop: 6 }}><summary className="sub" style={{ cursor: 'pointer' }}>{L('Month by month', 'மாதம் வாரியாக')}</summary>
         <table style={{ marginTop: 4 }}><thead><tr><th className="l">{L('Month', 'மாதம்')}</th><th>{L('Owed / Estimated Share', 'நிலுவை / மதிப்பிட்ட பங்கு')}</th><th>{L('Paid', 'செலுத்தியது')}</th><th>{L('Overdue / Advance', 'தாமதம் / முன்பணம்')}</th></tr></thead>
           <tbody>{c.monthRows.map(m => <tr key={m.month} style={isFinalized(m) ? undefined : { opacity: 0.8 }}><td className="l">{L('Month', 'மாதம்')} {m.month} <span className="sub">· {dateText(m.date)}{isFinalized(m) ? '' : ` · ${statusText(L, m.status)}`}</span></td>
-            <td style={isFinalized(m) ? undefined : { fontStyle: 'italic' }}>{owedCell(L, m)}</td><td>{paiseINR(m.paidPaise)}</td>
+            <td style={isFinalized(m) ? undefined : { fontStyle: 'italic' }}>{owedCell(L, m)}</td><td>{paiseINR(m.paidPaise)}{(m.late || {}).chargedPaise > 0 && <div className="sub">{L(`+ late fee ${paiseINR(m.late.chargedPaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(m.late.chargedPaise)}`)}</div>}</td>
             <td className={m.shortPaise ? 'neg' : m.advancePaise ? 'pos' : 'sub'}>{m.shortPaise ? paiseINR(m.shortPaise) : m.advancePaise ? `${L('Advance', 'முன்பணம்')} ${paiseINR(m.advancePaise)}` : isFinalized(m) ? L('Paid', 'செலுத்தியது') : '—'}</td></tr>)}</tbody></table>
         {links && <Link to={collectionPath(c.groupId)}>{L("Open this group's collection", 'இந்த குழுவின் வசூலை திற')}</Link>}
       </details>
@@ -241,9 +247,9 @@ export function ChitDues({ onCollect, L = (en) => en, links = true, toast }) {
             {x.groups.map(g => <div key={g.id + (g.seatId || '')} className="sub">{links ? <Link to={groupDuesLink(g.id)}>{g.name}</Link> : g.name}{g.seatId && <span className="sub"> · {L(`place of ${g.placeOf || 'a member who left'} (company seat)`, `${g.placeOf || ''} இடம் (நிறுவன இடம்)`)}</span>}{g.auctionPendingMonths > 0 && <span className="sub"> · {L('Auction Pending', 'ஏலம் பதிவாகவில்லை')}</span>}{g.shortPaise ? <span className="neg"> · {paiseINR(g.shortPaise)} ({L(`${g.overdueMonths} month${g.overdueMonths === 1 ? '' : 's'}`, `${g.overdueMonths} மாதம்`)})</span> : L(' · paid up', ' · முழுவதும் செலுத்தியது')}
               {g.won && <span className={g.won.length ? 'pos' : 'sub'} style={{ fontWeight: 400 }}> · {wonText(g.won, L)}</span>}
               {g.seatId && g.shortPaise > 0 && <div><button type="button" className="btn sm" style={{ margin: '4px 0' }} onClick={() => onCollect(g.seatId)}>{L(`Collect for ${g.placeOf || 'this'} place`, `${g.placeOf || ''} இடத்துக்கு வசூல்`)}</button></div>}
-              {(g.pending || []).length > 0 && <div className="sub" style={{ paddingLeft: 12 }}>{g.pending.map(m => <div key={m.month}>{L(`Month ${m.month}`, `மாதம் ${m.month}`)}{m.date ? ` · ${dateText(m.date)}` : ''} · {L('due', 'தவணை')} {paiseINR(m.duePaise)} · {L('paid', 'செலுத்தியது')} {paiseINR(m.paidPaise)} · <span className="neg">{L('short', 'நிலுவை')} {paiseINR(m.pendingPaise)}</span></div>)}</div>}</div>)}
+              {(g.pending || []).length > 0 && <div className="sub" style={{ paddingLeft: 12 }}>{g.pending.map(m => <div key={m.month}>{L(`Month ${m.month}`, `மாதம் ${m.month}`)}{m.date ? ` · ${dateText(m.date)}` : ''} · {L('due', 'தவணை')} {paiseINR(m.duePaise)} · {L('paid', 'செலுத்தியது')} {paiseINR(m.paidPaise)} · <span className="neg">{L('short', 'நிலுவை')} {paiseINR(m.pendingPaise)}</span>{m.dueDate && <> · <LateLine L={L} x={{ ...m, feePaise: m.lateFeePaise, chargedPaise: 0 }} days={g.extraGraceDays} note={g.graceNote} date={r.today} /></>}</div>)}</div>}</div>)}
             {x.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => copyText(duesMemberText(r, x), toast, L, L('Message copied: paste it in WhatsApp', 'செய்தி நகலெடுக்கப்பட்டது'))}>{L('Copy', 'நகலெடு')}</button>}</td>
-          <td style={{ whiteSpace: 'normal' }}><b className={x.shortPaise ? 'neg' : 'pos'}>{paiseINR(x.shortPaise)}</b><div className="sub">{L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'}`, `${x.overdueMonths} மாதம்`)}</div>
+          <td style={{ whiteSpace: 'normal' }}><b className={x.shortPaise ? 'neg' : 'pos'}>{paiseINR(x.shortPaise)}</b><div className="sub">{L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'}`, `${x.overdueMonths} மாதம்`)}</div>{x.lateFeePaise > 0 && <div className="sub neg">{L(`+ late fee ${paiseINR(x.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(x.lateFeePaise)}`)}</div>}
             {x.advanceBalancePaise > 0 && <div className="sub">{L('advance', 'முன்பணம்')} {paiseINR(x.advanceBalancePaise)} · {L('net', 'நிகர')} {paiseINR(x.netOutstandingPaise)}</div>}{x.walletPaise > 0 && <div className="pos">{L('old amount not in any chit', 'எந்த சீட்டிலும் இல்லாத பழைய தொகை')} {paiseINR(x.walletPaise)}</div>}</td></tr>)}</tbody>
         <tfoot><tr><th className="l">{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</th><th>{paiseINR(rows.reduce((t, x) => t + x.shortPaise, 0))}</th></tr></tfoot>
       </table></div>}

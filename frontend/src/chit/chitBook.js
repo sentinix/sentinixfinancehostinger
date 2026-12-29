@@ -1,6 +1,7 @@
 // The simple Chit menu: what the screen checks, sends and shows. Pure helpers, tested in test/chit-book.test.js.
 // The server checks everything again; these only stop obvious mistakes before a request and word the answers.
 import { paiseINR, parsePaise } from './shared.js';
+import { blankLateFee, lateFeeBody, lateFeeForm, lateFeeProblem } from './lateFee.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // A date as DD-MM-YYYY (10-11-2026), the way it is shown and printed everywhere.
@@ -20,8 +21,8 @@ export function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 export const ordinal = n => { const v = Number(n), t = v % 100; return v + (t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[v % 10] || 'th'); };
-export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', bidStep: '', requireGuarantorBeforePayout: false });
-export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout });
+export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', bidStep: '', requireGuarantorBeforePayout: false, ...blankLateFee() });
+export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, ...lateFeeForm(g) });
 export function groupProblem(f) {
   const n = String(f.name || '').trim(), num = String(f.number || '').trim();
   if (n.length < 2) return 'Enter the group name';
@@ -32,10 +33,10 @@ export function groupProblem(f) {
   const m = Number(f.months), d = Number(f.auctionDay);
   if (String(f.months).trim() === '' || !Number.isInteger(m) || m < 1 || m > 240) return 'Enter the number of months (1 to 240)';
   if (String(f.auctionDay).trim() === '' || !Number.isInteger(d) || d < 1 || d > 31) return 'Enter the auction day of the month (1 to 31)';
-  return '';
+  return lateFeeProblem(f);
 }
 export const groupBody = f => ({ name: f.name.trim(), number: f.number.trim(), value: String(f.value).replace(/,/g, '').trim(), startDate: f.startDate, months: Number(f.months), auctionDay: Number(f.auctionDay),
-  auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), bidStep: f.bidStep, requireGuarantorBeforePayout: f.requireGuarantorBeforePayout });
+  auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), bidStep: f.bidStep, requireGuarantorBeforePayout: f.requireGuarantorBeforePayout, ...lateFeeBody(f) });
 // The minimum raises a group can choose, in rupees ('' is any higher bid), with the one it has now.
 export const bidSteps = now => [...new Set(['', '500', '1000', '2500', '5000', '10000', String(now || '')])];
 // '16:00' as 4:00 PM.
@@ -263,6 +264,8 @@ export function entryLabel(e, groupId) {
   if (e.kind === 'takeover_out' || e.kind === 'takeover_in') return `Taken over${e.note ? ' · ' + e.note : ''}`;   // a member discontinued: "To <seat>" / "From <member>"
   return e.kind;
 }
+// The same in a list whose amount is the instalment only: with the late fee taken on top of it.
+export const historyLabel = (h, groupId) => entryLabel(h, groupId) + (h.lateFeePaise ? ` · late fee ${paiseINR(h.lateFeePaise)} on top` : '');
 // Paying an auction winner: what is paid now plus what is kept back for what they owe. Answers the problem in words, or ''.
 export function payoutProblem({ cashPaise, deductionPaise, toPayPaise, owedPaise }) {
   if (cashPaise === null || deductionPaise === null) return 'Enter the amounts as money';
@@ -306,7 +309,7 @@ export function groupReportSheets(r) {
     ...r.members.map(x => [t(x.name + (x.inGroup ? '' : ' (left)')), t(x.phone), rupeeCell(x.grossDuePaise), rupeeCell(x.allocatedPaise), rupeeCell(x.grossOverduePaise), rupeeCell(x.advanceBalancePaise), rupeeCell(x.netOutstandingPaise), rupeeCell(x.paidPaise), rupeeCell(x.collectedPaise), rupeeCell(x.movedInPaise), rupeeCell(x.movedOutPaise), t(x.lastPaid)])];
   const grid = [head(['Name', ...r.months.map(m => `Month ${m.month}`)]), ...r.members.map(x => [t(x.name), ...x.months.map(c => rupeeCell(c.paidPaise))])];
   const history = [head(['Date', 'Member', 'Month', 'Entry', 'Amount', 'Note', 'Status', 'By']),
-    ...r.history.map(h => [t(h.date), t(h.memberName), { value: h.month, type: Number }, t(entryLabel(h, r.group.id)), rupeeCell(h.amountPaise), t(h.note), t(h.status === 'reversed' ? 'Reversed: ' + h.reverseReason : ''), t(h.by)])];
+    ...r.history.map(h => [t(h.date), t(h.memberName), { value: h.month, type: Number }, t(historyLabel(h, r.group.id)), rupeeCell(h.amountPaise), t(h.note), t(h.status === 'reversed' ? 'Reversed: ' + h.reverseReason : ''), t(h.by)])];
   return { data: [months, members, grid, history, ...(r.payouts ? [payoutSheet(r)] : []), ...(r.pl ? [plStatementSheet(r.pl)] : [])],
     sheets: ['Months', 'Members', 'Month-wise paid', 'History', ...(r.payouts ? ['Payouts'] : []), ...(r.pl ? ['Profit and loss'] : [])] };
 }
@@ -315,7 +318,7 @@ export function memberReportSheets(r) {
   const months = [head(['Group', 'Month', 'Auction date', 'Status', 'Owes (Estimated Share until finalized)', 'Paid', 'Overdue', 'Advance']),
     ...r.groups.flatMap(g => g.months.map(m => [t(g.group.name), { value: m.month, type: Number }, t(m.date), t(statusName(m.status)), rupeeCell(m.duePaise), rupeeCell(m.paidPaise), rupeeCell(m.overduePaise || 0), rupeeCell(m.advancePaise || 0)]))];
   const history = [head(['Date', 'Group', 'Month', 'Entry', 'Amount', 'Note', 'Status']),
-    ...r.groups.flatMap(g => g.history.map(h => [t(h.date), t(g.group.name), { value: h.month, type: Number }, t(entryLabel(h, g.group.id)), rupeeCell(h.amountPaise), t(h.note), t(h.status === 'reversed' ? 'Reversed: ' + h.reverseReason : '')]))];
+    ...r.groups.flatMap(g => g.history.map(h => [t(h.date), t(g.group.name), { value: h.month, type: Number }, t(historyLabel(h, g.group.id)), rupeeCell(h.amountPaise), t(h.note), t(h.status === 'reversed' ? 'Reversed: ' + h.reverseReason : '')]))];
   const won = [head(['Group', 'Month', 'Auction amount', 'Dividend', 'Net payable', 'Received']),
     ...r.groups.flatMap(g => (g.won || []).map(a => [t(g.group.name), { value: a.month, type: Number }, rupeeCell(a.auctionPaise), rupeeCell(a.dividendPaise), rupeeCell(a.netPayablePaise), rupeeCell(a.paidOutPaise)]))];
   return { data: [months, history, won], sheets: ['Months', 'History', 'Auctions'] };
@@ -382,7 +385,8 @@ export function plLines(pl) {
     ['Dividend left over (does not divide evenly)', pl.leftoverPaise, 'income'],
     ['Extra winners\' discount (winners after the first in a month)', pl.extraWinnersPaise || 0, 'income'],
     ['Kept from refunds (commission on members who left)', pl.refundKeptPaise || 0, 'income'],
-    ['Income (commission + interest + left over + extra winners + kept from refunds)', pl.incomePaise, 'total'],
+    ...(pl.lateFeePaise ? [['Late fees received (on top of the instalments; not in collected or cash held)', pl.lateFeePaise, 'income']] : []),
+    [`Income (commission + interest + left over + extra winners + kept from refunds${pl.lateFeePaise ? ' + late fees' : ''})`, pl.incomePaise, 'total'],
     ['Still to pay winners', pl.toPayWinnersPaise, 'owed'],
     ['Refunds pending', pl.refundsPendingPaise, 'owed'],
     ['Gross overdue dues from members (finalized months only)', pl.duesOutstandingPaise, 'owed'],
@@ -390,14 +394,16 @@ export function plLines(pl) {
     ['Net outstanding after advances', pl.netDuesOutstandingPaise || 0, 'owed']];
 }
 const PL_COLUMNS = [['Collected', 'collectedPaise'], ['Paid out', 'paidOutPaise'], ['Refunds paid', 'refundsPaidPaise'], ['Cash held', 'cashHeldPaise'], ['Commission', 'commissionPaise'],
-  ['Interest', 'interestPaise'], ['Left over', 'leftoverPaise'], ['Extra winners', 'extraWinnersPaise'], ['Kept from refunds', 'refundKeptPaise'], ['Income', 'incomePaise'], ['To pay winners', 'toPayWinnersPaise'], ['Refunds pending', 'refundsPendingPaise'], ['Gross overdue', 'duesOutstandingPaise'], ['Advance balance', 'advanceBalancePaise'], ['Net outstanding', 'netDuesOutstandingPaise']];
-export const plColumns = () => PL_COLUMNS;
+  ['Interest', 'interestPaise'], ['Left over', 'leftoverPaise'], ['Extra winners', 'extraWinnersPaise'], ['Kept from refunds', 'refundKeptPaise'], ['Late fees', 'lateFeePaise'], ['Income', 'incomePaise'], ['To pay winners', 'toPayWinnersPaise'], ['Refunds pending', 'refundsPendingPaise'], ['Gross overdue', 'duesOutstandingPaise'], ['Advance balance', 'advanceBalancePaise'], ['Net outstanding', 'netDuesOutstandingPaise']];
+// The late fees only once some have been taken. totals: the report's.
+export const plColumns = totals => PL_COLUMNS.filter(([, k]) => k !== 'lateFeePaise' || totals.lateFeePaise > 0);
 const money = p => ({ value: p / 100, type: Number, format: '#,##0.00' }), bold = v => ({ value: v, fontWeight: 'bold' });
 // All groups' profit and loss as one Excel sheet: a line per group and the totals.
 export function plSheet(r) {
-  return { data: [[bold('Group'), bold('Number'), ...PL_COLUMNS.map(([l]) => bold(l))],
-    ...r.rows.map(x => [{ value: x.group.name }, { value: x.group.number }, ...PL_COLUMNS.map(([, k]) => money(x[k]))]),
-    [bold('Total'), { value: '' }, ...PL_COLUMNS.map(([, k]) => ({ ...money(r.totals[k]), fontWeight: 'bold' }))]], sheets: ['Profit and loss'] };
+  const cols = plColumns(r.totals);
+  return { data: [[bold('Group'), bold('Number'), ...cols.map(([l]) => bold(l))],
+    ...r.rows.map(x => [{ value: x.group.name }, { value: x.group.number }, ...cols.map(([, k]) => money(x[k]))]),
+    [bold('Total'), { value: '' }, ...cols.map(([, k]) => ({ ...money(r.totals[k]), fontWeight: 'bold' }))]], sheets: ['Profit and loss'] };
 }
 // A group's payouts and profit and loss as two more Excel sheets.
 export function payoutSheet(r) {

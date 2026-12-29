@@ -8,6 +8,7 @@ export function todayLine(t, L = en => en) {
   if (t.toEarlierPaise) parts.push(L(`${paiseINR(t.toEarlierPaise)} to earlier months' shortage (month${t.earlierMonths.length === 1 ? '' : 's'} ${t.earlierMonths.join(', ')})`, `${paiseINR(t.toEarlierPaise)} முந்தைய மாத குறைவுக்கு (மாதம் ${t.earlierMonths.join(', ')})`));
   if (t.toThisMonthPaise) parts.push(L(`${paiseINR(t.toThisMonthPaise)} to this month`, `${paiseINR(t.toThisMonthPaise)} இந்த மாதத்துக்கு`));
   if (t.toLaterPaise) parts.push(L(`${paiseINR(t.toLaterPaise)} to later months (advance)`, `${paiseINR(t.toLaterPaise)} அடுத்த மாதங்களுக்கு (முன்பணம்)`));
+  if (t.lateFeePaise) parts.push(L(`late fees ${paiseINR(t.lateFeePaise)} on top`, `கூடுதலாக தாமதக் கட்டணம் ${paiseINR(t.lateFeePaise)}`));
   return parts.join(' · ');
 }
 
