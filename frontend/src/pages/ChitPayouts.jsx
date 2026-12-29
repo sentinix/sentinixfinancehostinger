@@ -33,7 +33,7 @@ export default function ChitPayouts({ L, canEdit, toast, auctionId, onOpen }) {
             <TaskRow title={p.winnerName} sub={<>{p.groupName} · {L(`Month ${p.month}`, `மாதம் ${p.month}`)}</>} status={paiseINR(p.toPayPaise)} tone="neg">
               <button type="button" className="btn sm pri" aria-expanded={open} onClick={() => onOpen(open ? '' : p.auctionId)}>{open ? L('Close', 'மூடு') : canEdit ? L('Pay', 'வழங்கு') : L('View', 'பார்')}</button></TaskRow>
             {open && <li className="task-open">{detail && detail.a
-              ? <Payout L={L} key={detail.a.id + detail.a.payouts.length} a={detail.a} held={detail.held.filter(h => h.auctionId !== detail.a.id && h.leftPaise > 0)} canEdit={canEdit} onClose={() => onOpen('')} onChanged={changed} onError={setError} />
+              ? <Payout L={L} key={detail.a.id + detail.a.payouts.length} a={detail.a} held={detail.held.filter(h => h.auctionId !== detail.a.id && h.leftPaise > 0)} canEdit={canEdit} onClose={() => onOpen('')} onChanged={changed} onVerified={loadDetail} onError={setError} />
               : <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>}</li>}
           </React.Fragment>; })}</ul></>}
     </div>

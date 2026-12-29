@@ -70,11 +70,11 @@ Use a test group, not live data, or a copy of the database.
 
 1. `GET /api/health` answers `{"ok":true}`.
 2. Sign in as Super Admin. Roles shows Super Admin, Manager, Accountant, Collection Agent, Viewer.
-3. Chit → Groups → **+ New group**: create a group in the three steps (3 months, commission 5%, minimum raise ₹2,500), then add 3 members (or import them from Excel). In the bidding room the commission is filled in and a raise below ₹2,500 is refused.
+3. Chit → Groups → **+ New group**: create a group in the three steps (3 months, commission 3%, minimum raise ₹2,500), then add 3 members (or import them from Excel). In the bidding room the commission is filled in and a raise below ₹2,500 is refused.
 4. Monthly auction: record month 1 as a company chit and month 2 as an auction; the figures match the calculator.
 5. Collection: collect a part payment and a full payment; print the receipt; move an excess to the next month.
 6. Reverse the part payment with a reason; the member's balance returns.
-7. Record the winner's payout in two parts; a third over the net payable is refused.
+7. Pay out: the amber guarantor banner shows and the payout is refused until a guarantor is recorded and verified (a group with the check on). Then record the winner's payout in two parts; a third over the net payable is refused.
 8. Payments report: the group's months, members, history, payouts and profit and loss agree with steps 4–7.
 9. Activity → Audit trail: steps 3–7 appear with the right user, action and reason.
 10. Sign in as Viewer: the same group is visible, no buttons that change anything, and a direct API write (try `POST /api/chit/groups`) answers 403.

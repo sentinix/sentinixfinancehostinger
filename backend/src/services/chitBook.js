@@ -21,9 +21,10 @@ function auctionDates(startDate, months, auctionDay) {
   return out;
 }
 
-// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹) }. One left out is not in the answer (a group keeps what it has); an empty one clears it.
+// The optional rules of a group: { auctionTime ('HH:MM'), commissionPct, bidStep (₹), requireGuarantorBeforePayout }. One left out is not in the answer (a group keeps what it has); an empty one clears it.
 function readRules(b, errors) {
   const out = {}, sent = k => b[k] !== undefined && b[k] !== null, t = text(b.auctionTime);
+  if (sent('requireGuarantorBeforePayout')) out.requireGuarantorBeforePayout = b.requireGuarantorBeforePayout === true;
   if (sent('auctionTime')) { if (t && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) errors.push('Enter the auction time as hours and minutes'); else out.auctionTime = t; }
   if (sent('commissionPct')) {
     let bp = null;

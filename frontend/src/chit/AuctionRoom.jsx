@@ -5,6 +5,7 @@ import SearchSelect from '../components/SearchSelect.jsx';
 import { paiseINR, parsePaise } from './shared.js';
 import { bpText, dateText, timeText, collectionPath, sameDividendAsBefore } from './chitBook.js';
 import { payoutsPath } from './tasks.js';
+import GuarantorCheck from './GuarantorCheck.jsx';
 import { roomMonth, bidders, highest, bidProblem, commissionOf, bidTime, savedRoom, keepRoom } from './auctionRoom.js';
 
 const whole = p => paiseINR(p).replace(/\.00$/, ''), rupees = p => String(p / 100);
@@ -73,6 +74,7 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
           {done.failed && <p className="alert" role="alert">{L(`The auction is saved, but the dues were not taken off the payout: ${done.failed}. Enter the deduction in Pay winners.`, `ஏலம் சேமிக்கப்பட்டது, ஆனால் பாக்கி வழங்கலில் கழிக்கப்படவில்லை: ${done.failed}. வெற்றியாளருக்கு வழங்கும்போது கழிக்கவும்.`)}</p>}
           <div className="ar-card">{done.taken > 0 && line(L('Dues taken off the payout', 'வழங்கலில் கழித்த பாக்கி'), whole(done.taken))}{line(L('Still to pay the winner', 'வெற்றியாளருக்கு வழங்க வேண்டியது'), paiseINR(done.netPaise), 'total')}
             {line(L('Dividend for each member', 'ஒரு உறுப்பினருக்கு ஈவு'), paiseINR(done.dividendPaise), 'pos')}{line(L(`Each member pays for month ${month}`, `மாதம் ${month}-க்கு ஒவ்வொருவரும் செலுத்த வேண்டியது`), paiseINR(done.contributionPaise))}</div>
+          {(() => { const w = data.months.flatMap(m => m.auctions).find(a => a.id === done.id); return w && w.guarantorNeeded && done.netPaise > 0 && <GuarantorCheck L={L} key={String(w.guarantor.verified)} groupId={group.id} member={{ id: w.winnerId, name: w.winnerName }} guarantor={w.guarantor} canEdit onSaved={onSaved} />; })()}
           <div className="row">{done.netPaise > 0 && <Link className="btn pri" to={payoutsPath(done.id)}>{L('Pay the winner', 'வெற்றியாளருக்கு வழங்கு')}</Link>}<Link className="btn collect" to={collectionPath(group.id, month)}>{L('Collect this month', 'இந்த மாத வசூல்')}</Link><button type="button" className="btn sm quiet" onClick={onClose}>{L('Close', 'மூடு')}</button></div></div>
         : <div className="ar-cols">
           <section>
