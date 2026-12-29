@@ -47,8 +47,26 @@ function readRules(b, errors) {
   return { ...out, ...readLateFee(b, errors, toPaise) };   // two decimals either way: 100 paise to the rupee, 100 basis points to the percent
 }
 
-// body: { name, number, value (₹), startDate, months, auctionDay, and the rules above }. Answers { value, errors } where value has valuePaise and the worked-out endDate (the last auction) and auctionDate (the first).
-function readGroup(body = {}) {
+// The dates sent from the screen for a group whose auctions do not all follow the auction day (a pause, one held on another day): one for each month, in order, the first not
+// before the starting date. Empty, or the same as the usual ones: none are kept.
+const dmy = d => d.split('-').reverse().join('-');
+function readDates(list, usual, startDate, errors) {
+  const out = list.map(text);
+  if (!out.length || out.join() === usual.join()) return [];
+  if (out.length !== usual.length) { errors.push(`Enter one auction date for each of the ${usual.length} months`); return []; }
+  for (let i = 0; i < out.length; i++) {
+    if (!isDate(out[i])) { errors.push(`Choose the auction date of month ${i + 1}`); return []; }
+    if (i && out[i] <= out[i - 1]) { errors.push(`The auction date of month ${i + 1} (${dmy(out[i])}) must be after month ${i} (${dmy(out[i - 1])})`); return []; }
+  }
+  if (out[0] < startDate) errors.push(`The first auction (${dmy(out[0])}) cannot be before the starting date (${dmy(startDate)})`);
+  return out;
+}
+// The auction dates of a group as kept: its own list, else worked out from the auction day.
+const datesOf = g => ((g.auctionDateList || []).length === g.months ? g.auctionDateList : auctionDates(g.startDate, g.months, g.auctionDay));
+
+// was: the group as it is now, when it is being changed (dates not sent stay as they are while the starting date, the months and the auction day do).
+// body: { name, number, value (₹), startDate, months, auctionDay, auctionDates? (one for each month), and the rules above }. Answers { value, errors } where value has valuePaise and the worked-out endDate (the last auction) and auctionDate (the first).
+function readGroup(body = {}, was = null) {
   const errors = [], b = body || {};
   const name = text(b.name), number = text(b.number);
   if (name.length < 2 || name.length > 80) errors.push('Enter the group name (2 to 80 letters)');
@@ -70,9 +88,12 @@ function readGroup(body = {}) {
   }
   if (valueOk && rules.bidStepPaise > valuePaise) errors.push('The minimum bid raise cannot be more than the chit value');
   if (valueOk && rules.lateFeeType === 'flat' && rules.lateFeeValue > valuePaise) errors.push('The late fee cannot be more than the chit value');
-  const dates = errors.length ? [] : auctionDates(startDate, months, auctionDay);
+  const usual = errors.length ? [] : auctionDates(startDate, months, auctionDay);
+  const kept = was && was.startDate === startDate && was.months === months && was.auctionDay === auctionDay ? was.auctionDateList || [] : [];
+  const auctionDateList = errors.length ? [] : readDates(Array.isArray(b.auctionDates) ? b.auctionDates : kept, usual, startDate, errors);
+  const dates = auctionDateList.length ? auctionDateList : usual;
   const countFrom = b.countFrom === 'same' ? 'same' : b.countFrom === 'next' ? 'next' : '';   // left out when not sent: a group keeps what it has
-  return { value: { name, number, valuePaise, startDate, months, auctionDay, ...rules, ...(countFrom ? { countFrom } : {}), endDate: dates.length ? dates[dates.length - 1] : '', auctionDate: dates.length ? dates[0] : '' }, errors };
+  return { value: { name, number, valuePaise, startDate, months, auctionDay, auctionDateList, ...rules, ...(countFrom ? { countFrom } : {}), endDate: dates.length ? dates[dates.length - 1] : '', auctionDate: dates.length ? dates[0] : '' }, errors };
 }
 
 // body: { name, phone }. The phone must be a 10-digit number once spaces, signs, +91 and a leading 0 are removed.
@@ -84,4 +105,4 @@ function readMember(body = {}) {
   return { value: { name, phone: phoneKey, phoneKey }, errors };
 }
 
-module.exports = { readGroup, readMember, isDate, auctionDates };
+module.exports = { readGroup, readMember, isDate, auctionDates, datesOf };

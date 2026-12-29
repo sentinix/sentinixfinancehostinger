@@ -38,7 +38,7 @@ export default function ChitSheet({ L = en => en, groups, groupId, month, onPick
       {group && !s && !error && <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>}
       {s && <>
         <div className="sheet-title"><b>{s.group.name} – {paiseINR(s.group.valuePaise).replace(/\.00$/, '')} – {L(`${ordinal(s.month)} month`, `${s.month}-ஆம் மாதம்`)}</b>
-          <span>{L(`Every month ${ordinal(s.group.auctionDay)} auction · this auction ${dateText(s.auctionDate)}`, `ஒவ்வொரு மாதமும் ${s.group.auctionDay}-ஆம் தேதி ஏலம் · இந்த ஏலம் ${dateText(s.auctionDate)}`)}</span></div>
+          <span>{L(`${s.group.ownDates ? 'This' : `Every month ${ordinal(s.group.auctionDay)} auction · this`} auction ${dateText(s.auctionDate)}`, `${s.group.ownDates ? '' : `ஒவ்வொரு மாதமும் ${s.group.auctionDay}-ஆம் தேதி ஏலம் · `}இந்த ஏலம் ${dateText(s.auctionDate)}`)}</span></div>
         <Tiles>
           <Tile label={L('Collected for this month', 'இந்த மாதத்துக்கு வசூல்')} value={amt(s.totals.paidPaise)} className="pos" />
           <Tile label={L('Amount due', 'செலுத்த வேண்டியது')} value={amt(s.totals.duePaise)} />

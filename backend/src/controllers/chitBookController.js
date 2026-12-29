@@ -5,7 +5,7 @@ const company = require('../services/chitCompany');
 const companyStore = require('../services/chitCompanyStore');
 const { nextNo } = require('../services/financeStore');
 const { newId } = require('../utils/ids');
-const { readGroup, readMember, auctionDates, isDate } = require('../services/chitBook');
+const { readGroup, readMember, auctionDates, datesOf, isDate } = require('../services/chitBook');
 const { minBidText, figures, extraFigures, monthDue, collection, readAuction, readBids } = require('../services/chitAuction');
 const { toPaise } = require('../services/money');
 const { groupPL, dayCollection, dailySummary, chitFlow, excessByMonth, cashBook, correctionRows, fundHistory, excessOwedPaise, excessAuctionedPaise, excessByMember } = require('../services/chitReport');
@@ -31,9 +31,9 @@ const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : 
 // A group as sent to the screen. A group made before the months and the auction day were kept has them worked out from its dates.
 function shape(g) {
   const monthsBetween = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
-  const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8));
-  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, minBidPaise: g.minBidPaise ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: collectionDaysOf(g), ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions: auctionDates(g.startDate, months, auctionDay),
-    afterLast: auctionDates(g.startDate, months + 1, auctionDay)[months] || '' };   // where the last month's collection ends (services/chitPlan.js)
+  const months = g.months || Math.max(1, monthsBetween(g.startDate, g.endDate)), auctionDay = g.auctionDay || Number(g.auctionDate.slice(8)), auctions = datesOf({ ...g, months, auctionDay }), last = auctions[auctions.length - 1] || '';
+  return { ...g, auctionTime: g.auctionTime || '', commissionBp: g.commissionBp ?? null, minBidPaise: g.minBidPaise ?? null, bidStepPaise: g.bidStepPaise ?? null, requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: collectionDaysOf(g), ...lateFee.settingsOf(g), status: statusOf(g), months, auctionDay, round: g.round || 1, seriesId: g.seriesId || g.id, previousId: g.previousId || '', auctions, auctionDateList: g.auctionDateList || [],
+    afterLast: ((g.auctionDateList || []).length ? auctionDates(last, 2, Number(last.slice(8)))[1] : auctionDates(g.startDate, months + 1, auctionDay)[months]) || '' };   // where the last month's collection ends (services/chitPlan.js)
 }
 // Writes one member's plan on its own entry (monthly has none), so two members' plans saved together never undo each other.
 async function savePlan(groupId, memberId, paymentPlan) {
@@ -72,7 +72,7 @@ exports.listGroups = async (req, res) => {
     return { ...s, auctions: undefined, guarantors: undefined, memberGrace: undefined, memberPlans: undefined, auctionDates: s.auctions, heldMonths: heldBy.get(g.id) || [], memberCount: g.memberIds.length, memberIds: undefined, hasNext: followed.has(g.id) }; }) });
 };
 
-// POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionTime?, commissionPct?, minBid? (₹), bidStep? (₹) }: the ending date and the auction dates are worked out from them.
+// POST /api/chit/groups { name, number, value (₹), startDate, months, auctionDay, auctionDates?, auctionTime?, commissionPct?, minBid? (₹), bidStep? (₹) }: the ending date and the auction dates are worked out from them.
 exports.createGroup = async (req, res) => {
   const { value, errors } = readGroup({ requireGuarantorBeforePayout: true, ...req.body });
   if (errors.length) fail(errors[0]);
@@ -117,7 +117,7 @@ exports.getGroup = async (req, res) => res.json(await groupView(await group404(r
 
 // PUT /api/chit/groups/:id: the same fields as creating.
 exports.updateGroup = async (req, res) => {
-  const was = await group404(req.params.id), { value, errors } = readGroup(req.body);
+  const was = await group404(req.params.id), { value, errors } = readGroup(req.body, was);
   if (errors.length) fail(errors[0]);
   if (value.number !== was.number && await ChitGroup.exists({ number: value.number, id: { $ne: was.id } })) fail(`The group number ${value.number} is already used by another group`, 409);
   const same = v => v === false ? '' : String(v ?? '');   // a setting never saved is the same as off; 0 is not the same as blank
@@ -431,6 +431,9 @@ exports.recordAuction = async (req, res) => {
   }
   // Taken by the company and kept (heldByCompany): in a member's name, or by the company's own member; either way nothing is lent out, so no terms are read.
   const heldByCompany = (req.body || {}).heldByCompany === true;
+  // Keying in an old group: the first auction of a month whose next auction date has passed too is dated that month's own date, not today (the Super Admin only, who may enter past dates).
+  const next = g.auctions[value.month] || g.afterLast;
+  if (!value.date && req.user.isAdmin && next && next <= today() && !await ChitAuction.exists({ groupId: g.id, month: value.month, status: 'held' })) value.date = g.auctions[value.month - 1];
   let terms = null, firstOut = null;
   if (m.isCompany && !heldByCompany) {
     const t = company.readTerms((req.body || {}).company || {});
@@ -628,7 +631,7 @@ async function collectionView(raw, month) {
     ChitAuction.find({ groupId: g.id }).sort({ createdAt: 1 }).lean(),
     ChitMember.find({ id: { $in: raw.memberIds } }).sort({ name: 1 }).lean(),
     ChitPayment.find({ groupId: g.id }).sort({ date: 1, createdAt: 1 }).lean(),
-    ChitGroup.find({ id: { $ne: g.id }, memberIds: { $in: raw.memberIds } }).select('id name number months memberIds startDate endDate auctionDate auctionDay').lean(),
+    ChitGroup.find({ id: { $ne: g.id }, memberIds: { $in: raw.memberIds } }).select('id name number months memberIds startDate endDate auctionDate auctionDay auctionDateList').lean(),
     ChitExcessPayback.find({ groupId: g.id }).lean()
   ]);
   const auctions = allAuctions.filter(a => a.month === month && a.status === 'held'), entries = allEntries.filter(e => e.month === month);

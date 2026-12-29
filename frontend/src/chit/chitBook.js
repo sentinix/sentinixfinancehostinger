@@ -21,9 +21,37 @@ export function auctionDates(startDate, months, auctionDay) {
   for (let i = 0; i < n; i++) { out.push(at(y, m)); m += 1; if (m > 12) { m = 1; y += 1; } }
   return out;
 }
+// A group's own dates (g.auctionDateList) or, in a form, f.dates: used when the auctions do not all follow the auction day (a pause, one held on another day).
+export const hasOwnDates = g => (g.auctionDateList || []).length > 0;
+// The dates from month i + 1 on follow the one at i: one a month, on its day.
+export const followFrom = (dates, i) => { const d = dates[i]; return [...dates.slice(0, i), ...auctionDates(d, dates.length - i, Number(d.slice(8)))]; };
+// The dates of the group being filled in: its own, fitted to the number of months (more months go on after the last one), else worked out.
+export function scheduleDates(f) {
+  const usual = auctionDates(f.startDate, f.months, f.auctionDay), own = f.dates;
+  if (!own || !own.length || !usual.length) return usual;
+  if (own.length >= usual.length) return own.slice(0, usual.length);
+  const last = own[own.length - 1];
+  return DATE.test(last) ? [...own, ...auctionDates(last, usual.length - own.length + 1, Number(last.slice(8))).slice(1)] : [...own, ...usual.slice(own.length)];
+}
+export const isPattern = f => scheduleDates(f).join() === auctionDates(f.startDate, f.months, f.auctionDay).join();
+// One date typed (i counts from 0). from: { dates, startDate } as they were before typing began, so a half-typed date leaves nothing behind. At or past the next month's date it is a
+// pause: the later months follow it. Month 1 before the starting date brings the starting date with it.
+export function changeDate({ dates, startDate }, i, value) {
+  const next = dates.map((d, k) => (k === i ? value : d)), whole = /^(19|20)\d\d-/.test(value);
+  return { dates: whole && i + 1 < dates.length && value >= dates[i + 1] ? followFrom(next, i) : next, startDate: i === 0 && whole && value < startDate ? value : startDate };
+}
+export function datesProblem(f, L = en => en) {
+  const d = scheduleDates(f);
+  for (let i = 0; i < d.length; i++) {
+    if (!/^(19|20)\d\d-\d\d-\d\d$/.test(d[i])) return L(`Choose the auction date of month ${i + 1}`, `மாதம் ${i + 1}-இன் ஏல தேதியைத் தேர்ந்தெடுக்கவும்`);
+    if (i && d[i] <= d[i - 1]) return L(`The auction date of month ${i + 1} (${dateText(d[i])}) must be after month ${i} (${dateText(d[i - 1])})`, `மாதம் ${i + 1}-இன் ஏல தேதி (${dateText(d[i])}) மாதம் ${i}-இன் தேதிக்குப் (${dateText(d[i - 1])}) பின் இருக்க வேண்டும்`);
+  }
+  if (d.length && d[0] < f.startDate) return L(`The first auction (${dateText(d[0])}) cannot be before the starting date`, `முதல் ஏலம் (${dateText(d[0])}) தொடங்கும் தேதிக்கு முன் இருக்க முடியாது`);
+  return '';
+}
 export const ordinal = n => { const v = Number(n), t = v % 100; return v + (t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[v % 10] || 'th'); };
-export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', auctionTime: '', commissionPct: '', minBid: null, bidStep: '', requireGuarantorBeforePayout: false, collectionDaysInMonth: '30', ...blankLateFee() });
-export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), minBid: g.minBidPaise ? String(g.minBidPaise / 100) : null, bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: String(g.collectionDaysInMonth || 30), ...lateFeeForm(g) });
+export const blankGroup = () => ({ name: '', number: '', value: '', startDate: '', months: '', auctionDay: '', dates: null, auctionTime: '', commissionPct: '', minBid: null, bidStep: '', requireGuarantorBeforePayout: false, collectionDaysInMonth: '30', ...blankLateFee() });
+export const formOf = g => ({ name: g.name, number: g.number, value: String(g.valuePaise / 100), startDate: g.startDate, months: String(g.months), auctionDay: String(g.auctionDay), dates: hasOwnDates(g) ? g.auctionDateList : null, auctionTime: g.auctionTime || '', commissionPct: bpText(g.commissionBp), minBid: g.minBidPaise ? String(g.minBidPaise / 100) : null, bidStep: g.bidStepPaise ? String(g.bidStepPaise / 100) : '', requireGuarantorBeforePayout: !!g.requireGuarantorBeforePayout, collectionDaysInMonth: String(g.collectionDaysInMonth || 30), ...lateFeeForm(g) });
 export function groupProblem(f) {
   const n = String(f.name || '').trim(), num = String(f.number || '').trim();
   if (n.length < 2) return 'Enter the group name';
@@ -34,7 +62,7 @@ export function groupProblem(f) {
   const m = Number(f.months), d = Number(f.auctionDay);
   if (String(f.months).trim() === '' || !Number.isInteger(m) || m < 1 || m > 240) return 'Enter the number of months (1 to 240)';
   if (String(f.auctionDay).trim() === '' || !Number.isInteger(d) || d < 1 || d > 31) return 'Enter the auction day of the month (1 to 31)';
-  return minBidProblem(f) || lateFeeProblem(f);
+  return datesProblem(f) || minBidProblem(f) || lateFeeProblem(f);
 }
 // The commission of the group being filled in, in rupees as text ('' until there is a value and a commission): the minimum bid unless f.minBid has its own amount.
 export function commissionRupees(f) {
@@ -50,7 +78,7 @@ export function minBidProblem(f, L = en => en) {
   return '';
 }
 const minBidBody = f => { const p = f.minBid === null ? null : parsePaise(f.minBid); return p && p !== Math.round(Number(commissionRupees(f) || 0) * 100) ? String(p / 100) : ''; };
-export const groupBody = f => ({ name: f.name.trim(), number: f.number.trim(), value: String(f.value).replace(/,/g, '').trim(), startDate: f.startDate, months: Number(f.months), auctionDay: Number(f.auctionDay),
+export const groupBody = f => ({ name: f.name.trim(), number: f.number.trim(), value: String(f.value).replace(/,/g, '').trim(), startDate: f.startDate, months: Number(f.months), auctionDay: Number(f.auctionDay), auctionDates: isPattern(f) ? [] : scheduleDates(f),
   auctionTime: f.auctionTime, commissionPct: f.commissionPct.trim(), minBid: minBidBody(f), bidStep: f.bidStep, requireGuarantorBeforePayout: f.requireGuarantorBeforePayout, collectionDaysInMonth: Number(f.collectionDaysInMonth), ...lateFeeBody(f) });
 // The minimum raises a group can choose, in rupees ('' is any higher bid), with the one it has now.
 export const bidSteps = now => [...new Set(['', '500', '1000', '2500', '5000', '10000', String(now || '')])];
@@ -59,10 +87,11 @@ export const timeText = t => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return
 export const groupChanged = (f, g) => JSON.stringify(groupBody(f)) !== JSON.stringify(groupBody(formOf(g)));
 // The line shown under the form while it is filled in: how many auctions, the first and the last (= the ending date).
 export function schedulePreview(f) {
-  const d = auctionDates(f.startDate, f.months, f.auctionDay);
+  const d = scheduleDates(f);
+  if (d.length && !isPattern(f)) return `${d.length} auctions on the dates you set: ${dateText(d[0])} to ${dateText(d[d.length - 1])}. The group ends on ${dateText(d[d.length - 1])}.`;
   return d.length ? `${d.length} auction${d.length === 1 ? '' : 's'}, on the ${ordinal(f.auctionDay)} of every month: ${dateText(d[0])} to ${dateText(d[d.length - 1])}. The group ends on ${dateText(d[d.length - 1])}.` : '';
 }
-export const groupLine = g => `${paiseINR(g.valuePaise)} · ${g.months} months from ${dateText(g.startDate)} · auction on the ${ordinal(g.auctionDay)} of every month · ends ${dateText(g.endDate)}`;
+export const groupLine = g => `${paiseINR(g.valuePaise)} · ${g.months} months from ${dateText(g.startDate)} · ${hasOwnDates(g) ? 'auction dates set by hand' : `auction on the ${ordinal(g.auctionDay)} of every month`} · ends ${dateText(g.endDate)}`;
 
 // ---- Members: a name and a phone, two separate fields; rows are added with the + button
 export const blankRow = () => ({ name: '', phone: '', isCompany: false });

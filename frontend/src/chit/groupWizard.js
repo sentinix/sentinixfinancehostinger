@@ -1,7 +1,7 @@
 // New chit group: what is still missing on each step, the next free number, and the sums shown beside the form. Pure.
 // The sums are the server's own (services/chitAuction.js figures): the dividend is shared by the group's months and comes off the same month's instalment.
 import { parsePaise } from './shared.js';
-import { blankGroup, minBidProblem } from './chitBook.js';
+import { blankGroup, datesProblem, minBidProblem } from './chitBook.js';
 import { commissionOf } from './auctionRoom.js';
 import { lateFeeProblem } from './lateFee.js';
 
@@ -30,6 +30,7 @@ export function stepProblem(step, f, groups, L = en => en) {
   if (step === 3) {
     if (!/^[12]\d{3}-\d{2}-\d{2}$/.test(f.startDate)) return L('Choose the starting date', 'தொடங்கும் தேதியைத் தேர்ந்தெடுக்கவும்');
     if (!wholeIn(f.auctionDay, 1, 31)) return L('Enter the auction day of the month (1 to 31)', 'மாதத்தின் ஏல நாளை உள்ளிடவும் (1 முதல் 31)');
+    return datesProblem(f, L);
   }
   return '';
 }
