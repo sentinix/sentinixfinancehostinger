@@ -4,6 +4,7 @@
 const { monthDue } = require('./chitAuction');
 const { isSpare, STATUS } = require('./chitDues');
 const { memberDues } = require('./chitMemberPay');
+const { guarantorOf } = require('./chitGuarantor');
 
 // groups: as memberDues takes them ([{ group (shaped), auctions, payments }]); taken: the auctions the member has won; badDebtPaise: what they owe from completed chits.
 function memberPassbook({ groups, member, taken = [], badDebtPaise = 0, today }) {
@@ -24,7 +25,9 @@ function memberPassbook({ groups, member, taken = [], badDebtPaise = 0, today })
     // Who can bid is the bidding room's rule: not a member who has won here (the company's own member can win again), nor one with bad debt before the last month.
     // Dues in the group do not stop a bid; they can be taken off the payout.
     const lock = !open ? 'done' : member.isCompany ? '' : won.length ? 'won' : badDebtPaise > 0 && member.kind !== 'seat' && open.month !== group.months ? 'debt' : '';
-    return { group: { ...d.group, status: group.status }, extraGraceDays: d.extraGraceDays, graceNote: d.graceNote, lateFeePaise: d.lateFeePaise, lateFeeChargedPaise: months.reduce((t, m) => t + m.late.chargedPaise, 0), basePaise: Math.floor(group.valuePaise / group.months), paidPaise: d.paidPaise, shortPaise: d.shortPaise, advancePaise: d.advanceBalancePaise,
+    // For the printed statement: the guarantor's name and whether they are verified (never their phone or the notes). The company's own places need none.
+    const gu = guarantorOf(group, member.id), guarantor = { name: gu.name, verified: gu.verified, notNeeded: !!member.isCompany || member.kind === 'seat' };
+    return { group: { ...d.group, status: group.status }, paymentPlan: d.plan.paymentPlan, guarantor, extraGraceDays: d.extraGraceDays, graceNote: d.graceNote, lateFeePaise: d.lateFeePaise, lateFeeChargedPaise: months.reduce((t, m) => t + m.late.chargedPaise, 0), basePaise: Math.floor(group.valuePaise / group.months), paidPaise: d.paidPaise, shortPaise: d.shortPaise, advancePaise: d.advanceBalancePaise,
       dividendPaise: months.reduce((t, m) => t + m.dividendPaise, 0), months, won,
       auction: { month: open ? open.month : 0, date: open ? open.date : '', lock, badDebtPaise, lastMonth: last ? last.month : 0, lastBidPaise: last ? last.auctionPaise : 0,
         floorPaise: last ? last.commissionPaise : 0 } };

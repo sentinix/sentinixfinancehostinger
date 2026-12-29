@@ -5,7 +5,7 @@ body{margin:0}
 /* ==== Design tokens: the one place colours are set, for light and dark, computer and phone. Use the names below in a rule, never a colour of its own.
    Light is the default. Dark is html.dark (utils/theme.js puts it there) and is on screen only, so everything prints in the light colours.
    The papers (bill, Patti, receipt) are listed with :root so they stay white with dark text in dark mode too, on screen and in the PDF that is shared. */
-:root,.freceipt,.vinvoice,.panel.vpatti,.vfix-paper,.vretail-print{
+:root,.freceipt,.vinvoice,.panel.vpatti,.vfix-paper,.vretail-print,.mpb-sheet{
   /* surfaces, borders and text */
   --bg-canvas:#F8FAFC; --bg-surface:#FFFFFF; --bg-elevated:#FFFFFF; --border-subtle:#E2E8F0; --text-primary:#0F172A; --text-secondary:#64748B;
   /* brand (emerald) and accent (gold); the -ink of a colour is the text that sits on it */
@@ -1531,3 +1531,32 @@ main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){ba
 .ac .wa-body .wa-sign{display:flex!important;flex-direction:row!important;justify-content:flex-start;align-items:center;gap:10px;min-height:32px;font-size:14px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500;text-align:left;cursor:pointer} .ac .wa-sign input{margin:0;width:18px;height:18px;flex:none;accent-color:var(--brand)}
 .wa-acts{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;position:sticky;bottom:-16px;margin:0 -20px -16px;padding:12px 20px 16px;border-top:1px solid var(--line);background:var(--bg-elevated)} .wa-acts .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;text-decoration:none} .ac .wa-acts .btn.wa-copy.wa-copy.wa-copy{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--ink);border:1px solid var(--muted)!important}
 @media (max-width:560px){.wa-acts{flex-wrap:nowrap} .ac .wa-acts .btn{flex:1 1 0;padding:8px 10px!important;font-size:15px!important;text-align:center} .wa-body{padding:14px} .wa-acts{margin:0 -14px -14px;bottom:-14px;padding:10px 14px 14px}}
+
+/* Print and PDF beside SMS on the passbook card: WhatsApp on a row of its own, the three quiet ones sharing the next. */
+.pb-share .btn.collect{flex:1 1 100%} .pb-share .btn.pb-quiet{flex:1}
+/* The printable member passbook (chit/PrintableMemberPassbook.jsx): A4 sheets over the screen, white paper in both themes. Printing leaves out the app behind and the bar on top. */
+body.mpb-open{overflow:hidden}
+.mpb-root{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--bg-canvas);color:var(--ink);font-family:var(--body)} .mpb-root:focus{outline:none}
+.mpb-bar{position:sticky;top:0;left:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 20px;background:var(--head-bg);color:var(--head-ink);border-bottom:1px solid var(--head-edge)}
+.mpb-bar b{display:block;font-size:17px} .mpb-bar span{font-size:13px;color:var(--head-mute)} .mpb-acts{display:flex;gap:8px;flex-wrap:wrap} .mpb-acts .btn{min-height:44px} .mpb-acts .btn.pri{--btn:var(--next-gold);--btn-hover:var(--next-gold-hover);--btn-ink:var(--next-gold-ink)}
+.mpb-acts .mpb-plain{--btn:transparent;--btn-hover:var(--next-line);--btn-ink:var(--head-ink);border:1px solid var(--head-mute)!important}
+.mpb-root>.alert,.mpb-none{margin:12px auto;max-width:794px} .mpb-none{text-align:center;color:var(--muted)}
+.mpb-pages{width:794px;margin:0 auto;padding:16px 0;display:flex;flex-direction:column;gap:16px}
+.mpb-sheet{box-sizing:border-box;width:210mm;min-height:297mm;padding:12mm;background:var(--card);color:var(--ink);box-shadow:var(--shadow-pop);font-size:11.5px;line-height:1.35;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.mpb-sheet :is(h1,p,dl,dd){margin:0} .mpb-sheet small{display:block;font-size:10px;font-weight:500;color:var(--muted)}
+.mpb-sheet header{display:flex;align-items:center;gap:12px;padding-bottom:9px;border-bottom:2px solid var(--brand)} .mpb-mark{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:10px;background:var(--brand);color:var(--brand-ink);font:800 17px var(--display)}
+.mpb-name{flex:1;min-width:0} .mpb-sheet h1{font:800 21px/1.15 var(--display);color:var(--brand)} .mpb-name p{font-size:12.5px;font-weight:600;color:var(--muted)} .mpb-date{text-align:right} .mpb-date span{display:block;font-size:10.5px;color:var(--muted)} .mpb-date b{font-size:14px}
+.mpb-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px;padding:10px 0} .mpb-sheet dt{font-size:10.5px;color:var(--muted)} .mpb-facts dd{font-size:12.5px;font-weight:700;overflow-wrap:anywhere}
+.mpb-sums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;background:var(--sunk)} .mpb-sums>div{padding:8px 11px} .mpb-sums>div+div{border-left:1px solid var(--line)} .mpb-sums dd{font-size:16px;font-weight:800} .mpb-sums .owes dd{color:var(--bad)} .mpb-sums .clear dd{color:var(--good)}
+.mpb-table{width:100%;min-width:0;margin-top:11px;border-collapse:collapse;font-size:11px} .mpb-table :is(th,td){padding:4px 5px;border:0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:11px;white-space:normal} .mpb-table thead th{background:var(--brand);color:var(--brand-ink);font-size:10.5px;font-weight:700;vertical-align:bottom;text-transform:none;letter-spacing:0}
+.mpb-table .r{text-align:right;white-space:nowrap} .mpb-table thead .r{white-space:normal} .mpb-table .n,.mpb-table td:first-child{white-space:nowrap} .mpb-table :is(th:nth-child(7),td.v,tfoot td:last-child){padding-left:12px} .mpb-table .v{font-size:10.5px;max-width:42mm;overflow-wrap:anywhere} .mpb-table .later td{color:var(--muted)} .mpb-table .later b{font-weight:500}
+.mpb-table tfoot td{font-weight:800;background:var(--sunk);border-top:2px solid var(--ink);border-bottom:1px solid var(--line)} .mpb-table tfoot .more td{font-weight:600;border-top:0}
+.mpb-st{font-weight:700} .mpb-st.good{color:var(--good)} .mpb-st.gold{color:var(--pending)} .mpb-st.bad{color:var(--bad)}
+.mpb-end{break-inside:avoid;padding-top:9px} .mpb-end p{font-size:10.5px;color:var(--muted)} .mpb-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:12mm;margin-top:17mm} .mpb-sign div{padding-top:5px;border-top:1px solid var(--ink);text-align:center;font-size:11.5px;font-weight:700}
+@media (max-width:640px){.mpb-bar{padding:10px 12px} .mpb-acts{width:100%} .mpb-acts .btn{flex:1 1 auto;padding:8px 10px!important;font-size:14.5px!important}}
+@media print{
+  body.mpb-open{overflow:visible;background:#fff} body.mpb-open>:not(.mpb-root){display:none!important}
+  .mpb-root{position:static;overflow:visible;background:none} .mpb-pages{display:block;width:auto;margin:0;padding:0;zoom:1!important}
+  .mpb-sheet{width:auto;min-height:0;padding:0 .4mm;box-shadow:none} .mpb-sheet+.mpb-sheet{break-before:page}
+  .mpb-table thead{display:table-header-group} .mpb-table tfoot{display:table-row-group} .mpb-table tr{break-inside:avoid}
+}
