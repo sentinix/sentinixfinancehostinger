@@ -100,7 +100,7 @@ function readGroup(body = {}, was = null) {
 function readMember(body = {}) {
   const errors = [], b = body || {};
   const name = text(b.name), phone = text(b.phone), phoneKey = normalizePhone(phone);
-  if (name.length < 2 || name.length > 80) errors.push('Enter the member\'s name (2 to 80 letters)');
+  if (!name || name.length > 80) errors.push('Enter the member\'s name (up to 80 letters)');
   if (!/^\d{10}$/.test(phoneKey)) errors.push('Enter a 10-digit phone number');
   return { value: { name, phone: phoneKey, phoneKey }, errors };
 }

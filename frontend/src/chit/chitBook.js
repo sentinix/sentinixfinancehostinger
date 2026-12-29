@@ -101,23 +101,27 @@ export const cleanPhone = p => {
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   return d;
 };
-export const rowBlank = r => !String(r.name || '').trim() && !String(r.phone || '').trim();
-export function rowProblem(r) {
-  if (String(r.name || '').trim().length < 2) return 'Enter the name';
-  if (!/^\d{10}$/.test(cleanPhone(r.phone))) return 'Enter a 10-digit phone number';
-  return '';
-}
-// The rows to save (the empty ones are skipped) and the first thing wrong with them ('' when fine). The same number twice in the list is caught here.
+// Nothing in it at all: skipped when saving.
+export const rowBlank = r => !String(r.name || '').trim() && !String(r.phone || '').trim() && !r.isCompany;
+// What is wrong with a row: the box to correct and why, or null when it is fine. One letter is enough for a name.
+const rowIssue = r => (!String(r.name || '').trim() ? { field: 'name', code: 'name' }
+  : !cleanPhone(r.phone) ? { field: 'phone', code: 'phone' } : !/^\d{10}$/.test(cleanPhone(r.phone)) ? { field: 'phone', code: 'digits' } : null);
+export const issueText = (x, L = en => en) => ({
+  name: () => L('Enter the name', 'பெயரை உள்ளிடுங்கள்'), phone: () => L('Enter the phone number', 'தொலைபேசி எண்ணை உள்ளிடுங்கள்'),
+  digits: () => L('The phone number must have 10 digits', 'தொலைபேசி எண்ணில் 10 இலக்கங்கள் இருக்க வேண்டும்'),
+  same: () => L(`The same number as person ${x.as + 1}`, `நபர் ${x.as + 1}-இன் அதே எண்`)
+})[x.code]();
+export const rowProblem = r => { const x = rowIssue(r); return x ? issueText(x) : ''; };
+// The rows to save (the empty ones are skipped) and everything to correct first, in order: { i: the row, field, code }. The same number twice in the list is caught here.
 export function rowsToAdd(rows) {
-  const keep = rows.map((r, i) => ({ ...r, i })).filter(r => !rowBlank(r)), seen = new Map();
-  let problem = '';
+  const keep = rows.map((r, i) => ({ ...r, i })).filter(r => !rowBlank(r)), seen = new Map(), issues = [];
   for (const r of keep) {
-    const p = rowProblem(r), k = cleanPhone(r.phone);
-    if (p && !problem) problem = `Row ${r.i + 1}: ${p}`;
-    if (!p && seen.has(k) && !problem) problem = `Row ${r.i + 1}: the same number as row ${seen.get(k) + 1}`;
-    if (!p) seen.set(k, r.i);
+    const x = rowIssue(r), k = cleanPhone(r.phone);
+    if (x) issues.push({ i: r.i, ...x });
+    else if (seen.has(k)) issues.push({ i: r.i, field: 'phone', code: 'same', as: seen.get(k) });
+    else seen.set(k, r.i);
   }
-  return { rows: keep, problem: keep.length ? problem : 'Enter a name and a phone number' };
+  return { rows: keep, issues: keep.length ? issues : [{ i: 0, field: 'name', code: 'name' }] };
 }
 // isCompany: the company's own member ("Is company?"), which may win any number of auctions.
 export const memberBody = r => ({ name: r.name.trim(), phone: cleanPhone(r.phone), isCompany: !!r.isCompany });
