@@ -359,7 +359,7 @@ exports.auctionFigures = async (req, res) => {
   const g = shape(await group404(req.params.id));
   const q = req.query, type = ['company', 'last'].includes(q.type) ? q.type : 'auction';
   const month = type === 'last' ? g.months : Math.min(g.months, Math.max(1, Number(q.month) || 1));
-  const { value, errors } = readAuction({ type, month, memberId: 'x', amount: q.amount, commissionPct: q.commissionPct, interestPct: q.interestPct }, g);
+  const { value, errors } = readAuction({ type, month, memberId: 'x', amount: q.amount, commissionPct: q.commissionPct, interestPct: q.interestPct }, g, q.held === '1');
   if (errors.length) return res.json({ ok: false, error: errors[0] });
   const { memberId, date, ...f } = value;
   res.json({ ok: true, ...f, month, ...extraFigures(f, { valuePaise: g.valuePaise, months: g.months, month }) });
@@ -370,7 +370,7 @@ exports.auctionFigures = async (req, res) => {
 // terms (company: { reference, interestMethod, ratePct, ratePeriod, interestFrom, interestTo, dueDate, notes }), and optionally the first disbursement
 // (company.disbursement: { principal, interestKept, mode, reference, date }). Its dividend, dues and payout follow the group's usual rules.
 exports.recordAuction = async (req, res) => {
-  const g = shape(await group404(req.params.id)), { value, errors } = readAuction(req.body, g);
+  const g = shape(await group404(req.params.id)), { value, errors } = readAuction(req.body, g, (req.body || {}).heldByCompany === true);
   if (errors.length) fail(errors[0]);
   const raw = await group404(g.id);
   if (!raw.memberIds.includes(value.memberId)) fail('The winner must be a member of this group');
@@ -435,7 +435,7 @@ exports.editAuction = async (req, res) => {
   if (reason.length < 5) fail('Give the reason for the correction (at least 5 letters)');
   const g = shape(await group404(a.groupId)), pct = bp => ((bp || 0) / 100).toFixed(2), given = v => v !== undefined && v !== null;
   const { value, errors } = readAuction({ type: a.type, month: a.month, memberId: a.winnerId, amount: given(b.amount) ? b.amount : (a.auctionPaise / 100).toFixed(2),
-    commissionPct: given(b.commissionPct) ? b.commissionPct : pct(a.commissionBp), interestPct: given(b.interestPct) ? b.interestPct : pct(a.interestBp), date: given(b.date) && b.date ? b.date : a.date }, g);
+    commissionPct: given(b.commissionPct) ? b.commissionPct : pct(a.commissionBp), interestPct: given(b.interestPct) ? b.interestPct : pct(a.interestBp), date: given(b.date) && b.date ? b.date : a.date }, g, !!a.heldByCompany);
   if (errors.length) fail(errors[0]);
   const pick = x => Object.fromEntries(AUCTION_FIGURES.map(k => [k, x[k] || (k === 'date' ? '' : 0)]));
   const before = pick(a), after = pick({ ...a, ...value });
@@ -477,7 +477,11 @@ exports.markHeld = async (req, res) => {
     if (payouts.some(p => p.deductionPaise > 0)) fail('A payout of this auction kept back the winner\'s dues; reverse that payout first');
     if (payouts.some(p => p.fromHeldId)) fail('A payout of this auction was paid from money kept on another auction; reverse that payout first');
     reversed = payouts;
-  } else if (await heldUsedPaise(a.id)) fail('Money kept on this auction has been paid to other winners; reverse those payouts first');
+  } else {
+    if (await heldUsedPaise(a.id)) fail('Money kept on this auction has been paid to other winners; reverse those payouts first');
+    const g = shape(await group404(a.groupId));   // a member's own auction cannot be below the commission
+    if (figures({ valuePaise: g.valuePaise, months: g.months, auctionPaise: a.auctionPaise, commissionBp: a.commissionBp }).error) fail('The auction amount is less than the commission, which only the company can take. Correct the amount first');
+  }
   const edit = { at: today(), by, reason, before: { heldByCompany: !!a.heldByCompany }, after: { heldByCompany: held } };
   const done = await ChitAuction.findOneAndUpdate({ id: a.id, status: 'held', heldByCompany: a.heldByCompany ? true : { $ne: true } }, { $set: { heldByCompany: held }, $push: { edits: edit } }, { new: true }).lean();
   if (!done) fail('This auction was changed by someone else just now; open it again', 409);

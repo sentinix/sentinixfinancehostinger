@@ -5,13 +5,15 @@
 const { toPaise, toBasisPoints, mulDivRound } = require('./money');
 const { isDate } = require('./chitBook');
 
-// { valuePaise, months, auctionPaise, commissionBp } -> the figures, or { error } when the auction cannot be worked out.
-function figures({ valuePaise, months, auctionPaise, commissionBp }) {
+// held: the company takes the auction in the winner's name, so the amount may be below the commission. There is then no dividend, and the commission is only what the
+// auction amount covers, so commission + dividends + net payable is still the chit value.
+// { valuePaise, months, auctionPaise, commissionBp, held? } -> the figures, or { error } when the auction cannot be worked out.
+function figures({ valuePaise, months, auctionPaise, commissionBp, held = false }) {
   if (!(valuePaise > 0) || !(months >= 1)) return { error: 'The group needs a chit value and a number of months' };
   if (!Number.isSafeInteger(auctionPaise) || auctionPaise <= 0) return { error: 'Enter the auction amount' };
   if (auctionPaise > valuePaise) return { error: 'The auction amount cannot be more than the chit value' };
   if (!Number.isInteger(commissionBp) || commissionBp < 0 || commissionBp > 10000) return { error: 'The commission must be between 0 and 100 %' };
-  const commissionPaise = mulDivRound(valuePaise, commissionBp, 10000, 'half_up');
+  const fullPaise = mulDivRound(valuePaise, commissionBp, 10000, 'half_up'), commissionPaise = held ? Math.min(fullPaise, auctionPaise) : fullPaise;
   const differencePaise = auctionPaise - commissionPaise;
   if (differencePaise < 0) return { error: 'The auction amount is less than the commission' };
   const dividendPaise = Math.floor(differencePaise / months), baseShare = Math.floor(valuePaise / months);
@@ -79,7 +81,7 @@ function collection(members, duePaise, paid = {}) {
 // The figures of any kind of month. type 'auction': as figures() above. 'company': a company chit month with no auction: the company takes the full chit value, no
 // commission, no dividend, every member pays the full share. 'last': the last month with no auction: the winner gets the chit value less the commission % and the
 // interest % entered; the interest is kept by the company as income (like the commission), so there is no dividend and every member pays the full share.
-function figuresFor({ type = 'auction', valuePaise, months, auctionPaise = 0, commissionBp = 0, interestBp = 0 }) {
+function figuresFor({ type = 'auction', valuePaise, months, auctionPaise = 0, commissionBp = 0, interestBp = 0, held = false }) {
   if (!(valuePaise > 0) || !(months >= 1)) return { error: 'The group needs a chit value and a number of months' };
   if (type === 'company') return { auctionPaise: 0, commissionPaise: 0, interestPaise: 0, differencePaise: 0, dividendPaise: 0, leftoverPaise: 0, netPayablePaise: valuePaise, contributionPaise: Math.floor(valuePaise / months) };
   if (type === 'last') {
@@ -90,13 +92,13 @@ function figuresFor({ type = 'auction', valuePaise, months, auctionPaise = 0, co
     return { auctionPaise: total, commissionPaise, interestPaise, differencePaise: interestPaise, dividendPaise: 0, leftoverPaise: 0,
       netPayablePaise: valuePaise - total, contributionPaise: Math.floor(valuePaise / months) };
   }
-  const f = figures({ valuePaise, months, auctionPaise, commissionBp });
+  const f = figures({ valuePaise, months, auctionPaise, commissionBp, held });
   return f.error ? f : { auctionPaise, interestPaise: 0, ...f };
 }
 
 // body: { type?, month, memberId, amount (₹, an auction), commissionPct, interestPct (the last month), date }. `group` has months and valuePaise. Answers { value, errors }:
 // value carries the worked-out figures too.
-function readAuction(body = {}, group) {
+function readAuction(body = {}, group, held = false) {
   const b = body || {}, errors = [], type = ['company', 'last'].includes(b.type) ? b.type : 'auction';
   const month = Number(b.month);
   if (!Number.isInteger(month) || month < 1) errors.push('Choose the month');
@@ -111,7 +113,7 @@ function readAuction(body = {}, group) {
   const date = String(b.date || '').trim();
   if (date && !isDate(date)) errors.push('The auction date is not a valid date');
   let f = {};
-  if (!errors.length) { f = figuresFor({ type, valuePaise: group.valuePaise, months: group.months, auctionPaise, commissionBp, interestBp }); if (f.error) errors.push(f.error); }
+  if (!errors.length) { f = figuresFor({ type, valuePaise: group.valuePaise, months: group.months, auctionPaise, commissionBp, interestBp, held }); if (f.error) errors.push(f.error); }
   return { value: { type, month, memberId, commissionBp, interestBp, date, ...(f.error ? { auctionPaise } : f) }, errors };
 }
 
