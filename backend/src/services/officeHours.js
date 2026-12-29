@@ -13,7 +13,7 @@ const AREAS = [
   ['veg.sales', 'Vegetables · Sales (retail, order, credit bills, invoices, returns, rates)'], ['veg.patti', 'Vegetables · Patti (rate fixing, Farmer Patti, pending)'],
   ['veg.stock', 'Vegetables · Stock (stock, trays, wastage)'], ['veg.money', 'Vegetables · Money (payments, dues, vehicle rent, expenses)'],
   ['veg.reports', 'Vegetables · Reports'], ['veg.masters', 'Vegetables · Masters (farmers, customers, vegetables, settings)'],
-  ['chit', 'Chit'], ['finance', 'Finance'], ['property', 'Property'], ['expenses', 'Expenses'], ['admin', 'Administration (users, roles, options, activity, backup)']
+  ['chit', 'Chit'], ['finance', 'Finance'], ['ledger', 'Chit + Finance Ledger'], ['property', 'Property'], ['expenses', 'Expenses'], ['admin', 'Administration (users, roles, options, activity, backup)']
 ];
 const AREA_KEYS = AREAS.map(a => a[0]);
 
@@ -32,7 +32,7 @@ const RULES = [
   [/^\/veg\/(parties|items|settings)(\/|$)/, 'veg.masters'],
   [/^\/veg\/(delete|delete-plan)(\/|$)/, 'admin'],
   [/^\/(chit|cash|chits|members|payments|schemes|blocks|dayclose|reports|collectors|modes)(\/|$)/, 'chit'],   // cash: Cash Management, the Chit company's cash
-  [/^\/finance(\/|$)/, 'finance'], [/^\/property(\/|$)/, 'property'], [/^\/expenses(\/|$)/, 'expenses'],
+  [/^\/finance(\/|$)/, 'finance'], [/^\/client-ledger(\/|$)/, 'ledger'], [/^\/property(\/|$)/, 'property'], [/^\/expenses(\/|$)/, 'expenses'],
   [/^\/(users|roles|audit|backup|reset|settings|brand)(\/|$)/, 'admin']
 ];
 function areaOf(method, path) {

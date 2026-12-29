@@ -127,6 +127,16 @@ Choose **Finance** in the side menu. Its screens: **Dashboard, Clients, Finance 
 
 Finance roles: **Finance Manager** (everything in Finance), **Collection Staff** (records payments and receipts), **Read-only Auditor** (sees everything, changes nothing). Accountant and Viewer can read Finance and its reports.
 
+## Chit + Finance Ledger
+
+Menu → Common to all → **Chit + Finance Ledger**. The buttons at the top (**All, Chit only, Finance only**) apply to every tab and to what is printed.
+
+1. **Client Details & Print.** Choose a client to see their chits, loans, total exposure and every due and receipt in date order. Look at the total exposure before releasing prize money. **Print for Customer** gives one A4 statement: chit passbook, loan schedule and TDS.
+2. **Client Directory.** Everyone's totals. **Open & print** goes to the client. A yellow box asks when a chit member and a Finance client share a phone number under different names: choose **Same person, join** or **Different people**.
+3. **Dues & Shortages.** Who is overdue in chits and loans. Members who took the auction and are not paying come first, in red, with their guarantor.
+4. **Profit & Loss.** For any dates. Put agent commission and bank charges under those categories in Expenses so they land on the right line.
+5. **TDS.** Record TDS you deducted (then enter the challan) and TDS others deducted from you (then check it against Form 26AS / 168). It is a register: the loan itself is not changed.
+
 ## Vegetables wholesale
 
 Choose **Vegetables** in the side menu. The screens follow the day: **Dashboard, Purchase (Patti), Transport, Quality, Stock, Distribution,

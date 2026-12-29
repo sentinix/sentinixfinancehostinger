@@ -15,6 +15,7 @@ const chitMemberSchema = new Schema({
   isCompany: { type: Boolean, default: false },   // "Is company?": the company's own member; it may win any number of auctions (services/chitCompany.js)
   holderId: { type: String, default: '' },        // seat: the company member who holds it
   forMemberId: { type: String, default: '' },     // seat: the member whose place it is
+  pan: { type: String, default: '' },             // Chit + Finance Ledger: the income-tax PAN, for TDS and to know the same person in Finance
   createdBy: { type: String, default: '' }
 }, withOptions());
 

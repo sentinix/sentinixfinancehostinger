@@ -42,6 +42,8 @@ module.exports = {
   FinPayment: require('./FinPayment'),
   FinExpense: require('./FinExpense'),
   FinFollowUp: require('./FinFollowUp'),
+  LedgerLink: require('./LedgerLink'),
+  TdsEntry: require('./TdsEntry'),
   VegParty: require('./VegParty'),
   VegLot: require('./VegLot'),      // legacy, migration only
   VegSale: require('./VegSale'),    // legacy, migration only

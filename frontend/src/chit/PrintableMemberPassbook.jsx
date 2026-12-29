@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api/client.js';
 import { dateText, phoneText } from './chitBook.js';
@@ -6,8 +6,8 @@ import { rupees } from './passbook.js';
 import { PILL, entryText, modeText } from './passbookText.js';
 import { planText } from './paymentPlan.js';
 import { groupsToPrint, isFinal, loadBooks, sheetOf, vouchersOf } from './printPassbook.js';
+import usePrintSheet from './usePrintSheet.js';
 
-const PAGE = '@page{size:A4 portrait;margin:12mm}', PAPER = 794;   // PAPER: A4's width in screen pixels
 const pad = n => String(n).padStart(2, '0');
 
 function Vouchers({ L, entries }) {
@@ -68,9 +68,7 @@ export function PrintableMemberPassbook({ L, business, book, g }) {
 // book and groupId: the passbook already on the screen; or people: rows of the dues list, whose books are loaded here. onlyDues: of each member, only the groups with something to
 // pay. list: prints the dues list itself, one table, in place of the statements.
 export default function PassbookPrint({ L, business, book = null, groupId = '', people = null, onlyDues = false, list = null, onClose }) {
-  const [state, setState] = useState({ books: book ? [book] : null, failed: [] }), [done, setDone] = useState(0), [turn, setTurn] = useState(0), [zoom, setZoom] = useState(1), [listNote, setListNote] = useState('');
-  const box = useRef(null), close = useRef(onClose);
-  close.current = onClose;
+  const [state, setState] = useState({ books: book ? [book] : null, failed: [] }), [done, setDone] = useState(0), [turn, setTurn] = useState(0), [listNote, setListNote] = useState('');
   useEffect(() => {
     if (book) return undefined;
     let live = true;
@@ -79,23 +77,8 @@ export default function PassbookPrint({ L, business, book = null, groupId = '', 
     return () => { live = false; };
   }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
   const sheets = useMemo(() => (state.books || []).flatMap(b => groupsToPrint(b.groups, { groupId, onlyDues }).map(g => ({ b, g }))), [state.books, groupId, onlyDues]);
-  // The paper's own page and margins (a style with data-print-page also keeps utils/printFit.js away), and the page behind left out of the print.
-  useEffect(() => {
-    const s = document.createElement('style'), back = document.activeElement;
-    s.setAttribute('data-print-page', 'A4 portrait'); s.textContent = PAGE;
-    document.head.appendChild(s); document.body.classList.add('mpb-open'); box.current?.focus();
-    const key = e => e.key === 'Escape' && close.current();
-    window.addEventListener('keydown', key);
-    return () => { s.remove(); document.body.classList.remove('mpb-open'); window.removeEventListener('keydown', key); back?.focus?.(); };
-  }, []);
-  // The file name the browser offers for the PDF is the page's title.
   const first = sheets[0], fileName = !first ? '' : sheets.length === 1 ? `Passbook ${first.b.member.name} ${first.g.group.number} ${dateText(first.b.today)}` : `Passbooks ${dateText(first.b.today)}`;
-  useEffect(() => { if (!fileName) return undefined; const was = document.title; document.title = fileName.replace(/[\\/:*?"<>|]+/g, '-'); return () => { document.title = was; }; }, [fileName]);
-  useLayoutEffect(() => {   // on a phone the sheet is made smaller to fit the screen; the print is always full size
-    const fit = () => box.current && setZoom(Math.min(1, (box.current.clientWidth - 24) / PAPER));
-    fit(); window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, []);
+  const { box, zoom } = usePrintSheet({ fileName, onClose });
   const printList = async () => { setListNote(''); try { await list(); } catch (e) { setListNote(e.message); } };
   return createPortal(
     <div className="mpb-root" role="dialog" aria-modal="true" aria-label={L('Printable passbook', 'அச்சிடும் பாஸ்புக்')} tabIndex={-1} ref={box}>

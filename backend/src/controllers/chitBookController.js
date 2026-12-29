@@ -25,7 +25,7 @@ const { finalReport, collectionReport, TRANSFER_KINDS, extraMonths, cashInHand }
 const { fail } = require('../utils/http');
 
 const isTrue = v => v === true || v === 'true' || v === 1 || v === '1';
-const strip = ({ _id, __v, createdAt, updatedAt, tenantId, phoneKey, ...rest }) => rest;
+const strip = ({ _id, __v, createdAt, updatedAt, tenantId, phoneKey, pan, ...rest }) => rest;   // pan: shown on the Chit + Finance Ledger only
 // A group's state today: upcoming (not started), running, or completed (its last auction date has passed).
 const statusOf = g => { const t = today(); return g.endDate < t ? 'completed' : g.startDate > t ? 'upcoming' : 'running'; };
 // A group as sent to the screen. A group made before the months and the auction day were kept has them worked out from its dates.
@@ -1105,12 +1105,13 @@ async function memberCollectView(m) {
 exports.memberDuesView = async (req, res) => res.json(await memberCollectView(await memberOr404(req.params.id)));
 
 // GET /api/chit/members/:id/passbook: the member's passbook for staff, read only: each group's months with the dividend and how they were paid, and their place in its auctions.
-exports.memberPassbook = async (req, res) => {
-  const m = await memberOr404(req.params.id);
+exports.memberPassbook = async (req, res) => res.json(await passbookOf(await memberOr404(req.params.id)));
+async function passbookOf(m) {
   const [groups, taken, debts] = await Promise.all([groupsOf(m), auctionsTakenBy(m.id), ChitBadDebt.find({ memberId: m.id, status: 'open' }).lean()]);
-  res.json({ member: { id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', isCompany: !!m.isCompany }, today: today(),
-    groups: memberPassbook({ groups, member: m, taken, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)), today: today() }) });
-};
+  return { member: { id: m.id, name: m.name, phone: m.phone, kind: m.kind || 'person', isCompany: !!m.isCompany }, today: today(),
+    groups: memberPassbook({ groups, member: m, taken, badDebtPaise: Math.max(0, badDebtSvc.owedBy(debts, m.id)), today: today() }) };
+}
+exports.passbookOf = passbookOf;   // the same passbook, for the Chit + Finance Ledger
 
 // POST /api/chit/members/:id/collect { amount (₹ received), useExcess (₹ of an old held amount), mode, date?, note?, allocations: [{ groupId, month, amount }], lateFee? (₹, on top of the amount: as in collect) }
 exports.collectFromMember = async (req, res) => {
@@ -1169,7 +1170,9 @@ const FIGURE_KEYS = ['grossDuePaise', 'allocatedPaise', 'grossOverduePaise', 'ad
 const ZERO_FIGURES = { ...Object.fromEntries(FIGURE_KEYS.map(k => [k, 0])), shortPaise: 0, aheadPaise: 0, overdueMonths: 0, auctionPendingMonths: 0, dueSoFarPaise: 0 };
 
 // GET /api/chit/dues: every member of a running or finished group with what they owe (months due and unpaid), what they paid ahead, and the excess held with them.
-exports.allDues = async (req, res) => {
+exports.allDues = async (req, res) => res.json(await duesData());
+exports.duesData = duesData;   // the same dues, for the Chit + Finance Ledger
+async function duesData() {
   const raws = await ChitGroup.find({}).lean(), people = {}, t = today();
   for (const raw of raws) {
     if (!raw.memberIds.length) continue;
@@ -1221,9 +1224,9 @@ exports.allDues = async (req, res) => {
   const isCo = r => !!r.isCompany || r.kind === 'seat';
   for (const r of rows) r.isCompany = isCo(r);
   const members = rows.filter(r => !r.isCompany), sum = k => members.reduce((s, r) => s + r[k], 0), co = rows.filter(r => r.isCompany);
-  res.json({ today: t, rows, oldAmounts, totals: { ...Object.fromEntries(FIGURE_KEYS.map(k => [k, sum(k)])), shortPaise: sum('shortPaise'), aheadPaise: sum('aheadPaise'), walletPaise: sum('walletPaise'), overdueMonths: sum('overdueMonths'), auctionPendingMonths: sum('auctionPendingMonths'), members: members.filter(r => r.shortPaise > 0).length },
-    company: { members: co.length, shortPaise: co.reduce((s, r) => s + r.shortPaise, 0), aheadPaise: co.reduce((s, r) => s + r.aheadPaise, 0) } });
-};
+  return { today: t, rows, oldAmounts, totals: { ...Object.fromEntries(FIGURE_KEYS.map(k => [k, sum(k)])), shortPaise: sum('shortPaise'), aheadPaise: sum('aheadPaise'), walletPaise: sum('walletPaise'), overdueMonths: sum('overdueMonths'), auctionPendingMonths: sum('auctionPendingMonths'), members: members.filter(r => r.shortPaise > 0).length },
+    company: { members: co.length, shortPaise: co.reduce((s, r) => s + r.shortPaise, 0), aheadPaise: co.reduce((s, r) => s + r.aheadPaise, 0) } };
+}
 
 // How far behind the members who owe are: 1 month, 2 months, 3 or more (months due and unpaid), with how many members and how much is short in each.
 const ageBuckets = members => [1, 2, 3].map(n => {
@@ -1736,6 +1739,22 @@ exports.profitAndLoss = async (req, res) => {
   // Money collected and held with members (Collect from member), not yet used for any group month: cash the business holds outside the groups.
   const heldWithMembersPaise = walletBalance(await ChitWallet.find({ status: 'held' }).select('amountPaise status').lean());
   res.json({ today: today(), rows, totals: Object.fromEntries(keys.map(k => [k, rows.reduce((t, x) => t + x[k], 0)])), heldWithMembersPaise });
+};
+
+// What the Chit earned between two dates, for the Chit + Finance Ledger: the income of the Profit report (services/chitReport.chitFlow) and the excess members' money of the months
+// auctioned in the dates. Over all dates it comes to the Profit report's total.
+exports.earnedBetween = async (from, to) => {
+  const held = { status: 'held' }, inDates = d => !!d && d >= from && d <= to;
+  const [payments, exits, auctions, groups] = await Promise.all([ChitPayment.find({ ...held, date: { $gte: from, $lte: to }, kind: { $in: ['payment', 'advance'] }, lateFeePaise: { $gt: 0 } }).lean(),
+    ChitExit.find({ ...held, refundStatus: 'paid', refundDate: { $gte: from, $lte: to } }).lean(), ChitAuction.find(held).lean(), ChitGroup.find().lean()]);
+  const { income } = chitFlow({ payments, exits, auctions: auctions.filter(a => inDates(a.date)) });
+  let excessPaise = 0;
+  for (const raw of groups) {
+    if (raw.memberIds.length <= shape(raw).months) continue;
+    const on = Object.fromEntries(auctions.filter(a => a.groupId === raw.id).map(a => [a.month, a.date]));
+    for (const m of (await groupReport(raw)).excess.months) if (m.isDue && inDates(on[m.month] || m.date)) excessPaise += m.collectedPaise;
+  }
+  return { ...income, excessPaise };
 };
 
 // ---- Receipts for Chit payments: numbered C-0001, C-0002… from a counter of the organization's own (separate from the daily business's receipts).

@@ -1560,3 +1560,39 @@ body.mpb-open{overflow:hidden}
   .mpb-sheet{width:auto;min-height:0;padding:0 .4mm;box-shadow:none} .mpb-sheet+.mpb-sheet{break-before:page}
   .mpb-table thead{display:table-header-group} .mpb-table tfoot{display:table-row-group} .mpb-table tr{break-inside:avoid}
 }
+
+/* ---- Chit + Finance Ledger (pages/ClientLedger.jsx, ledger/): the filter, the client page, dues, profit and loss, TDS. The A4 statement uses the printed passbook's .mpb- sheet. */
+.cl{display:grid;grid-template-columns:minmax(0,1fr);gap:14px} .ac.cl :is(h1,h2,p,dl,dd,ul){margin:0} .ac.cl .panel{margin:0;gap:12px} .ac.cl .tiles{margin:0} .cl .cl-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cl-head,.cl-bar,.cl-who{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px} .ac .panel.cl-who{flex-direction:row} .cl-link{flex:1 1 100%;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:10px;border-top:1px solid var(--line);font-size:14px} .cl-link>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cl-tabs.rp-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cl-filter{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);--tone:var(--brand);--tone-ink:var(--brand-ink)} .cl-f-chit{--tone:var(--mod-chit);--tone-ink:var(--mod-ink)} .cl-f-finance{--tone:var(--mod-finance-hover);--tone-ink:var(--mod-ink)}
+.ac .cl-filter a{display:flex;align-items:center;min-height:40px;padding:0 16px;border-radius:9px;color:var(--ink);font-weight:700;font-size:15px;text-align:center} .ac .cl-filter a:hover{text-decoration:none;background:var(--card)} .ac .cl-filter a[aria-current]{background:var(--tone);color:var(--tone-ink)}
+.cl-mod{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid currentColor} .cl-mod.cl-chit{color:var(--mod-chit)} .cl-mod.cl-finance{color:var(--mod-finance-hover)}
+.cl-tile small{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cl-acts,.cl-rowacts{display:flex;flex-wrap:wrap;gap:8px} .cl-rowacts{margin-top:6px} .cl-pan,.cl-join{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end} .cl-join{width:100%} .cl-join>div{flex:1 1 280px} .ac .cl-pan input{width:9.5em;text-transform:uppercase}
+.ac .cl-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:12px 14px;border:1px solid var(--gold);border-radius:12px;background:var(--gold-soft);color:var(--ink);font-size:14.5px}
+.cl-expose dl{display:flex;flex-wrap:wrap;gap:10px 28px} .cl-expose dt{font-size:13px;color:var(--muted)} .cl-expose dd{font:700 18px/1.3 var(--display);font-variant-numeric:tabular-nums} .cl-expose .sum{padding-left:28px;border-left:2px solid var(--line)} .cl-notes{display:flex;flex-direction:column;gap:4px;font-size:14.5px}
+.cl-search{flex:1 1 260px;max-width:460px;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)} .cl-search input{width:100%}
+.ac.cl tr.cl-red td{background:var(--bad-soft)} .ac.cl tr.cl-red td:first-child{box-shadow:inset 4px 0 0 var(--bad)} .cl-prized{margin-top:4px;font-size:13.5px;font-weight:600;white-space:normal} .ac.cl :is(.cl-what,.cl-wrap){white-space:normal} .cl-what{min-width:220px}
+.ac.cl .cl-off td{color:var(--muted)} .cl-off b{text-decoration:line-through} .ac.cl .cl-actrow td{background:var(--sunk);text-align:left;white-space:normal}
+.cl-period{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px} .cl-period label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)} .ac.cl .filters.seg .btn{border:0} .ac.cl .filters.seg .btn[aria-pressed="true"]{background:var(--act);color:var(--act-ink)}
+.cl-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;align-items:end} .cl-form label{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;color:var(--muted)} .ac.cl .cl-form :is(input,select){width:100%;text-align:left}
+.ac.cl .cl-part td{font-weight:700;color:var(--muted);background:var(--sunk);font-size:13px} .ac.cl .cl-sum td{font-weight:700;border-top:2px solid var(--line)} .cl-how{padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.5}
+.cl-tdslist{list-style:none;padding:0} .cl-tdslist li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums} .cl-tdslist li>span:first-child{flex:1 1 240px}
+.cl-sheet section{margin-top:14px} .cl-sheet h2{margin:0;font:700 14px/1.3 var(--display);color:var(--brand);break-after:avoid} .cl-sheet h2 small{display:inline;margin-left:8px;font-family:var(--body);font-size:11px} .cl-sheet .mpb-table{margin-top:5px} .cl-sheet .cl-under{margin-top:4px;font-size:10.5px;color:var(--muted)}
+@media (max-width:1100px){.cl .cl-four{grid-template-columns:1fr 1fr} .cl-tabs.rp-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){
+  .cl-tabs.rp-tabs{grid-template-columns:1fr 1fr} .cl-filter{width:100%} .ac .cl-filter a{flex:1;justify-content:center;padding:4px 6px;font-size:13.5px;line-height:1.2} .cl-expose .sum{padding-left:0;border-left:0}
+  .ac.cl .db-cardrows tr.cl-red{margin:0 -10px;padding:12px 10px;background:var(--bad-soft);box-shadow:inset 4px 0 0 var(--bad)} .ac.cl .db-cardrows tr.cl-red td{background:none;box-shadow:none!important}
+  .ac.cl .db-cardrows :is(.cl-act,.cl-what,.cl-actrow td){grid-column:1 / -1;min-width:0} .cl-act .btn{width:100%} .ac.cl .db-cardrows td:empty{display:none} .cl-rowacts{flex-direction:column}
+}
+/* On this page only the main action is filled; the others, and the choices not taken, are quiet. */
+.ac.cl .btn.btn:not(.pri):not([aria-pressed="true"]),.ac.cl .cl-pick button.btn.btn{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--ink);background:var(--btn);color:var(--btn-ink);border:1px solid var(--line)!important} .ac.cl .btn.btn:not(.pri):not([aria-pressed="true"]):hover{background:var(--sunk);border-color:var(--brand)!important}
+.ac.cl .filters.seg .btn.btn.btn{border-color:transparent!important;padding:8px 14px!important;font-size:14.5px!important;min-height:40px} .ac.cl .filters.seg .btn.btn[aria-pressed="false"]{--btn:transparent;background:transparent}
+.cl td>div+div>.cl-mod{margin-top:4px}
+@media (max-width:760px){.ac.cl .filters.seg{display:flex;flex-wrap:wrap} .ac.cl .filters.seg .btn.btn{flex:1 1 auto;white-space:normal} .ac.cl .cl-rows td.cl-none{display:none} .ac.cl .cl-rows tr{gap:4px 8px}}
+.cl-sheet .mpb-end{padding-top:6px} .cl-sheet .mpb-sign{margin-top:11mm}
+.cl-sheet section{margin-top:10px} .cl-pan{flex-wrap:nowrap;align-items:center} .cl-pan .btn{width:auto} .cl-who .cl-acts{align-items:center}
+@media (max-width:760px){.ac.cl .db-cardrows td:has(.cl-rowacts){grid-column:1/-1} .cl-pan{flex-wrap:wrap}}
+.ac.cl .cl-actrow .cl-form.cl-form{display:grid;justify-content:start;justify-items:stretch;text-align:left;align-items:end} .ac.cl form.cl-pan.cl-pan{display:flex;flex-direction:row;align-items:center}
+.ac.cl .cl-form .cl-acts{flex-wrap:nowrap}

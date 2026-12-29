@@ -46,6 +46,7 @@ const PROP_VIEW = ['property', 'propertyview'];
 const PastDates = lazyPage(() => import('./pages/PastDates.jsx'));
 const Cash = lazyPage(() => import('./pages/Cash.jsx'));   // Cash Management: actual physical cash in hand, separate from the Final report
 const AgentHandover = lazyPage(() => import('./pages/AgentHandover.jsx'));   // the cash an agent collected, counted and signed for
+const ClientLedger = lazyPage(() => import('./pages/ClientLedger.jsx'));   // one client over Chit and Finance, dues, profit and loss, TDS
 const APPR = { chit: ['Chit', 'சீட்டு'], veg: ['Vegetables', 'காய்கறி'] };
 const apprBiz = u => (u.isAdmin ? ['chit', 'veg'] : [...((u.permissions || []).includes('auction') ? ['chit'] : []), ...(['veg', 'vegapprove', 'vegsuperedit'].some(k => (u.permissions || []).includes(k)) ? ['veg'] : [])]);   // past-date approvals (Chit and Vegetables)
 const CollectorApp = lazyPage(() => import('./pages/CollectorApp.jsx'));   // a Field Collector's own login: collect and dues only
@@ -138,6 +139,7 @@ const ROOTS = ['/veg', '/chit', '/finance', '/property', '/cash'];
 const inPath = (loc, path) => loc === path || (!ROOTS.includes(path) && loc.startsWith(path + '/'));
 const readOpen = () => { try { return JSON.parse(localStorage.getItem('nf-menu-open') || '{}') || {}; } catch (e) { return {}; } };
 const COMMON = [
+  ['/client-ledger', 'Chit + Finance Ledger', 'சீட்டு + நிதி லெட்ஜர்', ClientLedger, [...CHIT_VIEW, ...FIN_VIEW]],
   ['/reports', 'Reports', 'அறிக்கைகள்', Reports, ['reports']],
   ['/options', 'Options', 'அமைப்புகள்', Options, ['settings', 'data', 'backup']], ['/users', 'Users', 'பயனர்கள்', Users, ['users']],
   ['/roles', 'Roles', 'பங்குகள்', Roles, ['roles']], ['/activity', 'Activity', 'செயல்பாடு', Activity, ['audit']],
@@ -153,6 +155,7 @@ function areaOfPage(path) {
   if (g) return 'veg.' + g[0];
   if (path.startsWith('/veg/')) return /pattis|farmer-patti|rate-fixing/.test(path) ? 'veg.patti' : /stock|dayend|leftover|tray|wastage/.test(path) ? 'veg.stock' : 'veg.arrivals';
   if (path === '/reports' || path.startsWith('/chit') || path === '/cash' || path.startsWith('/cash/')) return 'chit';   // Cash Management: the Chit company's cash, the same office-hours area as on the server
+  if (path === '/client-ledger') return 'ledger';
   for (const k of ['finance', 'property', 'expenses']) if (path === '/' + k || path.startsWith('/' + k + '/')) return k;
   return 'admin';
 }
