@@ -2,10 +2,11 @@ import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { paiseINR, parsePaise } from '../chit/shared.js';
-import { auctionDates, bidSteps, dateText, groupBody, groupPath, localToday, ordinal, timeText } from '../chit/chitBook.js';
+import { bidSteps, isPattern, scheduleDates, dateText, groupBody, groupPath, localToday, ordinal, timeText } from '../chit/chitBook.js';
 import { LateFeeFields } from '../chit/LateFee.jsx';
 import { CollectionDays } from '../chit/PaymentPlan.jsx';
 import { lateFeeLine } from '../chit/lateFee.js';
+import AuctionDates from '../chit/AuctionDates.jsx';
 import MinBid from '../chit/MinBid.jsx';
 import { freshGroup, nextNumber, preview, stepProblem, MONTHS, SAMPLE_PCT, VALUES } from '../chit/groupWizard.js';
 
@@ -40,7 +41,7 @@ export default function ChitGroupNew({ L, groups, reload, toast }) {
   const [step, setStep] = useState(1), [f, setF] = useState(freshGroup), [dayTouched, setDayTouched] = useState(false), [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(null), moved = useRef(0);
   const put = part => setF(v => ({ ...v, ...part })), set = k => e => put({ [k]: e.target.value });
-  const problem = stepProblem(step, f, groups, L), suggested = nextNumber(groups), p = preview(f), dates = auctionDates(f.startDate, f.months, f.auctionDay);
+  const problem = stepProblem(step, f, groups, L), suggested = nextNumber(groups), p = preview(f), dates = scheduleDates(f);
   const can = n => n <= step || [1, 2].filter(s => s < n).every(s => !stepProblem(s, f, groups));
   const go = n => { if (!can(n)) return; moved.current = Date.now(); setTried(false); setError(''); setStep(n); };
   const submit = e => { e.preventDefault(); if (problem) setTried(true); else if (step < 3) go(step + 1); };
@@ -88,16 +89,16 @@ export default function ChitGroupNew({ L, groups, reload, toast }) {
             {foot(L('Next: dates & check →', 'அடுத்து: தேதிகள் & சரிபார்ப்பு →'))}</>}
 
           {step === 3 && <><h2>{L('Dates', 'தேதிகள்')}</h2>
-            <div className="gw-pair"><label>{L('Starting date', 'தொடங்கும் தேதி')}<input type="date" value={f.startDate} onChange={e => put({ startDate: e.target.value, ...(dayTouched || !e.target.value ? {} : { auctionDay: String(Number(e.target.value.slice(8))) }) })} /></label>
+            <div className="gw-pair"><label>{L('Starting date', 'தொடங்கும் தேதி')}<input type="date" value={f.startDate} onChange={e => put({ startDate: e.target.value, dates: null, ...(dayTouched || !e.target.value ? {} : { auctionDay: String(Number(e.target.value.slice(8))) }) })} /></label>
               <label>{L('Auction time', 'ஏல நேரம்')}<input type="time" value={f.auctionTime} onChange={set('auctionTime')} /></label></div>
-            <label>{L('Auction day of every month (1 to 31)', 'ஒவ்வொரு மாதமும் ஏல நாள் (1 முதல் 31)')}<input inputMode="numeric" value={f.auctionDay} onChange={e => { setDayTouched(true); put({ auctionDay: e.target.value }); }} />
+            <label>{L('Auction day of every month (1 to 31)', 'ஒவ்வொரு மாதமும் ஏல நாள் (1 முதல் 31)')}<input inputMode="numeric" value={f.auctionDay} onChange={e => { setDayTouched(true); put({ auctionDay: e.target.value, dates: null }); }} />
               <small>{L("Each month's instalment is due from its auction day.", 'ஒவ்வொரு மாதத் தவணையும் அதன் ஏல நாளிலிருந்து செலுத்த வேண்டும்.')}{Number(f.auctionDay) > 28 && L(' In a shorter month the auction is on its last day.', ' குறைந்த நாள் கொண்ட மாதத்தில் ஏலம் கடைசி நாளில் நடக்கும்.')}</small></label>
             {f.startDate && f.startDate < localToday() && <p className="note">{L("This group started in the past. Create it, then key in its earlier auctions and collections from the group's page: each month's payments are dated that month's auction day.", 'இந்த குழு கடந்த காலத்தில் தொடங்கியது. இதை உருவாக்கிய பின், குழு பக்கத்தில் முந்தைய ஏலங்களையும் வசூல்களையும் பதிவு செய்யுங்கள்: ஒவ்வொரு மாத தொகையும் அந்த மாத ஏல தேதியில் பதிவாகும்.')}</p>}
+            <AuctionDates L={L} f={f} put={put} open={!!f.startDate && f.startDate < localToday()} />
             {dates.length > 0 && !problem && <div className="gw-check"><h3>{L('Check before you create', 'உருவாக்கும் முன் சரிபார்க்கவும்')}</h3>
               <dl>{[[L('Group', 'குழு'), `${f.name.trim()} (${f.number.trim()})`], [L('Chit value', 'சீட்டு மதிப்பு'), whole(p.value)], [L('Instalment', 'தவணை'), L(`${whole(p.base)} × ${p.months} months`, `${whole(p.base)} × ${p.months} மாதம்`)], [L('Commission', 'கமிஷன்'), f.commissionPct.trim() ? `${f.commissionPct.trim()}%` : L('Entered at each auction', 'ஒவ்வொரு ஏலத்திலும் உள்ளிடப்படும்')],
-                [L('Minimum bid', 'குறைந்தபட்ச ஏலத் தொகை'), p && p.floor !== null ? whole(p.floor) : L("The auction's commission", 'அந்த ஏலத்தின் கமிஷன்')], [L('Each new bid goes up by', 'ஒவ்வொரு புதிய ஏலமும் உயர்வது'), f.bidStep ? L(`${whole(Number(f.bidStep) * 100)} or more`, `குறைந்தது ${whole(Number(f.bidStep) * 100)}`) : L('Any amount', 'எந்தத் தொகையும்')], [L('Guarantor check', 'ஜாமீன்தாரர் சரிபார்ப்பு'), f.requireGuarantorBeforePayout ? L('Before every payout', 'ஒவ்வொரு வழங்கலுக்கும் முன்') : L('Off', 'இல்லை')], [L('Late fee', 'தாமதக் கட்டணம்'), lateFeeLine({ ...f, cutoffDaysAfterAuction: Number(f.cutoffDaysAfterAuction), groupGraceDays: Number(f.groupGraceDays), lateFeeValue: parsePaise(f.lateFeeValue) || 0 }, L)], [L('Auctions', 'ஏலங்கள்'), [L(`${ordinal(f.auctionDay)} of every month`, `ஒவ்வொரு மாதமும் ${f.auctionDay}-ஆம் தேதி`), timeText(f.auctionTime)].filter(Boolean).join(', ')], [L('First auction', 'முதல் ஏலம்'), dateText(dates[0])], [L('Last auction, group ends', 'கடைசி ஏலம், குழு முடிவு'), dateText(dates[dates.length - 1])]]
-                .map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-              <details><summary>{L(`All ${dates.length} auction dates`, `எல்லா ${dates.length} ஏல தேதிகளும்`)}</summary><ol>{dates.map(d => <li key={d}>{dateText(d)}</li>)}</ol></details></div>}
+                [L('Minimum bid', 'குறைந்தபட்ச ஏலத் தொகை'), p && p.floor !== null ? whole(p.floor) : L("The auction's commission", 'அந்த ஏலத்தின் கமிஷன்')], [L('Each new bid goes up by', 'ஒவ்வொரு புதிய ஏலமும் உயர்வது'), f.bidStep ? L(`${whole(Number(f.bidStep) * 100)} or more`, `குறைந்தது ${whole(Number(f.bidStep) * 100)}`) : L('Any amount', 'எந்தத் தொகையும்')], [L('Guarantor check', 'ஜாமீன்தாரர் சரிபார்ப்பு'), f.requireGuarantorBeforePayout ? L('Before every payout', 'ஒவ்வொரு வழங்கலுக்கும் முன்') : L('Off', 'இல்லை')], [L('Late fee', 'தாமதக் கட்டணம்'), lateFeeLine({ ...f, cutoffDaysAfterAuction: Number(f.cutoffDaysAfterAuction), groupGraceDays: Number(f.groupGraceDays), lateFeeValue: parsePaise(f.lateFeeValue) || 0 }, L)], [L('Auctions', 'ஏலங்கள்'), [isPattern(f) ? L(`${ordinal(f.auctionDay)} of every month`, `ஒவ்வொரு மாதமும் ${f.auctionDay}-ஆம் தேதி`) : L('On the dates you set', 'நீங்கள் கொடுத்த தேதிகளில்'), timeText(f.auctionTime)].filter(Boolean).join(', ')], [L('First auction', 'முதல் ஏலம்'), dateText(dates[0])], [L('Last auction, group ends', 'கடைசி ஏலம், குழு முடிவு'), dateText(dates[dates.length - 1])]]
+                .map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div>}
             {foot(busy ? L('Creating…', 'உருவாக்குகிறது…') : L('Create group', 'குழு உருவாக்கு'), 'collect')}</>}
         </form>}
         <Preview L={L} f={f} />

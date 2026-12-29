@@ -4,8 +4,9 @@ import { isSuperAdmin } from '../utils/superAdmin.js';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Head } from '../components/parts.jsx';
+import AuctionDates from '../chit/AuctionDates.jsx';
 import MinBid from '../chit/MinBid.jsx';
-import { formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, bidSteps, timeText, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
+import { hasOwnDates, formOf, groupProblem, groupBody, groupChanged, groupLine, schedulePreview, bidSteps, timeText, ordinal, groupPath, auctionPath, reportPath, collectionPath, sortedGroups, filterGroups, blankRow, rowsToAdd, memberBody, phoneText, notInGroup, groupsToAssign, inGroupsText, savedText, dateText, rowProblem, memberRowsFromTable, templateSheet, importLine, excelName, STATUS_TEXT, roundText, suggestGroups, auctionsInMonth, calMonthText, shiftCalMonth, nextRoundForm, currentRounds, companyGuess, refundText, MODE_TEXT, localToday, auctionDates, wonMonthText, wonAmountPaise, wonDividendPaise, wonNetPaise, byWonMonth } from '../chit/chitBook.js';
 import { paiseINR, parseCsv } from '../chit/shared.js';
 import { matchMember } from '../chit/memberPay.js';
 import ChitAuctions, { ChitCollection } from './ChitAuctions.jsx';
@@ -76,7 +77,7 @@ const memberSheet = (group, members) => ({ title: `${group.name} · members`, su
   columns: [{ label: 'No.', num: true }, { label: 'Name' }, { label: 'Phone', nowrap: true }, { label: 'Payment plan' }, { label: 'Auction month' }, { label: 'Auction amount', money: true }, { label: 'Dividend (paise)', num: true }, { label: 'Net payable', money: true }],
   rows: byWonMonth(members).map((m, i) => [i + 1, m.name + (m.kind === 'seat' ? ' (company seat)' : ''), phoneText(m.phone), m.kind === 'seat' || m.isCompany ? '' : planText(m.paymentPlan), wonMonthText(m.won) || 'Not yet', wonAmountPaise(m.won), wonDividendPaise(m.won), wonNetPaise(m.won)]),
   foot: ['', 'TOTAL', '', '', `${members.filter(m => m.won && m.won.length).length} taken`, members.reduce((t, m) => t + (Number(wonAmountPaise(m.won)) || 0), 0), members.reduce((t, m) => t + (Number(wonDividendPaise(m.won)) || 0), 0), members.reduce((t, m) => t + (Number(wonNetPaise(m.won)) || 0), 0)] });
-const groupLineT = (L, g) => L(groupLine(g), `${paiseINR(g.valuePaise)} · ${dateText(g.startDate)} முதல் ${g.months} மாதங்கள் · ஒவ்வொரு மாதமும் ${g.auctionDay}-ஆம் தேதி ஏலம் · ${dateText(g.endDate)} அன்று முடிவு`);
+const groupLineT = (L, g) => L(groupLine(g), `${paiseINR(g.valuePaise)} · ${dateText(g.startDate)} முதல் ${g.months} மாதங்கள் · ${hasOwnDates(g) ? 'ஏல தேதிகள் தனித்தனியே' : `ஒவ்வொரு மாதமும் ${g.auctionDay}-ஆம் தேதி ஏலம்`} · ${dateText(g.endDate)} அன்று முடிவு`);
 const refundT = (L, x) => (x.status === 'reversed' ? L('Undone', 'திரும்பப் பெறப்பட்டது') : x.refundStatus === 'paid' ? L(refundText(x), `திருப்பிச் செலுத்தியது ${dateText(x.refundDate)}${x.refundMode ? ' · ' + modeT(L, x.refundMode) : ''}`) : L('Refund pending', 'திருப்பிச் செலுத்த நிலுவை'));
 const importLineT = (L, s) => L(importLine(s), `${s.rows} வரிசை · ${s.new} புதியது · ${s.duplicates} ஏற்கனவே பட்டியலில்/மீண்டும் வந்தது · ${s.errors} சிக்கலுடன்`);
 const inGroupsT = (L, m) => (m.groups.length ? m.groups.map(g => g.name).join(', ') : L('Not in any group', 'எந்த குழுவிலும் இல்லை'));
@@ -214,7 +215,7 @@ function CollectionView({ L, groups, canEdit, canCollect, toast, onPick, onPlan 
 
 // One group as a card: its value, how far it has run, the next auction and the three things staff do most.
 function GroupCard({ L, g }) {
-  const dates = auctionDates(g.startDate, g.months, g.auctionDay), today = localToday(), done = dates.filter(d => d <= today).length, next = dates.find(d => d > today);
+  const dates = g.auctionDates || auctionDates(g.startDate, g.months, g.auctionDay), today = localToday(), done = dates.filter(d => d <= today).length, next = dates.find(d => d > today);
   const pct = g.months ? Math.min(100, Math.round(done / g.months * 100)) : 0;
   return (
     <div className="group-card">
@@ -223,7 +224,7 @@ function GroupCard({ L, g }) {
       <div className="group-card-value">{paiseINR(g.valuePaise)}<span> {L('chit value', 'சீட்டு மதிப்பு')}</span></div>
       <div><div className="bar lt" role="progressbar" aria-valuemin="0" aria-valuemax={g.months} aria-valuenow={done} aria-label={L('Months run', 'நடந்த மாதங்கள்')}><i style={{ width: pct + '%' }} /></div>
         <div className="group-card-progress"><span>{g.status === 'upcoming' ? L('Not started', 'தொடங்கவில்லை') : L(`Month ${Math.min(done, g.months)} of ${g.months}`, `மாதம் ${Math.min(done, g.months)} / ${g.months}`)}</span><span>{next ? L(`Next auction ${dateText(next)}`, `அடுத்த ஏலம் ${dateText(next)}`) : L(`Ends ${dateText(g.endDate)}`, `முடிவு ${dateText(g.endDate)}`)}</span></div></div>
-      <div className="group-card-stats"><div><b>{g.memberCount}</b><span>{L('Members', 'உறுப்பினர்கள்')}</span></div><div><b>{ordinal(g.auctionDay)}</b><span>{L('Auction day', 'ஏல தேதி')}</span></div></div>
+      <div className="group-card-stats"><div><b>{g.memberCount}</b><span>{L('Members', 'உறுப்பினர்கள்')}</span></div><div><b>{hasOwnDates(g) ? L('Varies', 'மாறும்') : ordinal(g.auctionDay)}</b><span>{L('Auction day', 'ஏல தேதி')}</span></div></div>
       <div className="group-card-actions"><Link className="btn sm pri" to={auctionPath(g.id)}>{L('Auction', 'ஏலம்')}</Link><Link className="btn sm pri" to={collectionPath(g.id)}>{L('Collection', 'வசூல்')}</Link><Link className="btn sm" to={groupPath(g.id)}>{L('Open', 'திற')}</Link></div>
     </div>
   );
@@ -267,9 +268,9 @@ function GroupForm({ L, group, onSaved }) {
         <label>{L('Group name', 'குழு பெயர்')}<input value={f.name} maxLength="80" onChange={set('name')} /></label>
         <label>{L('Group number', 'குழு எண்')}<input value={f.number} maxLength="20" onChange={set('number')} /></label>
         <label>{L('Chit value (₹)', 'சீட்டு மதிப்பு (₹)')}<input inputMode="decimal" value={f.value} onChange={set('value')} /></label>
-        <label>{L('Starting date', 'தொடங்கும் தேதி')}<input type="date" value={f.startDate} onChange={set('startDate')} /></label>
+        <label>{L('Starting date', 'தொடங்கும் தேதி')}<input type="date" value={f.startDate} onChange={e => { const startDate = e.target.value; setF(v => ({ ...v, startDate, dates: null })); }} /></label>
         <label>{L('Number of months', 'மாதங்களின் எண்ணிக்கை')}<input inputMode="numeric" value={f.months} onChange={set('months')} placeholder={L('For example 10', 'உதாரணம் 10')} /></label>
-        <label>{L('Auction day of every month (1 to 31)', 'ஒவ்வொரு மாதமும் ஏல தேதி (1 முதல் 31)')}<input inputMode="numeric" value={f.auctionDay} onChange={set('auctionDay')} placeholder={L('For example 10', 'உதாரணம் 10')} /></label>
+        <label>{L('Auction day of every month (1 to 31)', 'ஒவ்வொரு மாதமும் ஏல தேதி (1 முதல் 31)')}<input inputMode="numeric" value={f.auctionDay} onChange={e => { const auctionDay = e.target.value; setF(v => ({ ...v, auctionDay, dates: null })); }} placeholder={L('For example 10', 'உதாரணம் 10')} /></label>
         <label>{L('Auction time', 'ஏல நேரம்')}<input type="time" value={f.auctionTime} onChange={set('auctionTime')} /></label>
         <label>{L('Usual commission (%)', 'வழக்கமான கமிஷன் (%)')}<input inputMode="decimal" value={f.commissionPct} onChange={set('commissionPct')} /></label>
         <MinBid L={L} f={f} put={part => setF(v => ({ ...v, ...part }))} />
@@ -278,6 +279,7 @@ function GroupForm({ L, group, onSaved }) {
       <label className="check"><input type="checkbox" checked={f.requireGuarantorBeforePayout} onChange={e => { const on = e.target.checked; setF(v => ({ ...v, requireGuarantorBeforePayout: on })); }} /> {L('Guarantor check before payout: no money goes to a winner until their guarantor is verified', 'வழங்கும் முன் ஜாமீன்தாரர் சரிபார்ப்பு: சரிபார்க்கும் வரை வெற்றியாளருக்குப் பணம் வழங்க முடியாது')}</label>
       <CollectionDays L={L} value={f.collectionDaysInMonth} onChange={v => setF(x => ({ ...x, collectionDaysInMonth: v }))} />
       <LateFeeFields L={L} f={f} put={part => setF(v => ({ ...v, ...part }))} />
+      <AuctionDates L={L} f={f} put={part => setF(v => ({ ...v, ...part }))} />
       {!problem && <p className="note" role="status">{schedulePreview(f)}</p>}
       {problem && (f.name || f.number || f.value) && <p className="note">{problem}</p>}
       {error && <p className="neg" role="alert">{error}</p>}
@@ -304,7 +306,7 @@ function GroupDetail({ L, group, members, groups, canEdit, reload, toast, onBack
         <Tiles>
           <Tile label={L('Chit value', 'சீட்டு மதிப்பு')} value={paiseINR(group.valuePaise).replace(/\.00$/, '')} />
           <Tile label={L('Months', 'மாதங்கள்')} value={group.months} />
-          <Tile label={L('Auction day (monthly)', 'ஏல தேதி (மாதந்தோறும்)')} value={ordinal(group.auctionDay)} />
+          <Tile label={L('Auction day (monthly)', 'ஏல தேதி (மாதந்தோறும்)')} value={hasOwnDates(group) ? L('Varies', 'மாறும்') : ordinal(group.auctionDay)} />
           <Tile label={L('Starts', 'தொடக்கம்')} value={dateText(group.startDate)} />
           <Tile label={L('Ends', 'முடிவு')} value={dateText(group.endDate)} />
           <Tile label={L('Members', 'உறுப்பினர்கள்')} value={group.memberCount} />

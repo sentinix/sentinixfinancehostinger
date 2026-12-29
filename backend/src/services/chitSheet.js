@@ -44,7 +44,7 @@ function monthSheet({ group, memberIds, people, auctions, payments, month, today
   });
   const s = k => members.reduce((t, m) => t + m[k], 0);
   return {
-    group: { id: group.id, name: group.name, number: group.number, valuePaise: group.valuePaise, months: group.months, auctionDay: group.auctionDay },
+    group: { id: group.id, name: group.name, number: group.number, valuePaise: group.valuePaise, months: group.months, auctionDay: group.auctionDay, ownDates: (group.auctionDateList || []).length > 0 },
     month, from, to, auctionDate, status: lm.status, dueIsEstimate: !lm.isDue, today,
     dates, members, dayTotals,
     totals: { beforePaise: beforeTotal, afterPaise: afterTotal, paidPaise: s('paidPaise'), duePaise: s('duePaise'), balancePaise: s('paidPaise') - s('duePaise'),

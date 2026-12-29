@@ -15,7 +15,7 @@ export function sheetGrid(s) {
   const value = (s.group.valuePaise / 100).toLocaleString('en-IN');
   return {
     title: `${s.group.name} - ${value} - ${ordinal(s.month)} Month`,
-    subtitle: `Every month ${ordinal(s.group.auctionDay)} auction · this auction ${dateText(s.auctionDate)} · ${sheetDate(s.from)} to ${sheetDate(s.to)}`,
+    subtitle: `${s.group.ownDates ? 'This' : `Every month ${ordinal(s.group.auctionDay)} auction · this`} auction ${dateText(s.auctionDate)} · ${sheetDate(s.from)} to ${sheetDate(s.to)}`,
     note: s.dueIsEstimate ? '* Amount due is an estimate: this month’s auction is not recorded yet.' : '',
     heads: s.members.map(m => ({ no: m.no, name: m.name, extra: [m.wonMonth ? `won ${ordinal(m.wonMonth)}` : '', m.inGroup ? '' : 'left'].filter(Boolean).join(', '), won: !!m.wonMonth })),
     rows: sheetRows(s).map(r => ({ label: r.label, extra: r.key === 'before' || r.key === 'after', cells: r.cells, total: r.total })),

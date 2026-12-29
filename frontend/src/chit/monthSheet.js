@@ -27,7 +27,7 @@ export function sheetTable(s) {
   const value = `₹${(s.group.valuePaise / 100).toLocaleString('en-IN')}`;
   return {
     title: `${s.group.name} - ${value} - ${ordinal(s.month)} month`,
-    subtitle: `Auction every month on the ${ordinal(s.group.auctionDay)} · this auction ${dateText(s.auctionDate)} · ${sheetDate(s.from)} to ${sheetDate(s.to)}${s.dueIsEstimate ? ' · amount due is an estimate (auction not recorded yet)' : ''}`,
+    subtitle: `${s.group.ownDates ? '' : `Auction every month on the ${ordinal(s.group.auctionDay)} · `}${s.group.ownDates ? 'This' : 'this'} auction ${dateText(s.auctionDate)} · ${sheetDate(s.from)} to ${sheetDate(s.to)}${s.dueIsEstimate ? ' · amount due is an estimate (auction not recorded yet)' : ''}`,
     columns: [{ label: 'Date' }, ...s.members.map(m => ({ label: memberLabel(m), money: true })), { label: 'Total', money: true }],
     rows: [...sheetRows(s).map(r => [r.label, ...r.cells, r.total]),
       ['TOTAL', ...s.members.map(m => m.paidPaise), s.totals.paidPaise],
