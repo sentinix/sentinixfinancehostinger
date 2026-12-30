@@ -7,6 +7,8 @@
 //   - existing records (read, never copied): Chit collections from members (payments and old advances) and money kept with them (held excess), bad-debt collections,
 //     money paid to auction winners (only the part that left as money: never a deduction for the winner's dues, never a payout kept by the company), refunds paid to
 //     members who left, excess paid back to excess members, company auction money given out and recovered, and the business expenses (the Expenses menu);
+//   - Finance (amounts given, money received, advances paid back, its own expenses) and Property (rent and deposits received, deposits and rent paid back, repairs): the office
+//     keeps one cash box for all of them. A day approved before they were counted here keeps the figures it was approved with (see settleOldDays);
 //   - Cash Management's own entries (CashTxn): other cash received, cash paid, cash expenses, and cash taken to or brought from the bank.
 // Each counts only when it was in CASH. UPI and bank are listed apart and never change the physical cash. A record whose mode is not known is not counted: it is
 // listed "to verify" until someone says how it was paid (a verification entry, CashTxn kind 'verify', linked to it by sourceKey; one per record, so it is never counted twice).
@@ -41,7 +43,7 @@ const refundMoneyPaise = x => Math.max(0, (x.refundPaise || 0) - (x.keptPaise ||
 
 // Every money movement in the existing records, as moves: { key, source, sourceId, date, head, dir, mode, amountPaise, groupId, groupName, memberName, what, ref }.
 // key ('<source>:<id>') names the record once, for verification links and drill-down. Lists hold the records as stored (reversed ones are left out here).
-function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], groupNames = {}, memberNames = {} }) {
+function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], loans = [], finPayments = [], finExpenses = [], propPayments = [], propExpenses = [], groupNames = {}, memberNames = {}, clientNames = {}, loanNos = {}, renterNames = {}, propertyNames = {} }) {
   const out = [], held = list => list.filter(x => x.status === 'held');
   const add = (source, id, x) => { if (x.amountPaise > 0 && x.date) out.push({ key: `${source}:${id}`, source, sourceId: id, dir: HEADS[x.head].dir, groupName: groupNames[x.groupId] || '', ...x, mode: x.mode === 'none' ? 'none' : modeOf(x.mode) }); };
   for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') {
@@ -69,7 +71,60 @@ function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = []
       what: e.kind === 'disbursement' ? 'Company auction money given out' : 'Company auction money received back', ref: e.ref || '' });
   for (const x of expenses)   // the Expenses menu keeps no status (a wrong one is changed or deleted there); amount in rupees
     add('expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: Math.round(Number(x.amount || 0) * 100), groupId: '', memberName: x.payee || '', what: `Expense · ${x.category || ''}`.trim(), ref: '' });
+  // Finance: a reversed entry is left out, as everywhere here. An advance used for interest moves no money (its amount is 0).
+  for (const l of loans) { const d = l.disbursement || {}; if (d.date && !d.reversedDate)
+    add('fin_loan', l.id, { date: d.date, head: 'other_out', mode: d.mode, amountPaise: l.principalPaise, groupId: '', memberName: clientNames[l.clientId] || '', what: `Loan given · ${l.loanNo}`, ref: d.reference || '' }); }
+  for (const p of finPayments) if (p.status === 'posted' && (p.kind === 'receipt' || p.kind === 'refund'))
+    add('fin_payment', p.id, { date: p.date, head: p.kind === 'refund' ? 'other_out' : 'other_in', mode: p.mode, amountPaise: Math.abs(p.amountPaise), groupId: '', memberName: clientNames[p.clientId] || '',
+      what: `${p.kind === 'refund' ? 'Loan advance paid back' : 'Loan collection'} · ${loanNos[p.loanId] || ''}`, ref: p.receiptNo || '' });
+  for (const x of finExpenses) if (x.status === 'posted')
+    add('fin_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.payee || '', what: `Finance expense · ${x.category}`, ref: '' });
+  // Property: a part of the deposit used for dues or damages moves no money.
+  for (const p of propPayments) if (p.status === 'posted' && PROP_WHAT[p.kind])
+    add('prop_payment', p.id, { date: p.date, head: p.kind === 'refund' || p.kind === 'rentback' ? 'other_out' : 'other_in', mode: p.mode, amountPaise: p.amountPaise, groupId: '', memberName: renterNames[p.renterId] || '',
+      what: `${PROP_WHAT[p.kind]} · ${propertyNames[p.propertyId] || ''}`, ref: p.receiptNo || '' });
+  for (const x of propExpenses) if (x.status === 'posted')
+    add('prop_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.paidTo || '', what: `Property expense · ${x.category} · ${propertyNames[x.propertyId] || ''}`, ref: x.no || '' });
   return out;
+}
+const PROP_WHAT = { rent: 'Rent received', deposit: 'Deposit received', refund: 'Deposit paid back', rentback: 'Rent paid back' };
+
+// The business a move belongs to, for the tag on the screen: 'chit' | 'finance' | 'property' | 'expense' | 'transfer' (cash ↔ bank) | 'cash' (another Cash Management entry).
+const isFinance = m => m.source.startsWith('fin_'), isProperty = m => m.source.startsWith('prop_');
+const moduleOf = m => (isFinance(m) ? 'finance' : isProperty(m) ? 'property' : m.transfer ? 'transfer' : m.source.startsWith('chit_') || m.groupId || m.category === 'commission' ? 'chit' : m.head === 'expense' ? 'expense' : 'cash');
+
+// Days approved before Finance and Property were counted (their snapshot has no `allBusinesses`): the count approved then already settled the cash box, so their cash entries
+// of those days are listed but change nothing, until the day is reopened.
+function settleOldDays(moves, days) {
+  const old = new Set(days.filter(d => d.status === 'verified' && d.snapshot && !d.snapshot.allBusinesses).map(d => d.date));
+  return old.size ? moves.map(m => (m.counts && old.has(m.date) && (isFinance(m) || isProperty(m)) ? { ...m, counts: false, settled: true } : m)) : moves;
+}
+
+// The office's money at the end of the day of the last move given (moves: up to that day), all businesses together. Cash: what the cash box should hold (rows: the ledger up to that day);
+// before the opening cash is entered, every cash entry on record. Bank / UPI: every bank and UPI entry on record, with what was taken to the bank and drawn from it.
+// opening: Finance's own opening balances ({ date, cashPaise, bankPaise }, Finance settings): its entries before that date are already inside them.
+function moneyNow({ moves, rows = [], opening = {} }) {
+  const list = moves.filter(m => !m.pending && !beforeOpening(m, opening)), signed = m => (m.dir === 'in' ? m.amountPaise : -m.amountPaise), sum = (f, g = signed) => list.filter(f).reduce((t, m) => t + g(m), 0);
+  const accountPaise = (opening.bankPaise || 0) + sum(m => m.mode === 'upi' || m.mode === 'bank') - sum(m => m.transfer && m.counts);
+  const cashPaise = rows.length ? rows[rows.length - 1].expectedPaise : (opening.cashPaise || 0) + sum(m => m.counts);
+  return { office: rows.length > 0, cashPaise, accountPaise, totalPaise: cashPaise + accountPaise };
+}
+const beforeOpening = (m, opening) => !!(opening && opening.date) && isFinance(m) && m.date < opening.date;
+
+// Money in and out as people read it: one line for a receipt that covers several groups or months, the late fee with it. Lines settled without money are left out. about: { key: { time, enteredAt, by } }.
+function feed(moves, about = {}) {
+  const lines = new Map();
+  for (const m of moves) {
+    if (m.mode === 'none') continue;
+    const x = about[m.key] || {}, together = ['chit_payment', 'chit_late_fee', 'chit_wallet'].includes(m.source) && m.ref, id = together ? `chit|${m.ref}|${m.mode}|${m.memberName}` : m.key;
+    const l = lines.get(id) || { id, module: moduleOf(m), source: m.source, dir: m.dir, mode: m.mode, transfer: !!m.transfer, what: together ? 'Collection' : m.what, name: m.memberName || '', groups: [], ref: m.ref || '', time: x.time || m.time || '', at: x.enteredAt || '', by: x.by || '', pending: !!m.pending, toVerify: !!m.toVerify, lateFeePaise: 0, amountPaise: 0 };
+    l.amountPaise += m.amountPaise;
+    if (together && m.source === 'chit_late_fee') l.lateFeePaise += m.amountPaise;
+    if (m.groupName && !l.groups.includes(m.groupName)) l.groups.push(m.groupName);
+    lines.set(id, l);
+  }
+  // The newest first; an entry whose time was not kept goes last.
+  return [...lines.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : b.time.localeCompare(a.time) || a.id.localeCompare(b.id)));
 }
 
 // Cash Management's own entries as moves. kind: 'received' | 'paid' | 'expense' | 'to_bank' (cash taken to the bank: cash down, the bank up; not an expense) |
@@ -204,6 +259,11 @@ const SOURCES = {
   chit_refund: 'Refunds to members who left',
   chit_payback: 'Excess paid back to excess members',
   chit_company: 'Company auctions: money given out and received back',
+  fin_loan: 'Finance: loans given',
+  fin_payment: 'Finance: received from borrowers, and advances paid back',
+  fin_expense: 'Finance expenses',
+  prop_payment: 'Property: rent and deposits',
+  prop_expense: 'Property: repairs and expenses',
   expense: 'Expenses (Expenses menu)',
   cash_txn: 'Cash Management entries (other receipts, payments, bank transfers)'
 };
@@ -373,4 +433,4 @@ function schemeCommission({ group, auctions = [], withdrawals = [], excess = { m
     excessMembers: excess.members || 0, excessCollectedPaise: excess.collectedPaise || 0, profitSoFarPaise: earnedPaise + (excess.collectedPaise || 0), ladder };
 }
 
-module.exports = { schemeCommission, chitMonthFrom, companyAuctionsAsOf, excessToPayAsOf, memberDuesAsOf, pendingPayoutsAsOf, refundsPendingAsOf, SOURCES, summarize, commissionHeld, MODES, HEADS, modeOf, sourceMoves, txnMoves, allMoves, dayFigures, ledger, monthly, schemeCash, addDay, payoutMoneyPaise, refundMoneyPaise };
+module.exports = { isFinance, isProperty, moduleOf, settleOldDays, moneyNow, beforeOpening, feed, schemeCommission, chitMonthFrom, companyAuctionsAsOf, excessToPayAsOf, memberDuesAsOf, pendingPayoutsAsOf, refundsPendingAsOf, SOURCES, summarize, commissionHeld, MODES, HEADS, modeOf, sourceMoves, txnMoves, allMoves, dayFigures, ledger, monthly, schemeCash, addDay, payoutMoneyPaise, refundMoneyPaise };

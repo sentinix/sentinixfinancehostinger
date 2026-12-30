@@ -1,6 +1,7 @@
 // Cash Management: Actual cash in hand, Daily cash transactions and Cash reconciliation history (services/cashInHand.js). It reads the existing records and keeps
 // its own entries (CashTxn) and day counts (CashDay); it never writes to a Chit record and never reads or changes the Final report.
-const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt, ChitPayout, ChitExit, ChitExcessPayback, ChitCompanyEntry, Expense, CashTxn, CashDay, User } = require('../models');
+const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt, ChitPayout, ChitExit, ChitExcessPayback, ChitCompanyEntry, Expense, CashTxn, CashDay, User, FinLoan, FinPayment, FinExpense, FinClient, PropPayment, PropExpense, PropProperty, PropTenant } = require('../models');
+const { financeSettings } = require('../services/financeStore');
 const C = require('../services/cashInHand');
 const B = require('../services/chitDayBook');
 const { today, isDate, diffDays, dayOf, timeOf } = require('../utils/dates');
@@ -27,7 +28,7 @@ function range(q) {
 // Everything the calculation needs, up to `to`: the existing records (read only), Cash Management's own entries and day counts.
 async function load(to) {
   const held = { status: 'held' }, upTo = { $lte: to };
-  const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups] = await Promise.all([
+  const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups, loans, finPayments, finExpenses, propPayments, propExpenses, fin] = await Promise.all([
     ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('id kind mode date amountPaise lateFeePaise status groupId memberId month receiptNo').lean(),
     ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('id kind mode date amountPaise status memberId receiptNo').lean(),
     ChitBadDebt.find({ 'entries.0': { $exists: true } }).select('id name entries').lean(),
@@ -38,19 +39,27 @@ async function load(to) {
     Expense.find({ date: upTo }).select('id date category amount mode payee').lean(),
     CashTxn.find({ date: upTo }).lean(),
     CashDay.find({ date: upTo }).lean(),
-    ChitGroup.find().select('id name number valuePaise months memberIds settledAt startDate').lean()]);
+    ChitGroup.find().select('id name number valuePaise months memberIds settledAt startDate').lean(),
+    FinLoan.find({ 'disbursement.date': { $gt: '', $lte: to }, 'disbursement.reversedDate': { $in: ['', null] } }).select('id loanNo clientId principalPaise disbursement').lean(),
+    FinPayment.find({ status: 'posted', date: upTo, kind: { $in: ['receipt', 'refund'] } }).select('id receiptNo loanId clientId kind date amountPaise mode status').lean(),
+    FinExpense.find({ status: 'posted', date: upTo }).select('id date category amountPaise mode payee status').lean(),
+    PropPayment.find({ status: 'posted', date: upTo, kind: { $in: ['rent', 'deposit', 'refund', 'rentback'] } }).select('id receiptNo propertyId renterId kind date amountPaise mode status').lean(),
+    PropExpense.find({ status: 'posted', date: upTo }).select('id no propertyId date category amountPaise mode paidTo status').lean(), financeSettings()]);
+  const nameMap = async (Model, list, key, field = 'name') => { const ids = [...new Set(list.map(x => x[key]))]; return ids.length ? Object.fromEntries((await Model.find({ id: { $in: ids } }).select('id ' + field).lean()).map(x => [x.id, x[field]])) : {}; };
+  const [clientNames, loanNos, renterNames, propertyNames] = await Promise.all([nameMap(FinClient, [...loans, ...finPayments], 'clientId'), nameMap(FinLoan, finPayments, 'loanId', 'loanNo'),
+    nameMap(PropTenant, propPayments, 'renterId'), nameMap(PropProperty, [...propPayments, ...propExpenses], 'propertyId')]);
   const memberIds = [...new Set([...payments, ...deposits, ...payouts, ...paybacks].map(x => x.memberId).filter(Boolean))];
   const memberNames = Object.fromEntries((await ChitMember.find({ id: { $in: memberIds } }).select('id name').lean()).map(m => [m.id, m.name]));
   const groupNames = Object.fromEntries(groups.map(g => [g.id, g.name]));
-  const sources = C.sourceMoves({ payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, groupNames, memberNames });
-  const moves = C.allMoves({ sources, txns });
+  const sources = C.sourceMoves({ payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, loans, finPayments, finExpenses, propPayments, propExpenses, groupNames, memberNames, clientNames, loanNos, renterNames, propertyNames });
+  const moves = C.settleOldDays(C.allMoves({ sources, txns }), days);
   const startDay = days.find(d => d.start) || (await CashDay.findOne({ start: true }).lean());
   const start = startDay ? { date: startDay.date, openingPaise: startDay.startOpeningPaise, verifiedBy: startDay.startVerifiedBy, by: startDay.startBy, note: startDay.startNote || '' } : null;
-  return { moves, txns, days, groups, start };
+  return { moves, txns, days, groups, start, opening: { date: fin.openingDate || '', cashPaise: fin.openingCashPaise || 0, bankPaise: fin.openingBankPaise || 0 } };
 }
 const rowsOf = (data, from, to) => C.ledger({ start: data.start, days: data.days, moves: data.moves, from, to });
 const publicMove = m => ({ key: m.key, source: m.source, sourceId: m.sourceId, date: m.date, time: m.time || '', head: m.head, dir: m.dir, mode: m.mode, amountPaise: m.amountPaise, groupId: m.groupId, groupName: m.groupName,
-  memberName: m.memberName, what: m.what, ref: m.ref, counts: m.counts, toVerify: m.toVerify, pending: !!m.pending, verifiedBy: m.verifiedBy || '' });
+  memberName: m.memberName, what: m.what, ref: m.ref, counts: m.counts, toVerify: m.toVerify, settled: !!m.settled, module: C.moduleOf(m), pending: !!m.pending, verifiedBy: m.verifiedBy || '' });
 
 // GET /api/cash/day?date=: the dashboard of one day: opening, the cash received and paid under each heading, the expected closing, the count and the surplus or
 // shortage, the UPI and bank money (apart), every move of the day (drill-down) and the records still to verify (any day).
@@ -137,14 +146,34 @@ exports.createTxn = async (req, res) => {
 };
 
 // GET /api/cash/transfer?date=: what the Cash ↔ Bank Transfer window shows before saving (the entry itself is POST /cash/transactions, kind 'to_bank' or 'from_bank'): the cash and
-// the bank / UPI balance at the end of that day, the same figures as the Chit day summary. approved: the day is approved, so nothing can be added to it. countedOn: the
+// the bank / UPI balance at the end of that day, the same figures as the cards of Cash Management. approved: the day is approved, so nothing can be added to it. countedOn: the
 // latest day after it on which the cash was counted and approved (or the opening entered): that count already left the money out, so from then on only the bank changes.
 exports.transferInfo = async (req, res) => {
   const date = dateOf(req.query.date || today()), data = await load(date), rows = rowsOf(data, date, date);
   const later = await CashDay.find({ date: { $gt: date }, $or: [{ start: true }, { status: 'verified' }] }).sort({ date: -1 }).limit(1).select('date').lean(), day = data.days.find(d => d.date === date);
-  const { office, closing } = B.balances({ moves: data.moves, rows, banked: B.bankedOf(data.txns), from: date, to: date });
-  res.json({ date, office, cashPaise: closing.cashPaise, accountPaise: closing.accountPaise, approved: !!day && day.status === 'verified', countedOn: later.length ? later[0].date : '', needsApproval: !can(req.user, 'cashapprove') });
+  const { office, cashPaise, accountPaise } = C.moneyNow({ moves: data.moves, rows, opening: data.opening });
+  res.json({ date, office, cashPaise, accountPaise, approved: !!day && day.status === 'verified', countedOn: later.length ? later[0].date : '', needsApproval: !can(req.user, 'cashapprove') });
 };
+
+// GET /api/cash/overview: the first screen of Cash Management, for today: the cash box, the bank / UPI balance and the two together, over Chit, Finance, Property and Expenses, and
+// today's money in and out, the newest first. row and status: today's count, when there is one. waiting: entries not approved yet (any day); verify: records whose mode is not known.
+exports.overview = async (req, res) => {
+  const date = today(), data = await load(date), rows = rowsOf(data, date, date), row = rows[0] || null, todays = data.moves.filter(m => m.date === date), about = { ...(await aboutEntries(date, date)), ...(await aboutOthers(date)) };
+  const count = f => { const l = data.moves.filter(f); return { records: l.length, amountPaise: l.reduce((t, m) => t + m.amountPaise, 0) }; }, lines = C.feed(todays, about);
+  const total = dir => lines.filter(l => l.dir === dir && !l.transfer && !l.pending && !l.toVerify).reduce((t, l) => t + l.amountPaise, 0);
+  res.json({ date, start: data.start, ...C.moneyNow({ moves: data.moves, rows, opening: data.opening }), status: row ? row.status : '', countedPaise: row ? row.countedPaise : null, differencePaise: row ? row.differencePaise : null,
+    waiting: count(m => m.pending), verify: count(m => m.toVerify), inPaise: total('in'), outPaise: total('out'), lines: lines.map(({ at, id, ...l }) => ({ key: id, ...l })) });
+};
+// When and by whom the day's Finance, Property and Expenses entries and Cash Management's own were saved (aboutEntries has the chit ones).
+async function aboutOthers(date) {
+  const pick = 'id by createdBy createdAt', at = { date }, about = {};
+  const lists = await Promise.all([['fin_payment', FinPayment], ['fin_expense', FinExpense], ['prop_payment', PropPayment], ['prop_expense', PropExpense], ['expense', Expense], ['cash_txn', CashTxn]]
+    .map(async ([source, Model]) => [source, await Model.find(at).select(pick).lean()]));
+  for (const [source, list] of lists) for (const x of list) about[`${source}:${x.id}`] = { by: x.by || x.createdBy || '', ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), time: timeOf(x.createdAt) } : {}) };
+  // A loan can be written before the money is given: the time it was given is kept with the disbursement.
+  for (const l of await FinLoan.find({ 'disbursement.date': date }).select('id disbursement').lean()) { const t = new Date(l.disbursement.at || NaN), ok = !Number.isNaN(+t); about[`fin_loan:${l.id}`] = { by: l.disbursement.by || '', ...(ok ? { enteredAt: t.toISOString(), time: timeOf(t) } : {}) }; }
+  return about;
+}
 
 async function txn404(id) { return (await CashTxn.findOne({ id: text(id, 40) }).lean()) || fail('No such cash entry', 404); }
 const reasonOf = b => { const r = text(b.reason); if (r.length < 5) fail('Give a reason of at least 5 characters'); return r; };
@@ -247,7 +276,7 @@ exports.approveDay = async (req, res) => {
   if (row.differencePaise !== 0 && reason.length < 5) fail('Explain the surplus or shortage (at least 5 characters)');
   const pending = data.moves.filter(m => m.date === date && m.pending);
   if (pending.length) fail(`${pending.length} cash entr${pending.length === 1 ? 'y' : 'ies'} of the day still wait for approval`, 409);
-  const snapshot = { openingPaise: row.openingPaise, ...Object.fromEntries(['collectionsPaise', 'otherReceiptsPaise', 'payoutsPaise', 'expensesPaise', 'otherPaymentsPaise', 'receiptsPaise', 'paymentsPaise', 'expectedPaise', 'countedPaise', 'differencePaise'].map(k => [k, row[k]])) };
+  const snapshot = { allBusinesses: true, openingPaise: row.openingPaise, ...Object.fromEntries(['collectionsPaise', 'otherReceiptsPaise', 'payoutsPaise', 'expensesPaise', 'otherPaymentsPaise', 'receiptsPaise', 'paymentsPaise', 'expectedPaise', 'countedPaise', 'differencePaise'].map(k => [k, row[k]])) };
   const done = await CashDay.findOneAndUpdate({ date, status: 'counted' }, { $set: { status: 'verified', reason, approvedBy: req.user.username, approvedAt: nowIso(), snapshot } }, { new: true }).lean();
   if (!done) fail('The day was changed meanwhile; open it again', 409);
   res.locals.audit = { next: snapshot, reason };
@@ -393,7 +422,7 @@ exports.dayBook = async (req, res) => {
   const seesCash = can(req.user, 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect');
   const rows = seesCash && !groupId ? rowsOf(data, from, to) : [], drawer = B.drawerFigures({ rows, moves: data.moves, from, to });
   res.json({ from, to, today: today(), groupId, ...B.dayBook({ moves: data.moves, about, auctions, groups: data.groups, from, to, groupId }), seesCash, cashStart: seesCash && data.start ? data.start.date : '',
-    drawer, balances: B.balances({ moves: data.moves, rows: drawer ? rows : null, banked: B.bankedOf(data.txns), from, to, groupId }), transfers: groupId ? null : B.transferFigures(data.txns, from, to) });
+    drawer, balances: B.balances({ moves: data.moves, rows: drawer ? rows : null, banked: B.bankedOf(data.txns), from, to, groupId, opening: data.opening }), transfers: groupId ? null : B.transferFigures(data.txns, from, to) });
 };
 
 // GET /api/chit/advance-report?date=&groupId=: (Chit module, near the Final report) the members who paid ahead on that day, group by group: each one's advance

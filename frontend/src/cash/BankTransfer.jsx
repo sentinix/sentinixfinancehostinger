@@ -9,10 +9,10 @@ const money = p => (p < 0 ? '−' : '') + paiseINR(Math.abs(p)).replace(/\.00$/,
 const clock = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
 
 // The button and its window, for Cash Management and the Chit day summary. Shown only to a login that may enter cash. onSaved: load the screen's figures again.
-export default function BankTransferButton({ ctx, date, onSaved, className = 'btn sm' }) {
+export default function BankTransferButton({ ctx, date, onSaved, className = 'btn sm', label }) {
   const [open, setOpen] = useState(false), { L } = ctx, may = k => ctx.can(k) || (ctx.user && ctx.user.isAdmin);
   if (!may('cashentry') && !may('cashapprove')) return null;
-  return <><button type="button" className={className} onClick={() => setOpen(true)}>{L('Cash ↔ Bank Transfer', 'ரொக்கம் ↔ வங்கி மாற்றம்')}</button>
+  return <><button type="button" className={className} onClick={() => setOpen(true)}>{label || L('Cash ↔ Bank Transfer', 'ரொக்கம் ↔ வங்கி மாற்றம்')}</button>
     {open && createPortal(<div className="ac bt-host"><BankTransfer ctx={ctx} date={date} onClose={() => setOpen(false)} onSaved={onSaved} /></div>, document.querySelector('main') || document.body)}</>;   // in <main>, out of the toolbar it was opened from: it keeps the module's colors and none of the toolbar's styles
 }
 
@@ -36,7 +36,7 @@ function BankTransfer({ ctx, date: first, onClose, onSaved }) {
       onClose(); if (onSaved) onSaved();
     } catch (x) { setError(x.message); } finally { sending.current = false; setBusy(false); }
   };
-  const lines = now ? [[now.office ? L('Cash in hand (office)', 'கையிருப்பு ரொக்கம் (அலுவலகம்)') : L('Chit cash in hand', 'சீட்டு கையிருப்பு ரொக்கம்'), now.cashPaise, after && after.cashPaise],
+  const lines = now ? [[now.office ? L('Cash in hand (office)', 'கையிருப்பு ரொக்கம் (அலுவலகம்)') : L('Cash in hand (from the records)', 'கையிருப்பு ரொக்கம் (பதிவுகளின்படி)'), now.cashPaise, after && after.cashPaise],
     [L('Bank / UPI balance', 'வங்கி / UPI இருப்பு'), now.accountPaise, after && after.accountPaise], [L('Available (cash + bank)', 'இருப்பு (ரொக்கம் + வங்கி)'), now.cashPaise + now.accountPaise, after && after.cashPaise + after.accountPaise]] : [];
   return (
     <div className="ac-ov" onMouseDown={e => e.target === e.currentTarget && !busy && onClose()}>

@@ -58,7 +58,7 @@ const pageInfo = L => ({
   dues: { title: L('Dues & shortage', 'நிலுவை & பற்றாக்குறை'), sub: L('Who still owes, and by how much.', 'யார் இன்னும் தர வேண்டும், எவ்வளவு என்பது.') },
   company: { title: L('Company auctions', 'நிறுவன ஏலங்கள்'), sub: L('Auctions taken by the company: what it gave out, what came back, interest, and the loss or gain.', 'நிறுவனம் எடுத்த ஏலங்கள்: கொடுத்தது, திரும்ப வந்தது, வட்டி, நஷ்டம் அல்லது லாபம்.') },
   sheet: { title: L('Month sheet', 'மாதத் தாள்'), sub: L('One group’s month as kept on paper: each day, each member, the totals, due and balance.', 'ஒரு குழுவின் மாதம் காகிதத்தில் உள்ளபடி: ஒவ்வொரு நாளும், ஒவ்வொரு உறுப்பினரும், மொத்தம், செலுத்த வேண்டியது, இருப்பு.') },
-  home: { title: L('Chit Management', 'சீட்டு மேலாண்மை'), sub: L('Active groups, the next auction and what each member has to pay.', 'நடப்பு குழுக்கள், அடுத்த ஏலம், ஒவ்வொரு உறுப்பினரும் செலுத்த வேண்டியது.') },
+  home: { title: L('Chit Home', 'சீட்டு முகப்பு'), sub: L('Collect, pay winners and see what needs doing today.', 'வசூலிக்க, வெற்றியாளர்களுக்கு வழங்க, இன்று செய்ய வேண்டியதைப் பார்க்க.') },
   groupdues: { title: L('Group dues', 'குழு வாரி நிலுவை'), sub: L('Each group: money received and what is still pending, with the members who owe it.', 'ஒவ்வொரு குழுவும்: பெற்ற தொகை, இன்னும் நிலுவை, நிலுவை உள்ள உறுப்பினர்கள்.') },
   baddebt: { title: L('Bad debt', 'வராக்கடன்'), sub: L('Money members still owe from completed chits that were never entered here: collect it. A member who owes it cannot take an auction before the last month.', 'முடிந்த சீட்டுகளில் உறுப்பினர்கள் தர வேண்டிய தொகை: வசூலிக்கவும். நிலுவை இருப்பவர் கடைசி மாதத்திற்கு முன் ஏலம் எடுக்க முடியாது.') },
   extra: { title: L('Extra auctions', 'கூடுதல் ஏலங்கள்'), sub: L('Groups with two or more auctions in the same month: enter how much of an extra winner\'s payout came from the cash in hand. It is kept as a record.', 'ஒரே மாதத்தில் இரண்டு அல்லது அதிக ஏலங்கள்: கையிருப்பிலிருந்து எடுத்த தொகையைப் பதியவும்.') },
@@ -99,18 +99,18 @@ export default function Chit({ ctx }) {
   const page = onNew ? 'new' : onReports ? 'reports' : onPassbook ? 'passbook' : onPayouts ? 'payouts' : onExtra ? 'extra' : onBadDebt ? 'baddebt' : onDiscontinued ? 'discontinued' : onHome ? 'home' : onMembers ? 'members' : onAuction ? 'auction' : onCollection ? 'collection' : onMemberPay ? 'collect' : onDues ? 'dues' : onGroupDues ? 'groupdues' : onSheet ? 'sheet' : onCompany ? 'company' : onPending ? 'pending' : onStanding ? 'standing' : 'groups';
   const onGroups = page === 'groups', info = open && onGroups ? { title: open.name, sub: L(`${open.number} · group details, members and settings`, `${open.number} · குழு விவரம், உறுப்பினர்கள், அமைப்புகள்`) } : pageInfo(L)[page];
 
-  const find = members && !onMemberPay && !onPassbook && !onNew && <div className="chit-find" style={{ margin: onHome ? 0 : '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>;
+  const find = members && !onMemberPay && !onPassbook && !onNew && <div className="chit-find" style={{ margin: onHome ? 0 : '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={onHome ? L('Quick Collect', 'விரைவு வசூல்') : L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={onHome ? L('Type a name or phone number to open their dues and collect', 'பெயர் அல்லது போன் நம்பரை டைப் செய்யுங்கள்: நிலுவையும் வசூலும் திறக்கும்') : L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>;
   const bar = <div className="chit-quick" role="navigation" aria-label={L('Chit menu', 'சீட்டு மெனு')}>
     {MODULES.map(m => <Link key={m.key} to={m.pages[0][0]} className={m.section === 'daily' ? 'on-bar' : undefined} aria-current={mod === m ? 'page' : undefined}>{L(m.en, m.ta)}</Link>)}
   </div>;
-  const barBelow = onHome && PHONE && !error;   // Chit home opens on its figures: Find a member comes under them, and on a phone the menu buttons too
+  const barBelow = onHome && PHONE && !error;   // Chit home opens on Quick Collect and its figures: on a phone the menu buttons come under them
   return (
     <div className={onPassbook && memberParam ? 'ac pb-open' : onHome ? 'ac on-home' : 'ac'}>
       <Head title={info.title} sub={error ? L('Not loaded: ', 'ஏற்றப்படவில்லை: ') + error : info.sub}>
         {canEdit && onGroups && !open && <Link className="btn pri" to="/chit/new">{L('+ New group', '+ புதிய குழு')}</Link>}
         {onNew && <Link className="btn" to="/chit/home">{L('← Back to Chit home', '← சீட்டு முகப்புக்கு')}</Link>}
-        {onHome && canCollect && <Link className="btn collect" to={memberCollectPath()}>{L('+ Record collection', '+ வசூல் பதிவு')}</Link>}
-        {onHome && canEdit && <Link className="btn pri" to="/chit/new">{L('+ New chit group', '+ புதிய சீட்டு குழு')}</Link>}
+        {onHome && canEdit && <Link className="btn" to={auctionPath()}>{L('+ Record Auction', '+ ஏலம் பதிவு')}</Link>}
+        {onHome && canCollect && <Link className="btn collect" to={memberCollectPath()}>{L('+ Collect Installment', '+ தவணை வசூல்')}</Link>}
       </Head>
       {error && <div className="alert" role="alert">{error}</div>}
       {!onHome && find}
@@ -122,7 +122,7 @@ export default function Chit({ ctx }) {
         : onReports ? <ChitReports ctx={ctx} groups={groups} members={members} canEdit={canEdit} />
         : onPassbook ? <ChitPassbook L={L} members={members} canEdit={canEdit} canCollect={canCollect} business={ctx.data.settings.business} memberId={memberParam} groupId={search.get('g') || ''} onPick={(id, g) => navigate(passbookPath(id, g), { replace: !!memberParam })} />
         : onPayouts ? <ChitPayouts L={L} canEdit={canEdit} toast={ctx.toast} auctionId={search.get('a') || ''} onOpen={id => navigate(payoutsPath(id), { replace: true })} />
-        : onHome ? <ChitHome L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} below={<>{find}{barBelow && bar}</>} />
+        : onHome ? <ChitHome L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} business={ctx.data.settings.business} find={find} bar={barBelow ? bar : null} />
         : onPending ? <ChitPending L={L} />
         : onStanding ? <ChitStanding L={L} />
         : onExtra ? <ChitExtraAuctions L={L} canEdit={canEdit} toast={ctx.toast} />
