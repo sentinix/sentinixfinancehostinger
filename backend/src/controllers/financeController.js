@@ -205,7 +205,7 @@ exports.createLoan = async (req, res) => {
 // GET /finance/loans/:id: the loan, its figures, schedule (charged periods and the next ones as estimates), payments, adjustments,
 // follow-ups, term changes and what a full settlement today would take.
 exports.getLoan = async (req, res) => {
-  const { t, loan, records, view } = await oneLoan(req.params.id);
+  const { t, loan, records, settings, view } = await oneLoan(req.params.id);
   const terms = S.termsOf(loan), events = B.principalEvents(loan, records.payments);
   let upcoming = [];
   if (loan.status === 'active' || loan.status === 'draft' || loan.status === 'pending') {
@@ -215,7 +215,7 @@ exports.getLoan = async (req, res) => {
   }
   const followUps = await FinFollowUp.find({ loanId: loan.id }).sort({ date: -1, _id: -1 }).lean();
   res.json({ loan: view, termHistory: loan.termHistory || [], accruals: records.accruals.map(strip), adjustments: records.adjustments.map(strip), payments: records.payments.map(strip),
-    upcoming, followUps: followUps.map(strip), settlement: loan.status === 'active' ? S.settlementQuote(loan, records, t, t) : null });
+    upcoming, followUps: followUps.map(strip), settlement: loan.status === 'active' ? S.settlementQuote(loan, records, t, t, { minDays: settings.minInterestDays }) : null });
 };
 
 // PUT /finance/loans/:id: a draft or one waiting for approval can still be changed freely. Changes are kept in its history.
@@ -352,9 +352,23 @@ function checkTds(tdsPaise, owedPaise, interestPaise) {
   if (tdsPaise > owedPaise) fail(owedPaise > 0 ? `The TDS cannot be more than the interest owed (${formatINR(owedPaise)})` : 'No interest is owed on this loan now, so there is nothing TDS can be cut from');
   if (tdsPaise > interestPaise) fail('Enter TDS only with the interest it was cut from: this payment has less interest than TDS');
 }
-function shareOut(loan, records, settings, amountPaise, plan, date, t, tdsPaise = 0) {
+// A full settlement's own choices: { rebate?, minDays? }. The minimum interest days come from the settings. Letting interest off, or charging other days than
+// the settings say, needs an approver, as a waiver does.
+function closingTerms(req, settings, plan) {
+  if (plan.type !== 'settlement') return {};
+  const b = req.body, minDays = b.minDays == null || b.minDays === '' ? settings.minInterestDays : Number(b.minDays);
+  if (!Number.isInteger(minDays) || minDays < 0 || minDays > I.CYCLE_DAYS) fail(`Minimum interest days are 0 to ${I.CYCLE_DAYS}`);
+  let rebatePaise = 0;
+  if (b.rebate != null && String(b.rebate).trim() !== '') { try { rebatePaise = toPaise(b.rebate); } catch (e) { rebatePaise = -1; } if (rebatePaise < 0) fail('Enter the rebate as an amount of money'); }
+  if ((rebatePaise > 0 || minDays !== settings.minInterestDays) && !has(req, 'financeapprove')) fail('A rebate, or other minimum days than the settings, needs an approver (Finance: approve)', 403);
+  return { minDays, rebatePaise };
+}
+// What the closing receipt shows: kept with the payment, so it never changes with the settings.
+const closingOf = (q, tdsPaise) => ({ foreclosed: q.foreclosed, principalPaise: q.principalPaise, interestPaise: q.interestPaise + tdsPaise, priorInterestPaise: q.priorInterestPaise, currentInterestPaise: q.earlyInterestPaise,
+  rebatePaise: q.rebatePaise, chargesPaise: q.chargesPaise, advancePaise: q.advancePaise, formula: q.early ? q.early.formula : '', ...(q.cycle || {}) });
+function shareOut(loan, records, settings, amountPaise, plan, date, t, tdsPaise = 0, closing = {}) {
   if (plan.type === 'settlement') {
-    let q = S.settlementQuote(loan, records, date, t);
+    let q = S.settlementQuote(loan, records, date, t, closing);
     if (q.error) fail(q.error);
     checkTds(tdsPaise, q.interestPaise, q.interestPaise - tdsPaise);
     q = cutFrom(q, tdsPaise);
@@ -382,14 +396,18 @@ exports.allocatePreview = async (req, res) => {
   const { t, loan, records, settings, view } = await oneLoan(req.params.id);
   if (loan.status !== 'active') fail('Payments are taken only on a running loan');
   const date = text(req.body.date, 10) || t, plan = paymentPlan(req.body);
-  if (!I.isDate(date) || date > t) fail('Choose a payment date up to today');
-  const tds = readTds(req.body), quote = cutFrom(S.settlementQuote(loan, records, date, t), tds);
-  if (plan.type === 'settlement' && (req.body.amount == null || req.body.amount === '')) return res.json({ loan: view, settlement: quote });
+  if (!I.isDate(date) || (date > t && plan.type !== 'settlement')) fail('Choose a payment date up to today');
+  if (date > I.addDays(t, 366)) fail('Choose a closing date within a year');
+  const tds = readTds(req.body), closing = closingTerms(req, settings, plan), quote = cutFrom(S.settlementQuote(loan, records, date, t, closing), tds);
+  if (plan.type === 'settlement' && (req.body.amount == null || req.body.amount === '')) {
+    if (!quote.error) checkTds(tds, quote.interestPaise + tds, quote.interestPaise);
+    return res.json({ loan: view, settlement: quote });
+  }
   const amount = amountOf(req.body.amount, 'the amount received');
-  const r = shareOut(loan, records, settings, amount, plan, date, t, tds);
+  const r = shareOut(loan, records, settings, amount, plan, date, t, tds, closing);
   const b0 = B.balances(loan, records), bal = { ...b0, interestPendingPaise: b0.interestPendingPaise - tds };
-  const a = r.allocation, adjusted = r.quote ? { ...bal, interestPendingPaise: bal.interestPendingPaise + r.quote.earlyInterestPaise, advancePaise: 0 } : bal;
-  res.json({ loan: view, amountPaise: amount, tdsPaise: tds, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...after(adjusted, a), monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
+  const a = r.allocation, left = r.quote ? { principalOutPaise: 0, interestPendingPaise: 0, chargesPendingPaise: 0, advancePaise: 0, totalPendingPaise: 0 } : after(bal, a);   // a settlement leaves nothing
+  res.json({ loan: view, amountPaise: amount, tdsPaise: tds, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...left, monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
 };
 
 // POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId, collectedBy?, saveCollector? }
@@ -401,7 +419,7 @@ exports.recordPayment = async (req, res) => {
   }
   const t = today(), meta = readPaymentMeta(b, t);
   if (meta.errors.length) fail(meta.errors[0]);
-  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), tds = readTds(b), settings = await S.financeSettings(), who = await collectionPerson(req);
+  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), tds = readTds(b), settings = await S.financeSettings(), closing = closingTerms(req, settings, plan), who = await collectionPerson(req);
   let saved;
   try {
     saved = await S.withLock(String(req.params.id), async loan => {
@@ -409,10 +427,12 @@ exports.recordPayment = async (req, res) => {
       if (meta.value.date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a payment cannot be earlier`);
       if (requestId && await FinPayment.exists({ requestId })) throw Object.assign(new Error('Recorded already'), { code: 11000 });   // the same submission, a moment before: nothing is written twice
       await S.syncLocked(loan, t);
-      const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t, tds), links = [];
+      const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t, tds, closing), links = [];
       if (r.quote) {
         if (r.quote.early && r.quote.earlyInterestPaise > 0)
-          links.push((await FinAccrual.create(S.accrualDoc(loan, r.quote.early, { date: meta.value.date, early: true }))).id);
+          links.push((await FinAccrual.create(S.accrualDoc(loan, r.quote.early, { date: meta.value.date, early: true, ...(loan.method === 'cycle30' ? { to: meta.value.date } : {}) }))).id);
+        if (r.quote.rebatePaise > 0)
+          links.push((await FinAdjustment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'waiver_interest', date: meta.value.date, interestPaise: -r.quote.rebatePaise, reason: 'Rebate at early closing', by: req.user.username })).id);
         const used = r.fromAdv.interest + r.fromAdv.charges + r.fromAdv.principal;
         if (used > 0) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'advance_applied', date: meta.value.date, amountPaise: 0, interestPaise: r.fromAdv.interest,
           chargesPaise: r.fromAdv.charges, principalPaise: r.fromAdv.principal, advancePaise: -used, by: req.user.username, remarks: 'Advance used at full settlement' })).id);
@@ -421,8 +441,8 @@ exports.recordPayment = async (req, res) => {
       const a = r.allocation;
       const p = await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'receipt', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
         amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise, tdsPaise: tds,
-        paymentType: plan.type, settlement: !!r.quote, links, mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, ...who, by: req.user.username });
-      if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.value.date, closedBy: req.user.username, closeNote: `Full settlement, receipt ${p.receiptNo}` } });
+        paymentType: plan.type, settlement: !!r.quote, links, ...(r.quote ? { closing: closingOf(r.quote, tds) } : {}), mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, ...who, by: req.user.username });
+      if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.value.date, closedBy: req.user.username, closeKind: r.quote.foreclosed ? 'foreclosed' : '', closeNote: `Full settlement, receipt ${p.receiptNo}` } });
       else await S.syncLocked(await loan404(loan.id), t);   // a backdated repayment: periods already charged are worked out again
       return p.toObject();
     });
@@ -432,7 +452,7 @@ exports.recordPayment = async (req, res) => {
   }
   await rememberPerson(req, who);
   res.locals.audit = { entityId: saved.id, next: { receiptNo: saved.receiptNo, loanId: saved.loanId, collectedBy: saved.collectedBy, amountPaise: saved.amountPaise, principalPaise: saved.principalPaise, interestPaise: saved.interestPaise,
-    chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, tdsPaise: saved.tdsPaise, mode: saved.mode, settlement: saved.settlement } };
+    chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, tdsPaise: saved.tdsPaise, mode: saved.mode, settlement: saved.settlement, ...(saved.closing && saved.closing.rebatePaise ? { rebatePaise: saved.closing.rebatePaise } : {}) } };
   res.status(201).json({ payment: strip(saved), loan: (await oneLoan(saved.loanId)).view });
 };
 
@@ -449,9 +469,10 @@ exports.reversePayment = async (req, res) => {
     if (p0.links && p0.links.length) {
       await FinAccrual.updateMany({ id: { $in: p0.links }, status: 'posted' }, { $set: set });
       await FinPayment.updateMany({ id: { $in: p0.links }, status: 'posted' }, { $set: set });
+      await FinAdjustment.updateMany({ id: { $in: p0.links }, status: 'posted' }, { $set: set });
     }
     const reopened = loan.status === 'closed';
-    if (reopened) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'active', closedDate: '', closedBy: '', closeNote: `Reopened: receipt ${p0.receiptNo} reversed` } });
+    if (reopened) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'active', closedDate: '', closedBy: '', closeKind: '', closeNote: `Reopened: receipt ${p0.receiptNo} reversed` } });
     // An advance cannot go below nothing: un-use the latest advance entries until it is back to zero or more.
     let recs = await S.recordsOf(loan.id), adv = B.balances(loan, recs).advancePaise;
     const undone = [];
@@ -513,7 +534,7 @@ exports.closeLoan = async (req, res) => {
   const loan = await S.withLock(String(req.params.id), async l => {
     if (l.status !== 'active') fail('Only a running loan can be closed');
     await S.syncLocked(l, t);
-    const q = S.settlementQuote(l, await S.recordsOf(l.id), t, t);
+    const q = S.settlementQuote(l, await S.recordsOf(l.id), t, t, { minDays: (await S.financeSettings()).minInterestDays });
     if (q.payoffPaise > 0) fail(`${formatINR(q.payoffPaise)} is still to be paid (principal ${formatINR(q.principalPaise)}, interest to date ${formatINR(q.interestPaise)}${q.chargesPaise ? `, charges ${formatINR(q.chargesPaise)}` : ''}). Record it as a full settlement in Collections.`, 400, { code: 'not_settled', payoffPaise: q.payoffPaise });
     if (q.advancePaise > 0) fail(`The borrower still holds an advance of ${formatINR(q.advancePaise)}. Refund it first.`);
     await FinLoan.updateOne({ id: l.id }, { $set: { status: 'closed', closedDate: t, closedBy: req.user.username, closeNote: text(req.body.note, 200) || 'Closed: nothing left to pay' } });
@@ -557,6 +578,7 @@ exports.reverseAdjustment = async (req, res) => {
   if (j0.kind === 'interest_recalc') fail('A recalculation is made by the system from the payments; reverse the payment instead');
   const t = today();
   await S.withLock(j0.loanId, async loan => {
+    if (loan.status === 'closed') fail('This loan is closed. To undo a rebate given at closing, reverse the closing receipt');
     const recs = await S.recordsOf(loan.id), b = B.balances(loan, { ...recs, adjustments: recs.adjustments.filter(x => x.id !== j0.id) });
     if (b.interestPendingPaise < 0 || b.chargesPendingPaise < 0) fail('This has already been paid; it cannot be reversed');
     const r = await FinAdjustment.updateOne({ id: j0.id, status: 'posted' }, { $set: { status: 'reversed', reversedDate: t, reverseReason: reason, reversedBy: req.user.username } });

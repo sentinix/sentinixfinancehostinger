@@ -11,6 +11,7 @@ const { Setting, FinLoan, FinAccrual, FinAdjustment, FinPayment } = require('../
 const I = require('./financeInterest');
 const B = require('./financeBook');
 const { settingsOf } = require('./financeInput');
+const { formatINR } = require('./money');
 const { fail } = require('../utils/http');
 
 const financeSettings = async () => settingsOf(((await Setting.findOne().select('finance').lean()) || {}).finance);
@@ -114,25 +115,31 @@ async function syncAll(asOf, filter = {}) {
   return out;
 }
 
-// What settling a loan on `date` takes: everything pending, plus the interest of the current period up to that date. A settlement can be
-// dated in the current interest period only (earlier periods are already charged on the principal as it stood).
-function settlementQuote(loan, records, date, today) {
-  const t = termsOf(loan), b = B.balances(loan, records);
+// What closing a loan on `date` takes: everything pending, plus the interest of the current period up to that date, less a rebate. A closing can be
+// recorded in the current interest period only (earlier periods are already charged on the principal as it stood). A later date gives an estimate: what would
+// be owed that day if nothing is paid before it. minDays: the fewest days charged on a 30-day cycle loan closed in its first cycle.
+function settlementQuote(loan, records, date, today, { minDays = 0, rebatePaise = 0 } = {}) {
+  const t = termsOf(loan), b = B.balances(loan, records), cycle = t.method === 'cycle30';
   const k = I.periodAt(t, date), kNow = I.periodAt(t, today);
-  if (k !== kNow) {
+  if (date < t.interestStartDate && date < today) return { error: `The loan can be closed from ${t.interestStartDate}, the day its interest starts` };
+  if (k < kNow) {
     const p = I.periodOf(t, Math.max(1, kNow));
     return { error: `A full settlement can be dated from ${p.from} (the start of the current interest period) to today` };
   }
+  if (date < b.lastPaymentDate) return { error: `A payment was recorded on ${b.lastPaymentDate}; the loan cannot be closed on an earlier date` };
+  const falling = date > today ? planSync(loan, records, date).accruals.reduce((s, p) => s + p.amountPaise, 0) : 0;   // interest that falls due between today and a later date
   let early = null;
   if (k && !records.accruals.some(a => a.status === 'posted' && a.periodNo === k)) {
     const ev = [...B.principalEvents(loan, records.payments), { date, deltaPaise: -b.principalOutPaise }];
-    early = I.interestFor(t, ev, k);
+    early = I.interestFor(t, ev, k, { minDays });
     if (!early.amountPaise) early = { ...early, amountPaise: 0 };
   }
-  const earlyPaise = early ? early.amountPaise : 0;
-  const payoff = b.principalOutPaise + b.interestPendingPaise + b.chargesPendingPaise + earlyPaise - b.advancePaise;
-  return { periodNo: k, early, earlyInterestPaise: earlyPaise, principalPaise: b.principalOutPaise, interestPaise: b.interestPendingPaise + earlyPaise, chargesPaise: b.chargesPendingPaise,
-    advancePaise: b.advancePaise, payoffPaise: payoff, balances: b };
+  const earlyPaise = early ? early.amountPaise : 0, prior = b.interestPendingPaise + falling, gross = prior + earlyPaise, rate = I.rateFor(t, Math.max(1, k));
+  if (rebatePaise > gross) return { error: `The rebate cannot be more than the interest owed (${formatINR(gross)})` };
+  const payoff = b.principalOutPaise + gross - rebatePaise + b.chargesPendingPaise - b.advancePaise;
+  return { date, estimate: date > today, periodNo: k, early, earlyInterestPaise: earlyPaise, priorInterestPaise: prior, rebatePaise, principalPaise: b.principalOutPaise, interestPaise: gross - rebatePaise, chargesPaise: b.chargesPendingPaise,
+    advancePaise: b.advancePaise, payoffPaise: payoff, foreclosed: !loan.maturityDate || date < loan.maturityDate, balances: b,
+    cycle: cycle && early ? { from: early.showFrom, days: early.coveredDays, chargedDays: early.chargedDays, minDays, dailyPaise: Math.round(b.principalOutPaise * rate.rateBp / (10000 * I.CYCLE_DAYS * (rate.ratePeriod === 'year' ? 12 : 1))) } : null };
 }
 
 // The interest of one full month at the loan's present terms: the first whole period not started yet, on the principal as it stands (less `lessPaise`, a repayment being
@@ -153,7 +160,7 @@ function loanView(loan, records, today, settings, client) {
   if (loan.status === 'active') {
     const k = Math.max(1, I.periodAt(t, today)), i = I.interestFor(t, events, k);
     if (i.coveredDays > 0) next = { periodNo: k, from: i.from, dueDate: i.to, estimatePaise: i.amountPaise, formula: i.formula };
-    if (today > i.from) {
+    if (today > i.from || (t.method === 'cycle30' && k === 1 && today === i.from)) {   // the 30-day cycle counts the day the loan is given
       const cut = !t.maturityDate || today < t.maturityDate || t.accrueAfterMaturity ? today : t.maturityDate;
       soFar = I.interestFor({ ...t, partialMonth: 'prorate', maturityDate: cut, accrueAfterMaturity: false }, events, k).amountPaise;
     }

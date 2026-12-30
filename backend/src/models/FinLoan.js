@@ -37,6 +37,7 @@ const finLoanSchema = new Schema({
     reversedDate: { type: String, default: '' }, reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' }
   },
   closedDate: { type: String, default: '' }, closedBy: { type: String, default: '' }, closeNote: { type: String, default: '' },
+  closeKind: { type: String, enum: ['', 'foreclosed'], default: '' },   // foreclosed: paid off in full before its maturity date (or with none)
   cancelReason: { type: String, default: '' }, cancelledBy: { type: String, default: '' },
   termHistory: [new Schema({ at: String, by: String, reason: String, changes: [change] }, { _id: false })],
   lock: { token: { type: String, default: '' }, at: { type: Number, default: 0 } },   // one change at a time per loan (services/financeStore.js)

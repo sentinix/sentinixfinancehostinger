@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { inr, dateText, finPath, rateText, methodText, modeText, matches } from './fin.js';
+import { inr, dateText, finPath, rateText, methodText, modeText, matches, loanStatus } from './fin.js';
 import { useLoad, Badge, Loading, ErrorBox, FinHead, DataTable, Tabs, Figures, confirm, may, Empty, ClientPicker } from './ui.jsx';
 import { LedgerView } from './FinLedger.jsx';
 import { T } from './i18n.js';
@@ -146,7 +146,7 @@ export function ClientProfile({ ctx }) {
         { key: 'loanNo', label: T('Loan number') }, { key: 'principalPaise', label: T('Amount given'), type: 'money' }, { key: 'rate', label: T('Rate'), render: l => rateText(l.rate) },
         { key: 'method', label: T('Method'), render: l => methodText(l.method) }, { key: 'dateGiven', label: T('Date given'), type: 'date' },
         { key: 'po', label: T('Principal still out'), type: 'money', render: l => inr(l.balances.principalOutPaise), nosort: true }, { key: 'ip', label: T('Interest pending'), type: 'money', render: l => inr(l.balances.interestPendingPaise), nosort: true },
-        { key: 'displayStatus', label: T('Status'), render: l => <Badge status={l.displayStatus} /> },
+        { key: 'displayStatus', label: T('Status'), render: l => <Badge status={loanStatus(l)} /> },
         { key: 'a', label: T('Actions'), nosort: true, render: l => <span className="facts" onClick={e => e.stopPropagation()}><Link className="btn sm" to={finPath.loan(l.id)}>{T('View')}</Link>{canPay && l.status === 'active' && <Link className="btn sm" to={finPath.collect(c.id, l.id)}>{T('Collect')}</Link>}</span> }]}
         footer={false} />}
       {tab === 'collections' && <DataTable rows={payments} empty={T('No payments yet.')} columns={[
@@ -163,7 +163,7 @@ export function LoanCard({ l, canPay }) {
   const b = l.balances;
   return (
     <div className="fcard">
-      <div className="fcard-h"><Link to={finPath.loan(l.id)}><b>{l.loanNo}</b></Link><Badge status={l.displayStatus} /></div>
+      <div className="fcard-h"><Link to={finPath.loan(l.id)}><b>{l.loanNo}</b></Link><Badge status={loanStatus(l)} /></div>
       <div className="sub">{`${inr(l.principalPaise)} given ${dateText(l.dateGiven)}`} · {rateText(l.rate)} · {methodText(l.method)}</div>
       <Figures items={[[T('Principal'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), l.overdue.interestOverduePaise > 0 ? 'neg' : ''], [T('Next due'), l.nextDue ? `${dateText(l.nextDue.dueDate)} · ${inr(l.nextDue.estimatePaise)}` : '–']]} />
       {canPay && <Link className="btn sm pri collect" to={finPath.collect(l.clientId, l.id)}>{T('Collect')}</Link>}

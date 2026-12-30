@@ -9,8 +9,9 @@
 // Methods (each loan keeps its own, with its own rate history):
 //   cycle30   30-Day Standard Cycle (Tamil Nadu vaddi): interest falls due every 30 days after the interest start date, never on a day of the
 //             month. A full cycle is exactly principal × monthly rate; any part of it (early closure, principal repaid inside the cycle) is
-//             counted by the day ÷ 30, whatever the month. The day the loan is given is not counted, the day it is paid back is: given on
-//             15 Dec, the cycles are 15 Dec – 14 Jan, 15 Jan – 13 Feb, 14 Feb – 15 Mar… (30 days each; `showFrom` is the first day shown).
+//             counted by the day ÷ 30, whatever the month. Both the day the loan is given and the day it is paid back count: given on 15 Dec and
+//             closed on 29 Dec is 15 days. The cycles are 15 Dec – 14 Jan, 15 Jan – 13 Feb, 14 Feb – 15 Mar… (`showFrom` is the first day shown);
+//             no cycle is ever charged more than 30 days. `minDays` charges a loan closed in its first cycle for at least that many days.
 //   flat      Original principal × monthly rate, every period while any principal is outstanding at the start of the period.
 //   reducing  Principal outstanding at the start of the period × monthly rate (a repayment lowers the interest from the next period).
 //   daily     Simple interest day by day on the principal outstanding that day: balance × annual rate ÷ the day-count base
@@ -104,31 +105,40 @@ function stopIn(t, events, from, to) {
   return end;
 }
 
+// The interest of one 30-day cycle. A date is a position in the cycle, 0 to 30: how many of its days are used up at the end of that date. The first cycle counts
+// the day the loan is given as day 1; a later one starts the day after the last due date. Principal returned on a date still pays for that date, and the lower
+// balance counts from the next day, so no day is charged twice or left out.
+function cycleInterest(t, events, p, r, out, minDays) {
+  const first = p.periodNo === 1, used = d => Math.min(CYCLE_DAYS, diffDays(p.from, d) + (first ? 1 : 0));
+  const stop = t.maturityDate && !t.accrueAfterMaturity && t.maturityDate < p.to ? (t.maturityDate < p.from ? 0 : used(t.maturityDate)) : CYCLE_DAYS;
+  const back = e => first && e.date === p.from && e.deltaPaise < 0;   // returned the very day interest starts: that one day is charged
+  let bal = events.reduce((n, e) => (e.date <= p.from && !back(e) ? n + e.deltaPaise : n), 0), at = 0;
+  const parts = [], add = (to, b) => { const days = to - at; if (days > 0 && b > 0) { const last = parts[parts.length - 1]; if (last && last.bal === b) last.days += days; else parts.push({ bal: b, days }); } at = Math.max(at, to); };
+  for (const e of events.filter(x => back(x) || (x.date > p.from && x.date < p.to)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))) { add(Math.min(stop, used(e.date)), bal); bal += e.deltaPaise; }
+  add(stop, bal);
+  const held = parts.reduce((n, x) => n + x.days, 0), extra = first && held > 0 ? Math.max(0, Math.min(CYCLE_DAYS, minDays) - held) : 0;
+  out.coveredDays = held; out.chargedDays = held + extra;
+  out.coveredTo = held === CYCLE_DAYS ? p.to : addDays(p.from, Math.max(0, held - (first ? 1 : 0)));
+  if (!held) { out.formula = 'No interest: no principal outstanding in this period'; return out; }
+  parts[parts.length - 1].days += extra;
+  const num = parts.reduce((n, x) => n + BigInt(x.bal) * BigInt(x.days), 0n), yearly = r.ratePeriod === 'year', full = out.chargedDays === CYCLE_DAYS;
+  out.basePaise = parts[0].bal;
+  out.amountPaise = roundAmount(num * BigInt(r.rateBp), 10000n * BigInt(CYCLE_DAYS) * (yearly ? 12n : 1n), t);
+  out.fraction = full ? '1 cycle' : `${out.chargedDays}/${CYCLE_DAYS} days`;
+  const rate = `${rateText(r)}${yearly ? ' ÷ 12' : ''}`;
+  out.formula = (parts.length > 1 ? `(${parts.map(x => `${formatINR(x.bal)} × ${x.days} day${x.days === 1 ? '' : 's'}`).join(' + ')}) × ${rate} ÷ ${CYCLE_DAYS} = ${formatINR(out.amountPaise)}`
+    : `${formatINR(parts[0].bal)} × ${rate}${full ? '' : ` × ${out.fraction}`} = ${formatINR(out.amountPaise)}${full ? ` (${CYCLE_DAYS} days)` : ''}`) + (extra ? `, at least ${out.chargedDays} days` : '');
+  return out;
+}
+
 // The interest of period k, with everything needed to explain it.
-function interestFor(t, events, k) {
+function interestFor(t, events, k, { minDays = 0 } = {}) {
   const p = periodOf(t, k), r = rateFor(t, k);
   const out = { ...p, method: t.method, rateBp: r.rateBp, ratePeriod: r.ratePeriod, basePaise: 0, coveredDays: 0, amountPaise: 0, formula: '' };
+  if (t.method === 'cycle30') return cycleInterest(t, events, p, r, out, minDays);
   const end = stopIn(t, events, p.from, p.to), covered = Math.max(0, diffDays(p.from, end));
   out.coveredDays = covered; out.coveredTo = end;
   if (!covered) { out.formula = 'No interest: no principal outstanding in this period'; return out; }
-  if (t.method === 'cycle30') {
-    // Principal × days on each balance, over 30: one exact fraction, rounded once, so a full cycle on one balance is exactly the monthly rate.
-    const cuts = [...new Set([p.from, end, ...events.filter(e => e.date > p.from && e.date < end).map(e => e.date)])].sort(), parts = [];
-    let num = 0n;
-    for (let i = 0; i < cuts.length - 1; i++) {
-      const bal = Math.max(0, balanceOn(events, cuts[i])), days = diffDays(cuts[i], cuts[i + 1]), last = parts[parts.length - 1];
-      num += BigInt(bal) * BigInt(days);
-      if (last && last.bal === bal) last.days += days; else parts.push({ bal, days });
-    }
-    const yearly = r.ratePeriod === 'year', dayWord = n => `${n} day${n === 1 ? '' : 's'}`;
-    out.basePaise = Math.max(0, balanceOn(events, p.from));
-    out.amountPaise = roundAmount(num * BigInt(r.rateBp), 10000n * BigInt(CYCLE_DAYS) * (yearly ? 12n : 1n), t);
-    out.fraction = covered === CYCLE_DAYS ? '1 cycle' : `${covered}/${CYCLE_DAYS} days`;
-    const rate = `${rateText(r)}${yearly ? ' ÷ 12' : ''}`;
-    out.formula = parts.length > 1 ? `(${parts.map(x => `${formatINR(x.bal)} × ${dayWord(x.days)}`).join(' + ')}) × ${rate} ÷ ${CYCLE_DAYS} = ${formatINR(out.amountPaise)}`
-      : `${formatINR(parts[0].bal)} × ${rate}${covered === CYCLE_DAYS ? '' : ` × ${out.fraction}`} = ${formatINR(out.amountPaise)}${covered === CYCLE_DAYS ? ` (${CYCLE_DAYS} days)` : ''}`;
-    return out;
-  }
   if (t.method === 'daily') {
     // Piecewise-constant balance; one exact fraction, rounded once.
     const cuts = [...new Set([p.from, end, ...events.filter(e => e.date > p.from && e.date < end).map(e => e.date)])].sort();

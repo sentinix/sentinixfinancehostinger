@@ -127,7 +127,7 @@ exports.report = async (req, res) => {
     case 'register':
       columns = [T('loanNo', 'Loan number'), ...CLIENT, M('principalPaise', 'Amount given'), T('rate', 'Rate'), T('method', 'Method'), D('dateGiven', 'Date given'), D('interestStartDate', 'Interest from'), D('maturityDate', 'Maturity'), T('status', 'Status')];
       rows = vs.filter(statusOk).filter(v => !from || v.dateGiven >= from).filter(v => v.dateGiven <= to)
-        .map(v => ({ ...base(v), principalPaise: v.principalPaise, rate: v.rate ? `${I.pctText(v.rate.rateBp)} a ${v.rate.ratePeriod}` : '', method: METHOD[v.method], dateGiven: v.dateGiven, interestStartDate: v.interestStartDate, maturityDate: v.maturityDate, status: STATUS[loanStatus(v)] }));
+        .map(v => ({ ...base(v), principalPaise: v.principalPaise, rate: v.rate ? `${I.pctText(v.rate.rateBp)} a ${v.rate.ratePeriod}` : '', method: METHOD[v.method], dateGiven: v.dateGiven, interestStartDate: v.interestStartDate, maturityDate: v.maturityDate, status: v.closeKind === 'foreclosed' && loanStatus(v) === 'closed' ? 'Closed (Foreclosed)' : STATUS[loanStatus(v)] }));
       break;
     case 'disbursements':
       columns = [D('date', 'Date given'), T('loanNo', 'Loan number'), ...CLIENT, M('principalPaise', 'Amount given'), T('mode', 'Paid by'), T('by', 'Approved by')];
