@@ -30,7 +30,7 @@ export default function CollectMembers({ L, dues, reload, plan, onPlan, canColle
   };
   return (
     <div className="panel">
-      <div className="head"><h3>{L('Collect today', 'இன்றைய வசூல்')}</h3>{behind.length > 0 && <span className="sub">{L(`${short(behind.reduce((s, t) => s + t.plan.catchUpPaise, 0))} due up to today from ${behind.length}`, `இன்று வரை ${behind.length} பேரிடம் ${short(behind.reduce((s, t) => s + t.plan.catchUpPaise, 0))}`)}</span>}</div>
+      <div className="head"><h2>{L('Every member', 'எல்லா உறுப்பினர்களும்')}</h2>{behind.length > 0 && <span className="sub">{L(`${short(behind.reduce((s, t) => s + t.plan.catchUpPaise, 0))} due up to today from ${behind.length}`, `இன்று வரை ${behind.length} பேரிடம் ${short(behind.reduce((s, t) => s + t.plan.catchUpPaise, 0))}`)}</span>}</div>
       <PlanTabs L={L} value={plan} counts={counts} onPick={p => { setLimit(FIRST); setOpen(null); onPlan(p); }} />
       <input type="search" className="pp-find" value={q} onChange={e => { setQ(e.target.value); setLimit(FIRST); }} aria-label={L('Find a member in this list', 'இந்த பட்டியலில் உறுப்பினரைத் தேடு')} placeholder={L('Filter by name or phone', 'பெயர் அல்லது போன் மூலம் வடிகட்டு')} />
       {saved && <div className="row" style={{ background: 'var(--good-soft)', padding: '8px 12px', borderRadius: 8, margin: '6px 0' }}><span>{L('Payment saved for ', 'வசூல் சேமிக்கப்பட்டது: ')}<b>{saved.name}</b> · {L('receipt', 'ரசீது')} <b>{saved.no}</b></span>
@@ -39,7 +39,7 @@ export default function CollectMembers({ L, dues, reload, plan, onPlan, canColle
       {!dues ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : !list.length ? <p className="note">{q ? L(`No member matches “${q}”.`, `“${q}” என்ற உறுப்பினர் இல்லை.`) : L('No member pays this way. Set the plan in the group, under Members & settings.', 'இப்படிச் செலுத்தும் உறுப்பினர் இல்லை. குழுவின் உறுப்பினர்கள் & அமைப்புகளில் மாற்றலாம்.')}</p>
         : <ul className="pp-list">{shown.map(t => { const p = t.plan, isOpen = open && open.key === t.key;
           return <li key={t.key} className={isOpen ? 'on' : ''}>
-            <div className="pp-who"><b>{t.member.name}</b> <PlanBadge L={L} plan={p.paymentPlan} /><div className="sub"><Link to={collectionPath(t.group.id, p.month)}>{t.group.name}</Link> · {L(`month ${p.month}`, `மாதம் ${p.month}`)} · {phoneText(t.member.phone)}</div>
+            <div className="pp-who"><b>{t.member.name}</b> {spreads(p) && <PlanBadge L={L} plan={p.paymentPlan} />}<div className="sub"><Link to={collectionPath(t.group.id, p.month)}>{t.group.name}</Link> · {L(`month ${p.month}`, `மாதம் ${p.month}`)} · {phoneText(t.member.phone)}</div>
               <PlanLine L={L} plan={p} />
               {p.previousShortPaise > 0 && <div className="neg pp-early">{L(`Earlier months short ${short(p.previousShortPaise)}`, `முந்தைய மாத குறைவு ${short(p.previousShortPaise)}`)}</div>}</div>
             {canCollect && <div className="pp-do">{spreads(p) ? <PlanButtons L={L} plan={p} open={!!isOpen} onOpen={x => start(t, x)} /> : <button type="button" className={'btn sm' + (p.catchUpPaise > 0 || p.previousShortPaise > 0 ? ' pri collect' : '')} aria-expanded={!!isOpen} onClick={() => start(t, null)}>{L('Collect', 'வசூல் செய்')}</button>}</div>}

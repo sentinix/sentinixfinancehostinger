@@ -63,10 +63,10 @@ export default function CollectorApp({ data, ctx }) {
         {!mine.length && <div className="panel"><p className="note">{L('No business is chosen for this collector yet. Ask the office to choose Chit, Finance or Vegetables on your user.', 'இந்த வசூலிப்பவருக்கு இன்னும் தொழில் தேர்வு செய்யப்படவில்லை.')}</p></div>}
         <Routes>
           {mine.includes('chit') && <>
-            <Route path="/chit/collect" element={<div className="ac"><ChitCollect ctx={c} /></div>} />
+            <Route path="/chit/collect" element={<div className="ac chit-ui"><ChitCollect ctx={c} /></div>} />
             <Route path="/chit/handover" element={<AgentHandover ctx={c} />} />
-            <Route path="/chit/passbook" element={<div className="ac"><ChitCollect ctx={c} passbook /></div>} />
-            <Route path="/chit/dues" element={<div className="ac"><ChitDues L={L} links={false} business={data.settings.business} onCollect={id => navigate(memberCollectPath(id))} /></div>} />
+            <Route path="/chit/passbook" element={<div className="ac chit-ui"><ChitCollect ctx={c} passbook /></div>} />
+            <Route path="/chit/dues" element={<div className="ac chit-ui"><ChitDues L={L} links={false} business={data.settings.business} onCollect={id => navigate(memberCollectPath(id))} /></div>} />
           </>}
           {mine.includes('finance') && <>
             <Route path="/finance/collect" element={<div className="fin"><FinCollect ctx={c} /></div>} />

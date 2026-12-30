@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { paiseINR } from './shared.js';
+import { short as rupees } from './paymentPlan.js';
 import { dateText, localToday, auctionPath, collectionPath, reportPath, groupPath, suggestGroups } from './chitBook.js';
 import { sheetPath } from './monthSheet.js';
 import { memberCollectPath } from './memberPay.js';
@@ -21,8 +21,8 @@ export function AuctionTasks({ L, groups, canEdit, limit = 0, empty = true }) {
   const all = auctionsToRecord(groups, localToday()), [more, setMore] = useState(false), list = limit && !more ? all.slice(0, limit) : all;
   if (!all.length) return empty ? <p className="note">{L('No auction is waiting. The next ones show here 7 days before their date.', 'காத்திருக்கும் ஏலம் இல்லை. அடுத்தவை 7 நாட்களுக்கு முன் இங்கே வரும்.')}</p> : null;
   return <><ul className="task-list">{list.map(x => <TaskRow key={x.group.id} title={x.group.name} status={whenText(L, x)} tone={x.inDays < 0 ? 'neg' : x.inDays === 0 ? 'pos' : ''}
-    sub={<>{L(`Month ${x.month} of ${x.group.months}`, `மாதம் ${x.month} / ${x.group.months}`)} · {dateText(x.date)} · {paiseINR(x.group.valuePaise)}{x.behind > 1 && <> · <span className="neg">{L(`${x.behind} months not recorded`, `${x.behind} மாதங்கள் பதிவாகவில்லை`)}</span></>}</>}>
-    <Link className="btn sm pri" to={auctionPath(x.group.id, x.month)}>{canEdit ? L('Record auction', 'ஏலத்தைப் பதிவு செய்') : L('View', 'பார்')}</Link></TaskRow>)}</ul>
+    sub={<>{L(`Month ${x.month} of ${x.group.months}`, `மாதம் ${x.month} / ${x.group.months}`)} · {dateText(x.date)} · {rupees(x.group.valuePaise)}{x.behind > 1 && <> · <span className="neg">{L(`${x.behind} months not recorded`, `${x.behind} மாதங்கள் பதிவாகவில்லை`)}</span></>}</>}>
+    <Link className="btn sm pri" to={auctionPath(x.group.id, x.month)}>{canEdit ? L('Record Auction', 'பதிவு செய்') : L('View', 'பார்')}</Link></TaskRow>)}</ul>
     {list.length < all.length && <button type="button" className="btn sm" onClick={() => setMore(true)}>{L(`Show all ${all.length}`, `அனைத்தும் காட்டு (${all.length})`)}</button>}</>;
 }
 
@@ -41,8 +41,8 @@ export function CollectGroups({ L, groups, q, dues: given, failed, canCollect, o
   const list = suggestGroups(groups, q, groups.length), rows = dues ? [...list].sort((a, b) => short(b) - short(a)) : list;
   if (!rows.length) return <p className="note">{L(`No group matches “${q}”.`, `“${q}” என்ற குழு இல்லை.`)}</p>;
   return <ul className="task-list">{rows.map(g => { const d = dues && dues.get(g.id);
-    return <TaskRow key={g.id} title={g.name} sub={<>{g.number} · {paiseINR(g.valuePaise)}{d && d.membersShort > 0 ? <> · {L(`${d.membersShort} member${d.membersShort === 1 ? '' : 's'} pending`, `${d.membersShort} பேர் நிலுவை`)}</> : null}</>}
-      tone={d && d.shortPaise ? 'neg' : 'pos'} status={failed ? '' : !dues ? '…' : d && d.shortPaise ? paiseINR(d.shortPaise) : L('No dues', 'நிலுவை இல்லை')}>
+    return <TaskRow key={g.id} title={g.name} sub={<>{g.number} · {rupees(g.valuePaise)}{d && d.membersShort > 0 ? <> · {L(`${d.membersShort} member${d.membersShort === 1 ? '' : 's'} pending`, `${d.membersShort} பேர் நிலுவை`)}</> : null}</>}
+      tone={d && d.shortPaise ? 'neg' : 'pos'} status={failed ? '' : !dues ? '…' : d && d.shortPaise ? rupees(d.shortPaise) : L('No dues', 'நிலுவை இல்லை')}>
       <button type="button" className={'btn sm pri' + (canCollect ? ' collect' : '')} onClick={() => onPick(g.id)}>{canCollect ? L('Collect', 'வசூல்') : L('View', 'பார்')}</button></TaskRow>; })}</ul>;
 }
 
