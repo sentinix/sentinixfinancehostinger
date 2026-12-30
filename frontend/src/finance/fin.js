@@ -50,7 +50,7 @@ export const PAY_TYPES = [
 ];
 
 // The groups on Pending Dues, in the order shown.
-export const DUE_TABS = [['overdue_interest', 'Overdue Interest'], ['overdue_principal', 'Overdue Principal'], ['due_today', 'Due Today'], ['upcoming', 'Upcoming Dues'], ['maturing', 'Nearing Maturity'], ['closed', 'Closed / Settled']];
+export const DUE_TABS = [['overdue_interest', 'Interest Late'], ['overdue_principal', 'Principal Late'], ['due_today', 'Due Now'], ['upcoming', 'Coming Up'], ['maturing', 'Ending Soon'], ['closed', 'Closed']];
 
 // A new id for one submission, so a double tap or a retry is saved once (the server remembers it).
 export const requestId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -107,7 +107,7 @@ export function reportCsv(report) {
 
 // The client-ledger table as exportTable takes it.
 export function ledgerTable(rows, title, subtitle) {
-  const cols = [['date', 'Date', 'date'], ['loanNo', 'Finance ID'], ['description', 'Description'], ['givenPaise', 'Amount given', 'money'], ['interestChargedPaise', 'Interest charged', 'money'],
+  const cols = [['date', 'Date', 'date'], ['loanNo', 'Loan number'], ['description', 'Description'], ['givenPaise', 'Amount given', 'money'], ['interestChargedPaise', 'Interest charged', 'money'],
     ['principalRepaidPaise', 'Principal repaid', 'money'], ['interestPaidPaise', 'Interest paid', 'money'], ['chargesPaise', 'Charges', 'money'], ['principalOutPaise', 'Principal still out', 'money'],
     ['interestOutPaise', 'Interest outstanding', 'money'], ['advanceBalPaise', 'Advance', 'money'], ['totalPendingPaise', 'Total pending', 'money']];
   return { title, subtitle, columns: cols.map(([, label, t]) => ({ label: T(label), money: t === 'money' })), rows: rows.map(r => cols.map(([k, , t]) => (t === 'date' ? dateText(r[k]) : r[k] ?? ''))) };

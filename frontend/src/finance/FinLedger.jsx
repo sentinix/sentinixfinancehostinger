@@ -47,10 +47,10 @@ export default function FinLedger({ ctx }) {
   const clients = useLoad(() => api('/finance/clients'), []);
   return (
     <>
-      <FinHead title={T('Client Ledger')} sub={T('Every entry for a client in date order, with the running balances.')} />
-      <div className="fbar"><label className="field" style={{ flex: 1, minWidth: 260 }}>{T('Client')}<ClientPicker clients={clients.data ? clients.data.clients : []} value={clientId} includeInactive onChange={v => setSp(v ? { client: v } : {}, { replace: true })} /></label></div>
+      <FinHead title={T('Borrower Ledger')} sub={T('Every entry for a borrower in date order, with the running balances.')} />
+      <div className="fbar"><label className="field" style={{ flex: 1, minWidth: 260 }}>{T('Borrower')}<ClientPicker clients={clients.data ? clients.data.clients : []} value={clientId} includeInactive onChange={v => setSp(v ? { client: v } : {}, { replace: true })} /></label></div>
       <ErrorBox error={clients.error} retry={clients.reload} />
-      {clientId ? <LedgerView key={clientId + loanId} ctx={ctx} clientId={clientId} loanId={loanId} /> : <Empty title={T('Choose a client to see their ledger.')} />}
+      {clientId ? <LedgerView key={clientId + loanId} ctx={ctx} clientId={clientId} loanId={loanId} /> : <Empty title={T('Choose a borrower to see their ledger.')} />}
     </>
   );
 }

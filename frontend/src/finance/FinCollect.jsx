@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { inr, dateText, finPath, rateText, MODES, PAY_TYPES, amountText, matches, requestId } from './fin.js';
-import { useLoad, Badge, Loading, ErrorBox, FinHead, Figures, may, Empty } from './ui.jsx';
+import { useLoad, Badge, Loading, ErrorBox, FinHead, Figures, Stat, may, Empty } from './ui.jsx';
+import BorrowerList, { CollectedCard, LateCard, StartLending } from './Borrowers.jsx';
 import { PaymentTable } from './FinLoans.jsx';
 import { T } from './i18n.js';
 
@@ -11,18 +12,29 @@ export default function FinCollect({ ctx }) {
   const [sp, setSp] = useSearchParams(), clientId = sp.get('client') || '', loanId = sp.get('loan') || '';
   const choose = (c, l) => { const n = new URLSearchParams(); if (c) n.set('client', c); if (l) n.set('loan', l); setSp(n, { replace: true }); };
   const canPay = may(ctx, 'financecollect');
-  const t = ctx.data.today, collector = !!ctx.user.collectorOnly;   // a collector login: only find, collect and print
-  const todays = useLoad(() => (collector ? Promise.resolve({ payments: [] }) : api(`/finance/payments?from=${t}&to=${t}`)), [t]);
+  const t = ctx.data.today, collector = !!ctx.user.collectorOnly;   // a collector login: only find, collect and print; the office sees the borrower list with its figures
+  const home = useLoad(() => (collector ? Promise.resolve(null) : api('/finance/home')), []), todays = useLoad(() => (collector ? Promise.resolve({ payments: [] }) : api(`/finance/payments?from=${t}&to=${t}`)), [t]);
+  const saved = () => { home.reload(); todays.reload(); };
+  const rows = home.data ? home.data.rows : [], c = home.data && home.data.cards, due = rows.filter(r => r.duePaise > 0), people = new Set(due.map(r => (r.client ? r.client.id : r.loanId))).size;
   return (
     <>
-      <FinHead title={T('Collections')} sub={T('Find the client by name, shop number or phone, then record what they paid.')} />
+      <FinHead title={T('Collections')} sub={clientId ? T('Record what the borrower paid.') : collector ? T('Find the borrower by name, shop number or phone, then record what they paid.') : T('Press Collect beside the person who is paying.')} />
       {!canPay && <p className="note">{T('You can see collections, but recording a payment needs the “Finance: record payments” permission.')}</p>}
-      {!clientId ? <ClientSearch onPick={c => choose(c)} /> : <CollectFor ctx={ctx} clientId={clientId} loanId={loanId} choose={choose} canPay={canPay} type={sp.get('type') || ''} onSaved={todays.reload} />}
-      {!collector && <div className="panel">
-        <h2>{T('Today’s collections')}</h2>
+      {clientId ? <CollectFor ctx={ctx} clientId={clientId} loanId={loanId} choose={choose} canPay={canPay} type={sp.get('type') || ''} onSaved={saved} />
+        : collector ? <ClientSearch onPick={x => choose(x)} /> : <>
+          <ErrorBox error={home.error} retry={home.reload} />
+          {!c ? !home.error && <Loading /> : <>
+            <div className="fstats fhome three">
+              <Stat label={T('To Collect Now')} value={inr(due.reduce((s, r) => s + r.duePaise, 0))} hint={due.length ? T(people === 1 ? '{0} borrower' : '{0} borrowers', [people]) : T('Nobody has anything to pay today.')} />
+              <LateCard ctx={ctx} rows={rows} c={c} /><CollectedCard c={c} />
+            </div>
+            {rows.length === 0 ? <StartLending ctx={ctx} onSaved={saved} /> : <BorrowerList ctx={ctx} rows={rows} onSaved={saved} first={due.length ? 'action' : 'all'} />}
+          </>}
+        </>}
+      {!collector && (clientId || rows.length > 0 || (todays.data && todays.data.payments.length > 0)) && <div className="panel">
+        <h2>{T('Received today')}</h2>
         <ErrorBox error={todays.error} retry={todays.reload} />
-        {todays.data ? <PaymentTable ctx={ctx} showClient rows={todays.data.payments.map(p => ({ ...p, clientName: p.client ? p.client.name : '' }))} onChanged={todays.reload} /> : <Loading />}
-        {todays.data && todays.data.payments.length > 0 && <p className="sub">{T('Total received today:')}{' '}<b>{inr(todays.data.payments.filter(p => p.status === 'posted').reduce((s, p) => s + p.amountPaise, 0))}</b></p>}
+        {todays.data ? <PaymentTable ctx={ctx} showClient rows={todays.data.payments.map(p => ({ ...p, clientName: p.client ? p.client.name : '' }))} onChanged={saved} /> : <Loading />}
       </div>}
     </>
   );
@@ -34,9 +46,9 @@ function ClientSearch({ onPick }) {
   const rows = useMemo(() => (data ? data.clients : []).filter(c => c.activeLoans > 0 && matches(c, q, ['name', 'shopNo', 'phone', 'clientNo'])).slice(0, 30), [data, q]);
   return (
     <div className="panel">
-      <label className="field">{T('Find the client')}<input type="search" className="fsearch big" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={T('Name, shop number or phone')} /></label>
+      <label className="field">{T('Find the borrower')}<input type="search" className="fsearch big" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={T('Name, shop number or phone')} /></label>
       <ErrorBox error={error} retry={reload} />
-      {!data ? <Loading /> : rows.length === 0 ? <Empty title={q ? T('No client with running finance matches “{0}”.', [q]) : T('No client has running finance yet.')} /> :
+      {!data ? <Loading /> : rows.length === 0 ? <Empty title={q ? T('No borrower with running finance matches “{0}”.', [q]) : T('No borrower has running finance yet.')} /> :
         <div className="fpicklist">{rows.map(c => <button key={c.id} type="button" onClick={() => onPick(c.id)}>
           <span><b>{c.name}</b><small>{T('Shop')}{' '}{c.shopNo} · {c.phone}</small></span>
           <span className="r"><b className={c.overduePaise ? 'neg' : ''}>{inr(c.totalPendingPaise)}</b><small>{c.activeLoans}{' '}{T('running')}{c.overduePaise ? T(' · overdue') : ''}</small></span></button>)}</div>}
@@ -54,7 +66,7 @@ function CollectFor({ ctx, clientId, loanId, choose, canPay, type: type0, onSave
     <>
       <div className="panel fwho">
         <div><b>{c.name}</b> <span className="sub">{T('· Shop {0} · {1} · {2}', [c.shopNo, c.phone, c.clientNo])}</span></div>
-        <div className="acts">{!ctx.user.collectorOnly && <Link className="btn sm" to={finPath.client(c.id)}>{T('Client profile')}</Link>}<button type="button" className="btn sm" onClick={() => choose('')}>{T('Change client')}</button></div>
+        <div className="acts">{!ctx.user.collectorOnly && <Link className="btn sm" to={finPath.client(c.id)}>{T('Borrower profile')}</Link>}<button type="button" className="btn sm" onClick={() => choose('')}>{T('Change borrower')}</button></div>
       </div>
       {act.length === 0 && !loan ? <Empty title={T('{0} has no running loan.', [c.name])} /> : act.length > 1 && <div className="fcards">
         {act.map(l => <button key={l.id} type="button" className={'fcard pick' + (l.id === loanId ? ' on' : '')} onClick={() => choose(clientId, l.id)} aria-pressed={l.id === loanId}>

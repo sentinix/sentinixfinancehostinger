@@ -1670,3 +1670,5 @@ button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{bor
 .cm-home .pos{color:var(--good)} .cm-home .neg{color:var(--bad)}
 .btn.cm-quiet{--btn:var(--card)!important;--btn-hover:var(--sunk)!important;--btn-ink:var(--ink)!important;border-color:var(--line)!important}
 .ch-home button.cm-more{--btn:transparent!important;--btn-hover:transparent!important;--btn-ink:var(--brand)!important;border-color:transparent!important;box-shadow:none!important;padding:8px 0!important}
+@media (min-width:1100px){.fin .fstats.fhome.three{grid-template-columns:repeat(3,1fr)}} @media (max-width:760px){.fin .fstats.fhome.three>:first-child{grid-column:1/-1}}
+.fin .fstart{align-items:flex-start;gap:12px;padding:24px} .fin .fstart p{margin:0;max-width:60ch}
