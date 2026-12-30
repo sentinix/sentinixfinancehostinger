@@ -534,6 +534,7 @@ const lRead = can(...CHIT_READ, ...FIN_READ), lWrite = can('auction', 'finance',
 r.get('/client-ledger/clients', lRead, ledger.clients);
 r.get('/client-ledger/client', lRead, ledger.client);
 r.get('/client-ledger/pl', lRead, ledger.profitLoss);
+r.get('/client-ledger/records', lRead, ledger.records);
 r.post('/client-ledger/links', lWrite, ledger.setLink);
 r.post('/client-ledger/pan', lWrite, ledger.setPan);
 r.get('/client-ledger/tds', lRead, ledger.listTds);

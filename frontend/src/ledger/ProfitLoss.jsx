@@ -4,6 +4,7 @@ import ExportBar from '../chit/ExportBar.jsx';
 import { plOf } from './ledger.js';
 import { PL_TEXT, dateText, filterText, inr } from './text.js';
 import { Fig } from './bits.jsx';
+import Records from './Records.jsx';
 import Period, { thisYear } from './Period.jsx';
 
 // What both businesses earned and spent in a period, side by side. Chit is the Profit & Company Fund's figures by date, Finance its own Profit and loss.
@@ -38,5 +39,6 @@ export default function ProfitLoss({ L, f, today }) {
           {d.shared && f === 'all' && <li>{L('Common: expenses shared by both. In the Expenses menu choose Chit, Finance or Common for each one. Cash Management expenses, and those entered before this choice, are Common.', 'பொது: இரண்டுக்கும் பொதுவான செலவுகள். செலவுகள் பகுதியில் ஒவ்வொன்றுக்கும் சீட்டு, நிதி அல்லது பொது எனத் தேர்ந்தெடுக்கவும். பண நிர்வாகச் செலவுகளும் பழைய செலவுகளும் பொது.')}</li>}
           {v.commonPaise > 0 && <li>{L(`Common expenses of ${inr(v.commonPaise)} are not taken off here. They count under All.`, `பொதுச் செலவுகள் ${inr(v.commonPaise)} இங்கே கழிக்கப்படவில்லை; “அனைத்தும்”-இல் சேரும்.`)}</li>}
           <li>{L('An expense goes under agent commissions, salaries, bank charges or bad debt by the words in its category.', 'செலவு வகையின் பெயரைப் பொறுத்து முகவர் கமிஷன், சம்பளம், வங்கிக் கட்டணம் அல்லது வராக்கடனில் சேரும்.')}</li></ul></div></>}</>}
+    {d && <Records L={L} f={f} range={range} turn={d} />}
   </>;
 }

@@ -12,11 +12,16 @@ const code = v => String(v == null ? '' : v).toUpperCase().replace(/\s/g, '');
 const text = (v, max) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, max);
 const maskPan = p => (p ? '••••••' + p.slice(-4) : '');
 
-// The usual section and rate (basis points) for a kind of payment on a date. A contractor who is a person or a Hindu undivided family (4th letter of the PAN P or H) is 1%, any other 2%. Commission fell from 5% to 2% on 1 October 2024.
+// The usual section and rate (basis points) for a kind of payment on a date. A contractor who is a person or a Hindu undivided family (4th letter of the PAN P or H) is 1%, any other 2%. Commission fell from 5% to 2% on 1 October 2024,
+// technical services from 10% to 2% on 1 April 2020. From 14 May 2020 to 31 March 2021 every one of these rates was a quarter lower.
 function usual(kind, date, pan = '') {
+  const u = usualFull(kind, date, pan);
+  return date >= '2020-05-14' && date <= '2021-03-31' ? { ...u, rateBp: u.rateBp * 3 / 4 } : u;
+}
+function usualFull(kind, date, pan) {
   const now = date >= NEW_ACT;
   if (kind === 'contractor') return { section: now ? '393(1) Sl. 6(i)' : '194C', rateBp: 'PH'.includes(pan[3] || '-') ? 100 : 200 };
-  if (kind === 'professional' || kind === 'technical') return { section: now ? '393(1) Sl. 6(iii)' : '194J', rateBp: kind === 'professional' ? 1000 : 200 };
+  if (kind === 'professional' || kind === 'technical') return { section: now ? '393(1) Sl. 6(iii)' : '194J', rateBp: kind === 'professional' || date < '2020-04-01' ? 1000 : 200 };
   if (kind === 'commission') return { section: now ? '393(1) Sl. 1(ii)' : '194H', rateBp: date >= '2024-10-01' ? 200 : 500 };
   if (kind === 'interest') return { section: now ? '393(1) Sl. 5(iii)' : '194A', rateBp: 1000 };
   if (kind === 'bank_interest') return { section: now ? '393(1) Sl. 5(ii)' : '194A', rateBp: 1000 };

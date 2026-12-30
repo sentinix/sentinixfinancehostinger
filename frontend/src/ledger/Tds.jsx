@@ -7,14 +7,19 @@ import { TDS_KIND, TDS_STATE, dateText, filterText, inr, moduleText, pct } from 
 import { Fig, Mod } from './bits.jsx';
 import TdsForm from './TdsForm.jsx';
 import TdsSuggest from './TdsSuggest.jsx';
+import Records from './Records.jsx';
 import Period, { thisYear } from './Period.jsx';
 
 const KINDS = { payable: ['commission', 'interest', 'contractor', 'professional', 'technical', 'other'], receivable: ['interest', 'bank_interest', 'other'] };
 // The usual section and rate, to start from (the server's services/tds.js usual()); both can be typed over.
 export function usual(kind, date, pan = '') {
+  const u = usualFull(kind, date, pan);
+  return u.rate && date >= '2020-05-14' && date <= '2021-03-31' ? { ...u, rate: String(Number(u.rate) * 3 / 4) } : u;   // a quarter lower in those months
+}
+function usualFull(kind, date, pan) {
   const now = date >= '2026-04-01';
   if (kind === 'contractor') return { section: now ? '393(1) Sl. 6(i)' : '194C', rate: 'PH'.includes(pan[3] || '-') ? '1' : '2' };
-  if (kind === 'professional' || kind === 'technical') return { section: now ? '393(1) Sl. 6(iii)' : '194J', rate: kind === 'professional' ? '10' : '2' };
+  if (kind === 'professional' || kind === 'technical') return { section: now ? '393(1) Sl. 6(iii)' : '194J', rate: kind === 'professional' || date < '2020-04-01' ? '10' : '2' };
   if (kind === 'commission') return { section: now ? '393(1) Sl. 1(ii)' : '194H', rate: date >= '2024-10-01' ? '2' : '5' };
   if (kind === 'other') return { section: '', rate: '' };
   return { section: !now ? '194A' : kind === 'interest' ? '393(1) Sl. 5(iii)' : '393(1) Sl. 5(ii)', rate: '10' };
@@ -39,7 +44,7 @@ export default function Tds({ L, f, d, today, toast }) {
   const pick = key => { const p = d.rows.find(x => x.key === key); set(p ? { who: key, party: p.name, pan: p.pan.includes('•') ? '' : p.pan } : { who: '' }); };
   const save = e => { e.preventDefault(); const p = d.rows.find(x => x.key === form.who), { who, ...b } = form; run('/client-ledger/tds', { ...b, tds: form.tds === null ? '' : form.tds, memberId: p ? p.memberId : '', clientId: p && p.clients[0] ? p.clients[0].id : '' }, () => setForm(null)); };
   // A suggestion opened in the form, to add the PAN or correct it before it is saved.
-  const edit = s => { const p = s.clientId && d.rows.find(x => x.clients.some(c => c.id === s.clientId)); setSide(s.side); setAct(null); setForm({ side: s.side, business: s.business, kind: s.kind, date: s.date, who: p ? p.key : '', party: s.party, pan: s.pan, tan: s.side === 'receivable' ? s.tan : '', section: s.section, gross: String(s.grossPaise / 100), rate: String(s.rateBp / 100), tds: s.why === 'typed' ? String(s.tdsPaise / 100) : null, note: '', suggestion: s.key, year: s.year }); setTimeout(() => { const el = document.querySelector('.cl form.entry-card'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); };
+  const edit = s => { const p = s.clientId && d.rows.find(x => x.clients.some(c => c.id === s.clientId)); setSide(s.side); setAct(null); setForm({ side: s.side, business: s.business, kind: s.kind, date: s.date, who: p ? p.key : '', party: s.party, pan: s.pan, tan: s.side === 'receivable' ? s.tan : '', section: s.section, gross: String(s.grossPaise / 100), rate: String(s.rateBp / 100), tds: s.why === 'typed' ? String(s.tdsPaise / 100) : null, note: '', suggestion: s.key, from: s.scan.from, to: s.scan.to }); setTimeout(() => { const el = document.querySelector('.cl form.entry-card'); if (el) el.scrollIntoView({ block: 'center' }); }, 50); };
   const noPan = form && (pay ? !form.pan : r && !r.company.pan) && num(form.rate) < 20 && num(form.rate) > 0;
   const table = () => ({ title: `TDS ${side}: ${filterText(x => x, f)}`, subtitle: [`${dateText(range.from)} to ${dateText(range.to)}`, r.company.tan && `Company TAN ${r.company.tan}`, r.company.pan && `PAN ${r.company.pan}`].filter(Boolean).join(' · '), columns: [{ label: 'Date' }, { label: 'Module' }, { label: 'Name' }, { label: 'PAN' }, ...(pay ? [] : [{ label: 'TAN' }]), { label: 'Section' }, { label: 'Gross', money: true }, { label: 'Rate' }, { label: 'TDS', money: true }, ...(pay ? [{ label: 'Deposit by' }, { label: 'Challan' }, { label: 'Balance payable', money: true }] : [{ label: 'Quarter' }, { label: 'In 26AS / 168', money: true }, { label: 'Difference', money: true }, { label: 'Status' }])],
     rows: rows.filter(e => e.state !== 'reversed').map(e => [dateText(e.date), moduleText(x => x, e.business), e.party, e.pan, ...(pay ? [] : [e.tan]), e.section, e.grossPaise, pct(e.rateBp), e.tdsPaise, ...(pay ? [dateText(e.dueDate), e.challanDate ? `${e.challanNo}, ${dateText(e.challanDate)}` : '', e.balancePaise] : [`${e.quarter} ${e.year}`, e.creditPaise, e.creditDate ? e.tdsPaise - e.creditPaise : e.tdsPaise, TDS_STATE(x => x)[e.state][1]])]) });
@@ -57,7 +62,8 @@ export default function Tds({ L, f, d, today, toast }) {
       : <><span>{L('One register for the company', 'நிறுவனத்துக்கு ஒரே பதிவேடு')} · TAN <b>{r.company.tan || '—'}</b> · PAN <b>{r.company.pan || '—'}</b></span>{r.edits.common && <button type="button" className="btn sm" onClick={() => setCo(r.company)}>{r.company.tan || r.company.pan ? L('Change', 'மாற்று') : L('Add TAN and PAN', 'TAN, PAN சேர்')}</button>}</>}</div>}
     {hidden > 0 && <p className="cl-ask">{L(`${hidden} Common entries are shared by both businesses. They show under All.`, `${hidden} பொதுப் பதிவுகள் இரண்டு தொழிலுக்கும் பொதுவானவை; “அனைத்தும்”-இல் காணலாம்.`)}</p>}
     {r && f === 'all' && r.elsewhere.count > 0 && <p className="cl-ask">{L(`Outside these dates, ${r.elsewhere.count} deductions (${inr(r.elsewhere.tdsPaise)}) are still to deposit, ${r.elsewhere.late} of them past the last date.`, `இந்த தேதிகளுக்கு வெளியே ${r.elsewhere.count} பிடித்தங்கள் (${inr(r.elsewhere.tdsPaise)}) இன்னும் செலுத்தவில்லை; ${r.elsewhere.late} கடைசி தேதி கடந்தவை.`)}</p>}
-    {canAdd.length > 0 && <TdsSuggest L={L} f={f} to={range.to} today={today} turn={turn} busy={busy} onRun={run} onEdit={edit} />}
+    {canAdd.length > 0 && <TdsSuggest L={L} f={f} range={range} turn={turn} busy={busy} onRun={run} onEdit={edit} />}
+    <Records L={L} f={f} range={range} turn={turn} />
     <div className="panel"><div className="cl-bar"><div className="filters seg" role="group" aria-label="TDS">{[['payable', L('Payable (we deducted)', 'செலுத்த வேண்டியது (நாம் பிடித்தது)')], ['receivable', L('Receivable (from us)', 'பெற வேண்டியது (நம்மிடம் பிடித்தது)')]].map(([k, t]) => <button type="button" className="btn" key={k} aria-pressed={side === k} onClick={() => { setSide(k); setForm(null); setAct(null); }}>{t}</button>)}</div>
       {canAdd.length > 0 && !form && <button type="button" className="btn pri" onClick={start}>{L('Add TDS entry', 'TDS பதிவு சேர்')}</button>}{canAdd.length > 0 && !form && (pay ? unpaid : toCheck).length > 0 && <button type="button" className="btn" onClick={() => open(pay ? 'challan' : 'check')}>{pay ? L('Record challan', 'சலான் பதிவு') : L('Check Form 26AS / 168', 'படிவம் 26AS / 168 சரிபார்')}</button>}<ExportBar L={L} make={table} /></div>
       {form && <form className="entry-card" onSubmit={save}><h2>{pay ? L('TDS we deducted', 'நாம் பிடித்த TDS') : L('TDS deducted from us', 'நம்மிடம் பிடித்த TDS')}</h2>
