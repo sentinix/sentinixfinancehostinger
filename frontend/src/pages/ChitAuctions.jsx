@@ -479,7 +479,7 @@ function Collection({ L, group, data, canEdit, canCollect = canEdit, toast, init
               {lateMonths(r).map(x => <div key={x.month} style={{ marginTop: 2 }}><LateLine L={L} x={x} days={r.late.extraGraceDays} note={r.late.graceNote} date={localToday()} month={x.month !== month} /></div>)}
               <PlanLine L={L} plan={r.plan} />
               <div className="row" style={{ marginTop: 4, gap: 6 }}>
-                {canCollect && spreads(r.plan) ? <PlanButtons L={L} plan={r.plan} open={o === 'collect'} onOpen={x => openCollect(r, x)} /> : canCollect && <button type="button" className={'btn sm' + (r.pendingPaise > 0 ? ' pri' : '')} aria-expanded={o === 'collect'} onClick={() => openCollect(r, null)}>{L('Collect', 'வசூல் செய்')}</button>}
+                {canCollect && spreads(r.plan) ? <PlanButtons L={L} plan={r.plan} open={o === 'collect'} onOpen={x => openCollect(r, x)} /> : canCollect && <button type="button" className={'btn sm' + (r.pendingPaise > 0 ? ' pri collect' : '')} aria-expanded={o === 'collect'} onClick={() => openCollect(r, null)}>{L('Collect', 'வசூல் செய்')}</button>}
                 {canEdit && r.movablePaise > 0 && <button type="button" className="btn sm" aria-expanded={o === 'move'} onClick={() => toggle(r, 'move')}>{L('Move advance', 'முன்பணத்தை மாற்று')}</button>}
                 {r.entries.length > 0 && <button type="button" className="btn sm ghost" aria-expanded={o === 'history'} onClick={() => toggle(r, 'history')}>{L(`${live} entr${live === 1 ? 'y' : 'ies'}`, `${live} பதிவு`)}</button>}
               </div></td>

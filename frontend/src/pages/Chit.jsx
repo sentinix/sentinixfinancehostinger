@@ -40,9 +40,11 @@ import ExportBar from '../chit/ExportBar.jsx';
 import GroupPicker from '../chit/GroupPicker.jsx';
 import { setBusiness } from '../chit/exportTable.js';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
-import { AuctionTasks, CollectGroups, CollectSwitch, GroupTabs } from '../chit/TaskLists.jsx';
-import { payoutsPath } from '../chit/tasks.js';
+import { AuctionTasks, TaskRow, CollectGroups, CollectSwitch, GroupTabs } from '../chit/TaskLists.jsx';
+import { auctionsToRecord, payoutsPath } from '../chit/tasks.js';
 import ChitPayouts from './ChitPayouts.jsx';
+import MoreFold from '../chit/MoreFold.jsx';
+import { short as rupees } from '../chit/paymentPlan.js';
 import AuctionReminders from '../chit/AuctionReminders.jsx';
 
 // What each Chit screen is called and what it is for, and how the in-page menu groups the screens: set up, every month, then reports.
@@ -52,9 +54,9 @@ const pageInfo = L => ({
   members: { title: L('Members', 'உறுப்பினர்கள்'), sub: L('Everyone in your chits: add people, import from Excel and put them in groups.', 'உங்கள் சீட்டுகளில் உள்ள அனைவரும்: சேர்க்க, Excel-இல் இருந்து இறக்குமதி செய்ய, குழுக்களில் சேர்க்க.') },
   auction: { title: L('Monthly auction', 'மாத ஏலம்'), sub: L('Pick the month, record who won and see the figures.', 'மாதத்தைத் தேர்ந்தெடுத்து, வெற்றியாளரைப் பதிவு செய்து, கணக்குகளைப் பாருங்கள்.') },
   collection: { title: L('Collection', 'வசூல்'), sub: L('Collect the month’s instalment from each member of a group.', 'குழுவின் ஒவ்வொரு உறுப்பினரிடமும் மாதத் தவணையை வசூலியுங்கள்.') },
-  collect: { title: L('Collect from member', 'உறுப்பினரிடம் வசூல்'), sub: L('Take one payment from a member and share it across their groups.', 'உறுப்பினரிடம் ஒரு தொகையைப் பெற்று, அவரது குழுக்களுக்குப் பிரித்துப் போடுங்கள்.') },
+  collect: { title: L('Collection', 'வசூல்'), sub: L('Take one payment from a member and share it across their groups.', 'உறுப்பினரிடம் ஒரு தொகையைப் பெற்று, அவரது குழுக்களுக்குப் பிரித்துப் போடுங்கள்.') },
   passbook: { title: L('Member passbook', 'உறுப்பினர் பாஸ்புக்'), sub: L('Look up any member on a call or a visit: what they paid, their dividends, and their auction.', 'அழைப்பிலோ நேரிலோ எந்த உறுப்பினரையும் பாருங்கள்: செலுத்தியது, ஈவு, ஏலம்.') },
-  payouts: { title: L('Pay winners', 'வெற்றியாளர்களுக்கு வழங்கு'), sub: L('Every auction winner still to be paid, in all groups.', 'இன்னும் வழங்க வேண்டிய எல்லா வெற்றியாளர்களும், எல்லா குழுக்களிலும்.') },
+  payouts: { title: L('Pay Winners', 'வெற்றியாளர்களுக்கு வழங்கு'), sub: L('Every auction winner still to be paid, in all groups.', 'இன்னும் வழங்க வேண்டிய எல்லா வெற்றியாளர்களும், எல்லா குழுக்களிலும்.') },
   dues: { title: L('Dues & shortage', 'நிலுவை & பற்றாக்குறை'), sub: L('Who still owes, and by how much.', 'யார் இன்னும் தர வேண்டும், எவ்வளவு என்பது.') },
   company: { title: L('Company auctions', 'நிறுவன ஏலங்கள்'), sub: L('Auctions taken by the company: what it gave out, what came back, interest, and the loss or gain.', 'நிறுவனம் எடுத்த ஏலங்கள்: கொடுத்தது, திரும்ப வந்தது, வட்டி, நஷ்டம் அல்லது லாபம்.') },
   sheet: { title: L('Month sheet', 'மாதத் தாள்'), sub: L('One group’s month as kept on paper: each day, each member, the totals, due and balance.', 'ஒரு குழுவின் மாதம் காகிதத்தில் உள்ளபடி: ஒவ்வொரு நாளும், ஒவ்வொரு உறுப்பினரும், மொத்தம், செலுத்த வேண்டியது, இருப்பு.') },
@@ -99,21 +101,21 @@ export default function Chit({ ctx }) {
   const page = onNew ? 'new' : onReports ? 'reports' : onPassbook ? 'passbook' : onPayouts ? 'payouts' : onExtra ? 'extra' : onBadDebt ? 'baddebt' : onDiscontinued ? 'discontinued' : onHome ? 'home' : onMembers ? 'members' : onAuction ? 'auction' : onCollection ? 'collection' : onMemberPay ? 'collect' : onDues ? 'dues' : onGroupDues ? 'groupdues' : onSheet ? 'sheet' : onCompany ? 'company' : onPending ? 'pending' : onStanding ? 'standing' : 'groups';
   const onGroups = page === 'groups', info = open && onGroups ? { title: open.name, sub: L(`${open.number} · group details, members and settings`, `${open.number} · குழு விவரம், உறுப்பினர்கள், அமைப்புகள்`) } : pageInfo(L)[page];
 
-  const find = members && !onMemberPay && !onPassbook && !onNew && <div className="chit-find" style={{ margin: onHome ? 0 : '0 0 10px' }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={onHome ? L('Quick Collect', 'விரைவு வசூல்') : L('Find a member', 'உறுப்பினரைத் தேடு')} placeholder={onHome ? L('Type a name or phone number to open their dues and collect', 'பெயர் அல்லது போன் நம்பரை டைப் செய்யுங்கள்: நிலுவையும் வசூலும் திறக்கும்') : L('Name or phone: opens their dues and Collect', 'பெயர் அல்லது போன்: நிலுவை மற்றும் வசூல் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>;
+  // Quick Collect, on Chit home; the other screens have + Collect Installment in the heading.
+  const find = onHome && members && <div className="chit-find" style={{ margin: 0 }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Quick Collect', 'விரைவு வசூல்')} placeholder={L('Type a name or phone number to open their dues and collect', 'பெயர் அல்லது போன் நம்பரை டைப் செய்யுங்கள்: நிலுவையும் வசூலும் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>;
   const bar = <div className="chit-quick" role="navigation" aria-label={L('Chit menu', 'சீட்டு மெனு')}>
     {MODULES.map(m => <Link key={m.key} to={m.pages[0][0]} className={m.section === 'daily' ? 'on-bar' : undefined} aria-current={mod === m ? 'page' : undefined}>{L(m.en, m.ta)}</Link>)}
   </div>;
   const barBelow = onHome && PHONE && !error;   // Chit home opens on Quick Collect and its figures: on a phone the menu buttons come under them
   return (
-    <div className={onPassbook && memberParam ? 'ac pb-open' : onHome ? 'ac on-home' : 'ac'}>
+    <div className={'ac' + (onReports ? '' : ' chit-ui') + (onPassbook && memberParam ? ' pb-open' : onHome ? ' on-home' : '')}>
       <Head title={info.title} sub={error ? L('Not loaded: ', 'ஏற்றப்படவில்லை: ') + error : info.sub}>
         {canEdit && onGroups && !open && <Link className="btn pri" to="/chit/new">{L('+ New group', '+ புதிய குழு')}</Link>}
         {onNew && <Link className="btn" to="/chit/home">{L('← Back to Chit home', '← சீட்டு முகப்புக்கு')}</Link>}
         {onHome && canEdit && <Link className="btn" to={auctionPath()}>{L('+ Record Auction', '+ ஏலம் பதிவு')}</Link>}
-        {onHome && canCollect && <Link className="btn collect" to={memberCollectPath()}>{L('+ Collect Installment', '+ தவணை வசூல்')}</Link>}
+        {canCollect && !onNew && !onMemberPay && !onCollection && !onReports && !(onPassbook && memberParam) && <Link className="btn collect" to={memberCollectPath()}>{L('+ Collect Installment', '+ தவணை வசூல்')}</Link>}
       </Head>
       {error && <div className="alert" role="alert">{error}</div>}
-      {!onHome && find}
       {!barBelow && bar}
       {mod && !mod.ownTabs && mod.pages.length > 1 && !onNew && !openId && <div className="group-tabs chit-tabs" role="navigation" aria-label={L(mod.en, mod.ta)}>
         {mod.pages.map(([to, en, ta]) => <Link key={to} to={to} aria-current={path === to ? 'page' : undefined}>{L(en, ta)}</Link>)}</div>}
@@ -148,15 +150,14 @@ export default function Chit({ ctx }) {
 function AuctionView({ L, groups, canEdit, toast, onPick }) {
   const [params] = useSearchParams(), list = sortedGroups(groups), chosen = list.find(g => g.id === params.get('g')) || (list.length === 1 ? list[0] : null);
   const [ym, setYm] = useState(localToday().slice(0, 7));
+  const picker = <GroupPicker L={L} groups={list} value={chosen ? chosen.id : ''} onPick={id => onPick(id)} action={L('Auction', 'ஏலம்')} autoFocus={false}
+    renderList={q => <MonthAuctions L={L} groups={list} q={q} ym={ym} setYm={setYm} onPick={onPick} />} />;
   if (!list.length) return <div className="panel"><p className="note">{L('No chit group yet. Make one on the Groups tab first.', 'இன்னும் சீட்டு குழு இல்லை. முதலில் குழுக்கள் தாவலில் ஒன்றை உருவாக்குங்கள்.')}</p></div>;
   return (
     <div className="grid" style={{ gap: 14 }}>
-      {!chosen && <div className="panel"><h3>{L('Auctions to record', 'பதிவு செய்ய வேண்டிய ஏலங்கள்')}</h3><AuctionTasks L={L} groups={list} canEdit={canEdit} /></div>}
-      <div className="panel">
-        <GroupPicker L={L} groups={list} value={chosen ? chosen.id : ''} onPick={id => onPick(id)} action={L('Auction', 'ஏலம்')}
-          renderList={q => <MonthAuctions L={L} groups={list} q={q} ym={ym} setYm={setYm} onPick={onPick} />} />
-        {chosen && <><p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="auction" /></>}
-      </div>
+      {!chosen && <div className="panel"><h2>{L('Auctions to Record', 'பதிவு செய்ய வேண்டிய ஏலங்கள்')}</h2><AuctionTasks L={L} groups={list} canEdit={canEdit} /></div>}
+      {chosen ? <div className="panel">{picker}<p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="auction" /></div>
+        : <div><MoreFold title={L('Every auction, month by month', 'எல்லா ஏலங்களும், மாத வாரியாக')} open={!auctionsToRecord(list, localToday()).length}><div className="panel">{picker}</div></MoreFold></div>}
       {!chosen && <AuctionReminders L={L} groups={list} toast={toast} />}
       {chosen && <ChitAuctions L={L} key={chosen.id} group={chosen} canEdit={canEdit} toast={toast} month={params.get('m')} room={params.get('room') === '1'} onRoom={() => onPick(chosen.id, params.get('m'))} />}
     </div>
@@ -177,16 +178,10 @@ function MonthAuctions({ L, groups, q, ym, setYm, onPick }) {
       </div>
       <p className="sub" style={{ margin: '8px 0 4px' }}>{all.length ? L(`${all.length} auction${all.length === 1 ? '' : 's'} in ${calMonthText(ym)} · ${done} done · ${all.length - done} to do`, `${calMonthText(ym)} மாதத்தில் ${all.length} ஏலம் · ${done} முடிந்தது · ${all.length - done} பாக்கி`) : L(`No auction in ${calMonthText(ym)}.`, `${calMonthText(ym)} மாதத்தில் ஏலம் இல்லை.`)}
         {q && all.length ? L(` · ${rows.length} match “${q}”`, ` · “${q}” உடன் ${rows.length} பொருத்தம்`) : ''}</p>
-      {rows.length > 0 && <table>
-        <thead><tr><th className="l">{L('Group · month', 'குழு · மாதம்')}</th><th>{L('Status', 'நிலை')}</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.group.id + r.month} onClick={() => onPick(r.group.id, r.month)} style={{ cursor: 'pointer', opacity: r.held ? 0.7 : 1 }}>
-          <td className="l" style={{ whiteSpace: 'normal' }}><b>{r.group.name}</b> <span className="sub">· {r.group.number}</span>
-            <div className="sub">{L(`Month ${r.month} of ${r.group.months}`, `மாதம் ${r.month} / ${r.group.months}`)} · {dateText(r.date)} · {paiseINR(r.group.valuePaise)}</div>
-            <span className="row" style={{ marginTop: 6, gap: 6 }}>
-              {r.state === 'waiting' && <button type="button" className="btn sm pri" onClick={e => { e.stopPropagation(); onPick(r.group.id, r.firstOpen); }}>{L(`Start month ${r.firstOpen}`, `மாதம் ${r.firstOpen} தொடங்கு`)}</button>}
-              <button type="button" className={'btn sm' + (r.state === 'next' ? ' pri' : '')} onClick={e => { e.stopPropagation(); onPick(r.group.id, r.month); }}>{r.held ? L('View', 'பார்') : L(`Start month ${r.month}`, `மாதம் ${r.month} தொடங்கு`)}</button></span></td>
-          <td className={r.held ? 'pos' : r.state === 'next' ? '' : 'neg'} style={{ whiteSpace: 'normal' }}>{stateText(L, r)}</td></tr>)}</tbody>
-      </table>}
+      {rows.length > 0 && <ul className="task-list">{rows.map(r => <TaskRow key={r.group.id + r.month} title={r.group.name} status={stateText(L, r)} tone={r.held ? 'pos' : r.state === 'next' ? '' : 'neg'}
+        sub={<>{L(`Month ${r.month} of ${r.group.months}`, `மாதம் ${r.month} / ${r.group.months}`)} · {dateText(r.date)} · {rupees(r.group.valuePaise)}</>}>
+        {r.state === 'waiting' && <button type="button" className="btn sm pri" onClick={() => onPick(r.group.id, r.firstOpen)}>{L(`Start month ${r.firstOpen}`, `மாதம் ${r.firstOpen} தொடங்கு`)}</button>}
+        <button type="button" className={'btn sm' + (r.state === 'next' ? ' pri' : '')} onClick={() => onPick(r.group.id, r.month)}>{r.held || r.state === 'waiting' ? L('View', 'பார்') : L(`Start month ${r.month}`, `மாதம் ${r.month} தொடங்கு`)}</button></TaskRow>)}</ul>}
     </div>
   );
 }
@@ -198,16 +193,19 @@ function CollectionView({ L, groups, canEdit, canCollect, toast, onPick, onPlan 
   const loadDues = useCallback(() => api('/chit/groups-dues').then(r => { setDues(r); setFailed(false); }, () => setFailed(true)), []);
   useEffect(() => { if (showing) loadDues(); }, [showing, loadDues]);
   if (!list.length) return <div className="panel"><p className="note">{L('No chit group yet. Make one on the Groups tab first.', 'இன்னும் சீட்டு குழு இல்லை. முதலில் குழுக்கள் தாவலில் ஒன்றை உருவாக்குங்கள்.')}</p></div>;
+  const groupsPanel = <div className="panel">
+    {!chosen && <h2>{L('Choose a group', 'குழுவைத் தேர்ந்தெடுங்கள்')}</h2>}
+    <GroupPicker L={L} groups={list} value={chosen ? chosen.id : ''} onPick={id => onPick(id)} action={L('Collect', 'வசூல்')} autoFocus={false}
+      renderList={q => <CollectGroups L={L} groups={list} dues={dues} failed={failed} q={q} canCollect={canCollect} onPick={id => onPick(id)} />} />
+    {chosen && <><p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="collection" /></>}
+  </div>;
+  const everyone = chosen ? null : failed && !dues ? <p className="neg" role="alert">{L('The members could not be loaded. Open the page again.', 'உறுப்பினர்களை ஏற்ற முடியவில்லை. பக்கத்தை மீண்டும் திறக்கவும்.')}</p>
+    : <CollectMembers L={L} dues={dues} reload={loadDues} plan={plan} onPlan={onPlan} canCollect={canCollect} canEdit={canEdit} toast={toast} />;
   return (
     <div className="grid" style={{ gap: 14 }}>
       <CollectSwitch L={L} by="group" />
-      {chosen ? <PlanTabs L={L} value="" counts={null} onPick={onPlan} /> : failed && !dues ? <p className="neg" role="alert">{L('The members could not be loaded. Open the page again.', 'உறுப்பினர்களை ஏற்ற முடியவில்லை. பக்கத்தை மீண்டும் திறக்கவும்.')}</p>
-        : <CollectMembers L={L} dues={dues} reload={loadDues} plan={plan} onPlan={onPlan} canCollect={canCollect} canEdit={canEdit} toast={toast} />}
-      <div className="panel">
-        <GroupPicker L={L} groups={list} value={chosen ? chosen.id : ''} onPick={id => onPick(id)} action={L('Collect', 'வசூல்')}
-          renderList={q => <CollectGroups L={L} groups={list} dues={dues} failed={failed} q={q} canCollect={canCollect} onPick={id => onPick(id)} />} />
-        {chosen && <><p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="collection" /></>}
-      </div>
+      {chosen && <PlanTabs L={L} value="" counts={null} onPick={onPlan} />}
+      {plan === 'all' ? <>{groupsPanel}{everyone}</> : <>{everyone}{groupsPanel}</>}
       {chosen && <ChitCollection L={L} key={chosen.id} group={chosen} canEdit={canEdit} canCollect={canCollect} toast={toast} month={params.get('m')} onMonth={m => onPick(chosen.id, m)} />}
     </div>
   );
@@ -221,11 +219,11 @@ function GroupCard({ L, g }) {
     <div className="group-card">
       <div className="group-card-head"><div><h3><Link to={groupPath(g.id)}>{g.name}</Link></h3><span className="sub">{g.number} · {roundT(L, g)}</span></div>
         <span className={'chip ' + (g.status === 'running' ? 'good' : g.status === 'upcoming' ? 'gold' : '')}>{statusT(L, g.status)}</span></div>
-      <div className="group-card-value">{paiseINR(g.valuePaise)}<span> {L('chit value', 'சீட்டு மதிப்பு')}</span></div>
+      <div className="group-card-value">{rupees(g.valuePaise)}<span> {L('chit value', 'சீட்டு மதிப்பு')}</span></div>
       <div><div className="bar lt" role="progressbar" aria-valuemin="0" aria-valuemax={g.months} aria-valuenow={done} aria-label={L('Months run', 'நடந்த மாதங்கள்')}><i style={{ width: pct + '%' }} /></div>
         <div className="group-card-progress"><span>{g.status === 'upcoming' ? L('Not started', 'தொடங்கவில்லை') : L(`Month ${Math.min(done, g.months)} of ${g.months}`, `மாதம் ${Math.min(done, g.months)} / ${g.months}`)}</span><span>{next ? L(`Next auction ${dateText(next)}`, `அடுத்த ஏலம் ${dateText(next)}`) : L(`Ends ${dateText(g.endDate)}`, `முடிவு ${dateText(g.endDate)}`)}</span></div></div>
       <div className="group-card-stats"><div><b>{g.memberCount}</b><span>{L('Members', 'உறுப்பினர்கள்')}</span></div><div><b>{hasOwnDates(g) ? L('Varies', 'மாறும்') : ordinal(g.auctionDay)}</b><span>{L('Auction day', 'ஏல தேதி')}</span></div></div>
-      <div className="group-card-actions"><Link className="btn sm pri" to={auctionPath(g.id)}>{L('Auction', 'ஏலம்')}</Link><Link className="btn sm pri" to={collectionPath(g.id)}>{L('Collection', 'வசூல்')}</Link><Link className="btn sm" to={groupPath(g.id)}>{L('Open', 'திற')}</Link></div>
+      <div className="group-card-actions"><Link className="btn sm pri collect" to={collectionPath(g.id)}>{L('Collect', 'வசூல்')}</Link><Link className="btn sm" to={auctionPath(g.id)}>{L('Auction', 'ஏலம்')}</Link><Link className="btn sm" to={groupPath(g.id)}>{L('Open', 'திற')}</Link></div>
     </div>
   );
 }
@@ -543,7 +541,7 @@ function AddMembers({ L, group, groups, everyone, onDone, toast }) {
 
 // Everyone on the list: change a name or number, and assign a person to another group.
 function MembersView({ L, groups, members, canEdit, reload, toast }) {
-  const [editing, setEditing] = useState(''), [row, setRow] = useState(blankRow()), [error, setError] = useState(''), [pick, setPick] = useState({});
+  const [editing, setEditing] = useState(''), [row, setRow] = useState(blankRow()), [error, setError] = useState(''), [pick, setPick] = useState({}), [more, setMore] = useState('');
   const [q, setQ] = useState(''), shown = members.filter(m => matchMember(m, q));
   const startEdit = m => { setEditing(m.id); setRow({ name: m.name, phone: m.phone, isCompany: !!m.isCompany }); setError(''); };
   const saveEdit = async () => { try { await api(`/chit/members/${editing}`, 'PUT', memberBody(row)); setEditing(''); toast?.(L('Saved', 'சேமிக்கப்பட்டது')); await reload(); } catch (e) { setError(e.message); } };
@@ -562,18 +560,18 @@ function MembersView({ L, groups, members, canEdit, reload, toast }) {
       <div className="row" style={{ margin: '6px 0' }}><input type="search" aria-label={L('Search members', 'உறுப்பினர்களைத் தேடு')} value={q} onChange={e => setQ(e.target.value)} placeholder={L('Search by name or phone number', 'பெயர் அல்லது தொலைபேசி எண்ணால் தேடு')} style={{ maxWidth: 340 }} />
         {q && <span className="sub">{L(`${shown.length} of ${members.length}`, `${members.length}-இல் ${shown.length}`)}</span>}</div>
       {error && <p className="neg" role="alert">{error}</p>}
-      {q && !shown.length ? <p className="note">{L(`No member matches “${q}”.`, `“${q}” உடன் எந்த உறுப்பினரும் பொருந்தவில்லை.`)}</p> : <div className="scroll"><table className="stack"><thead><tr><th className="l">{L('Name', 'பெயர்')}</th><th className="l">{L('Phone', 'தொலைபேசி')}</th><th className="l">{L('Groups', 'குழுக்கள்')}</th>{canEdit && <th className="l">{L('Assign to another group', 'மற்றொரு குழுவில் சேர்')}</th>}<th /></tr></thead>
+      {q && !shown.length ? <p className="note">{L(`No member matches “${q}”.`, `“${q}” உடன் எந்த உறுப்பினரும் பொருந்தவில்லை.`)}</p> : <div className="scroll"><table className="stack"><thead><tr><th className="l">{L('Name', 'பெயர்')}</th><th className="l">{L('Phone', 'தொலைபேசி')}</th><th className="l">{L('Groups', 'குழுக்கள்')}</th><th /></tr></thead>
         <tbody>{shown.map(m => {
           const free = groupsToAssign(groups, m);
-          return <tr key={m.id}>
+          return <React.Fragment key={m.id}><tr>
             {editing === m.id
               ? <><td className="l"><input value={row.name} maxLength="80" onChange={e => setRow(r => ({ ...r, name: e.target.value }))} /><label className="check" style={{ marginTop: 6 }}><input type="checkbox" checked={!!row.isCompany} onChange={e => { const v = e.target.checked; setRow(r => ({ ...r, isCompany: v })); }} /> {L('Is company?', 'நிறுவனமா?')}</label></td><td className="l"><input inputMode="tel" value={row.phone} maxLength="20" onChange={e => setRow(r => ({ ...r, phone: e.target.value }))} /></td></>
-              : <><td className="l"><Link to={reportPath('member', m.id)} title={L('Payments report', 'வரவு அறிக்கை')}>{m.name}</Link>{m.isCompany && <> <span className="tag">{L('Company', 'நிறுவனம்')}</span></>}
-                {canEdit && m.kind !== 'seat' && <label className="check" style={{ marginTop: 4, fontSize: 13 }} title={L('The company\'s own member: not in the members\' dues or Pending; may win any number of auctions', 'நிறுவனத்தின் சொந்த உறுப்பினர்: நிலுவையில் இல்லை')}><input type="checkbox" checked={!!m.isCompany} onChange={e => setCompany(m, e.target.checked)} /> {L('Is company?', 'நிறுவனமா?')}</label>}</td><td className="l">{phoneText(m.phone)}</td></>}
+              : <><td className="l"><Link to={reportPath('member', m.id)} title={L('Payments report', 'வரவு அறிக்கை')}>{m.name}</Link>{m.isCompany && <> <span className="tag">{L('Company', 'நிறுவனம்')}</span></>}</td><td className="l">{phoneText(m.phone)}</td></>}
             <td className="l">{inGroupsT(L, m)}</td>
-            {canEdit && <td className="l">{free.length > 0 && <><SearchSelect L={L} ariaLabel={L(`Assign ${m.name}`, `${m.name}-ஐ குழுவில் சேர்`)} value={pick[m.id] || ''} onChange={v => setPick(p => ({ ...p, [m.id]: v }))} emptyLabel={L('Choose group…', 'குழுவைத் தேர்ந்தெடுங்கள்…')} options={free.map(g => ({ value: g.id, label: g.name }))} /> <button type="button" className="btn sm" disabled={!pick[m.id]} onClick={() => assign(m)}>{L('Assign', 'குழுவில் சேர்')}</button></>}</td>}
-            <td>{canEdit && isSuperAdmin() && (editing === m.id ? <><button type="button" className="btn sm" disabled={!!rowProblem(row)} onClick={saveEdit}>{L('Save', 'சேமி')}</button> <button type="button" className="btn sm" onClick={() => setEditing('')}>{L('Cancel', 'ரத்து செய்')}</button></> : <button type="button" className="btn sm" onClick={() => startEdit(m)}>{L('Edit', 'திருத்து')}</button>)}</td>
-          </tr>;
+            <td><span className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>{m.kind !== 'seat' && (m.groups || []).length > 0 && editing !== m.id && <Link className="btn sm" to={memberCollectPath(m.id)}>{L('Dues', 'நிலுவை')}</Link>}{canEdit && isSuperAdmin() && (editing === m.id ? <><button type="button" className="btn sm" disabled={!!rowProblem(row)} onClick={saveEdit}>{L('Save', 'சேமி')}</button> <button type="button" className="btn sm" onClick={() => setEditing('')}>{L('Cancel', 'ரத்து செய்')}</button></> : <button type="button" className="btn sm" onClick={() => startEdit(m)}>{L('Edit', 'திருத்து')}</button>)}{canEdit && (m.kind !== 'seat' || free.length > 0) && <button type="button" className="btn sm" aria-expanded={more === m.id} aria-label={L(`More for ${m.name}`, `${m.name}: மேலும்`)} onClick={() => setMore(more === m.id ? '' : m.id)}>{L('More', 'மேலும்')} {more === m.id ? '▴' : '▾'}</button>}</span></td>
+          </tr>
+            {more === m.id && <tr><td colSpan="4" className="l"><div className="row" style={{ gap: '10px 24px', flexWrap: 'wrap', alignItems: 'center' }}>{m.kind !== 'seat' && <label className="check" style={{ fontSize: 14 }} title={L('The company\'s own member: not in the members\' dues or Pending; may win any number of auctions', 'நிறுவனத்தின் சொந்த உறுப்பினர்: நிலுவையில் இல்லை')}><input type="checkbox" checked={!!m.isCompany} onChange={e => setCompany(m, e.target.checked)} /> {L('Is company?', 'நிறுவனமா?')}</label>}
+              {free.length > 0 && <span className="row" style={{ gap: 6, alignItems: 'center' }}><b>{L('Add to a group', 'குழுவில் சேர்')}</b> <SearchSelect L={L} ariaLabel={L(`Assign ${m.name}`, `${m.name}-ஐ குழுவில் சேர்`)} value={pick[m.id] || ''} onChange={v => setPick(p => ({ ...p, [m.id]: v }))} emptyLabel={L('Choose group…', 'குழுவைத் தேர்ந்தெடுங்கள்…')} options={free.map(g => ({ value: g.id, label: g.name }))} /> <button type="button" className="btn sm" disabled={!pick[m.id]} onClick={() => assign(m)}>{L('Assign', 'குழுவில் சேர்')}</button></span>}</div></td></tr>}</React.Fragment>;
         })}</tbody></table></div>}
     </div>
     </div>
