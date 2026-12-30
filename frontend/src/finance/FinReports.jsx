@@ -7,6 +7,7 @@ import ExportBar from '../chit/ExportBar.jsx';
 import { download } from '../utils/format.js';
 import { presets } from '../reports/common.jsx';
 import { T, noteText } from './i18n.js';
+import SharedLinks from '../ledger/SharedLinks.jsx';
 import { nextDay } from '../utils/dates.js';
 
 // Report columns whose values the server writes in English (entries, items, statuses, payment methods): shown through the dictionary.
@@ -35,6 +36,7 @@ export default function FinReports({ ctx }) {
   if (!key) return (
     <>
       <FinHead title={T('Reports')} sub={T('Choose a report. Each one has its own filters, totals, and Print, PDF and Excel.')} />
+      <SharedLinks L={ctx.L} />
       <ErrorBox error={list.error} retry={list.reload} />
       {!list.data ? <Loading /> : <div className="frepcats">{cats.map(c => <div key={c.name} className="panel"><h2>{T(c.name)}</h2><ul>{c.reports.map(r => <li key={r.key}><button type="button" className="flink" onClick={() => set('r', r.key)}>{T(r.title)}</button></li>)}</ul></div>)}</div>}
     </>

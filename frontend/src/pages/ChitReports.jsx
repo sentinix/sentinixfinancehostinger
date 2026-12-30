@@ -13,6 +13,7 @@ import ChitInterestRef from './ChitInterestRef.jsx';
 import ChitCorrections from './ChitCorrections.jsx';
 import PastDates from './PastDates.jsx';
 import { HANDOVER_VIEW } from '../cash/handoverView.js';
+import SharedLinks from '../ledger/SharedLinks.jsx';
 import { PARTS, readPlace, reportsPath } from '../chit/reports.js';
 
 const partNames = L => ({
@@ -32,6 +33,7 @@ export default function ChitReports({ ctx, groups, members, canEdit }) {
     <div className="grid rp" style={{ gap: 14 }}>
       <div role="navigation" className={canEdit ? 'rp-tabs five' : 'rp-tabs'} aria-label={L('Reports', 'அறிக்கைகள்')}>{tabs.map(([k, text]) => <Link key={k} to={reportsPath(k, '', { d, to })} aria-current={tab === k ? 'page' : undefined}>{text}
         {k === 'approvals' && requests && waiting > 0 && <span className="appr-count" aria-label={L(`${waiting} waiting`, `${waiting} காத்திருக்கிறது`)}>{waiting}</span>}</Link>)}</div>
+      <SharedLinks L={L} />
       {PARTS[tab] && tabs.some(t => t[0] === tab) && <div className="rp-bar"><div role="navigation" className="rp-parts" aria-label={tabs.find(t => t[0] === tab)[1]}>{PARTS[tab].map(k => <Link key={k} to={reportsPath(tab, k, { d, to })} replace aria-current={part === k ? 'page' : undefined}>{names[k]}</Link>)}</div>
         {tab === 'day' && HANDOVER_VIEW.some(ctx.can) && <Link className="btn rp-handover" to={'/cash/handover' + (last ? '?d=' + last : '')}>{L('Agent EOD Cash Handover', 'முகவர் நாள் முடிவு ரொக்க ஒப்படைப்பு')}</Link>}</div>}
       {tab === 'day' && (part === 'sheet' ? <ChitDay {...one} groups={groups} /> : part === 'position' ? <ChitSummary {...one} /> : part === 'collections' ? <ChitCollectionReport {...one} />

@@ -6,7 +6,7 @@ export const dateText = d => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? `${d.slice(8
 // Whole rupees drop the paise, as on the Finance screens.
 export const inr = p => { const s = paiseINR(p || 0); return s.endsWith('.00') ? s.slice(0, -3) : s; };
 export const pct = bp => `${Number((bp / 100).toFixed(2))}%`;
-export const moduleText = (L, m) => (m === 'chit' ? L('Chit', 'சீட்டு') : L('Finance', 'நிதி'));
+export const moduleText = (L, m) => ({ chit: L('Chit', 'சீட்டு'), finance: L('Finance', 'நிதி'), common: L('Common', 'பொது') }[m]);
 export const filterText = (L, f) => ({ all: L('All (Chit + Finance)', 'அனைத்தும் (சீட்டு + நிதி)'), chit: L('Chit only', 'சீட்டு மட்டும்'), finance: L('Finance only', 'நிதி மட்டும்') })[f];
 export const mode = (L, m) => (m === 'other' ? L('Other', 'மற்றவை') : m ? modeText(L, m) : '');
 export const rateText = (L, r) => (!r ? '' : r.ratePeriod === 'month' ? L(`${pct(r.rateBp)} a month`, `மாதம் ${pct(r.rateBp)}`) : r.ratePeriod === 'year' ? L(`${pct(r.rateBp)} a year`, `ஆண்டுக்கு ${pct(r.rateBp)}`) : L(`${pct(r.rateBp)} a day`, `நாளுக்கு ${pct(r.rateBp)}`));
@@ -39,10 +39,10 @@ export function particulars(L, r) {
 export const dueWhat = (L, x) => (x.module === 'chit' ? L(`Month${x.pending.length > 1 ? 's' : ''} ${x.pending.map(p => p.month).join(', ')}`, `மாதம் ${x.pending.map(p => p.month).join(', ')}`) : L(`Since ${dateText(x.since)}, ${x.days} days`, `${dateText(x.since)} முதல், ${x.days} நாட்கள்`));
 
 export const PL_TEXT = L => ({
-  commission: L('Chit commission', 'சீட்டு கமிஷன்'), interest: L('Finance interest', 'நிதி வட்டி'), charges: L('Finance fees and charges', 'நிதி கட்டணங்கள்'), late: L('Late fees', 'தாமதக் கட்டணம்'), company: L('Company auctions: interest', 'நிறுவன ஏலங்கள்: வட்டி'),
-  excess: L('Excess members\' money', 'கூடுதல் உறுப்பினர்கள் பணம்'), other: L('Other chit income', 'மற்ற சீட்டு வருமானம்'), agent: L('Agent commission', 'முகவர் கமிஷன்'), operating: L('Operating expenses', 'நிர்வாகச் செலவுகள்'), bank: L('Bank charges', 'வங்கிக் கட்டணம்'),
+  commission: L('Chit foreman commission', 'சீட்டு நடத்துநர் கமிஷன்'), interest: L('Finance loan interest', 'நிதிக் கடன் வட்டி'), charges: L('Finance fees and charges', 'நிதி கட்டணங்கள்'), late: L('Late fees collected', 'வசூலித்த தாமதக் கட்டணம்'), company: L('Company auctions: interest', 'நிறுவன ஏலங்கள்: வட்டி'),
+  excess: L('Excess members\' money', 'கூடுதல் உறுப்பினர்கள் பணம்'), other: L('Other chit income', 'மற்ற சீட்டு வருமானம்'), agent: L('Agent commissions', 'முகவர் கமிஷன்'), salary: L('Staff salaries', 'பணியாளர் சம்பளம்'), operating: L('Office and other expenses', 'அலுவலக மற்றும் பிற செலவுகள்'), bank: L('Bank charges', 'வங்கிக் கட்டணம்'),
   badDebt: L('Bad debt written off', 'வராக்கடன் தள்ளுபடி') });
-export const TDS_KIND = L => ({ commission: L('Agent commission', 'முகவர் கமிஷன்'), interest: L('Interest', 'வட்டி'), bank_interest: L('Bank interest', 'வங்கி வட்டி'), other: L('Other', 'மற்றவை') });
+export const TDS_KIND = L => ({ commission: L('Agent commission', 'முகவர் கமிஷன்'), interest: L('Interest', 'வட்டி'), contractor: L('Contractor', 'ஒப்பந்ததாரர்'), professional: L('Professional fee', 'தொழில்முறைக் கட்டணம்'), technical: L('Technical service', 'தொழில்நுட்பச் சேவை'), bank_interest: L('Bank interest', 'வங்கி வட்டி'), other: L('Other', 'மற்றவை') });
 export const TDS_STATE = L => ({ paid: ['good', L('Paid', 'செலுத்தியது')], due: ['gold', L('To deposit', 'செலுத்த வேண்டும்')], late: ['bad', L('Late', 'தாமதம்')], matched: ['good', L('Matched', 'பொருந்தியது')], differs: ['bad', L('Mismatch', 'பொருந்தவில்லை')], pending: ['gold', L('Pending filing', 'தாக்கல் நிலுவை')], unseen: ['gold', L('Not checked yet', 'இன்னும் சரிபார்க்கவில்லை')], reversed: ['', L('Reversed', 'ரத்து')] });
 // '2 tickets · 1 loan', without the kind there is none of.
 export const countText = (L, t, l) => [t > 0 && L(`${t} ticket${t === 1 ? '' : 's'}`, `${t} சீட்டு`), l > 0 && L(`${l} loan${l === 1 ? '' : 's'}`, `${l} கடன்`)].filter(Boolean).join(' · ');

@@ -61,19 +61,21 @@ export function clientView(c, f) {
 }
 
 // ---- Profit and loss: the lines of each column. basis: 'earned' (charged) or 'received', for the finance interest and charges.
+// Total company income is the owner's own sum: chit commission + loan interest and fees + late fees. What else the chit business earned (company auctions, excess members' money) stands
+// below it, so that the net profit is still that of Profit & Company Fund and the Finance report.
 const CORE = { commission: 'chit', late: 'chit', interest: 'finance', charges: 'finance' };   // shown even when nothing
 export function plOf(d, f, basis) {
   const cols = [...(on(f, 'chit') && d.chit ? ['chit'] : []), ...(on(f, 'finance') && d.finance ? ['finance'] : []), ...(f === 'all' && d.shared ? ['shared'] : [])], c = d.chit, l = d.finance;
   const spent = (k, head) => (d[k] ? add(d[k].expenses.filter(x => x.head === head), x => x.amountPaise) : 0);
   const line = (key, v, detail) => ({ key, chit: v.chit || 0, finance: v.finance || 0, shared: v.shared || 0, detail });
-  const income = [line('commission', { chit: c && c.commissionPaise }), line('interest', { finance: l && l.interestPaise[basis] }), line('charges', { finance: l && l.chargesPaise[basis] }), line('late', { chit: c && c.lateFeePaise }),
-    line('company', { chit: c && c.companyInterestPaise }), line('excess', { chit: c && c.excessPaise }), line('other', { chit: c && c.otherPaise })];
+  const main = [line('commission', { chit: c && c.commissionPaise }), line('interest', { finance: l && l.interestPaise[basis] }), line('charges', { finance: l && l.chargesPaise[basis] }), line('late', { chit: c && c.lateFeePaise })];
+  const more = [line('company', { chit: c && c.companyInterestPaise }), line('excess', { chit: c && c.excessPaise }), line('other', { chit: c && c.otherPaise })];
   const cost = head => ({ chit: spent('chit', head) + (head === 'badDebt' && c ? c.writtenOffPaise : 0), finance: spent('finance', head), shared: spent('shared', head) });
-  const cats = [...new Set(['finance', 'shared'].flatMap(k => (cols.includes(k) ? d[k].expenses.filter(x => x.head === 'other').map(x => x.category) : [])))].sort();
-  const costs = [line('agent', cost('agent')), line('operating', cost('other'), cats), line('bank', cost('bank')), line('badDebt', cost('badDebt'))];
-  const all = r => add(cols, k => r[k]), withAll = rows => rows.map(r => ({ ...r, all: all(r) })), total = rows => { const t = Object.fromEntries(cols.map(k => [k, add(rows, r => r[k])])); return { ...t, all: add(cols, k => t[k]) }; };
-  const ti = total(income), tc = total(costs), net = Object.fromEntries([...cols, 'all'].map(k => [k, ti[k] - tc[k]]));
-  return { cols, income: withAll(income).filter(r => cols.includes(CORE[r.key]) || cols.some(k => r[k])), costs: withAll(costs), totalIncome: ti, totalCosts: tc, net };
+  const cats = [...new Set(cols.flatMap(k => d[k].expenses.filter(x => x.head === 'other').map(x => x.category)))].sort();
+  const costs = [line('agent', cost('agent')), line('salary', cost('salary')), line('operating', cost('other'), cats), line('bank', cost('bank')), line('badDebt', cost('badDebt'))];
+  const all = r => add(cols, k => r[k]), shown = rows => rows.filter(r => cols.includes(CORE[r.key]) || cols.some(k => r[k])).map(r => ({ ...r, all: all(r) })), total = rows => { const t = Object.fromEntries(cols.map(k => [k, add(rows, r => r[k])])); return { ...t, all: add(cols, k => t[k]) }; };
+  const ti = total(main), tm = total(more), tc = total(costs), net = Object.fromEntries([...cols, 'all'].map(k => [k, ti[k] + tm[k] - tc[k]]));
+  return { cols, income: shown(main), more: shown(more), costs: costs.map(r => ({ ...r, all: all(r) })), totalIncome: ti, totalMore: tm, totalCosts: tc, net, commonPaise: f !== 'all' && d.shared ? add(d.shared.expenses, x => x.amountPaise) : 0 };
 }
 
 // ---- Print / PDF / Excel tables

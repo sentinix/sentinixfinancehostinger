@@ -13,6 +13,7 @@ const settingSchema = new Schema({
   memberSeq: { type: Number, default: 0, min: 0 },      // last auction member number issued (M-0001, M-0002, …)
   receiptNo: { type: Number, required: true, min: 0 },  // last receipt number issued
   chitReceiptNo: { type: Number, default: 0, min: 0 },  // last receipt number issued for a Chit menu payment (C-0001, C-0002…)
+  companyTan: { type: String, default: '' }, companyPan: { type: String, default: '' },   // the company's own TAN and PAN, on the TDS register
   finClientSeq: { type: Number, default: 0, min: 0 },  // Finance: last client number (CL-0001…), finance transaction number (FN-0001…) and receipt number (FR-0001…)
   finLoanSeq: { type: Number, default: 0, min: 0 },
   finReceiptSeq: { type: Number, default: 0, min: 0 },

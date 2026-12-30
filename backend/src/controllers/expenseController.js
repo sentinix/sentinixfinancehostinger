@@ -16,7 +16,9 @@ async function fields(b) {
   if (!(amount > 0) || !Number.isFinite(amount)) fail('Enter the amount spent');
   const mode = str(b.mode);
   if (mode && !(await isActive(PaymentMode, mode))) fail('Choose an active payment mode');
-  return { date, category, amount, mode, payee: str(b.payee).slice(0, 80), note: str(b.note).slice(0, 200) };
+  const module = str(b.module) || 'common';
+  if (!['chit', 'finance', 'common'].includes(module)) fail('Choose what the expense was for: Common, Chit or Finance');
+  return { date, category, module, amount, mode, payee: str(b.payee).slice(0, 80), note: str(b.note).slice(0, 200) };
 }
 
 // GET /api/expenses?from&to&category&q: newest first. No dates = every expense (the reports use this and filter in the browser).
@@ -34,17 +36,17 @@ exports.list = async (req, res) => {
   res.json({ expenses: rows.slice(0, LIMIT), truncated: rows.length > LIMIT, categories });
 };
 
-// POST /api/expenses { date, category, amount, mode?, payee?, note? }
+// POST /api/expenses { date, category, module? (chit | finance | common), amount, mode?, payee?, note? }
 exports.create = async (req, res) => {
   const e = await Expense.create({ ...(await fields(req.body)), by: req.user.username });
-  res.locals.audit = { amount: e.amount, category: e.category, date: e.date };
+  res.locals.audit = { amount: e.amount, category: e.category, module: e.module, date: e.date };
   res.status(201).json(e.toJSON());
 };
 
 // PUT /api/expenses/:id: same fields. The old values are in the activity log.
 exports.update = async (req, res) => {
   const e = (await Expense.findOne({ id: String(req.params.id || '') })) || fail('Expense not found', 404);
-  res.locals.audit = { before: { date: e.date, category: e.category, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note } };
+  res.locals.audit = { before: { date: e.date, category: e.category, module: e.module, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note } };
   e.set(await fields(req.body));
   await e.save();
   res.json(e.toJSON());
@@ -53,7 +55,7 @@ exports.update = async (req, res) => {
 // DELETE /api/expenses/:id: removed for good; the delete password (Options) is asked for by the DELETE guard.
 exports.remove = async (req, res) => {
   const e = await findOr404(Expense, req.params.id, 'Expense');
-  res.locals.audit = { deleted: true, date: e.date, category: e.category, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note };
+  res.locals.audit = { deleted: true, date: e.date, category: e.category, module: e.module, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note };
   await Expense.deleteOne({ id: e.id });
   res.json({ ok: true, id: e.id });
 };
