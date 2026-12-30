@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { inr, dateText, finPath, rateText, methodText, modeText, matches, METHODS, MODES, amountText, pct, statusText } from './fin.js';
 import { useLoad, Badge, Loading, ErrorBox, FinHead, DataTable, Tabs, Figures, confirm, may, Empty, ClientPicker } from './ui.jsx';
 import { T, noteText } from './i18n.js';
+import { StartLending } from './Borrowers.jsx';
 import QuickLoan from './QuickLoan.jsx';
 import BackLink from '../components/BackLink.jsx';
 
@@ -22,19 +23,19 @@ export function LoanList({ ctx }) {
   const canMake = may(ctx, 'finance', 'financeapprove');
   return (
     <>
-      <FinHead title={T('Loans')} sub={T('Every amount given: its terms, what is outstanding and what is due next.')}>
+      <FinHead title={T('Loans')} sub={T('Every loan given. Press a row to open it.')}>
         {canMake && <button type="button" className="btn pri" onClick={() => ctx.openSheet(<QuickLoan ctx={ctx} onSaved={reload} />)}>{T('+ Give New Loan')}</button>}
       </FinHead>
-      <div className="fbar">
-        <input type="search" className="fsearch" value={q} onChange={e => set('q', e.target.value)} placeholder={T('Search Finance ID, client, shop or phone')} aria-label={T('Search loans')} />
-      </div>
-      <Tabs label={T('Status')} value={st} onChange={v => set('status', v)} tabs={[['all', T('All'), count('all')], ['active', T('Active'), count('active')], ['overdue', T('Overdue'), count('overdue')], ['pending', T('Pending Approval'), count('pending')], ['draft', T('Draft'), count('draft')], ['closed', T('Closed'), count('closed')], ['cancelled', T('Cancelled'), count('cancelled')]]} />
       <ErrorBox error={error} retry={reload} />
-      {loading && !data ? <Loading /> : <DataTable rows={rows} onRow={l => navigate(finPath.loan(l.id))} empty={all.length ? T('No loan matches.') : T('No loans yet.')} columns={[
-        { key: 'loanNo', label: T('Finance ID') }, { key: 'clientName', label: T('Client'), render: l => <><b>{l.clientName}</b><div className="sub">{T('Shop')}{' '}{l.client && l.client.shopNo} · {l.client && l.client.phone}</div></> },
-        { key: 'principalPaise', label: T('Amount given'), type: 'money' }, { key: 'rate', label: T('Rate'), render: l => rateText(l.rate), nosort: true }, { key: 'dateGiven', label: T('Date given'), type: 'date' },
-        { key: 'po', label: T('Principal still out'), type: 'money' }, { key: 'ip', label: T('Interest pending'), type: 'money' }, { key: 'nd', label: T('Next due'), type: 'date' },
-        { key: 'displayStatus', label: T('Status'), render: l => <Badge status={l.displayStatus} /> }]} />}
+      {!data ? loading && <Loading /> : !all.length ? <StartLending ctx={ctx} onSaved={reload} /> : <>
+        <div className="fbar fhome-bar"><Tabs label={T('Status')} value={st} onChange={v => set('status', v)} tabs={[['all', T('All'), count('all')], ['active', T('Running'), count('active')], ['overdue', T('Overdue'), count('overdue')], ['pending', T('Waiting for approval'), count('pending')], ['draft', T('Draft'), count('draft')], ['closed', T('Closed'), count('closed')], ['cancelled', T('Cancelled'), count('cancelled')]].filter(x => x[0] === 'all' || x[0] === st || x[2] > 0)} />
+          <input type="search" className="fsearch" value={q} onChange={e => set('q', e.target.value)} placeholder={T('Search borrower name or loan number')} aria-label={T('Search loans')} /></div>
+        <DataTable rows={rows} onRow={l => navigate(finPath.loan(l.id))} empty={T('No loan matches.')} columns={[
+          { key: 'clientName', label: T('Borrower'), render: l => <><b>{l.clientName}</b><div className="sub">{l.loanNo}{l.security ? ` · ${l.security}` : ''}</div></> },
+          { key: 'principalPaise', label: T('Amount given'), type: 'money', render: l => <>{inr(l.principalPaise)}<div className="sub">{rateText(l.rate)}</div></> }, { key: 'dateGiven', label: T('Date given'), type: 'date' },
+          { key: 'po', label: T('Principal Still Out'), type: 'money' }, { key: 'ip', label: T('Interest to pay'), type: 'money' }, { key: 'nd', label: T('Next due'), type: 'date' },
+          { key: 'displayStatus', label: T('Status'), render: l => <Badge status={l.displayStatus} /> }]} />
+      </>}
     </>
   );
 }
@@ -65,7 +66,7 @@ export function LoanForm({ ctx, loan }) {
   const s = settings.data.settings, client = clients.data.clients.find(c => c.id === f.clientId);
   const set = k => e => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const canDisburse = may(ctx, 'financeapprove') || (!s.requireApproval && may(ctx, 'finance'));
-  const problems = [!f.clientId && T('Choose the client'), !amountText(f.amount) && T('Enter the amount given'), pErr].filter(Boolean);
+  const problems = [!f.clientId && T('Choose the borrower'), !amountText(f.amount) && T('Enter the amount given'), pErr].filter(Boolean);
   const save = async action => {
     setBusy(true); setErr('');
     try {
@@ -86,10 +87,10 @@ export function LoanForm({ ctx, loan }) {
       <BackLink backLabel={T('‹ Back')} to={edit ? finPath.loan(loan.id) : finPath.loans()} className="fback">{T('‹ Back')}</BackLink>
       {step === 'form' && <form className="fgrid" onSubmit={e => { e.preventDefault(); if (!problems.length && preview) setStep('review'); }}>
         <div className="panel fform">
-          <h2>{T('1. Client')}</h2>
-          <label className="field"><span>{T('Client')}{' '}<i className="req">{T('required')}</i></span><ClientPicker clients={clients.data.clients} value={f.clientId} onChange={v => setF({ ...f, clientId: v })} /></label>
+          <h2>{T('1. Borrower')}</h2>
+          <label className="field"><span>{T('Borrower')}{' '}<i className="req">{T('required')}</i></span><ClientPicker clients={clients.data.clients} value={f.clientId} onChange={v => setF({ ...f, clientId: v })} /></label>
           {client ? <div className="fconfirm">{T('Shop {0} · Phone {1} · {2}', [client.shopNo, client.phone, client.clientNo])}{client.activeLoans > 0 && <> · {T('already has {0} running', [client.activeLoans])}</>}</div>
-            : clients.data.clients.length === 0 && <p className="note">{T('No clients yet.')}{' '}<Link to={finPath.clients()}>{T('Add a client first')}</Link>.</p>}
+            : clients.data.clients.length === 0 && <p className="note">{T('No borrowers yet.')}{' '}<Link to={finPath.clients()}>{T('Add a borrower first')}</Link>.</p>}
           <h2>{T('2. Amount and interest')}</h2>
           <div className="frow">
             <label className="field"><span>{T('Amount given (₹)')}{' '}<i className="req">{T('required')}</i></span><input type="text" inputMode="decimal" value={f.amount} onChange={set('amount')} placeholder={T('e.g. 100000')} /></label>
@@ -132,7 +133,7 @@ export function LoanForm({ ctx, loan }) {
       {step === 'review' && preview && <div className="fgrid">
         <div className="panel">
           <h2>{T('Review')}</h2>
-          <Figures items={[[T('Client'), T('{0} · Shop {1}', [client.name, client.shopNo])], [T('Phone'), client.phone], [T('Amount given'), inr(preview.terms.principalPaise)], [T('Date given'), dateText(preview.terms.dateGiven)],
+          <Figures items={[[T('Borrower'), T('{0} · Shop {1}', [client.name, client.shopNo])], [T('Phone'), client.phone], [T('Amount given'), inr(preview.terms.principalPaise)], [T('Date given'), dateText(preview.terms.dateGiven)],
             [T('Rate'), rateText(preview.terms.rates[0])], [T('Method'), methodText(preview.terms.method)], [T('Interest starts'), dateText(preview.terms.interestStartDate)],
             [T('First due date'), dateText(preview.firstDueDate)], [T('Maturity'), dateText(preview.terms.maturityDate) || T('None')], [T('Grace days'), String(preview.terms.graceDays)]]} />
           {preview.terms.security && <p className="sub">{T('Security:')}{' '}{preview.terms.security}</p>}
@@ -246,7 +247,7 @@ const ADJ = { charge: 'Charge', waiver_interest: 'Interest waived', waiver_charg
 
 export function PaymentTable({ ctx, rows, onChanged, showClient = false }) {
   return <DataTable rows={rows.map(p => ({ ...p, _className: p.status === 'reversed' ? 'reversed' : '' }))} empty={T('No payments yet.')} totals={null} columns={[
-    { key: 'date', label: T('Date'), type: 'date' }, { key: 'receiptNo', label: T('Receipt') }, ...(showClient ? [{ key: 'clientName', label: T('Client'), render: p => p.client ? <><b>{p.client.name}</b><div className="sub">{T('Shop')}{' '}{p.client.shopNo} · {p.loanNo}</div></> : '' }] : []),
+    { key: 'date', label: T('Date'), type: 'date' }, { key: 'receiptNo', label: T('Receipt') }, ...(showClient ? [{ key: 'clientName', label: T('Borrower'), render: p => p.client ? <><b>{p.client.name}</b><div className="sub">{T('Shop')}{' '}{p.client.shopNo} · {p.loanNo}</div></> : '' }] : []),
     { key: 'amountPaise', label: T('Amount'), type: 'money' }, { key: 'principalPaise', label: T('Principal'), type: 'money' }, { key: 'interestPaise', label: T('Interest'), type: 'money' },
     { key: 'advancePaise', label: T('Advance'), type: 'money' }, { key: 'mode', label: T('Paid by'), render: p => (p.kind === 'refund' ? 'Refund · ' : '') + modeText(p.mode) + (p.reference ? ` · ${p.reference}` : '') },
     { key: 'status', label: T('Status'), render: p => <span title={p.reverseReason || ''}><Badge status={p.status} />{p.settlement ? ' ' + T('settlement') : ''}</span> },
@@ -299,7 +300,7 @@ function TermsSheet({ ctx, l, onDone }) {
     <div className="frow"><label className="field">{T('Grace days')}<input type="number" min="0" value={f.graceDays} onChange={set('graceDays')} /></label><label className="field">{T('Maturity date')}<input type="date" value={f.maturityDate} onChange={set('maturityDate')} min={ctx.data.today} /></label></div>
     <label className="field">{T('Security / guarantor / chit')}<input type="text" value={f.security} onChange={set('security')} maxLength={200} /></label>
     <label className="field">{T('Remarks')}<input type="text" value={f.remarks} onChange={set('remarks')} /></label>
-    <label className="field"><span>{T('Reason')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={f.reason} onChange={set('reason')} placeholder={T('e.g. Rate reduced as agreed with the client')} /></label>
+    <label className="field"><span>{T('Reason')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={f.reason} onChange={set('reason')} placeholder={T('e.g. Rate reduced as agreed with the borrower')} /></label>
   </ConfirmLike>;
 }
 
@@ -321,7 +322,7 @@ function RefundSheet({ ctx, l, onDone }) {
   const [amount, setAmount] = useState(String(l.balances.advancePaise / 100)), [mode, setMode] = useState('cash'), [reason, setReason] = useState('');
   return <ConfirmLike ctx={ctx} title={T('Refund the advance on {0}', [l.loanNo])} label={T('Record refund')} valid={!!amountText(amount) && reason.trim().length >= 5}
     run={async () => { await api(`/finance/loans/${l.id}/refund`, 'POST', { amount: amountText(amount), mode, date: ctx.data.today, reason }); ctx.toast(T('Refund recorded')); onDone(); }}>
-    <p className="sub">{T('The client holds')}{' '}{inr(l.balances.advancePaise)}{' '}{T('paid in advance.')}</p>
+    <p className="sub">{T('The borrower holds')}{' '}{inr(l.balances.advancePaise)}{' '}{T('paid in advance.')}</p>
     <div className="frow"><label className="field">{T('Amount (₹)')}<input type="text" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
       <label className="field">{T('Paid by')}<select value={mode} onChange={e => setMode(e.target.value)}>{MODES.map(([k, t]) => <option key={k} value={k}>{T(t)}</option>)}</select></label></div>
     <label className="field"><span>{T('Reason')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={reason} onChange={e => setReason(e.target.value)} /></label>

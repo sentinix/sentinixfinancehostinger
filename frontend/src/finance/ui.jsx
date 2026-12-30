@@ -92,7 +92,7 @@ export function DataTable({ columns, rows, rowKey = r => r.id, onRow, pageSize =
 // Choose a client by typing their name, shop number or phone.
 export function ClientPicker({ clients, value, onChange, placeholder = 'Search name, shop number or phone…', disabled, includeInactive = false }) {
   const options = clients.filter(c => includeInactive || c.status === 'active' || c.id === value).map(c => ({ value: c.id, label: T('{0} · Shop {1} · {2}{3}', [c.name, c.shopNo, c.phone, c.status === 'inactive' ? ' (inactive)' : '']) }));
-  return <SearchSelect value={value} options={options} onChange={onChange} placeholder={placeholder} ariaLabel={T('Client')} disabled={disabled} className="fpick" />;
+  return <SearchSelect value={value} options={options} onChange={onChange} placeholder={placeholder} ariaLabel={T('Borrower')} disabled={disabled} className="fpick" />;
 }
 
 // The figures of a client or a loan side by side: label over amount.

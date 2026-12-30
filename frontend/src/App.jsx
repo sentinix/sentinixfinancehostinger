@@ -72,8 +72,8 @@ const BUSINESSES = [
   //   ['/schemes', 'Schemes', 'திட்டங்கள்', Schemes, ['schemes']], ['/masters', 'Masters', 'மாஸ்டர்', Masters, ['masters']]] },
   // Finance: clients, finance transactions with monthly interest, collections, dues, ledger, reports and settings.
   { key: 'finance', en: 'Finance', ta: 'நிதி', hint: 'Monthly interest finance', pages: [
-    ['/finance', 'Dashboard', 'முகப்பு', Finance, FIN_VIEW], ['/finance/clients', 'Clients', 'வாடிக்கையாளர்கள்', Finance, FIN_VIEW], ['/finance/loans', 'Loans', 'கடன்கள்', Finance, FIN_VIEW],
-    ['/finance/collect', 'Collections', 'வசூல்', Finance, FIN_VIEW], ['/finance/dues', 'Pending Dues', 'நிலுவைகள்', Finance, FIN_VIEW], ['/finance/ledger', 'Client Ledger', 'வாடிக்கையாளர் லெட்ஜர்', Finance, FIN_VIEW],
+    ['/finance', 'Dashboard', 'முகப்பு', Finance, FIN_VIEW], ['/finance/clients', 'Borrowers', 'வாடிக்கையாளர்கள்', Finance, FIN_VIEW], ['/finance/loans', 'Loans', 'கடன்கள்', Finance, FIN_VIEW],
+    ['/finance/collect', 'Collections', 'வசூல்', Finance, FIN_VIEW], ['/finance/dues', 'Pending Dues', 'நிலுவைகள்', Finance, FIN_VIEW], ['/finance/ledger', 'Borrower Ledger', 'வாடிக்கையாளர் லெட்ஜர்', Finance, FIN_VIEW],
     ['/finance/reports', 'Reports', 'அறிக்கைகள்', Finance, ['financereports']], ['/finance/settings', 'Settings', 'அமைப்புகள்', Finance, FIN_VIEW]] },
   // Vegetables wholesale: Patti from vendors, transport, quality, batches, distribution, invoices, trays, returns, wastage, money and reports. Kept apart from Finance: its own permissions, admin and manager.
   { key: 'veg', en: 'Vegetables', ta: 'காய்கறிகள்', hint: 'Wholesale: Patti, stock, distribution and billing', pages: [
