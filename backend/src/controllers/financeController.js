@@ -6,6 +6,7 @@ const I = require('../services/financeInterest');
 const B = require('../services/financeBook');
 const S = require('../services/financeStore');
 const { readClient, readLoan, readPaymentMeta, readSettings, reasonOf, text, settingsOf } = require('../services/financeInput');
+const { collectionPerson, rememberPerson, readRemark } = require('../services/collectionPerson');
 const { toPaise, formatINR } = require('../services/money');
 const { normalizePhone } = require('../services/phone');
 const { today } = require('../utils/dates');
@@ -390,7 +391,7 @@ exports.allocatePreview = async (req, res) => {
   res.json({ loan: view, amountPaise: amount, tdsPaise: tds, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...after(adjusted, a), monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
 };
 
-// POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId }
+// POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId, collectedBy?, saveCollector? }
 exports.recordPayment = async (req, res) => {
   const b = req.body, requestId = text(b.requestId, 64);
   if (requestId) {
@@ -399,7 +400,7 @@ exports.recordPayment = async (req, res) => {
   }
   const t = today(), meta = readPaymentMeta(b, t);
   if (meta.errors.length) fail(meta.errors[0]);
-  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), tds = readTds(b), settings = await S.financeSettings();
+  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), tds = readTds(b), settings = await S.financeSettings(), who = await collectionPerson(req);
   let saved;
   try {
     saved = await S.withLock(String(req.params.id), async loan => {
@@ -419,7 +420,7 @@ exports.recordPayment = async (req, res) => {
       const a = r.allocation;
       const p = await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'receipt', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
         amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise, tdsPaise: tds,
-        paymentType: plan.type, settlement: !!r.quote, links, mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, by: req.user.username });
+        paymentType: plan.type, settlement: !!r.quote, links, mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, ...who, by: req.user.username });
       if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.value.date, closedBy: req.user.username, closeNote: `Full settlement, receipt ${p.receiptNo}` } });
       else await S.syncLocked(await loan404(loan.id), t);   // a backdated repayment: periods already charged are worked out again
       return p.toObject();
@@ -428,7 +429,8 @@ exports.recordPayment = async (req, res) => {
     if (e.code === 11000 && requestId) { const seen = await FinPayment.findOne({ requestId }).lean(); if (seen) return res.json({ duplicate: true, payment: strip(seen), loan: (await oneLoan(seen.loanId)).view }); }
     throw e;
   }
-  res.locals.audit = { entityId: saved.id, next: { receiptNo: saved.receiptNo, loanId: saved.loanId, amountPaise: saved.amountPaise, principalPaise: saved.principalPaise, interestPaise: saved.interestPaise,
+  await rememberPerson(req, who);
+  res.locals.audit = { entityId: saved.id, next: { receiptNo: saved.receiptNo, loanId: saved.loanId, collectedBy: saved.collectedBy, amountPaise: saved.amountPaise, principalPaise: saved.principalPaise, interestPaise: saved.interestPaise,
     chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, tdsPaise: saved.tdsPaise, mode: saved.mode, settlement: saved.settlement } };
   res.status(201).json({ payment: strip(saved), loan: (await oneLoan(saved.loanId)).view });
 };
@@ -588,7 +590,7 @@ exports.dues = async (req, res) => {
     interestPendingPaise: v.balances.interestPendingPaise, chargesPendingPaise: v.balances.chargesPendingPaise, principalOutPaise: v.balances.principalOutPaise,
     advancePaise: v.balances.advancePaise, totalPendingPaise: v.balances.totalPendingPaise, overduePaise: v.overdue.overduePaise, interestOverduePaise: v.overdue.interestOverduePaise,
     principalOverduePaise: v.overdue.principalOverduePaise, daysOverdue: v.overdue.daysOverdue, lastPaymentDate: v.balances.lastPaymentDate, closedDate: v.closedDate,
-    followUp: nextFollow.has(v.id) ? { note: nextFollow.get(v.id).note, remindOn: nextFollow.get(v.id).remindOn, id: nextFollow.get(v.id).id } : null }))
+    followUp: nextFollow.has(v.id) ? { collectedBy: nextFollow.get(v.id).collectedBy || '', notPaid: !!nextFollow.get(v.id).notPaid, note: nextFollow.get(v.id).note, remindOn: nextFollow.get(v.id).remindOn, id: nextFollow.get(v.id).id } : null }))
     .sort((a, b) => b.daysOverdue - a.daysOverdue || b.overduePaise - a.overduePaise || (a.dueDate < b.dueDate ? -1 : 1));
   res.json({ today: today(), counts: Object.fromEntries(DUE_CATS.map(c => [c, rows.filter(r => r.categories.includes(c)).length])), rows });
 };
@@ -661,13 +663,13 @@ exports.listFollowUps = async (req, res) => {
   if (req.query.open === '1') f.done = false;
   res.json({ followUps: (await FinFollowUp.find(f).sort({ date: -1, _id: -1 }).limit(500).lean()).map(strip) });
 };
-// POST /finance/loans/:id/followups { note, remindOn? }
+// POST /finance/loans/:id/followups { note, remindOn?, notPaid?, collectedBy?, saveCollector? }: notPaid marks a visit that brought no money.
 exports.addFollowUp = async (req, res) => {
-  const loan = await loan404(req.params.id), note = text(req.body.note, 300), remindOn = text(req.body.remindOn, 10);
-  if (note.length < 2) fail('Write the follow-up note');
-  if (remindOn && !I.isDate(remindOn)) fail('Choose a valid follow-up date');
-  const f = await FinFollowUp.create({ loanId: loan.id, clientId: loan.clientId, date: today(), note, remindOn, by: req.user.username });
-  res.locals.audit = { entityId: f.id, next: { loanId: loan.id, note, remindOn } };
+  const loan = await loan404(req.params.id), { note, remindOn } = readRemark(req.body, I.isDate), notPaid = req.body.notPaid === true, who = await collectionPerson(req);
+  if (notPaid && loan.status !== 'active') fail('This loan is not running');
+  const f = await FinFollowUp.create({ loanId: loan.id, clientId: loan.clientId, date: today(), note, remindOn, notPaid, ...who, by: req.user.username });
+  await rememberPerson(req, who);
+  res.locals.audit = { entityId: f.id, next: { loanId: loan.id, note, remindOn, notPaid, collectedBy: who.collectedBy } };
   res.status(201).json(strip(f.toObject()));
 };
 exports.doneFollowUp = async (req, res) => {

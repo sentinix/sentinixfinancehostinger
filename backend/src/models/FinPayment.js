@@ -34,6 +34,7 @@ const finPaymentSchema = new Schema({
   requestId: { type: String, default: '' },
   status: { type: String, enum: ['posted', 'reversed'], default: 'posted' },
   reversedDate: { type: String, default: '' }, reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' },
+  collectedBy: { type: String, default: '' }, collectedKey: { type: String, default: '' },   // the collection person: who took the money, when it may not be the login that entered it (services/collectionPerson.js)
   by: { type: String, default: '' },
   seq: { type: Number, default: () => Date.now() }
 }, withOptions());

@@ -75,7 +75,7 @@ function Receipts({ a, L }) {
       <div className="scroll db-cardrows db-log ho-log" style={{ marginTop: 10 }}><table>
         <thead><tr><th className="l">{L('Receipt', 'ரசீது')}</th><th className="l">{L('Member and group', 'உறுப்பினர் & குழு')}</th><th className="l">{L('Mode', 'முறை')}</th><th>{L('Amount', 'தொகை')}</th></tr></thead>
         <tbody>{a.receipts.map(x => <tr key={x.id}>
-          <td className="l ho-no"><b>{x.receiptNo || '—'}</b><div className="sub">{x.enteredOn ? L(`entered ${dateText(x.enteredOn)}`, `பதிவு ${dateText(x.enteredOn)}`) : x.time}</div></td>
+          <td className="l ho-no"><b>{x.receiptNo || '—'}</b><div className="sub">{x.enteredOn ? L(`entered ${dateText(x.enteredOn)}`, `பதிவு ${dateText(x.enteredOn)}`) : x.time}</div>{x.enteredBy && <div className="sub">{L(`entered by ${x.enteredBy}`, `பதிந்தவர் ${x.enteredBy}`)}</div>}</td>
           <td className="l db-name"><b>{x.memberName}</b><div className="sub">{x.what === 'bad_debt' ? L('Bad debt', 'வராக்கடன்') : groupsText(x)}</div></td>
           <td className="l ho-mode"><span className={'chip db-' + x.mode}>{modeName(x.mode, L)}</span>{x.mode === 'cash' && x.waitingPaise === 0 && <div className="sub">{L('Handed over', 'ஒப்படைத்தது')}</div>}</td>
           <td className="ho-sumcell"><b>{rupees(x.amountPaise)}</b></td></tr>)}</tbody>

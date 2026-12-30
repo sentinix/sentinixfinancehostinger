@@ -19,7 +19,7 @@ const AREA_KEYS = AREAS.map(a => a[0]);
 
 // What every signed-in screen needs whatever the time: signing in and out, the app's start-up data and the lists other screens look things up in (read only).
 const COMMON = [/^\/auth\//, /^\/state$/, /^\/health$/, /^\/brand$/, /^\/public\//, /^\/date-unlocks(\/|$)/];   // /public/: the owner's rate link (no sign-in, before office hours apply)
-const COMMON_GET = [/^\/veg\/items(\/|$)/, /^\/veg\/parties(\/|$)/, /^\/veg\/settings$/, /^\/settings$/, /^\/modes$/, /^\/collectors$/, /^\/veg\/stopped-customers$/];
+const COMMON_GET = [/^\/veg\/items(\/|$)/, /^\/veg\/parties(\/|$)/, /^\/veg\/settings$/, /^\/settings$/, /^\/modes$/, /^\/collectors$/, /^\/collection-agents$/, /^\/veg\/stopped-customers$/];
 // Each API path's area (the first that matches). A path in none of them is refused outside office hours (closed by default).
 const RULES = [
   [/^\/veg\/(dashboard|arrival-dashboard)(\/|$)/, 'veg.dashboard'],
@@ -33,7 +33,7 @@ const RULES = [
   [/^\/veg\/(delete|delete-plan)(\/|$)/, 'admin'],
   [/^\/(chit|cash|chits|members|payments|schemes|blocks|dayclose|reports|collectors|modes)(\/|$)/, 'chit'],   // cash: Cash Management, the Chit company's cash
   [/^\/finance(\/|$)/, 'finance'], [/^\/client-ledger(\/|$)/, 'ledger'], [/^\/property(\/|$)/, 'property'], [/^\/expenses(\/|$)/, 'expenses'],
-  [/^\/(users|roles|audit|backup|reset|settings|brand)(\/|$)/, 'admin']
+  [/^\/(collection-agents|users|roles|audit|backup|reset|settings|brand)(\/|$)/, 'admin']
 ];
 function areaOf(method, path) {
   const p = String(path || '').split('?')[0];

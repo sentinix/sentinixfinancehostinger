@@ -252,9 +252,10 @@ function correctionRows({ payments = [], wallets = [], payouts = [], auctions = 
     if (p.kind !== 'payment' && p.kind !== 'advance') continue;
     const edits = p.edits || [];
     edits.forEach((e, i) => {
+      const after = edits.slice(i + 1).find(x => x.fromCollectedBy);   // the person this change gave it to
       const next = edits[i + 1], amountPaise = next ? next.fromAmountPaise : p.amountPaise, date = next ? next.fromDate : p.date;
       if (inRange(e.at)) rows.push({ ...base(p, 'Payment'), type: 'edited', at: e.at, by: e.by || '', reason: e.reason || '', amountPaise, date, beforePaise: e.fromAmountPaise, beforeDate: e.fromDate,
-        lateFeePaise: (next ? next.fromLateFeePaise : p.lateFeePaise) || 0, beforeLateFeePaise: e.fromLateFeePaise || 0 });
+        lateFeePaise: (next ? next.fromLateFeePaise : p.lateFeePaise) || 0, beforeLateFeePaise: e.fromLateFeePaise || 0, ...(e.fromCollectedBy ? { beforeCollectedBy: e.fromCollectedBy, collectedBy: after ? after.fromCollectedBy : p.collectedBy || '' } : {}) });
     });
     reversed(p, p.kind === 'advance' ? 'Advance' : 'Payment', p.amountPaise, p.date);
   }

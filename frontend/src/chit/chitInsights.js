@@ -28,6 +28,7 @@ export function correctionChange(x) {
   if (x.beforePaise !== x.amountPaise) parts.push(`${paiseINR(x.beforePaise)} → ${paiseINR(x.amountPaise)}`);
   if ((x.beforeLateFeePaise || 0) !== (x.lateFeePaise || 0)) parts.push(`late fee ${paiseINR(x.beforeLateFeePaise || 0)} → ${paiseINR(x.lateFeePaise || 0)}`);
   if (x.beforeDate !== x.date) parts.push(`${dateText(x.beforeDate)} → ${dateText(x.date)}`);
+  if (x.beforeCollectedBy) parts.push(`collected by ${x.beforeCollectedBy} → ${x.collectedBy}`);
   return parts.join(' · ');
 }
 export function correctionsTable(r) {

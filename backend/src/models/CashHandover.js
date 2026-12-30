@@ -11,7 +11,7 @@ const cashHandoverSchema = new Schema({
   id: { type: String, required: true, unique: true, default: () => newId('ho') },
   no: { type: String, default: '' },                                   // H-20261228-01, given when approved
   date: { type: String, required: true, match: DATE },                 // the collection day
-  agent: { type: String, required: true }, agentName: { type: String, default: '' },   // the login that entered the receipts
+  agent: { type: String, required: true }, agentName: { type: String, default: '' },   // whose collection it is: a login, or 'name:…' for a person without one (services/collectionPerson.js)
   status: { type: String, enum: ['sent', 'approved', 'reversed'], required: true },
   lines: { type: [new Schema({ key: String, amountPaise: Number }, { _id: false })], default: [] },
   expectedPaise: { type: Number, required: true, min: 0 },

@@ -6,6 +6,7 @@ import { TaskRow } from '../chit/TaskLists.jsx';
 import DuesFigures from '../chit/DuesFigures.jsx';
 import { statusText, owedCell, isFinalized } from '../chit/duesView.js';
 import { groupDuesLink } from '../chit/groupDues.js';
+import CollectionPerson, { ME, NotPaidForm, PaidSwitch, personBody, RemarkLine } from '../components/CollectionPerson.jsx';
 import { api } from '../api/client.js';
 import ExportBar from '../chit/ExportBar.jsx';
 import { useDeleted } from '../chit/useDeleted.jsx';
@@ -97,7 +98,7 @@ function MemberList({ people, q, dues, onPick, L }) {
 function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = true }) {
   const [d, setD] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [saved, setSaved] = useState(null);
   const blank = () => ({ amount: '', useExcess: '', mode: 'cash', date: localToday(), note: '' });
-  const [f, setF] = useState(blank), [typed, setTyped] = useState({}), [manual, setManual] = useState(false), [applyFee, setApplyFee] = useState(true), [first, setFirst] = useState({});
+  const [f, setF] = useState(blank), [typed, setTyped] = useState({}), [manual, setManual] = useState(false), [applyFee, setApplyFee] = useState(true), [first, setFirst] = useState({}), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false);
   useEffect(() => { api(`/chit/members/${member.id}/dues`).then(setD).catch(e => setError(e.message)); }, [member.id]);
   const cards = useMemo(() => (d ? chitCards(d) : []), [d]);
   const { paise, bad } = chitPaise(cards, typed), { allocations, over } = chitAllocations(cards, paise, first, f.date);
@@ -120,11 +121,16 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
       `${late.map(a => `${a.name} மாதம் ${a.month} (${paiseINR(a.paise)})`).join(', ')}: அந்த மாத ஏலம் முடிந்துவிட்டது. இப்போது வசூலிக்கும் பணம் வழக்கமாக அடுத்த மாதத்துக்குச் செல்லும்.\n\nபாக்கியை அடைக்க வேண்டுமென்றே அங்கே வைக்கவா?`))) return;
     setBusy(true); setError('');
     try {
-      const r = await api(`/chit/members/${member.id}/collect`, 'POST', { ...memberPayBody(f, allocations), lateFee: String(feePaise / 100) });
-      setD(r); setSaved(r.saved); setF(blank()); setTyped({}); setFirst({}); setManual(false); setApplyFee(true);
+      const r = await api(`/chit/members/${member.id}/collect`, 'POST', { ...memberPayBody(f, allocations), lateFee: String(feePaise / 100), ...personBody(who) });
+      setD(r); setSaved(r.saved); setF(blank()); setTyped({}); setFirst({}); setManual(false); setApplyFee(true); setWho(ME);
       const all = r.saved.amountPaise + r.saved.excessUsedPaise + (r.saved.lateFeePaise || 0);
       toast?.(L(`Saved ${paiseINR(all)} for ${member.name}`, `${member.name}-க்கு ${paiseINR(all)} சேமிக்கப்பட்டது`));
     } catch (err) { setError(err.message); }
+    setBusy(false);
+  };
+  const remark = async b => {
+    setBusy(true); setError('');
+    try { await api(`/chit/members/${member.id}/remarks`, 'POST', b); setD(await api(`/chit/members/${member.id}/dues`)); setNotPaid(false); setWho(ME); setSaved(null); toast?.(L('Remark saved', 'குறிப்பு சேமிக்கப்பட்டது')); } catch (err) { setError(err.message); }
     setBusy(false);
   };
   const receipt = async path => { try { printReceipt(await api(path)); } catch (err) { setError(err.message); } };
@@ -149,12 +155,15 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
         {saved.receiptNo && <button type="button" className="btn sm pri" onClick={() => receipt(`/chit/collections/${saved.linkId}/receipt`)}>{L('Print receipt', 'ரசீது அச்சிடு')}</button>}
         <button type="button" className="btn sm" onClick={() => setSaved(null)}>{L('Close', 'மூடு')}</button></div>}
       {error && <p className="neg" role="alert">{error}</p>}
-      {canCollect ? <form onSubmit={save}>
+      {(d.remarks || []).length > 0 && <div style={{ margin: '4px 0 12px' }}><RemarkLine L={L} r={d.remarks[0]} dateText={dateText} />{d.remarks.length > 1 && <details><summary className="sub" style={{ cursor: 'pointer' }}>{L('Earlier remarks', 'முந்தைய குறிப்புகள்')}</summary>{d.remarks.slice(1).map(r => <RemarkLine key={r.id} L={L} r={r} dateText={dateText} />)}</details>}</div>}
+      {canCollect && <PaidSwitch L={L} notPaid={notPaid} onChange={setNotPaid} />}
+      {canCollect && notPaid ? <NotPaidForm L={L} who={who} onWho={setWho} busy={busy} today={d.today} onSave={remark} /> : canCollect ? <form onSubmit={save}>
         <div className="bid-grid">
           <label>{L('Amount received (₹)', 'பெற்ற தொகை (₹)')}<input autoFocus inputMode="decimal" value={f.amount} onChange={setField('amount')} placeholder={L('For example 15,000', 'எ.கா. 15,000')} /></label>
           <label>{L('Paid by', 'செலுத்திய முறை')}<select value={f.mode} onChange={setField('mode')}>{d.modes.map(m => <option key={m} value={m}>{modeText(L, m)}</option>)}</select></label>
           {canEdit && <label>{L('Date', 'தேதி')}<input type="date" value={f.date} max={localToday()} onChange={setField('date')} /></label>}
           <label>{L('Note (optional)', 'குறிப்பு (விருப்பம்)')}<input value={f.note} maxLength="200" onChange={setField('note')} /></label>
+          <CollectionPerson L={L} value={who} onChange={setWho} />
         </div>
         {wallet > 0 && <div className="row" style={{ background: 'var(--sunk)', padding: '8px 12px', borderRadius: 8, marginTop: 10 }}>
           <span>{L(`Old amount ${paiseINR(wallet)} is not in any chit.`, `பழைய தொகை ${paiseINR(wallet)} எந்த சீட்டிலும் இல்லை.`)}{!oldRoom && !s.excessPaise && <> {L('The chits have nothing left to pay.', 'சீட்டுகளில் செலுத்த எதுவும் பாக்கி இல்லை.')}</>}</span>

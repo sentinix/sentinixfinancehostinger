@@ -141,7 +141,7 @@ const readOpen = () => { try { return JSON.parse(localStorage.getItem('nf-menu-o
 const COMMON = [
   ['/client-ledger', 'Chit + Finance Ledger', 'சீட்டு + நிதி லெட்ஜர்', ClientLedger, [...CHIT_VIEW, ...FIN_VIEW]],
   ['/reports', 'Reports', 'அறிக்கைகள்', Reports, ['reports']],
-  ['/options', 'Options', 'அமைப்புகள்', Options, ['settings', 'data', 'backup']], ['/users', 'Users', 'பயனர்கள்', Users, ['users']],
+  ['/options', 'Options', 'அமைப்புகள்', Options, ['settings', 'data', 'backup', 'auction', 'finance']], ['/users', 'Users', 'பயனர்கள்', Users, ['users']],
   ['/roles', 'Roles', 'பங்குகள்', Roles, ['roles']], ['/activity', 'Activity', 'செயல்பாடு', Activity, ['audit']],
   ['/account', 'My account', 'என் கணக்கு', Account, []]
 ];
