@@ -1637,3 +1637,36 @@ button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{bor
 .btn.fquiet.fquiet.fquiet{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--ink);border-color:var(--field-line,var(--line))!important}
 .fquick .field small.neg{color:var(--bad)}
 @media (max-width:760px){.fin .fstats.fhome{grid-template-columns:1fr 1fr;gap:10px} .fhome .fstat{padding:12px} .fhome .fstat b{font-size:20px}}
+
+/* ---- Cash & Bank Management, the first screen: three balances, then today's money in and out */
+.cm-home{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)} .cm-home>*{min-width:0} .cm-home :is(h3,ul,p){margin:0}
+.cm-acts{display:flex;gap:10px;flex-wrap:wrap}
+.cm-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cm-card{display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:12px;border:1px solid var(--line);background:var(--card);min-width:0}
+.cm-card>span{font-size:13.5px;font-weight:700;color:var(--muted)} .cm-card>b{font-size:clamp(22px,2.3vw,32px);line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere} .cm-card small{font-size:12.5px;color:var(--muted)} .cm-card small.neg{color:var(--bad)}
+.cm-card.box{border-color:var(--mod-chit)} .cm-card.box>span{color:var(--mod-chit)} .cm-card.bank>span{color:var(--mod-property)}
+.cm-card.total{background:linear-gradient(135deg,var(--next-from),var(--next-to));border-color:var(--next-edge);color:var(--pic-ink)} .cm-card.total :is(span,small){color:var(--pic-mute)}
+.cm-alert{padding:10px 14px;border-radius:10px;background:var(--gold-soft);font-size:14px;display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center} .cm-alert button{font:inherit;color:var(--brand);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;text-align:left}
+.cm-feed-top{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;align-items:flex-end;padding-bottom:12px;border-bottom:1px solid var(--line)} .cm-sums{display:flex;gap:18px;font-variant-numeric:tabular-nums}
+.cm-feed ul,.ch-jobs ul{list-style:none;padding:0;margin:0} .cm-line{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.cm-tag{justify-self:start;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--t,var(--muted));background:color-mix(in srgb,var(--t,var(--muted)) 13%,transparent)}
+.cm-tag.m-chit{--t:var(--mod-chit)} .cm-tag.m-finance{--t:var(--mod-finance-hover)} .cm-tag.m-property{--t:var(--mod-property)} .cm-tag.m-expense{--t:var(--mod-expenses)} .cm-tag:is(.m-transfer,.m-cash){--t:var(--mod-cash-hover)}
+.cm-what b{display:block;font-size:14.5px;overflow-wrap:anywhere} .cm-what .sub{font-size:12.5px} .cm-what em{font-style:normal;font-weight:700;color:var(--gold-ink,var(--mod-finance-hover));margin-left:8px}
+.cm-amt{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap} .cm-amt.move{color:var(--mod-cash-hover)} .cm-line.wait .cm-amt{opacity:.6}
+.cm-feed-foot{display:flex;gap:16px;align-items:center;justify-content:space-between;padding-top:12px;flex-wrap:wrap}
+.cm-more{justify-self:start;margin:16px 0;font:inherit;font-weight:700;color:var(--brand);background:none;border:0;padding:8px 0;min-height:44px;cursor:pointer;text-align:left} .ch-home .cm-more{margin:0} .cm-part{scroll-margin-top:80px}
+@media (max-width:760px){.cm-cards{grid-template-columns:1fr;gap:10px} .cm-card{padding:14px} .cm-card>b{font-size:24px} .cm-acts .btn{flex:1 1 auto;justify-content:center}
+  .cm-line{grid-template-columns:minmax(0,1fr) auto} .cm-line .cm-tag{grid-row:1} .cm-line .cm-amt{grid-row:1;grid-column:2} .cm-line .cm-what{grid-column:1 / -1}}
+
+/* ---- Chit home, the daily desk: Quick Collect, four figures, and today's jobs */
+.ch-quick{padding:14px 16px;border:2px solid color-mix(in srgb,var(--brand) 35%,transparent);border-radius:12px;background:var(--card)} .ch-quick .chit-find>div,.ch-quick label{max-width:none!important} .ac .ch-quick label{color:var(--brand)!important;font-weight:700} .ac .ch-quick input{height:46px;font-size:16px!important;max-width:none}
+.ac .ch-home .ch-kpis{grid-template-columns:repeat(4,minmax(0,1fr))} .ac .ch-kpi.good{border-color:var(--good)} .ac .ch-kpi.bad{border-color:var(--bad)} .ac .ch-kpi.gold{border-color:var(--mod-finance)} .ch-kpi b.gold{color:var(--mod-finance-hover)}
+.ch-jobs .ch-title{margin-bottom:4px} .ch-job{display:grid;grid-template-columns:76px minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)} .ch-job-what b{display:block;overflow-wrap:anywhere} .ch-job-what .sub{font-size:13px}
+.ch-tag{justify-self:start;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;color:var(--t);background:color-mix(in srgb,var(--t) 13%,transparent)} .ch-tag.auction{--t:var(--mod-chit)} .ch-tag.payout{--t:var(--mod-finance-hover)} .ch-tag.due{--t:var(--bad)}
+.ch-job-amt{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right} .ch-job-do{display:flex;gap:8px;justify-content:flex-end;min-width:196px} .ac .ch-job-do .btn{justify-content:center;text-align:center} .ac .btn.pay{--btn:var(--mod-finance);--btn-hover:var(--mod-finance-hover)}
+@media (max-width:1180px){.ac .ch-home .ch-kpis{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){.ac .ch-home .ch-kpi:first-child{grid-column:auto} .ch-kpi{padding:12px} .ch-job{grid-template-columns:minmax(0,1fr) auto} .ch-job .ch-tag{grid-row:1} .ch-job-amt{grid-row:1;grid-column:2} .ch-job-what,.ch-job-do{grid-column:1 / -1} .ch-job-do{min-width:0;justify-content:flex-start} .ch-job-do .btn{flex:1}}
+.cm-top{display:flex;justify-content:space-between;align-items:center;gap:12px 20px;flex-wrap:wrap} .cm-top :is(h1,p){margin:0} .cm-top h1{font-size:clamp(22px,2.2vw,28px)}
+.cm-home .pos{color:var(--good)} .cm-home .neg{color:var(--bad)}
+.btn.cm-quiet{--btn:var(--card)!important;--btn-hover:var(--sunk)!important;--btn-ink:var(--ink)!important;border-color:var(--line)!important}
+.ch-home button.cm-more{--btn:transparent!important;--btn-hover:transparent!important;--btn-ink:var(--brand)!important;border-color:transparent!important;box-shadow:none!important;padding:8px 0!important}

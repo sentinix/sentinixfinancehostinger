@@ -7,7 +7,8 @@ const { withOptions, DATE } = require('./options');
 // 'verified' (approved: the figures it was approved with are kept in snapshot, so an entry made later for the day never changes it silently) → 'reopened' (put right:
 // the earlier count and snapshot are kept in corrections, then it is counted and approved again).
 const snapshotSchema = new Schema({ openingPaise: Number, collectionsPaise: Number, otherReceiptsPaise: Number, payoutsPaise: Number, expensesPaise: Number, otherPaymentsPaise: Number,
-  receiptsPaise: Number, paymentsPaise: Number, expectedPaise: Number, countedPaise: Number, differencePaise: Number }, { _id: false });
+  receiptsPaise: Number, paymentsPaise: Number, expectedPaise: Number, countedPaise: Number, differencePaise: Number,
+  allBusinesses: Boolean }, { _id: false });   // allBusinesses: approved with the Finance and Property cash counted too (days approved before that do not have it)
 const cashDaySchema = new Schema({
   date: { type: String, required: true, match: DATE },
   start: { type: Boolean, default: undefined },

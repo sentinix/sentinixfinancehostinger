@@ -5,12 +5,12 @@ import { paiseINR } from '../chit/shared.js';
 import { dateText, timeText, localToday, phoneText, auctionPath, collectionPath, groupPath } from '../chit/chitBook.js';
 import { dayPath } from '../chit/dayReport.js';
 import { groupDuesPath } from '../chit/groupDues.js';
-import { homeGroups, ledgerRows, filterLedger } from '../chit/chitHome.js';
+import { homeGroups, ledgerRows, filterLedger, membersBehind } from '../chit/chitHome.js';
 import { memberCollectPath } from '../chit/memberPay.js';
 import { roomPath } from '../chit/auctionRoom.js';
 import { payoutsPath } from '../chit/tasks.js';
 import { printReceipt } from '../chit/receipt.js';
-import { AuctionTasks, TaskRow } from '../chit/TaskLists.jsx';
+import WhatsAppStatement from '../chit/WhatsAppStatement.jsx';
 
 // One figure that has to load on its own: a slow or failed report never blanks the rest of the page.
 function useJson(path) {
@@ -21,8 +21,8 @@ function useJson(path) {
 const whole = p => paiseINR(p).replace(/\.00$/, '');
 const CARDS = 6, ROWS = window.matchMedia && window.matchMedia('(max-width:760px)').matches ? 8 : 25;   // a phone shows fewer members before Show all
 
-function Kpi({ to, label, value, tone = '', state = { data: true }, sub, L }) {
-  return <Link to={to} className="ch-kpi"><span className="ch-label">{label}</span>
+function Kpi({ to, label, value, tone = '', mark = '', state = { data: true }, sub, L }) {
+  return <Link to={to} className={'ch-kpi ' + mark}><span className="ch-label">{label}</span>
     {state.error ? <span className="neg">{state.error}</span> : !state.data ? <span className="sub">{L('Loading…', 'ஏற்றுகிறது…')}</span> : <><b className={tone}>{value}</b><span className="sub">{sub}</span></>}</Link>;
 }
 
@@ -93,42 +93,68 @@ function Ledger({ L, rows, groupName, groupId, onAll, canCollect }) {
   );
 }
 
-// Chit home: the day's figures beside the next auction, what the page puts under them (below: Find a member), the auctions to record and the winners to pay (each opening its own form), the active groups, and what every member
-// has to pay for the month. Tapping a group shows only its members.
-export default function ChitHome({ groups, canEdit, canCollect = canEdit, below = null, L = en => en }) {
+// One job of the day: what it is, the amount, and the button that opens it.
+function Job({ tone, tag, title, sub, amount, children }) {
+  return <li className="ch-job"><span className={'ch-tag ' + tone}>{tag}</span><div className="ch-job-what"><b>{title}</b><span className="sub">{sub}</span></div>{amount && <b className="ch-job-amt">{amount}</b>}<div className="ch-job-do">{children}</div></li>;
+}
+
+// What needs doing today: auctions of today and late ones, winners to pay, then the members who are behind (one line a member, over all their groups).
+function Attention({ L, auctions, toPay, late, ready, canEdit, canCollect, onRemind }) {
+  const [all, setAll] = useState(false), total = auctions.length + toPay.length + late.length, cut = (list, n) => (all ? list : list.slice(0, n));
+  const shown = [cut(auctions, FIRST.auctions), cut(toPay, FIRST.payouts), cut(late, FIRST.dues)], hidden = total - shown.reduce((t, x) => t + x.length, 0);
+  return (
+    <div className="panel ch-jobs">
+      <div className="ch-title"><h2>{L('Needs Your Attention Today', 'இன்று கவனிக்க வேண்டியவை')}</h2>{ready && total > 0 && <span className="sub">{[auctions.length && L(`${auctions.length} auction${auctions.length === 1 ? '' : 's'}`, `${auctions.length} ஏலம்`), toPay.length && L(`${toPay.length} winner${toPay.length === 1 ? '' : 's'} to pay`, `${toPay.length} பேருக்கு வழங்க வேண்டும்`), late.length && L(`${late.length} member${late.length === 1 ? '' : 's'} late`, `${late.length} பேர் தாமதம்`)].filter(Boolean).join(' · ')}</span>}</div>
+      {total > 0 && <ul>
+        {shown[0].map(x => <Job key={'a' + x.group.id} tone="auction" tag={L('Auction', 'ஏலம்')} title={L(`${x.group.name}, month ${x.month}`, `${x.group.name}, மாதம் ${x.month}`)}
+          sub={<>{x.inDays === 0 ? L('Today', 'இன்று') : <span className="neg">{L(`${-x.inDays} day${x.inDays === -1 ? '' : 's'} late`, `${-x.inDays} நாள் தாமதம்`)}</span>} · {dateText(x.date)}{x.group.auctionTime && ` · ${timeText(x.group.auctionTime)}`}</>} amount={whole(x.group.valuePaise)}>
+          <Link className="btn sm pri" to={canEdit ? roomPath(x.group.id, x.month) : auctionPath(x.group.id, x.month)}>{canEdit ? L('Start Auction', 'ஏலம் தொடங்கு') : L('View', 'பார்')}</Link></Job>)}
+        {shown[1].map(p => <Job key={'p' + p.auctionId} tone="payout" tag={L('Prize', 'பரிசு')} title={p.winnerName} sub={`${p.groupName} · ${L(`Month ${p.month}`, `மாதம் ${p.month}`)}`} amount={whole(p.toPayPaise)}>
+          <Link className="btn sm pay" to={payoutsPath(p.auctionId)}>{canEdit ? L('Pay Winner', 'வெற்றியாளருக்கு வழங்கு') : L('View', 'பார்')}</Link></Job>)}
+        {shown[2].map(m => <Job key={'d' + m.memberId} tone="due" tag={L('Late', 'தாமதம்')} title={m.name} sub={`${m.groups.join(', ')} · ${L(`${m.months} month${m.months === 1 ? '' : 's'} short`, `${m.months} மாத பாக்கி`)}`} amount={whole(m.shortPaise)}>
+          <button type="button" className="btn sm quiet" aria-label={L(`WhatsApp reminder to ${m.name}`, `${m.name}: WhatsApp நினைவூட்டல்`)} onClick={() => onRemind(m.memberId)}>WhatsApp</button>
+          {canCollect && <Link className="btn sm collect" to={memberCollectPath(m.memberId)}>{L('Collect', 'வசூல் செய்')}</Link>}</Job>)}
+      </ul>}
+      {!ready ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : !total && <p className="note">{L('Nothing is waiting: no auction today, every winner is paid and nobody is late.', 'எதுவும் காத்திருக்கவில்லை: இன்று ஏலம் இல்லை, எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது, யாரும் தாமதமில்லை.')}</p>}
+      {hidden > 0 && <button type="button" className="btn sm quiet" onClick={() => setAll(true)}>{L(`Show all ${total}`, `அனைத்தும் காட்டு (${total})`)}</button>}
+    </div>
+  );
+}
+const FIRST = { auctions: 3, payouts: 3, dues: 5 };
+
+// Chit home, the daily desk: Quick Collect (find), four figures, and what needs doing today with its button. The next auction, the group cards and what every member has to pay for
+// the month are one tap below; tapping a group shows only its members. find: the member search; bar: the menu buttons, on a phone.
+export default function ChitHome({ groups, canEdit, canCollect = canEdit, business = '', find = null, bar = null, L = en => en }) {
   const today = localToday(), day = useJson(`/chit/day?date=${today}`), dues = useJson('/chit/groups-dues'), summary = useJson(`/chit/summary?date=${today}`);
-  const [picked, setPicked] = useState(''), [allCards, setAllCards] = useState(false), D = day.data, G = dues.data, S = summary.data;
+  const [picked, setPicked] = useState(''), [allCards, setAllCards] = useState(false), [more, setMore] = useState(false), [remind, setRemind] = useState(''), D = day.data, G = dues.data, S = summary.data;
   const cards = useMemo(() => homeGroups(groups, today), [groups, today]), byId = useMemo(() => new Map((G ? G.groups : []).map(g => [g.id, g])), [G]);
-  const rows = useMemo(() => ledgerRows(G && G.groups, new Set(cards.map(x => x.group.id))), [G, cards]);
-  const waiting = cards.filter(x => x.next), chosen = cards.find(x => x.group.id === picked), short = new Set(rows.filter(r => r.toPayPaise > 0).map(r => r.memberId)).size;
-  const receipts = D ? D.rows.reduce((t, r) => t + (r.receipts || []).length, 0) : 0, shownCards = allCards ? cards : cards.slice(0, CARDS), places = cards.reduce((t, x) => t + x.group.memberCount, 0);
+  const rows = useMemo(() => ledgerRows(G && G.groups, new Set(cards.map(x => x.group.id))), [G, cards]), behind = useMemo(() => membersBehind(G && G.groups), [G]);
+  const waiting = cards.filter(x => x.next), chosen = cards.find(x => x.group.id === picked), shownCards = allCards ? cards : cards.slice(0, CARDS);
+  const running = cards.filter(x => x.group.status !== 'upcoming'), later = cards.length - running.length, tickets = running.reduce((t, x) => t + x.group.memberCount, 0);
+  const auctions = waiting.filter(x => x.next.inDays <= 0).map(x => x.next), toPay = S ? [...S.toPay].sort((a, b) => b.toPayPaise - a.toPayPaise) : [], owed = toPay.reduce((t, p) => t + p.toPayPaise, 0);
   return (
     <div className="grid ch-home" style={{ gap: 16 }}>
-      <div className="ch-top">
-        <div className="ch-kpis">
-          <Kpi L={L} to="/chit" label={L('Active pool value', 'நடப்பு சீட்டுகளின் மதிப்பு')} value={whole(cards.reduce((t, x) => t + x.group.valuePaise, 0))} sub={L(`${cards.length} active group${cards.length === 1 ? '' : 's'} · ${places} places`, `${cards.length} நடப்பு குழுக்கள் · ${places} இடங்கள்`)} />
-          <Kpi L={L} to={dayPath(today)} label={L("Today's collection", 'இன்றைய வசூல்')} state={day} tone="pos" value={D && whole(D.totals.totalPaise)} sub={L(`${receipts} receipt${receipts === 1 ? '' : 's'}`, `${receipts} ரசீதுகள்`)} />
-          <Kpi L={L} to={groupDuesPath} label={L('Pending / overdue', 'நிலுவை / தாமதம்')} state={dues} tone={G && G.totals.shortPaise ? 'neg' : 'pos'} value={G && whole(G.totals.shortPaise)} sub={L(`${short} member${short === 1 ? '' : 's'} to pay`, `${short} உறுப்பினர்கள் செலுத்த வேண்டும்`)} />
-        </div>
+      {find && <div className="ch-quick">{find}</div>}
+      <div className="ch-kpis">
+        <Kpi L={L} mark="good" to={dayPath(today)} label={L('Collected Today', 'இன்று வசூல்')} state={day} tone="pos" value={D && whole(D.totals.totalPaise)} sub={D && L(`Cash ${whole(D.totals.cashPaise)} · UPI / Bank ${whole(D.totals.accountPaise)}`, `ரொக்கம் ${whole(D.totals.cashPaise)} · UPI / வங்கி ${whole(D.totals.accountPaise)}`)} />
+        <Kpi L={L} mark="bad" to={groupDuesPath} label={L('Total Member Shortage', 'உறுப்பினர்கள் மொத்த பாக்கி')} state={dues} tone={G && G.totals.shortPaise ? 'neg' : 'pos'} value={G && whole(G.totals.shortPaise)} sub={behind.length ? L(`${behind.length} member${behind.length === 1 ? '' : 's'} to pay`, `${behind.length} உறுப்பினர்கள் செலுத்த வேண்டும்`) : L('Everyone has paid', 'அனைவரும் செலுத்தியுள்ளனர்')} />
+        <Kpi L={L} mark="gold" to={payoutsPath()} label={L('Winners Waiting for Payout', 'வழங்க வேண்டிய வெற்றியாளர்கள்')} state={summary} tone={owed ? 'gold' : ''} value={whole(owed)} sub={toPay.length ? L(`${toPay.length} winner${toPay.length === 1 ? '' : 's'} to pay`, `${toPay.length} பேருக்கு வழங்க வேண்டும்`) : L('Every winner is paid', 'எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது')} />
+        <Kpi L={L} to="/chit" label={L('Running Chit Groups', 'நடக்கும் சீட்டு குழுக்கள்')} value={L(`${running.length} group${running.length === 1 ? '' : 's'}`, `${running.length} குழுக்கள்`)} sub={L(`${tickets} member ticket${tickets === 1 ? '' : 's'}`, `${tickets} இடங்கள்`) + (later ? L(` · ${later} start${later === 1 ? 's' : ''} later`, ` · ${later} பின்னர் தொடங்கும்`) : '')} />
+      </div>
+      {bar}
+      {(summary.error || dues.error) && <div className="alert" role="alert">{summary.error || dues.error}</div>}
+      <Attention L={L} auctions={auctions} toPay={toPay} late={behind.filter(m => m.late)} ready={!!((S || summary.error) && (G || dues.error))} canEdit={canEdit} canCollect={canCollect} onRemind={setRemind} />
+      <button type="button" className="cm-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '▾' : '▸'} {L('Next auction, groups and every member', 'அடுத்த ஏலம், குழுக்கள், எல்லா உறுப்பினர்கள்')}</button>
+      {more && <>
         <NextAuction L={L} x={waiting[0]} dues={waiting[0] && byId.get(waiting[0].group.id)} canEdit={canEdit} />
-      </div>
-      {below}
-      <div className="grid g2">
-        <div className="panel"><h3>{L('Auctions to record', 'பதிவு செய்ய வேண்டிய ஏலங்கள்')}</h3><AuctionTasks L={L} groups={groups || []} canEdit={canEdit} limit={3} /></div>
-        <div className="panel"><h3>{L('Winners to pay', 'வழங்க வேண்டிய வெற்றியாளர்கள்')}</h3>
-          {summary.error ? <p className="neg">{summary.error}</p> : !S ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : !S.toPay.length ? <p className="note">{L('Every winner has been paid.', 'எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது.')}</p> : <>
-            <ul className="task-list">{[...S.toPay].sort((a, b) => b.toPayPaise - a.toPayPaise).slice(0, 3).map(p => <TaskRow key={p.auctionId} title={p.winnerName} sub={<>{p.groupName} · {L(`Month ${p.month}`, `மாதம் ${p.month}`)}</>} status={paiseINR(p.toPayPaise)} tone="neg">
-              <Link className="btn sm pri" to={payoutsPath(p.auctionId)}>{canEdit ? L('Pay', 'வழங்கு') : L('View', 'பார்')}</Link></TaskRow>)}</ul>
-            {S.toPay.length > 3 && <div className="row"><Link className="btn sm" to={payoutsPath()}>{L(`Show all ${S.toPay.length}`, `அனைத்தும் காட்டு (${S.toPay.length})`)}</Link></div>}</>}
+        <div>
+          <div className="ch-title"><h2>{L('Active chit groups', 'நடப்பு சீட்டு குழுக்கள்')}</h2><span className="sub">{L('Tap a group to see only its members below', 'ஒரு குழுவைத் தொட்டால் அதன் உறுப்பினர்கள் மட்டும் கீழே வரும்')}</span></div>
+          {!cards.length ? <p className="note">{L('No active group.', 'நடப்பு குழு இல்லை.')}</p> : <div className="ch-groups">{shownCards.map(x => <GroupCard key={x.group.id} L={L} x={x} dues={byId.get(x.group.id)} on={picked === x.group.id} onPick={setPicked} canCollect={canCollect} />)}</div>}
+          {shownCards.length < cards.length && <button type="button" className="btn sm" style={{ marginTop: 12 }} onClick={() => setAllCards(true)}>{L(`Show all ${cards.length} groups`, `எல்லா ${cards.length} குழுக்களும்`)}</button>}
         </div>
-      </div>
-      <div>
-        <div className="ch-title"><h2>{L('Active chit groups', 'நடப்பு சீட்டு குழுக்கள்')}</h2><span className="sub">{L('Tap a group to see only its members below', 'ஒரு குழுவைத் தொட்டால் அதன் உறுப்பினர்கள் மட்டும் கீழே வரும்')}</span></div>
-        {!cards.length ? <p className="note">{L('No active group.', 'நடப்பு குழு இல்லை.')}</p> : <div className="ch-groups">{shownCards.map(x => <GroupCard key={x.group.id} L={L} x={x} dues={byId.get(x.group.id)} on={picked === x.group.id} onPick={setPicked} canCollect={canCollect} />)}</div>}
-        {shownCards.length < cards.length && <button type="button" className="btn sm" style={{ marginTop: 12 }} onClick={() => setAllCards(true)}>{L(`Show all ${cards.length} groups`, `எல்லா ${cards.length} குழுக்களும்`)}</button>}
-      </div>
-      {dues.error ? <div className="alert" role="alert">{dues.error}</div> : !G ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
-        : <Ledger L={L} rows={rows} groupId={picked} groupName={chosen ? chosen.group.name : ''} onAll={() => setPicked('')} canCollect={canCollect} />}
+        {G ? <Ledger L={L} rows={rows} groupId={picked} groupName={chosen ? chosen.group.name : ''} onAll={() => setPicked('')} canCollect={canCollect} /> : !dues.error && <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>}
+      </>}
+      {remind && <WhatsAppStatement L={L} business={business} memberId={remind} onClose={() => setRemind('')} />}
     </div>
   );
 }

@@ -28,6 +28,18 @@ export function ledgerRows(duesGroups, activeIds) {
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.toPayPaise - a.toPayPaise || a.name.localeCompare(b.name));
 }
 
+// The members who owe something, over every group they are in, the most first: { memberId, name, phone, groups, months, shortPaise, late }. late: in one of the groups a month
+// before the latest one is unpaid, or the next month has begun (memberState). duesGroups: GET /chit/groups-dues.
+export function membersBehind(duesGroups) {
+  const by = new Map();
+  for (const g of duesGroups || []) for (const m of g.members) if (m.shortPaise > 0) {
+    const x = by.get(m.memberId) || { memberId: m.memberId, name: m.name, phone: m.phone || '', groups: [], months: 0, shortPaise: 0, late: false };
+    x.groups.push(g.name); x.months += m.overdueMonths; x.shortPaise += m.shortPaise; x.late = x.late || memberState(g.cycle, m) === 'overdue';
+    by.set(m.memberId, x);
+  }
+  return [...by.values()].sort((a, b) => b.shortPaise - a.shortPaise || a.name.localeCompare(b.name));
+}
+
 // The rows for a chosen group ('' = all), a state ('' = all, 'owing' = still to pay) and what is typed: a part of the name, or digits of the phone.
 export function filterLedger(rows, { groupId = '', state = '', q = '' } = {}) {
   const text = q.trim().toLowerCase(), digits = text.replace(/\D/g, '');

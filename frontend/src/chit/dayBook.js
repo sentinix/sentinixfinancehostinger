@@ -24,9 +24,9 @@ export function logRows(rows, mode = '') {
 // The cash shown: the whole office's when the reader may see it (as in Cash Management), else what the chits' own entries come to.
 export const cashLabel = (r, L = en) => (r.balances.office ? L('Cash in hand (office)', 'கையிருப்பு ரொக்கம் (அலுவலகம்)') : L('Chit cash in hand', 'சீட்டு கையிருப்பு ரொக்கம்'));
 export function balanceTable(r, L = en) {
-  const B = r.balances, other = B.days.some(d => d.otherCashPaise), moved = B.days.some(d => d.bankedPaise), M = { money: true }, sum = k => B.days.reduce((t, d) => t + d[k], 0), unk = B.days.some(d => d.unknownInPaise || d.unknownOutPaise), keys = ['cashInPaise', 'accountInPaise', ...(unk ? ['unknownInPaise'] : []), 'cashOutPaise', 'accountOutPaise', ...(other ? ['otherCashPaise'] : []), ...(moved ? ['bankedPaise'] : []), ...(unk ? ['unknownOutPaise'] : [])];
+  const B = r.balances, other = B.days.some(d => d.otherCashPaise), otherBank = B.days.some(d => d.otherAccountPaise), moved = B.days.some(d => d.bankedPaise), M = { money: true }, sum = k => B.days.reduce((t, d) => t + d[k], 0), unk = B.days.some(d => d.unknownInPaise || d.unknownOutPaise), keys = ['cashInPaise', 'accountInPaise', ...(unk ? ['unknownInPaise'] : []), 'cashOutPaise', 'accountOutPaise', ...(other ? ['otherCashPaise'] : []), ...(otherBank ? ['otherAccountPaise'] : []), ...(moved ? ['bankedPaise'] : []), ...(unk ? ['unknownOutPaise'] : [])];
   return { title: L('Cash and bank, day by day', 'ரொக்கம் & வங்கி, நாள் வாரியாக'), subtitle: periodText(r),
-    columns: [{ label: L('Date', 'தேதி'), nowrap: true }, { label: L('Cash in', 'ரொக்க வரவு'), ...M }, { label: L('Bank / UPI in', 'வங்கி / UPI வரவு'), ...M }, ...(unk ? [{ label: L('In, mode not recorded', 'வரவு, முறை பதிவாகவில்லை'), ...M }] : []), { label: L('Cash out', 'ரொக்க செலவு'), ...M }, { label: L('Bank / UPI out', 'வங்கி / UPI செலவு'), ...M }, ...(other ? [{ label: L('Other cash (expenses)', 'பிற ரொக்கம் (செலவு)'), ...M }] : []), ...(moved ? [{ label: L('Cash moved to bank (− drawn)', 'வங்கிக்கு மாற்றியது (− எடுத்தது)'), ...M }] : []), ...(unk ? [{ label: L('Out, mode not recorded', 'செலவு, முறை பதிவாகவில்லை'), ...M }] : []),
+    columns: [{ label: L('Date', 'தேதி'), nowrap: true }, { label: L('Cash in', 'ரொக்க வரவு'), ...M }, { label: L('Bank / UPI in', 'வங்கி / UPI வரவு'), ...M }, ...(unk ? [{ label: L('In, mode not recorded', 'வரவு, முறை பதிவாகவில்லை'), ...M }] : []), { label: L('Cash out', 'ரொக்க செலவு'), ...M }, { label: L('Bank / UPI out', 'வங்கி / UPI செலவு'), ...M }, ...(other ? [{ label: L('Other cash (not chit)', 'பிற ரொக்கம் (சீட்டு அல்லாதது)'), ...M }] : []), ...(otherBank ? [{ label: L('Other bank / UPI (not chit)', 'பிற வங்கி / UPI (சீட்டு அல்லாதது)'), ...M }] : []), ...(moved ? [{ label: L('Cash moved to bank (− drawn)', 'வங்கிக்கு மாற்றியது (− எடுத்தது)'), ...M }] : []), ...(unk ? [{ label: L('Out, mode not recorded', 'செலவு, முறை பதிவாகவில்லை'), ...M }] : []),
       { label: cashLabel(r, L), ...M }, { label: L('Bank / UPI balance', 'வங்கி / UPI இருப்பு'), ...M }],
     rows: B.days.map(d => [dateText(d.date), ...keys.map(k => d[k]), d.cashPaise, d.accountPaise]), foot: [L('Total', 'மொத்தம்'), ...keys.map(sum), B.closing.cashPaise, B.closing.accountPaise] };
 }
@@ -42,8 +42,8 @@ export function tallyRows(r, L = en) {
   if (!d) return rows;
   const cash = (kind, label, p) => rows.push([kind, label, p, null, null, null]);
   rows.unshift(['', L('Opening cash in the office', 'அலுவலக தொடக்க ரொக்கம்'), d.openingPaise, null, null, null]);
-  if (d.otherInPaise) cash('', L('Other cash received (Cash Management)', 'பிற ரொக்க வரவு (பண நிர்வாகம்)'), d.otherInPaise);
-  if (d.otherOutPaise) cash('', L('Expenses and other cash paid', 'செலவுகள் மற்றும் பிற ரொக்கம்'), -d.otherOutPaise);
+  if (d.otherInPaise) cash('', L('Other cash received (Finance, Property, other)', 'பிற ரொக்க வரவு (நிதி, சொத்து, பிற)'), d.otherInPaise);
+  if (d.otherOutPaise) cash('', L('Expenses, loans given and other cash paid', 'செலவுகள், கடன்கள், பிற ரொக்கம்'), -d.otherOutPaise);
   if (d.changedPaise) cash('', L('Less: entries changed after the day was approved', 'கழிக்க: ஒப்புதலுக்குப் பின் மாறிய பதிவுகள்'), -d.changedPaise);
   if (d.countDifferencePaise) cash('', L('Counted more or less on earlier days of the period', 'முந்தைய நாட்களின் எண்ணிக்கை வித்தியாசம்'), d.countDifferencePaise);
   cash('close', L('Cash that should be in the office', 'அலுவலகத்தில் இருக்க வேண்டிய ரொக்கம்'), d.closingPaise);

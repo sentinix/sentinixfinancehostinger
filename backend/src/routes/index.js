@@ -219,6 +219,7 @@ r.post('/chit/company/entries/:eid/reverse', chitWrite, superAdmin, chitCompany.
 const cash = require('../controllers/cashController');
 const cashRead = can('cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'), cashEntry = can('cashentry', 'cashapprove'), cashCount = can('cashcount', 'cashapprove');
 const cashApprove = can('cashapprove'), cashCorrect = can('cashcorrect');
+r.get('/cash/overview', cashRead, cash.overview);   // the first screen: cash box, bank / UPI, the two together, and today's money in and out of every business
 r.get('/cash/day', cashRead, cash.day);
 r.get('/cash/summary', cashRead, cash.summary);
 r.get('/cash/transactions', cashRead, cash.transactions);

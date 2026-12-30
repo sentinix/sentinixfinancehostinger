@@ -103,8 +103,8 @@ const BUSINESSES = [
     ['/property/expense-report', 'Expense report', 'செலவு அறிக்கை', Property, PROP_VIEW], ['/property/summary', 'Property summary', 'சொத்து சுருக்கம்', Property, PROP_VIEW], ['/property/statement', 'Renter statement', 'வாடகைதாரர் கணக்கு', Property, PROP_VIEW],
     ['/property/properties', 'Properties list', 'சொத்து பட்டியல்', Property, PROP_VIEW], ['/property/renters', 'Renters list', 'வாடகைதாரர் பட்டியல்', Property, PROP_VIEW]] },
   // Cash Management: the physical cash actually in the office, from real cash receipts and payments only (not the Final report's total).
-  { key: 'cash', en: 'Cash Management', ta: 'பண நிர்வாகம்', hint: 'Actual physical cash in hand', pages: [
-    ['/cash', 'Actual Cash in Hand', 'உண்மையான கையிருப்பு ரொக்கம்', Cash, CASH_VIEW], ['/cash/transactions', 'Daily Cash Transactions', 'தினசரி ரொக்கப் பரிவர்த்தனைகள்', Cash, CASH_VIEW],
+  { key: 'cash', en: 'Cash Management', ta: 'பண நிர்வாகம்', hint: 'Cash box, bank and every rupee in and out', pages: [
+    ['/cash', 'Cash & Bank', 'ரொக்கம் & வங்கி', Cash, CASH_VIEW], ['/cash/transactions', 'Daily Cash Transactions', 'தினசரி ரொக்கப் பரிவர்த்தனைகள்', Cash, CASH_VIEW],
     ['/cash/handover', 'Agent Cash Handover', 'முகவர் ரொக்க ஒப்படைப்பு', AgentHandover, HANDOVER_VIEW], ['/cash/history', 'Cash Reconciliation History', 'ரொக்கச் சரிபார்ப்பு வரலாறு', Cash, CASH_VIEW], ['/cash/dues-report', 'Dues & Advance Report', 'நிலுவை & முன்பண அறிக்கை', Cash, CASH_VIEW]] },
   { key: 'expenses', en: 'Expenses', ta: 'செலவுகள்', hint: 'What the business spends', pages: [
     ['/expenses', 'Expenses', 'செலவுகள்', Expenses, ['expenses']]] }

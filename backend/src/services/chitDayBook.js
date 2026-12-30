@@ -5,6 +5,7 @@
 // report always says the same as Cash Management. Money whose mode is not known is kept apart (never guessed to be cash); an amount settled without money (dues taken
 // off a payout, a payout kept by the company) is listed and never added.
 const { dividendAuction } = require('./chitAuction');
+const { beforeOpening } = require('./cashInHand');
 
 const CHIT_SOURCES = ['chit_payment', 'chit_late_fee', 'chit_wallet', 'chit_bad_debt', 'chit_payout', 'chit_payout_kept', 'chit_payout_deduction', 'chit_refund', 'chit_payback', 'chit_company'];
 const isChit = m => CHIT_SOURCES.includes(m.source);
@@ -76,11 +77,11 @@ function dayBook({ moves, about = {}, auctions = [], groups = [], from, to, grou
 // rows: the ledger rows of the office cash over the whole period, when the reader may see it (see drawerFigures): the cash is then the office's own, expenses and all, and
 // already without what went to the bank. Without them both balances are the chits' own money, received less paid out since the first entry.
 // banked ([{ date, amountPaise }], + taken to the bank, − drawn from it): moved from one balance to the other in both cases, so the two together do not change; never for one
-// group, as the cash is not kept by group. otherCashPaise: what else changed the office cash that day (expenses, other entries, a count). Days on which nothing moved are left out.
-function balances({ moves, rows = null, banked = [], from, to, groupId = '' }) {
+// group, as the cash is not kept by group. otherCashPaise: what else changed the office cash that day (expenses, Finance, Property, other entries, a count); otherAccountPaise: the same for the bank. Days on which nothing moved are left out.
+function balances({ moves, rows = null, banked = [], from, to, groupId = '', opening: own = {} }) {
   const list = moves.filter(m => isChit(m) && m.mode !== 'none' && m.date <= to && (!groupId || m.groupId === groupId)), office = !!(rows && rows.length);
   const bal = { cashPaise: 0, accountPaise: 0, unknownPaise: 0 }, byDay = new Map(), side = m => { const b = bucketOf(m); return b === 'cash' ? 'cash' : b === 'unknown' ? 'unknown' : 'account'; };
-  const dayOf = date => { if (!byDay.has(date)) byDay.set(date, { date, cashInPaise: 0, accountInPaise: 0, unknownInPaise: 0, cashOutPaise: 0, accountOutPaise: 0, unknownOutPaise: 0, bankedPaise: 0 }); return byDay.get(date); };
+  const dayOf = date => { if (!byDay.has(date)) byDay.set(date, { date, cashInPaise: 0, accountInPaise: 0, unknownInPaise: 0, cashOutPaise: 0, accountOutPaise: 0, unknownOutPaise: 0, bankedPaise: 0, otherAccountPaise: 0 }); return byDay.get(date); };
   for (const m of list) {
     if (m.date < from) bal[side(m) + 'Paise'] += m.dir === 'in' ? m.amountPaise : -m.amountPaise;
     else dayOf(m.date)[side(m) + (m.dir === 'in' ? 'In' : 'Out') + 'Paise'] += m.amountPaise;
@@ -89,12 +90,18 @@ function balances({ moves, rows = null, banked = [], from, to, groupId = '' }) {
   if (!groupId) for (const b of banked) if (b.date < from) { bal.accountPaise += b.amountPaise; bal.cashPaise -= b.amountPaise; } else if (b.date <= to) dayOf(b.date).bankedPaise += b.amountPaise;
   if (office) {
     bal.cashPaise = rows[0].openingPaise;
+    // The bank is the whole office's too: Finance, Property, expenses and Cash Management's own bank and UPI entries, as on the cards of Cash Management (cashInHand moneyNow).
+    if (own.bankPaise) { if (!own.date || own.date < from) bal.accountPaise += own.bankPaise; else if (own.date <= to) dayOf(own.date).otherAccountPaise += own.bankPaise; }
+    for (const m of moves) if (!isChit(m) && (m.mode === 'upi' || m.mode === 'bank') && !m.pending && m.date <= to && !beforeOpening(m, own)) {
+      const p = m.dir === 'in' ? m.amountPaise : -m.amountPaise;
+      if (m.date < from) bal.accountPaise += p; else dayOf(m.date).otherAccountPaise += p;
+    }
     for (const r of rows) if (r.receiptsPaise || r.paymentsPaise) dayOf(r.date);
   }
   const opening = { ...bal };
   const days = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).map(d => {
     const before = bal.cashPaise; bal.cashPaise = office ? cashOn[d.date].expectedPaise : bal.cashPaise + d.cashInPaise - d.cashOutPaise - d.bankedPaise;
-    bal.accountPaise += d.accountInPaise - d.accountOutPaise + d.bankedPaise; bal.unknownPaise += d.unknownInPaise - d.unknownOutPaise;
+    bal.accountPaise += d.accountInPaise - d.accountOutPaise + d.bankedPaise + d.otherAccountPaise; bal.unknownPaise += d.unknownInPaise - d.unknownOutPaise;
     return { ...d, otherCashPaise: bal.cashPaise - before - d.cashInPaise + d.cashOutPaise + d.bankedPaise, inPaise: d.cashInPaise + d.accountInPaise + d.unknownInPaise, outPaise: d.cashOutPaise + d.accountOutPaise + d.unknownOutPaise, cashPaise: bal.cashPaise, accountPaise: bal.accountPaise };
   });
   if (office) bal.cashPaise = rows[rows.length - 1].expectedPaise;   // a count can change the cash carried into a day on which nothing moved

@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
 import ExportBar from '../chit/ExportBar.jsx';
 import BankTransferButton from '../cash/BankTransfer.jsx';
+import CashOverview from '../cash/CashOverview.jsx';
 import { paiseINR, parsePaise } from '../chit/shared.js';
 import { dateText, localToday } from '../chit/chitBook.js';
 import { KINDS, kindText, modeText, statusText, differenceText, historyTable, monthlyTable, movesTable, schemesTable, summaryFigures, summaryTable, duesReportHtml, schemesSummary, schemesSummaryTable, commissionTable } from '../cash/cashView.js';
@@ -22,11 +23,31 @@ const Money = ({ p, tone }) => (p == null ? <span className="sub">—</span> : <
 
 export default function Cash({ ctx }) {
   const path = useLocation().pathname, L = ctx.L;
-  return path === '/cash/transactions' ? <CashTransactions ctx={ctx} L={L} /> : path === '/cash/history' ? <CashHistory ctx={ctx} L={L} /> : path === '/cash/dues-report' ? <DuesReportPage L={L} /> : <CashDay ctx={ctx} L={L} />;
+  return path === '/cash/transactions' ? <CashTransactions ctx={ctx} L={L} /> : path === '/cash/history' ? <CashHistory ctx={ctx} L={L} /> : path === '/cash/dues-report' ? <DuesReportPage L={L} /> : <CashHome ctx={ctx} L={L} />;
 }
 
+// ---- Cash & Bank Management: the three balances and today's money first; counting, entries, other days and the detailed figures are one tap below. An address that names a
+// day, a period or a scheme (a link from another page) opens them at once.
+function CashHome({ ctx, L }) {
+  const { search } = useLocation(), [r, error, reload] = useLoad('/cash/overview'), [open, setOpen] = useState(!!search), [part, setPart] = useState(null), [n, setN] = useState(0);
+  const can = (...keys) => (ctx.user && ctx.user.isAdmin) || keys.some(k => ctx.can(k));
+  useEffect(() => { if (search) setOpen(true); }, [search]);
+  const show = x => { setOpen(true); setPart({ at: x }); };
+  return (
+    <>
+      {error ? <div className="alert" role="alert">{error}</div> : !r ? <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>
+        : <CashOverview L={L} ctx={ctx} r={r} can={can} onOpen={show} onSaved={() => { reload(); setPart(null); setN(x => x + 1); }} />}
+      {r && !r.start && !open && <OpeningNote L={L} can={can('cashapprove')} onOpen={() => show('opening')} />}
+      <button type="button" className="cm-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} {L('Count, other days and detailed figures', 'எண்ணிக்கை, பிற நாட்கள், விரிவான கணக்கு')}</button>
+      {open && <CashDay key={n} ctx={ctx} L={L} part={part} onChanged={reload} />}
+    </>
+  );
+}
+const OpeningNote = ({ L, can, onOpen }) => <div className="alert">{L('Count the notes in the office box once and enter them, so the cash here starts from a real count.', 'அலுவலகப் பெட்டியிலுள்ள ரொக்கத்தை ஒருமுறை எண்ணிப் பதியவும்; அதன் பின் இங்குள்ள ரொக்கம் உண்மையான எண்ணிக்கையிலிருந்து தொடங்கும்.')}
+  {can && <> <button type="button" className="btn sm" onClick={onOpen}>{L('Enter the opening cash', 'தொடக்க ரொக்கத்தைப் பதி')}</button></>}</div>;
+
 // ---- Actual cash in hand: the consolidated summary of a day, a month or a date range (optionally one chit scheme), and for a day its count and approval.
-function CashDay({ ctx, L }) {
+function CashDay({ ctx, L, part, onChanged }) {
   const today = localToday(), navigate = useNavigate(), q = new URLSearchParams(useLocation().search);
   const period = ['day', 'month', 'range'].includes(q.get('period')) ? q.get('period') : 'day', groupId = q.get('groupId') || '';
   const date = q.get('date') || today, month = q.get('month') || today.slice(0, 7), from = q.get('from') || monthStart(today), to = q.get('to') || today;
@@ -36,7 +57,15 @@ function CashDay({ ctx, L }) {
   const [s, sError, reloadSum] = useLoad(sumPath + (groupId ? `&groupId=${groupId}` : ''));
   const [r, error, reload] = useLoad(`/cash/day?date=${period === 'day' ? date : today}`), [schemes, , reloadSchemes] = useLoad(`/cash/schemes?date=${endDay || (s ? s.to : today)}`);
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), can = k => ctx.can(k) || (ctx.user && ctx.user.isAdmin);
-  const run = async (fn, ok) => { setBusy(true); setMsg(''); try { await fn(); reload(); reloadSum(); reloadSchemes(); if (ok) ctx.toast(ok); return true; } catch (e) { setMsg(e.message); return false; } finally { setBusy(false); } };
+  // A button of the first screen asked for one part: go to it once the figures are here.
+  const done = useRef(null), ready = !!(r && (s || !r.start));
+  useEffect(() => {
+    if (!part || !ready || done.current === part) return;
+    done.current = part;
+    const el = document.getElementById('cash-' + part.at); if (!el) return;
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' }); const box = el.querySelector('input,select'); if (box) box.focus({ preventScroll: true });
+  }, [part, ready]);
+  const run = async (fn, ok) => { setBusy(true); setMsg(''); try { await fn(); reload(); reloadSum(); reloadSchemes(); if (onChanged) onChanged(); if (ok) ctx.toast(ok); return true; } catch (e) { setMsg(e.message); return false; } finally { setBusy(false); } };
   if (error || sError) return <div className="alert" role="alert">{error || sError}</div>;
   if (!r) return <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>;
   const row = period === 'day' ? r.row : null, day = r.day, verified = day && day.status === 'verified';
@@ -53,25 +82,25 @@ function CashDay({ ctx, L }) {
         <label>{L('Chit scheme', 'சீட்டுத் திட்டம்')}<select value={groupId} onChange={e => go({ groupId: e.target.value })}><option value="">{L('All schemes (company-wide)', 'அனைத்தும் (நிறுவனம் முழுவதும்)')}</option>
           {(s ? s.groups : []).map(g => <option key={g.id} value={g.id}>{g.name} · {paiseINR(g.valuePaise)}</option>)}</select></label>
         {period === 'day' && <button type="button" className="btn sm" onClick={() => go({ date: today })}>{L('Today', 'இன்று')}</button>}
-        <BankTransferButton ctx={ctx} date={endDay || (s ? s.to : today)} onSaved={() => { reload(); reloadSum(); reloadSchemes(); }} />
+        <BankTransferButton ctx={ctx} date={endDay || (s ? s.to : today)} onSaved={() => { reload(); reloadSum(); reloadSchemes(); if (onChanged) onChanged(); }} />
         <Link className="btn sm" to="/cash/history">{L('History', 'வரலாறு')}</Link>
         {s && s.company && <ExportBar make={() => summaryTable(s, scheme)} L={L} />}
       </div>
-      <p className="note">{L('Brought together automatically from the chit collections, payouts, refunds, company auctions, bad-debt collections and expenses already entered: nothing is entered twice. Only money actually received or paid in cash changes the cash; payouts still to pay, unpaid dues and expected collections never do. UPI and bank are shown apart.',
-        'ஏற்கனவே பதிந்த சீட்டு வசூல், வழங்கல், திருப்பித் தரல், நிறுவன ஏலம், வராக்கடன் வசூல், செலவுகள் தானாக சேர்க்கப்படுகின்றன: எதையும் மீண்டும் பதிய வேண்டாம். ரொக்கமாக உண்மையில் வந்த / கொடுத்த பணம் மட்டும் கணக்கில். UPI, வங்கி தனியாக.')}</p>
+      <p className="note">{L('Brought together automatically from the chit collections, payouts, refunds, company auctions, bad-debt collections, Finance, Property and expenses already entered: nothing is entered twice. Only money actually received or paid in cash changes the cash; payouts still to pay, unpaid dues and expected collections never do. UPI and bank are shown apart.',
+        'ஏற்கனவே பதிந்த சீட்டு வசூல், வழங்கல், திருப்பித் தரல், நிறுவன ஏலம், வராக்கடன் வசூல், நிதி, சொத்து, செலவுகள் தானாக சேர்க்கப்படுகின்றன: எதையும் மீண்டும் பதிய வேண்டாம். ரொக்கமாக உண்மையில் வந்த / கொடுத்த பணம் மட்டும் கணக்கில். UPI, வங்கி தனியாக.')}</p>
       {msg && <div className="alert" role="alert">{msg}</div>}
-      {!r.start ? <OpeningForm L={L} can={can('cashapprove')} date={date} busy={busy} onSave={b => run(() => api('/cash/opening', 'POST', b), L('Opening cash saved', 'தொடக்க ரொக்கம் சேமிக்கப்பட்டது'))} />
+      {!r.start ? <div id="cash-opening" className="cm-part"><OpeningForm L={L} can={can('cashapprove')} date={date} busy={busy} onSave={b => run(() => api('/cash/opening', 'POST', b), L('Opening cash saved', 'தொடக்க ரொக்கம் சேமிக்கப்பட்டது'))} /></div>
         : !s ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
         : !s.company ? <div className="alert">{L(`Cash in hand starts on ${dateText(r.start.date)}. Choose that day or later.`, `கையிருப்பு ${dateText(r.start.date)} முதல். அந்த நாளோ அதற்குப் பிறகோ தேர்வு செய்யவும்.`)}</div>
         : <>
           <SummaryView s={s} L={L} scheme={scheme} period={period} />
           {row && row.changedPaise !== 0 && <div className="alert" role="alert">{L(`Approved with other figures: the records of this day changed by ${paiseINR(row.changedPaise)} since. Reopen the day to put it right.`, `ஒப்புதலுக்குப் பின் இந்த நாளின் பதிவுகள் ${paiseINR(row.changedPaise)} மாறியுள்ளன. சரிசெய்ய நாளை மீண்டும் திறக்கவும்.`)}</div>}
-          {row && <CountBox L={L} r={r} row={row} day={day} busy={busy} can={can} run={run} date={date} />}
-          {row && !verified && can('cashentry') && <EntryForm L={L} date={date} busy={busy} groups={schemes ? schemes.rows : []} onSave={b => run(() => api('/cash/transactions', 'POST', b), L('Cash entry saved', 'ரொக்கப் பதிவு சேமிக்கப்பட்டது'))} />}
+          {row && <div id="cash-count" className="cm-part"><CountBox L={L} r={r} row={row} day={day} busy={busy} can={can} run={run} date={date} /></div>}
+          {row && !verified && can('cashentry') && <div id="cash-entry" className="cm-part"><EntryForm L={L} date={date} busy={busy} groups={schemes ? schemes.rows : []} onSave={b => run(() => api('/cash/transactions', 'POST', b), L('Cash entry saved', 'ரொக்கப் பதிவு சேமிக்கப்பட்டது'))} /></div>}
           {row && <><h3 style={{ marginTop: 18 }}>{L('Every record of the day', 'நாளின் அனைத்துப் பதிவுகள்')}</h3><MovesTable moves={groupId ? r.moves.filter(m => m.groupId === groupId) : r.moves} L={L} /></>}
           {!row && period !== 'day' && <p className="sub" style={{ marginTop: 8 }}>{L('Counting and approving the cash is done day by day: choose Daily.', 'ரொக்கத்தை எண்ணுவதும் ஒப்புதலும் நாள் வாரியாக: தினசரி என்பதைத் தேர்வு செய்யவும்.')}</p>}
         </>}
-      {r.toVerify.length > 0 && <ToVerify L={L} list={r.toVerify} total={r.toVerifyPaise} can={can('cashcount')} busy={busy} onVerify={(sourceKey, mode) => run(() => api('/cash/verify', 'POST', { sourceKey, mode }), L('Saved', 'சேமிக்கப்பட்டது'))} />}
+      {r.toVerify.length > 0 && <div id="cash-verify" className="cm-part"><ToVerify L={L} list={r.toVerify} total={r.toVerifyPaise} can={can('cashcount')} busy={busy} onVerify={(sourceKey, mode) => run(() => api('/cash/verify', 'POST', { sourceKey, mode }), L('Saved', 'சேமிக்கப்பட்டது'))} /></div>}
       {schemes && schemes.rows.length > 0 && <Schemes L={L} r={schemes} />}
       {schemes && schemes.rows.length > 0 && <CommissionBySchemes date={schemes.date} L={L} />}
       {r.start && <p className="sub" style={{ marginTop: 12 }}>{L(`Opening physical cash ${paiseINR(r.start.openingPaise)} on ${dateText(r.start.date)}, entered and verified by ${r.start.verifiedBy}.`, `தொடக்க ரொக்கம் ${paiseINR(r.start.openingPaise)}, ${dateText(r.start.date)}, ${r.start.verifiedBy} சரிபார்த்தது.`)}</p>}
@@ -140,10 +169,10 @@ function CommissionHeld({ s, L }) {
         <Tile label={L(`Commission earned (${h.auctions} auctions${h.firstDate ? ' since ' + dateText(h.firstDate) : ''})`, `ஈட்டிய கமிஷன் (${h.auctions} ஏலங்கள்)`)} value={paiseINR(h.earnedPaise)} />
         <Tile label={L(`Taken out by the owner (${h.taken})`, `உரிமையாளர் எடுத்தது (${h.taken})`)} value={paiseINR(h.takenPaise)} className={h.takenPaise ? 'neg' : ''} />
         <Tile label={L('Commission held in the cash', 'ரொக்கத்திலுள்ள கமிஷன்')} value={paiseINR(h.balancePaise)} className="pos" />
-        {k.commissionHeldPaise != null && <Tile label={L("Rest of the cash: the chits' money", 'மீதி ரொக்கம்: சீட்டுப் பணம்')} value={paiseINR(k.chitMoneyPaise)} />}
+        {k.commissionHeldPaise != null && <Tile label={L('Rest of the cash: the chits and other businesses', 'மீதி ரொக்கம்: சீட்டு மற்றும் பிற தொழில்கள்')} value={paiseINR(k.chitMoneyPaise)} />}
       </Tiles>
-      <p className="sub">{k.commissionHeldPaise != null ? L(`Of the expected available cash ${paiseINR(k.expectedPaise)}, ${paiseINR(h.balancePaise)} is the owner's commission and ${paiseINR(k.chitMoneyPaise)} is the chits' money (to pay winners and refunds). The commission is already inside the cash; it is shown here on its own, not added.`,
-        `எதிர்பார்க்கும் ரொக்கம் ${paiseINR(k.expectedPaise)} இல் ${paiseINR(h.balancePaise)} உரிமையாளர் கமிஷன், ${paiseINR(k.chitMoneyPaise)} சீட்டுப் பணம். கமிஷன் ஏற்கனவே ரொக்கத்துக்குள் உள்ளது; தனியாகக் காட்டப்படுகிறது, சேர்க்கப்படவில்லை.`)
+      <p className="sub">{k.commissionHeldPaise != null ? L(`Of the expected available cash ${paiseINR(k.expectedPaise)}, ${paiseINR(h.balancePaise)} is the owner's commission and ${paiseINR(k.chitMoneyPaise)} is the chits' money (to pay winners and refunds) with the cash of Finance, Property and expenses. The commission is already inside the cash; it is shown here on its own, not added.`,
+        `எதிர்பார்க்கும் ரொக்கம் ${paiseINR(k.expectedPaise)} இல் ${paiseINR(h.balancePaise)} உரிமையாளர் கமிஷன், ${paiseINR(k.chitMoneyPaise)} சீட்டு, நிதி, சொத்துப் பணம். கமிஷன் ஏற்கனவே ரொக்கத்துக்குள் உள்ளது; தனியாகக் காட்டப்படுகிறது, சேர்க்கப்படவில்லை.`)
         : L('Commission of this scheme up to the day. The cash itself is kept for the whole company.', 'இந்தத் திட்டத்தின் கமிஷன். ரொக்கம் நிறுவனம் முழுவதற்கும்.')}
         {' '}{L('When the owner takes commission out, enter it as Cash paid out, for "Commission taken by the owner".', 'உரிமையாளர் கமிஷன் எடுக்கும்போது, "ரொக்கம் வழங்கப்பட்டது" → "உரிமையாளர் எடுத்த கமிஷன்" எனப் பதியவும்.')}</p>
       {k.chitMoneyPaise < 0 && <div className="alert">{L('The commission held is more than the cash expected: some of it was not collected in cash yet (dues still to come, or paid by UPI / bank), or it was taken out without an entry.', 'கமிஷன் ரொக்கத்தை விட அதிகம்: சில இன்னும் ரொக்கமாக வசூலாகவில்லை அல்லது பதிவின்றி எடுக்கப்பட்டது.')}</div>}
@@ -200,7 +229,7 @@ function EntryForm({ L, date, busy, groups, onSave }) {
   return (
     <form className="panel" style={{ marginTop: 10 }} onSubmit={async e => { e.preventDefault(); if (p == null) return; if (await onSave({ ...f, date })) setF(blank); }}>
       <h3>{L('Add a cash entry', 'ரொக்கப் பதிவு சேர்')}</h3>
-      <p className="sub">{L('Only money that is in no other screen. A Chit collection, payout or refund already entered is counted from there: do not enter it again. Cash taken to or from the bank: use Cash ↔ Bank Transfer above.', 'வேறு எந்தத் திரையிலும் இல்லாத பணம் மட்டும். சீட்டில் ஏற்கனவே பதிந்த வசூல், வழங்கல் மீண்டும் பதிய வேண்டாம். வங்கியில் செலுத்திய / எடுத்த ரொக்கத்துக்கு மேலுள்ள ரொக்கம் ↔ வங்கி மாற்றம்.')}</p>
+      <p className="sub">{L('Only money that is in no other screen. Chit, Finance, Property and Expenses entries are counted from their own screens: do not enter them again. Cash taken to or from the bank: use Cash ↔ Bank Transfer above.', 'வேறு எந்தத் திரையிலும் இல்லாத பணம் மட்டும். சீட்டில் ஏற்கனவே பதிந்த வசூல், வழங்கல் மீண்டும் பதிய வேண்டாம். வங்கியில் செலுத்திய / எடுத்த ரொக்கத்துக்கு மேலுள்ள ரொக்கம் ↔ வங்கி மாற்றம்.')}</p>
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
         <label>{L('Type', 'வகை')}<select value={f.kind} onChange={e => set('kind', e.target.value)}>{KINDS.filter(([k]) => k !== 'to_bank' && k !== 'from_bank').map(([k, en, ta]) => <option key={k} value={k}>{L(en, ta)}</option>)}</select></label>
         <label>{L('Time', 'நேரம்')}<input type="time" value={f.time} onChange={e => set('time', e.target.value)} /></label>
@@ -228,7 +257,7 @@ function MovesTable({ moves, L, actions }) {
       <tbody>{moves.map(m => <tr key={m.key} style={m.counts ? undefined : { opacity: 0.75 }}>
         <td className="l" style={{ whiteSpace: 'nowrap' }}>{dateText(m.date)}{m.time ? ' ' + m.time : ''}</td><td className="l">{m.what}</td><td className="l">{m.groupName}</td><td className="l">{m.memberName}</td><td className="l">{m.ref}</td>
         <td>{modeText(m.mode, L)}</td><td>{m.dir === 'in' ? <Money p={m.amountPaise} tone={m.counts ? 'pos' : ''} /> : ''}</td><td>{m.dir === 'out' ? <Money p={m.amountPaise} tone={m.counts ? 'neg' : ''} /> : ''}</td>
-        <td className="l">{m.counts ? <b className="pos">{L('Counted', 'கணக்கில்')}</b> : m.toVerify ? <b className="neg">{L('To verify', 'சரிபார்க்க')}</b> : m.pending ? L('Waiting for approval', 'ஒப்புதலுக்காக') : m.mode === 'none' ? L('No money moved', 'பணம் நகரவில்லை') : L('Not cash', 'ரொக்கம் அல்ல')}{m.verifiedBy ? <div className="sub">{L('verified by', 'சரிபார்த்தவர்')} {m.verifiedBy}</div> : null}</td>
+        <td className="l">{m.counts ? <b className="pos">{L('Counted', 'கணக்கில்')}</b> : m.toVerify ? <b className="neg">{L('To verify', 'சரிபார்க்க')}</b> : m.pending ? L('Waiting for approval', 'ஒப்புதலுக்காக') : m.mode === 'none' ? L('No money moved', 'பணம் நகரவில்லை') : m.settled ? L('Inside the approved count', 'ஒப்புதல் பெற்ற எண்ணிக்கையில் உள்ளது') : L('Not cash', 'ரொக்கம் அல்ல')}{m.verifiedBy ? <div className="sub">{L('verified by', 'சரிபார்த்தவர்')} {m.verifiedBy}</div> : null}</td>
         {actions && <td>{actions(m)}</td>}</tr>)}</tbody>
     </table></div>
   );
