@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
 import ExportBar from '../chit/ExportBar.jsx';
+import BankTransferButton from '../cash/BankTransfer.jsx';
 import { paiseINR, parsePaise } from '../chit/shared.js';
 import { dateText, localToday } from '../chit/chitBook.js';
 import { KINDS, kindText, modeText, statusText, differenceText, historyTable, monthlyTable, movesTable, schemesTable, summaryFigures, summaryTable, duesReportHtml, schemesSummary, schemesSummaryTable, commissionTable } from '../cash/cashView.js';
@@ -52,6 +53,7 @@ function CashDay({ ctx, L }) {
         <label>{L('Chit scheme', 'சீட்டுத் திட்டம்')}<select value={groupId} onChange={e => go({ groupId: e.target.value })}><option value="">{L('All schemes (company-wide)', 'அனைத்தும் (நிறுவனம் முழுவதும்)')}</option>
           {(s ? s.groups : []).map(g => <option key={g.id} value={g.id}>{g.name} · {paiseINR(g.valuePaise)}</option>)}</select></label>
         {period === 'day' && <button type="button" className="btn sm" onClick={() => go({ date: today })}>{L('Today', 'இன்று')}</button>}
+        <BankTransferButton ctx={ctx} date={endDay || (s ? s.to : today)} onSaved={() => { reload(); reloadSum(); reloadSchemes(); }} />
         <Link className="btn sm" to="/cash/history">{L('History', 'வரலாறு')}</Link>
         {s && s.company && <ExportBar make={() => summaryTable(s, scheme)} L={L} />}
       </div>
@@ -108,6 +110,7 @@ export function SummaryView({ s, L, scheme, period }) {
           <table><tbody>
             <tr><td className="l"><Link to={tx('&mode=upi')}>{L('UPI received / paid', 'UPI வரவு / செலவு')}</Link></td><td>{paiseINR(n.upiInPaise)} / {paiseINR(n.upiOutPaise)}</td></tr>
             <tr><td className="l"><Link to={tx('&mode=bank')}>{L('Bank received / paid', 'வங்கி வரவு / செலவு')}</Link></td><td>{paiseINR(n.bankInPaise)} / {paiseINR(n.bankOutPaise)}</td></tr>
+            {(n.toBankPaise > 0 || n.fromBankPaise > 0) && <tr><td className="l"><Link to={tx('&only=entries')}>{L('Cash deposited / withdrawn', 'வங்கியில் செலுத்தியது / எடுத்தது')}</Link></td><td>{paiseINR(n.toBankPaise)} / {paiseINR(n.fromBankPaise)}</td></tr>}
             <tr><th className="l">{L('Net in the account (UPI + bank)', 'கணக்கில் நிகரம் (UPI + வங்கி)')}</th><th>{paiseINR(n.accountNetPaise)}</th></tr>
             <tr><td className="l"><Link to={tx('&mode=none')}>{L('Settled without money (payouts kept by the company, dues deducted)', 'பணமின்றித் தீர்வு')}</Link></td><td>{paiseINR(n.noMoneyPaise)}</td></tr>
             <tr><td className="l"><Link to={tx('&only=verify')}>{L(`To verify: mode not known (${n.toVerify})`, `சரிபார்க்க (${n.toVerify})`)}</Link></td><td className={n.toVerifyPaise ? 'neg' : ''}>{paiseINR(n.toVerifyPaise)}</td></tr>
@@ -193,25 +196,25 @@ function CountBox({ L, row, day, busy, can, run, date }) {
 
 function EntryForm({ L, date, busy, groups, onSave }) {
   const blank = { kind: 'expense', time: '', amount: '', mode: 'cash', category: 'other', groupId: '', memberName: '', reference: '', note: '' };
-  const [f, setF] = useState(blank), set = (k, v) => setF({ ...f, [k]: v }), p = parsePaise(f.amount), transfer = f.kind === 'to_bank' || f.kind === 'from_bank';
+  const [f, setF] = useState(blank), set = (k, v) => setF({ ...f, [k]: v }), p = parsePaise(f.amount);
   return (
     <form className="panel" style={{ marginTop: 10 }} onSubmit={async e => { e.preventDefault(); if (p == null) return; if (await onSave({ ...f, date })) setF(blank); }}>
       <h3>{L('Add a cash entry', 'ரொக்கப் பதிவு சேர்')}</h3>
-      <p className="sub">{L('Only money that is in no other screen. A Chit collection, payout or refund already entered is counted from there: do not enter it again.', 'வேறு எந்தத் திரையிலும் இல்லாத பணம் மட்டும். சீட்டில் ஏற்கனவே பதிந்த வசூல், வழங்கல் மீண்டும் பதிய வேண்டாம்.')}</p>
+      <p className="sub">{L('Only money that is in no other screen. A Chit collection, payout or refund already entered is counted from there: do not enter it again. Cash taken to or from the bank: use Cash ↔ Bank Transfer above.', 'வேறு எந்தத் திரையிலும் இல்லாத பணம் மட்டும். சீட்டில் ஏற்கனவே பதிந்த வசூல், வழங்கல் மீண்டும் பதிய வேண்டாம். வங்கியில் செலுத்திய / எடுத்த ரொக்கத்துக்கு மேலுள்ள ரொக்கம் ↔ வங்கி மாற்றம்.')}</p>
       <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-        <label>{L('Type', 'வகை')}<select value={f.kind} onChange={e => set('kind', e.target.value)}>{KINDS.map(([k, en, ta]) => <option key={k} value={k}>{L(en, ta)}</option>)}</select></label>
+        <label>{L('Type', 'வகை')}<select value={f.kind} onChange={e => set('kind', e.target.value)}>{KINDS.filter(([k]) => k !== 'to_bank' && k !== 'from_bank').map(([k, en, ta]) => <option key={k} value={k}>{L(en, ta)}</option>)}</select></label>
         <label>{L('Time', 'நேரம்')}<input type="time" value={f.time} onChange={e => set('time', e.target.value)} /></label>
         <label>{L('Amount (₹)', 'தொகை (₹)')}<input inputMode="decimal" value={f.amount} onChange={e => set('amount', e.target.value)} required style={{ width: '9em' }} /></label>
-        {!transfer && <label>{L('Payment method', 'செலுத்தும் முறை')}<select value={f.mode} onChange={e => set('mode', e.target.value)}><option value="cash">{modeText('cash', L)}</option><option value="upi">UPI</option><option value="bank">{modeText('bank', L)}</option></select></label>}
+        <label>{L('Payment method', 'செலுத்தும் முறை')}<select value={f.mode} onChange={e => set('mode', e.target.value)}><option value="cash">{modeText('cash', L)}</option><option value="upi">UPI</option><option value="bank">{modeText('bank', L)}</option></select></label>
         {(f.kind === 'received' || f.kind === 'paid') && <label>{L('For', 'எதற்காக')}<select value={f.category} onChange={e => set('category', e.target.value)}>
           <option value="other">{L('Other', 'பிற')}</option><option value="collection">{L('Collection not in Chit', 'சீட்டில் இல்லாத வசூல்')}</option><option value="payout">{L('Payout not in Chit', 'சீட்டில் இல்லாத வழங்கல்')}</option>
           {f.kind === 'paid' && <option value="commission">{L('Commission taken by the owner', 'உரிமையாளர் எடுத்த கமிஷன்')}</option>}</select></label>}
-        {!transfer && <label>{L('Chit scheme', 'சீட்டுத் திட்டம்')}<select value={f.groupId} onChange={e => set('groupId', e.target.value)}><option value="">—</option>{groups.map(g => <option key={g.groupId} value={g.groupId}>{g.groupName}</option>)}</select></label>}
-        {!transfer && <label>{L('Member / payee', 'உறுப்பினர் / பெறுநர்')}<input value={f.memberName} onChange={e => set('memberName', e.target.value)} /></label>}
+        <label>{L('Chit scheme', 'சீட்டுத் திட்டம்')}<select value={f.groupId} onChange={e => set('groupId', e.target.value)}><option value="">—</option>{groups.map(g => <option key={g.groupId} value={g.groupId}>{g.groupName}</option>)}</select></label>
+        <label>{L('Member / payee', 'உறுப்பினர் / பெறுநர்')}<input value={f.memberName} onChange={e => set('memberName', e.target.value)} /></label>
         <label>{L('Reference', 'குறிப்பு எண்')}<input value={f.reference} onChange={e => set('reference', e.target.value)} placeholder={L('receipt / voucher no.', 'ரசீது / வவுச்சர் எண்')} /></label>
         <label style={{ flex: 1, minWidth: 200 }}>{L('Description / remarks', 'விவரம்')}<input value={f.note} onChange={e => set('note', e.target.value)} /></label>
       </div>
-      {f.mode !== 'cash' && !transfer && <p className="sub">{L('UPI and bank entries are kept for tracking; they do not change the physical cash.', 'UPI, வங்கி பதிவுகள் கண்காணிப்புக்கு மட்டும்; ரொக்கத்தை மாற்றாது.')}</p>}
+      {f.mode !== 'cash' && <p className="sub">{L('UPI and bank entries are kept for tracking; they do not change the physical cash.', 'UPI, வங்கி பதிவுகள் கண்காணிப்புக்கு மட்டும்; ரொக்கத்தை மாற்றாது.')}</p>}
       <button className="btn pri" disabled={busy || p == null} style={{ marginTop: 8 }}>{L('Save entry', 'பதிவைச் சேமி')}</button>
     </form>
   );
@@ -451,6 +454,7 @@ function CashTransactions({ ctx, L }) {
         {(groupId || source || dir) && <button type="button" className="btn sm" onClick={() => { setGroupId(''); setSource(''); setDir(''); }}>{L('Showing one scheme / source · show all', 'ஒரு திட்டம் / மூலம் மட்டும் · அனைத்தையும் காட்டு')} ✕</button>}
         <span className="row" role="group" style={{ gap: 4 }}>{[['', 'All', 'அனைத்தும்'], ['counted', 'Counted in cash', 'ரொக்கத்தில்'], ['verify', 'To verify', 'சரிபார்க்க'], ['entries', 'Cash entries', 'ரொக்கப் பதிவுகள்']].map(([k, en, ta]) =>
           <button key={k} type="button" className="btn sm choice" aria-pressed={only === k} onClick={() => setOnly(k)}>{L(en, ta)}</button>)}</span>
+        <BankTransferButton ctx={ctx} date={to} onSaved={reload} />
         {r && <ExportBar make={() => movesTable(r)} L={L} />}
       </div>
       {(error || msg) && <div className="alert" role="alert">{error || msg}</div>}

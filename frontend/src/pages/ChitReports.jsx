@@ -35,7 +35,7 @@ export default function ChitReports({ ctx, groups, members, canEdit }) {
       {PARTS[tab] && tabs.some(t => t[0] === tab) && <div className="rp-bar"><div role="navigation" className="rp-parts" aria-label={tabs.find(t => t[0] === tab)[1]}>{PARTS[tab].map(k => <Link key={k} to={reportsPath(tab, k, { d, to })} replace aria-current={part === k ? 'page' : undefined}>{names[k]}</Link>)}</div>
         {tab === 'day' && HANDOVER_VIEW.some(ctx.can) && <Link className="btn rp-handover" to={'/cash/handover' + (last ? '?d=' + last : '')}>{L('Agent EOD Cash Handover', 'முகவர் நாள் முடிவு ரொக்க ஒப்படைப்பு')}</Link>}</div>}
       {tab === 'day' && (part === 'sheet' ? <ChitDay {...one} groups={groups} /> : part === 'position' ? <ChitSummary {...one} /> : part === 'collections' ? <ChitCollectionReport {...one} />
-        : part === 'payments' ? <ChitReport L={L} groups={groups} members={members} canEdit={canEdit} /> : <DayBook key={d + to} L={L} groups={groups} date={d} to={to} onGo={goDay} />)}
+        : part === 'payments' ? <ChitReport L={L} groups={groups} members={members} canEdit={canEdit} /> : <DayBook key={d + to} ctx={ctx} L={L} groups={groups} date={d} to={to} onGo={goDay} />)}
       {tab === 'groups' && (part === 'auctions' ? <GroupAuctionScheduleReport L={L} groups={groups} id={params.get('g') || ''} onPick={g => navigate(reportsPath(tab, part, { d, to, g }))} />
         : part === 'members' ? <GroupMemberLedgerSheet L={L} groups={groups} id={params.get('g') || ''} cycle={Number(params.get('c'))} onPick={(g, c) => navigate(reportsPath(tab, part, { d, to, g, c }), { replace: true })} /> : <ChitAdvanceReport {...one} />)}
       {tab === 'profit' && <ChitProfitFund L={L} />}

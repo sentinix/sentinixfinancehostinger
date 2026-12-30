@@ -40,12 +40,12 @@ function auctionFigures(auctions, from, to) {
 }
 
 // The office cash over the period, from the rows of cashInHand.ledger (all days from `from` to `to`; null when the opening cash was entered later than `from`, or never):
-//   opening + chit cash in − chit cash out + other cash in − other cash out − (entries changed after a day was approved) + (counted more or less than expected) = closing.
+//   opening + chit cash in − chit cash out + other cash in − other cash out − cash taken to the bank + cash drawn from it − (entries changed after a day was approved) + (counted more or less than expected) = closing.
 // Other cash is what is not a chit entry: expenses and Cash Management's own entries. moves: every move, chit or not. The closing is what the last day should hold.
 function drawerFigures({ rows, moves, from, to }) {
   if (!rows.length || rows[0].date !== from || rows[rows.length - 1].date !== to) return null;
   const last = rows[rows.length - 1], cash = moves.filter(m => m.counts && m.date >= from && m.date <= to);
-  const sum = (dir, chit) => cash.filter(m => m.dir === dir && isChit(m) === chit).reduce((t, m) => t + m.amountPaise, 0);
+  const sum = (dir, chit) => cash.filter(m => m.dir === dir && !m.transfer && isChit(m) === chit).reduce((t, m) => t + m.amountPaise, 0);
   return { openingPaise: rows[0].openingPaise, openingVerified: rows[0].openingVerified, chitInPaise: sum('in', true), chitOutPaise: sum('out', true), otherInPaise: sum('in', false), otherOutPaise: sum('out', false),
     changedPaise: rows.reduce((t, r) => t + r.changedPaise, 0), countDifferencePaise: rows.slice(1).reduce((t, r, i) => t + r.openingPaise - rows[i].expectedPaise, 0),
     closingPaise: last.expectedPaise, countedPaise: last.countedPaise, differencePaise: last.differencePaise, status: last.status };
@@ -74,8 +74,9 @@ function dayBook({ moves, about = {}, auctions = [], groups = [], from, to, grou
 
 // The money in hand day by day: what each day brought in and paid out, and the cash and the bank / UPI balance it ended with. Money whose mode is not known is kept apart.
 // rows: the ledger rows of the office cash over the whole period, when the reader may see it (see drawerFigures): the cash is then the office's own, expenses and all, and
-// `banked` ([{ date, amountPaise }], + taken to the bank, − drawn from it) joins the bank side. Without them both balances are the chits' own money, received less paid out
-// since the first entry. otherCashPaise: what else changed the office cash that day (expenses, cash to or from the bank, other entries, a count). Days on which nothing moved are left out.
+// already without what went to the bank. Without them both balances are the chits' own money, received less paid out since the first entry.
+// banked ([{ date, amountPaise }], + taken to the bank, − drawn from it): moved from one balance to the other in both cases, so the two together do not change; never for one
+// group, as the cash is not kept by group. otherCashPaise: what else changed the office cash that day (expenses, other entries, a count). Days on which nothing moved are left out.
 function balances({ moves, rows = null, banked = [], from, to, groupId = '' }) {
   const list = moves.filter(m => isChit(m) && m.mode !== 'none' && m.date <= to && (!groupId || m.groupId === groupId)), office = !!(rows && rows.length);
   const bal = { cashPaise: 0, accountPaise: 0, unknownPaise: 0 }, byDay = new Map(), side = m => { const b = bucketOf(m); return b === 'cash' ? 'cash' : b === 'unknown' ? 'unknown' : 'account'; };
@@ -85,19 +86,27 @@ function balances({ moves, rows = null, banked = [], from, to, groupId = '' }) {
     else dayOf(m.date)[side(m) + (m.dir === 'in' ? 'In' : 'Out') + 'Paise'] += m.amountPaise;
   }
   const cashOn = office ? Object.fromEntries(rows.map(r => [r.date, r])) : {};
+  if (!groupId) for (const b of banked) if (b.date < from) { bal.accountPaise += b.amountPaise; bal.cashPaise -= b.amountPaise; } else if (b.date <= to) dayOf(b.date).bankedPaise += b.amountPaise;
   if (office) {
     bal.cashPaise = rows[0].openingPaise;
-    for (const b of banked) if (b.date < from) bal.accountPaise += b.amountPaise; else if (b.date <= to) dayOf(b.date).bankedPaise += b.amountPaise;
     for (const r of rows) if (r.receiptsPaise || r.paymentsPaise) dayOf(r.date);
   }
   const opening = { ...bal };
   const days = [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).map(d => {
-    const before = bal.cashPaise; bal.cashPaise = office ? cashOn[d.date].expectedPaise : bal.cashPaise + d.cashInPaise - d.cashOutPaise;
+    const before = bal.cashPaise; bal.cashPaise = office ? cashOn[d.date].expectedPaise : bal.cashPaise + d.cashInPaise - d.cashOutPaise - d.bankedPaise;
     bal.accountPaise += d.accountInPaise - d.accountOutPaise + d.bankedPaise; bal.unknownPaise += d.unknownInPaise - d.unknownOutPaise;
-    return { ...d, otherCashPaise: bal.cashPaise - before - d.cashInPaise + d.cashOutPaise, inPaise: d.cashInPaise + d.accountInPaise + d.unknownInPaise, outPaise: d.cashOutPaise + d.accountOutPaise + d.unknownOutPaise, cashPaise: bal.cashPaise, accountPaise: bal.accountPaise };
+    return { ...d, otherCashPaise: bal.cashPaise - before - d.cashInPaise + d.cashOutPaise + d.bankedPaise, inPaise: d.cashInPaise + d.accountInPaise + d.unknownInPaise, outPaise: d.cashOutPaise + d.accountOutPaise + d.unknownOutPaise, cashPaise: bal.cashPaise, accountPaise: bal.accountPaise };
   });
   if (office) bal.cashPaise = rows[rows.length - 1].expectedPaise;   // a count can change the cash carried into a day on which nothing moved
   return { office, opening, closing: { ...bal }, days };
 }
 
-module.exports = { dayBook, drawerFigures, balances, auctionFigures, CHIT_SOURCES };
+// Cash ↔ bank transfers (Cash Management entries 'to_bank' and 'from_bank'). bankedOf: the approved ones, as `balances` wants them. transferFigures: those of a period, with
+// the ones still waiting for approval apart (they change no balance yet).
+const bankedOf = txns => txns.filter(t => t.status === 'confirmed' && (t.kind === 'to_bank' || t.kind === 'from_bank')).map(t => ({ date: t.date, amountPaise: t.kind === 'to_bank' ? t.amountPaise : -t.amountPaise }));
+function transferFigures(txns, from, to) {
+  const list = txns.filter(t => (t.kind === 'to_bank' || t.kind === 'from_bank') && t.status !== 'reversed' && t.date >= from && t.date <= to), sum = f => list.filter(f).reduce((s, t) => s + t.amountPaise, 0), done = t => t.status === 'confirmed';
+  return { toBankPaise: sum(t => done(t) && t.kind === 'to_bank'), fromBankPaise: sum(t => done(t) && t.kind === 'from_bank'), pending: list.filter(t => !done(t)).length, pendingPaise: sum(t => !done(t)) };
+}
+
+module.exports = { dayBook, drawerFigures, balances, bankedOf, transferFigures, auctionFigures, CHIT_SOURCES };

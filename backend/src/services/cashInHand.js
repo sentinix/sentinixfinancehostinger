@@ -76,11 +76,13 @@ function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = []
 // 'from_bank' (cash drawn from the bank: cash up; not income) | 'verify' (says how an existing record was paid; not a move of its own).
 const TXN_HEAD = { received: 'other_in', paid: 'other_out', expense: 'expense', to_bank: 'other_out', from_bank: 'other_in' };
 const TXN_WHAT = { received: 'Cash received', paid: 'Cash paid out', expense: 'Cash expense', to_bank: 'Cash deposited in the bank', from_bank: 'Cash withdrawn from the bank' };
+// Cash taken to the bank or drawn from it: the money only changes place (cash ↔ bank / UPI), so cash and bank together never change.
+const isTransfer = t => t.kind === 'to_bank' || t.kind === 'from_bank';
 function txnMoves(txns = []) {
   return txns.filter(t => t.kind !== 'verify' && t.status !== 'reversed').map(t => ({
     key: `cash_txn:${t.id}`, source: 'cash_txn', sourceId: t.id, date: t.date, head: t.category === 'collection' && t.kind === 'received' ? 'collection' : t.category === 'payout' && t.kind === 'paid' ? 'payout' : TXN_HEAD[t.kind],
-    dir: HEADS[TXN_HEAD[t.kind]].dir, mode: t.kind === 'to_bank' || t.kind === 'from_bank' ? 'cash' : modeOf(t.mode), amountPaise: t.amountPaise, groupId: t.groupId || '', groupName: t.groupName || '', memberName: t.memberName || '',
-    what: (t.category === 'commission' ? 'Commission taken out by the owner' : TXN_WHAT[t.kind]) + (t.note ? ` · ${t.note}` : ''), ref: t.reference || '', pending: t.status !== 'confirmed', time: t.time || '', category: t.category || '' }));
+    dir: HEADS[TXN_HEAD[t.kind]].dir, mode: isTransfer(t) ? 'cash' : modeOf(t.mode), amountPaise: t.amountPaise, groupId: t.groupId || '', groupName: t.groupName || '', memberName: t.memberName || '',
+    what: (t.category === 'commission' ? 'Commission taken out by the owner' : TXN_WHAT[t.kind]) + (t.note ? ` · ${t.note}` : ''), ref: t.reference || '', pending: t.status !== 'confirmed', time: t.time || '', category: t.category || '', transfer: isTransfer(t) }));
 }
 
 // All moves, each with `counts`: true only when it is confirmed cash. A record of unknown mode takes the mode its verification gives; without one it is "to verify".
@@ -236,7 +238,9 @@ function summarize({ rows = [], moves = [], from, to, groupId = '', auctions = [
   const nonCash = { upiInPaise: sum(m => m.mode === 'upi' && m.dir === 'in' && !m.pending), upiOutPaise: sum(m => m.mode === 'upi' && m.dir === 'out' && !m.pending),
     bankInPaise: sum(m => m.mode === 'bank' && m.dir === 'in' && !m.pending), bankOutPaise: sum(m => m.mode === 'bank' && m.dir === 'out' && !m.pending),
     noMoneyPaise: sum(m => m.mode === 'none'), toVerifyPaise: sum(m => m.toVerify), toVerify: list.filter(m => m.toVerify).length, pendingPaise: sum(m => m.pending), pending: list.filter(m => m.pending).length };
-  nonCash.accountNetPaise = nonCash.upiInPaise + nonCash.bankInPaise - nonCash.upiOutPaise - nonCash.bankOutPaise;
+  // Cash taken to the bank comes into the account, cash drawn from it goes out: the other side of those cash moves.
+  nonCash.toBankPaise = sum(m => m.transfer && m.counts && m.dir === 'out'); nonCash.fromBankPaise = sum(m => m.transfer && m.counts && m.dir === 'in');
+  nonCash.accountNetPaise = nonCash.upiInPaise + nonCash.bankInPaise - nonCash.upiOutPaise - nonCash.bankOutPaise + nonCash.toBankPaise - nonCash.fromBankPaise;
   const lines = new Map();
   for (const m of list) {
     const k = m.source + '|' + m.dir, l = lines.get(k) || { source: m.source, label: SOURCES[m.source] || m.source, dir: m.dir, records: 0, cashPaise: 0, upiPaise: 0, bankPaise: 0, toVerifyPaise: 0, pendingPaise: 0, noMoneyPaise: 0 };
