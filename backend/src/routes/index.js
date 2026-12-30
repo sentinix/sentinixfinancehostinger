@@ -190,6 +190,7 @@ r.get('/chit/day', chitRead, chitBook.dayReport);
 r.get('/chit/day-book', chitRead, require('../controllers/cashController').dayBook);   // the day collection and payout summary, group by group and entry by entry
 r.get('/chit/flow', chitRead, chitBook.flow);
 r.get('/chit/summary', chitRead, chitBook.dailySummary);
+r.get('/chit/to-pay', chitRead, chitBook.toPay);
 r.get('/chit/full-report', chitRead, chitBook.fullReport);
 r.get('/chit/final-report', chitRead, chitBook.finalReport);
 r.get('/chit/check-report', chitRead, require('../controllers/cashController').checkReport);   // payouts to give against this chit month's collection: the real cash in hand

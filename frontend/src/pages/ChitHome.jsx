@@ -12,11 +12,19 @@ import { payoutsPath } from '../chit/tasks.js';
 import { printReceipt } from '../chit/receipt.js';
 import WhatsAppStatement from '../chit/WhatsAppStatement.jsx';
 
-// One figure that has to load on its own: a slow or failed report never blanks the rest of the page.
-function useJson(path) {
-  const [state, setState] = useState({ data: null, error: '' });
-  useEffect(() => { let live = true; api(path).then(data => live && setState({ data, error: '' }), e => live && setState({ data: null, error: e.message })); return () => { live = false; }; }, [path]);
-  return state;
+// One figure that has to load on its own: a slow or failed report never blanks the rest of the page. No answer in 10 seconds: it is asked once more; none 20 seconds
+// after that: the part says so, with a button to try again. An answer that comes later still fills it in.
+function useJson(path, L) {
+  const [state, setState] = useState({ data: null, error: '' }), [turn, setTurn] = useState(0);
+  useEffect(() => {
+    let live = true, got = false;
+    const ask = () => api(path).then(data => { if (live) { got = true; setState({ data, error: '' }); } }, e => { if (live && !got) setState({ data: null, error: e.message }); });
+    setState({ data: null, error: '' }); ask();
+    const again = setTimeout(() => { if (!got) ask(); }, 10000);
+    const giveUp = setTimeout(() => { if (!got) setState(s => (s.data || s.error ? s : { data: null, error: L('No answer from the server yet.', 'சர்வரிடமிருந்து இன்னும் பதில் இல்லை.') })); }, 30000);
+    return () => { live = false; clearTimeout(again); clearTimeout(giveUp); };
+  }, [path, turn]);
+  return { ...state, retry: () => setTurn(t => t + 1) };
 }
 const whole = p => paiseINR(p).replace(/\.00$/, '');
 const CARDS = 6, ROWS = window.matchMedia && window.matchMedia('(max-width:760px)').matches ? 8 : 25;   // a phone shows fewer members before Show all
@@ -99,7 +107,7 @@ function Job({ tone, tag, title, sub, amount, children }) {
 }
 
 // What needs doing today: auctions of today and late ones, winners to pay, then the members who are behind (one line a member, over all their groups).
-function Attention({ L, auctions, toPay, late, ready, canEdit, canCollect, onRemind }) {
+function Attention({ L, auctions, toPay, late, ready, failed, canEdit, canCollect, onRemind }) {
   const [all, setAll] = useState(false), total = auctions.length + toPay.length + late.length, cut = (list, n) => (all ? list : list.slice(0, n));
   const shown = [cut(auctions, FIRST.auctions), cut(toPay, FIRST.payouts), cut(late, FIRST.dues)], hidden = total - shown.reduce((t, x) => t + x.length, 0);
   return (
@@ -115,7 +123,7 @@ function Attention({ L, auctions, toPay, late, ready, canEdit, canCollect, onRem
           <button type="button" className="btn sm quiet" aria-label={L(`WhatsApp reminder to ${m.name}`, `${m.name}: WhatsApp நினைவூட்டல்`)} onClick={() => onRemind(m.memberId)}>WhatsApp</button>
           {canCollect && <Link className="btn sm collect" to={memberCollectPath(m.memberId)}>{L('Collect', 'வசூல் செய்')}</Link>}</Job>)}
       </ul>}
-      {!ready ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : !total && <p className="note">{L('Nothing is waiting: no auction today, every winner is paid and nobody is late.', 'எதுவும் காத்திருக்கவில்லை: இன்று ஏலம் இல்லை, எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது, யாரும் தாமதமில்லை.')}</p>}
+      {!ready ? <p className="note">{L('Still checking winners and members…', 'வெற்றியாளர்களையும் உறுப்பினர்களையும் பார்க்கிறது…')}</p> : !total && !failed && <p className="note">{L('Nothing is waiting: no auction today, every winner is paid and nobody is late.', 'எதுவும் காத்திருக்கவில்லை: இன்று ஏலம் இல்லை, எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது, யாரும் தாமதமில்லை.')}</p>}
       {hidden > 0 && <button type="button" className="btn sm quiet" onClick={() => setAll(true)}>{L(`Show all ${total}`, `அனைத்தும் காட்டு (${total})`)}</button>}
     </div>
   );
@@ -125,7 +133,7 @@ const FIRST = { auctions: 3, payouts: 3, dues: 5 };
 // Chit home, the daily desk: Quick Collect (find), four figures, and what needs doing today with its button. The next auction, the group cards and what every member has to pay for
 // the month are one tap below; tapping a group shows only its members. find: the member search; bar: the menu buttons, on a phone.
 export default function ChitHome({ groups, canEdit, canCollect = canEdit, business = '', find = null, bar = null, L = en => en }) {
-  const today = localToday(), day = useJson(`/chit/day?date=${today}`), dues = useJson('/chit/groups-dues'), summary = useJson(`/chit/summary?date=${today}`);
+  const today = localToday(), day = useJson(`/chit/day?date=${today}`, L), dues = useJson('/chit/groups-dues', L), summary = useJson(`/chit/to-pay?date=${today}`, L);
   const [picked, setPicked] = useState(''), [allCards, setAllCards] = useState(false), [more, setMore] = useState(false), [remind, setRemind] = useState(''), D = day.data, G = dues.data, S = summary.data;
   const cards = useMemo(() => homeGroups(groups, today), [groups, today]), byId = useMemo(() => new Map((G ? G.groups : []).map(g => [g.id, g])), [G]);
   const rows = useMemo(() => ledgerRows(G && G.groups, new Set(cards.map(x => x.group.id))), [G, cards]), behind = useMemo(() => membersBehind(G && G.groups), [G]);
@@ -138,12 +146,12 @@ export default function ChitHome({ groups, canEdit, canCollect = canEdit, busine
       <div className="ch-kpis">
         <Kpi L={L} mark="good" to={dayPath(today)} label={L('Collected Today', 'இன்று வசூல்')} state={day} tone="pos" value={D && whole(D.totals.totalPaise)} sub={D && L(`Cash ${whole(D.totals.cashPaise)} · UPI / Bank ${whole(D.totals.accountPaise)}`, `ரொக்கம் ${whole(D.totals.cashPaise)} · UPI / வங்கி ${whole(D.totals.accountPaise)}`)} />
         <Kpi L={L} mark="bad" to={groupDuesPath} label={L('Total Member Shortage', 'உறுப்பினர்கள் மொத்த பாக்கி')} state={dues} tone={G && G.totals.shortPaise ? 'neg' : 'pos'} value={G && whole(G.totals.shortPaise)} sub={behind.length ? L(`${behind.length} member${behind.length === 1 ? '' : 's'} to pay`, `${behind.length} உறுப்பினர்கள் செலுத்த வேண்டும்`) : L('Everyone has paid', 'அனைவரும் செலுத்தியுள்ளனர்')} />
-        <Kpi L={L} mark="gold" to={payoutsPath()} label={L('Winners Waiting for Payout', 'வழங்க வேண்டிய வெற்றியாளர்கள்')} state={summary} tone={owed ? 'gold' : ''} value={whole(owed)} sub={toPay.length ? L(`${toPay.length} winner${toPay.length === 1 ? '' : 's'} to pay`, `${toPay.length} பேருக்கு வழங்க வேண்டும்`) : L('Every winner is paid', 'எல்லா வெற்றியாளர்களுக்கும் வழங்கப்பட்டது')} />
+        <Kpi L={L} mark="gold" to={payoutsPath()} label={L('Winners Waiting for Payout', 'வழங்க வேண்டிய வெற்றியாளர்கள்')} state={summary} tone={owed ? 'gold' : ''} value={whole(owed)} sub={toPay.length ? L(`${toPay.length} winner${toPay.length === 1 ? '' : 's'} to pay`, `${toPay.length} பேருக்கு வழங்க வேண்டும்`) : L('No pending payouts', 'வழங்க வேண்டியது எதுவும் இல்லை')} />
         <Kpi L={L} to="/chit" label={L('Running Chit Groups', 'நடக்கும் சீட்டு குழுக்கள்')} value={L(`${running.length} group${running.length === 1 ? '' : 's'}`, `${running.length} குழுக்கள்`)} sub={L(`${tickets} member ticket${tickets === 1 ? '' : 's'}`, `${tickets} இடங்கள்`) + (later ? L(` · ${later} start${later === 1 ? 's' : ''} later`, ` · ${later} பின்னர் தொடங்கும்`) : '')} />
       </div>
       {bar}
-      {(summary.error || dues.error) && <div className="alert" role="alert">{summary.error || dues.error}</div>}
-      <Attention L={L} auctions={auctions} toPay={toPay} late={behind.filter(m => m.late)} ready={!!((S || summary.error) && (G || dues.error))} canEdit={canEdit} canCollect={canCollect} onRemind={setRemind} />
+      {(summary.error || dues.error || day.error) && <div className="alert" role="alert">{summary.error || dues.error || day.error} <button type="button" className="btn sm" onClick={() => [day, dues, summary].forEach(x => x.error && x.retry())}>{L('Try again', 'மீண்டும் முயற்சி')}</button></div>}
+      <Attention L={L} auctions={auctions} toPay={toPay} late={behind.filter(m => m.late)} ready={!!((S || summary.error) && (G || dues.error))} failed={!!(summary.error || dues.error)} canEdit={canEdit} canCollect={canCollect} onRemind={setRemind} />
       <button type="button" className="cm-more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '▾' : '▸'} {L('Next auction, groups and every member', 'அடுத்த ஏலம், குழுக்கள், எல்லா உறுப்பினர்கள்')}</button>
       {more && <>
         <NextAuction L={L} x={waiting[0]} dues={waiting[0] && byId.get(waiting[0].group.id)} canEdit={canEdit} />
