@@ -66,6 +66,7 @@ export function LoanForm({ ctx, loan }) {
   const s = settings.data.settings, client = clients.data.clients.find(c => c.id === f.clientId);
   const set = k => e => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const canDisburse = may(ctx, 'financeapprove') || (!s.requireApproval && may(ctx, 'finance'));
+  const cycle = f.method === 'cycle30';
   const problems = [!f.clientId && T('Choose the borrower'), !amountText(f.amount) && T('Enter the amount given'), pErr].filter(Boolean);
   const save = async action => {
     setBusy(true); setErr('');
@@ -104,18 +105,19 @@ export function LoanForm({ ctx, loan }) {
             {METHODS.map(([k, t, h]) => <label key={k} className={f.method === k ? 'on' : ''}><input type="radio" name="method" value={k} checked={f.method === k} onChange={() => setF({ ...f, method: k, ratePeriod: k !== 'daily' && f.ratePeriod === 'day' ? 'month' : f.ratePeriod })} /><span><b>{T(t)}</b><small>{T(h)}</small></span></label>)}
           </fieldset>
           <h2>{T('3. Dates')}</h2>
+          {cycle && <p className="sub">{T('Interest is due every 30 days from the day it starts.')}</p>}
           <div className="frow">
             <label className="field">{T('Interest starts')}<input type="date" value={f.interestStartDate || f.dateGiven} min={f.dateGiven} onChange={set('interestStartDate')} /></label>
-            <label className="field">{T('Monthly due day')}<select value={f.dueDay} onChange={set('dueDay')}><option value="">{T('Same day as the start')}</option>{Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={String(i + 1)}>{i + 1}{i + 1 > 28 ? T(' (or the month’s last day)') : ''}</option>)}</select></label>
+            {!cycle && <label className="field">{T('Monthly due day')}<select value={f.dueDay} onChange={set('dueDay')}><option value="">{T('Same day as the start')}</option>{Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={String(i + 1)}>{i + 1}{i + 1 > 28 ? T(' (or the month’s last day)') : ''}</option>)}</select></label>}
           </div>
           <div className="frow">
-            <label className="field">{T('Duration (months)')}<input type="number" min="0" max="600" value={f.tenureMonths} onChange={e => setF({ ...f, tenureMonths: e.target.value, maturityDate: '' })} placeholder={T('Optional')} /></label>
+            <label className="field">{cycle ? T('Duration (30-day cycles)') : T('Duration (months)')}<input type="number" min="0" max="600" value={f.tenureMonths} onChange={e => setF({ ...f, tenureMonths: e.target.value, maturityDate: '' })} placeholder={T('Optional')} /></label>
             <label className="field">{T('or Maturity date')}<input type="date" value={f.maturityDate} onChange={e => setF({ ...f, maturityDate: e.target.value, tenureMonths: '' })} /></label>
             <label className="field">{T('Grace days')}<input type="number" min="0" max="365" value={f.graceDays} onChange={set('graceDays')} /></label>
           </div>
           <button type="button" className="btn ghost sm" onClick={() => setMore(!more)} aria-expanded={more}>{more ? '▾' : '▸'}{' '}{T('More options')}</button>
           {more && <div className="frow">
-            <label className="field">{T('Part month')}<select value={f.partialMonth} onChange={set('partialMonth')}><option value="prorate">{T('Charge by days')}</option><option value="full">{T('Charge a full month')}</option></select></label>
+            {!cycle && <label className="field">{T('Part month')}<select value={f.partialMonth} onChange={set('partialMonth')}><option value="prorate">{T('Charge by days')}</option><option value="full">{T('Charge a full month')}</option></select></label>}
             {f.method === 'daily' && <label className="field">{T('Days in a year')}<select value={f.dayCount} onChange={set('dayCount')}><option value="act_365">365</option><option value="act_360">360</option><option value="act_act">{T('Actual (366 in a leap year)')}</option></select></label>}
             <label className="field">{T('Round interest to')}<select value={f.precision} onChange={set('precision')}><option value="paise">{T('Paise')}</option><option value="rupee">{T('Whole rupees')}</option></select></label>
             <label className="check"><input type="checkbox" checked={f.accrueAfterMaturity} onChange={set('accrueAfterMaturity')} /><span>{T('Interest continues after maturity')}<small>{T('Untick if the agreement stops interest at maturity')}</small></span></label>
@@ -162,11 +164,12 @@ function body(f) {
     precision: f.precision, accrueAfterMaturity: f.accrueAfterMaturity, remarks: f.remarks, security: f.security };
 }
 function PreviewBox({ p }) {
+  const cycle = p.terms.method === 'cycle30', end = x => (cycle && x.coveredTo > x.from ? x.coveredTo : x.to);   // the 30-day cycle shows its days, and where the end date cuts it
   return (
     <>
-      <Figures items={[[T('Interest for a full month'), inr(p.monthlyInterestPaise)], [T('First due date'), dateText(p.firstDueDate)], p.interestToMaturityPaise != null && [T('Interest to maturity'), inr(p.interestToMaturityPaise)], p.dueAtMaturityPaise != null && [T('Total at maturity'), inr(p.dueAtMaturityPaise)]]} />
+      <Figures items={[[cycle ? T('Interest for 30 days') : T('Interest for a full month'), inr(p.monthlyInterestPaise)], [T('First due date'), dateText(p.firstDueDate)], p.interestToMaturityPaise != null && [T('Interest to maturity'), inr(p.interestToMaturityPaise)], p.dueAtMaturityPaise != null && [T('Total at maturity'), inr(p.dueAtMaturityPaise)]]} />
       <div className="scroll"><table className="fmini"><thead><tr><th>#</th><th>{T('Period')}</th><th>{T('Due on')}</th><th className="r">{T('Interest')}</th></tr></thead>
-        <tbody>{p.schedule.slice(0, 12).map(x => <tr key={x.periodNo}><td>{x.periodNo}</td><td>{dateText(x.from)} – {dateText(x.to)}</td><td>{dateText(x.dueDate)}</td><td className="r num" title={x.formula}>{inr(x.amountPaise)}</td></tr>)}</tbody></table></div>
+        <tbody>{p.schedule.slice(0, 12).map(x => <tr key={x.periodNo}><td>{x.periodNo}</td><td>{dateText(x.showFrom)} – {dateText(end(x))}{cycle && <div className="sub">{x.coveredDays === 1 ? T('1 day') : T('{0} days', [x.coveredDays])}</div>}</td><td>{dateText(x.dueDate)}</td><td className="r num" title={x.formula}>{inr(x.amountPaise)}</td></tr>)}</tbody></table></div>
       <p className="sub">{p.schedule[0] && p.schedule[0].formula}</p>
       <p className="sub">{p.note}</p>
     </>
@@ -221,8 +224,8 @@ export function LoanDetail({ ctx }) {
       {tab === 'summary' && <div className="fgrid">
         <div className="panel"><h2>{T('Terms')}</h2>
           <Figures items={[[T('Amount given'), inr(l.principalPaise)], [T('Date given'), dateText(l.dateGiven)], [T('Rate'), (l.rates || []).map(r => rateText(r) + (r.fromPeriod > 1 ? T(' from period {0}', [r.fromPeriod]) : '')).join(', ')],
-            [T('Method'), methodText(l.method)], [T('Interest starts'), dateText(l.interestStartDate)], [T('Due day'), l.dueDay ? T('{0} of each month', [l.dueDay]) : T('Same day as the start')], [T('Maturity'), l.maturityDate ? dateText(l.maturityDate) : T('None')],
-            [T('Grace days'), String(l.graceDays)], [T('Part month'), l.partialMonth === 'full' ? T('Full month') : T('By days')], [T('Round to'), l.precision === 'rupee' ? T('Whole rupees') : T('Paise')], l.maturityDate && [T('After maturity'), l.accrueAfterMaturity ? T('Interest continues') : T('Interest stops')],
+            [T('Method'), methodText(l.method)], [T('Interest starts'), dateText(l.interestStartDate)], [T('Due day'), l.method === 'cycle30' ? T('Every 30 days') : l.dueDay ? T('{0} of each month', [l.dueDay]) : T('Same day as the start')], [T('Maturity'), l.maturityDate ? dateText(l.maturityDate) : T('None')],
+            [T('Grace days'), String(l.graceDays)], [T('Part month'), l.method === 'cycle30' ? T('By days ÷ 30') : l.partialMonth === 'full' ? T('Full month') : T('By days')], [T('Round to'), l.precision === 'rupee' ? T('Whole rupees') : T('Paise')], l.maturityDate && [T('After maturity'), l.accrueAfterMaturity ? T('Interest continues') : T('Interest stops')],
             l.disbursement && l.disbursement.date && [T('Given by'), T('{0}{1} · approved by {2}', [modeText(l.disbursement.mode), l.disbursement.reference ? ' · ' + l.disbursement.reference : '', l.disbursement.by])]]} />
           {l.remarks && <p className="sub">{T('Remarks:')}{' '}{l.remarks}</p>}
         </div>

@@ -17,7 +17,7 @@ const finLoanSchema = new Schema({
   dateGiven: { type: String, required: true, match: DATE },
   interestStartDate: { type: String, required: true, match: DATE },
   dueDay: { type: Number, default: 0, min: 0, max: 31 },          // 0: the interest start date's own day
-  method: { type: String, enum: ['flat', 'reducing', 'daily'], required: true },
+  method: { type: String, enum: ['cycle30', 'flat', 'reducing', 'daily'], required: true },
   rates: [new Schema({ fromPeriod: { type: Number, min: 1 }, rateBp: { type: Number, min: 0 }, ratePeriod: { type: String, enum: ['month', 'year', 'day'] } }, { _id: false })],
   dayCount: { type: String, enum: ['act_365', 'act_360', 'act_act'], default: 'act_365' },
   partialMonth: { type: String, enum: ['full', 'prorate'], default: 'prorate' },

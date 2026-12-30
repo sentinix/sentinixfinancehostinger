@@ -14,7 +14,7 @@ export default function QuickLoan({ ctx, onSaved }) {
   const { data, error, reload } = useLoad(() => Promise.all([api('/finance/clients'), api('/finance/settings')]).then(([c, s]) => ({ clients: c.clients, settings: s.settings })), []);
   const t = ctx.data.today, canAdd = may(ctx, 'finance');
   const [step, setStep] = useState(0), [isNew, setIsNew] = useState(false), [clientId, setClientId] = useState(''), [who, setWho] = useState({ name: '', phone: '', shopNo: '' }), [dup, setDup] = useState(null);
-  const [f, setF] = useState({ amount: '', ratePct: null, method: 'reducing', security: '', mode: 'cash', reference: '' });
+  const [f, setF] = useState({ amount: '', ratePct: null, method: 'cycle30', security: '', mode: 'cash', reference: '' });
   const [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(null);
   const made = useRef(null), seq = useRef(0);   // made: a borrower saved by a first try whose loan failed, so a second try does not add them again
   const s = data && data.settings, rate = f.ratePct != null ? f.ratePct : s && s.ratePeriod === 'month' ? s.ratePct : '';
@@ -61,7 +61,7 @@ export default function QuickLoan({ ctx, onSaved }) {
       <div className="acts"><button type="button" className="btn pri" autoFocus onClick={ctx.closeSheet}>{T('Done')}</button><Link className="btn" to={finPath.loan(done.id)} onClick={ctx.closeSheet}>{T('Open the loan')}</Link></div>
     </div>
   );
-  const live = <div className="fq-live" aria-live="polite"><span>{T('Borrower pays every month')}</span><b className="num">{prev ? inr(prev.monthlyInterestPaise) : '–'}</b></div>;
+  const live = <div className="fq-live" aria-live="polite"><span>{f.method === 'cycle30' ? T('Borrower pays every 30 days') : T('Borrower pays every month')}</span><b className="num">{prev ? inr(prev.monthlyInterestPaise) : '–'}</b></div>;
   return (
     <form className="fsheet fquick" onSubmit={next}>
       <div className="fq-head"><div><small>{T('Step {0} of 3', [step + 1])} · {T(STEPS[step])}</small><h2>{T('Give New Loan')}</h2></div></div>
@@ -80,7 +80,7 @@ export default function QuickLoan({ ctx, onSaved }) {
           <label className="field">{T('Interest a month (%)')}<input className="big" type="text" inputMode="decimal" value={rate} onChange={set('ratePct')} /></label></div>
         {live}
         <fieldset className="fradio"><legend>{T('When some principal comes back')}</legend>
-          {[['reducing', 'Interest comes down', 'Charged on the principal still out'], ['flat', 'Interest stays the same', 'Charged on the original amount']].map(([k, a, h]) => <label key={k} className={f.method === k ? 'on' : ''}><input type="radio" name="qmethod" checked={f.method === k} onChange={() => setF({ ...f, method: k })} /><span><b>{T(a)}</b><small>{T(h)}</small></span></label>)}</fieldset>
+          {[['cycle30', 'Interest comes down', '30-day cycle, charged on the principal still out'], ['flat', 'Interest stays the same', 'Charged on the original amount']].map(([k, a, h]) => <label key={k} className={f.method === k ? 'on' : ''}><input type="radio" name="qmethod" checked={f.method === k} onChange={() => setF({ ...f, method: k })} /><span><b>{T(a)}</b><small>{T(h)}</small></span></label>)}</fieldset>
       </>}
       {step === 2 && prev && <>
         <Figures items={[[T('Borrower'), name], [T('Loan amount'), inr(prev.terms.principalPaise)], [T('Date given'), dateText(t)], [T('First due date'), dateText(prev.firstDueDate)]]} />

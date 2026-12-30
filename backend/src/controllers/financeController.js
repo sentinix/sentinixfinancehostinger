@@ -158,8 +158,9 @@ exports.previewLoan = async (req, res) => {
   const t = S.termsOf(value), ev = [{ date: value.dateGiven, deltaPaise: value.principalPaise }];
   const count = value.tenureMonths ? Math.min(value.tenureMonths + 1, 24) : 6;
   const periods = I.schedule(t, ev, count).filter(p => !value.maturityDate || p.from < value.maturityDate);
-  const toMaturity = value.maturityDate ? periods.filter(p => p.from < value.maturityDate) : [];
-  const full = I.interestFor({ ...t, interestStartDate: I.periodOf(t, 1).to, dueDay: t.dueDay || Number(t.interestStartDate.slice(8)) }, ev, 1);
+  // Interest up to the maturity date itself: every period until then, the last one cut there.
+  const toMaturity = value.maturityDate ? I.schedule({ ...t, accrueAfterMaturity: false }, ev, I.periodAt(t, value.maturityDate)) : [];
+  const full = I.interestFor({ ...t, maturityDate: '', interestStartDate: I.periodOf(t, 1).to, dueDay: t.dueDay || Number(t.interestStartDate.slice(8)) }, ev, 1);
   res.json({ terms: value, schedule: periods, monthlyInterestPaise: full.amountPaise, firstDueDate: periods[0] ? periods[0].dueDate : '',
     interestToMaturityPaise: value.maturityDate ? toMaturity.reduce((s, p) => s + p.amountPaise, 0) : null,
     dueAtMaturityPaise: value.maturityDate ? value.principalPaise + toMaturity.reduce((s, p) => s + p.amountPaise, 0) : null,
@@ -303,7 +304,7 @@ exports.changeTerms = async (req, res) => {
       const cur = I.rateFor(terms, fromPeriod);
       if (cur.rateBp !== bp || cur.ratePeriod !== period) {
         set.rates = [...loan.rates.filter(r => r.fromPeriod < fromPeriod), { fromPeriod, rateBp: bp, ratePeriod: period }];
-        changes.push({ field: 'rate', from: `${I.pctText(cur.rateBp)} a ${cur.ratePeriod}`, to: `${I.pctText(bp)} a ${period} from period ${fromPeriod} (${I.periodOf(terms, fromPeriod).from})` });
+        changes.push({ field: 'rate', from: `${I.pctText(cur.rateBp)} a ${cur.ratePeriod}`, to: `${I.pctText(bp)} a ${period} from period ${fromPeriod} (${I.periodOf(terms, fromPeriod).showFrom})` });
       }
     }
     if (b.graceDays !== undefined && b.graceDays !== '') {

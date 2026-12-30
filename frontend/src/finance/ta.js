@@ -818,5 +818,19 @@ export default {
  "TDS you deducted (also cleared from interest)": "நீங்கள் பிடித்த TDS (வட்டியில் கழிக்கப்பட்டது)",
  "The borrower deducted TDS": "கடன் வாங்கியவர் TDS பிடித்தார்",
  "Only if they cut tax from the interest. Type the money received above, without this. The TDS clears the same interest, and goes to the TDS list to approve.": "வட்டியில் வரி பிடித்திருந்தால் மட்டும். மேலே கையில் வந்த தொகையை மட்டும் எழுதவும். இந்த TDS அதே வட்டியில் கழியும்; ஒப்புதலுக்கு TDS பட்டியலில் வரும்.",
- "It clears the same interest, and goes to the TDS list to approve. It is not money received.": "இது அதே வட்டியில் கழியும்; ஒப்புதலுக்கு TDS பட்டியலில் வரும். இது கையில் வந்த பணம் அல்ல."
+ "It clears the same interest, and goes to the TDS list to approve. It is not money received.": "இது அதே வட்டியில் கழியும்; ஒப்புதலுக்கு TDS பட்டியலில் வரும். இது கையில் வந்த பணம் அல்ல.",
+ "30-Day Standard Cycle (Tamil Nadu Vaddi)": "30 நாள் வட்டி முறை (தமிழ்நாடு வட்டி)",
+ "30-Day Standard Cycle": "30 நாள் வட்டி முறை",
+ "Principal still out × monthly rate, every 30 days. Part of a cycle: by the day ÷ 30": "வெளியில் உள்ள அசல் × மாத வட்டி விகிதம், 30 நாட்களுக்கு ஒருமுறை. பகுதி நாட்களுக்கு: நாள் கணக்கு ÷ 30",
+ "Interest is due every 30 days from the day it starts.": "வட்டி தொடங்கும் நாளிலிருந்து 30 நாட்களுக்கு ஒருமுறை வட்டி செலுத்த வேண்டும்.",
+ "Duration (30-day cycles)": "காலம் (30 நாள் தவணைகள்)",
+ "Interest for 30 days": "30 நாட்களுக்கான வட்டி",
+ "1 day": "1 நாள்",
+ "{0} days": "{0} நாட்கள்",
+ "Every 30 days": "30 நாட்களுக்கு ஒருமுறை",
+ "By days ÷ 30": "நாட்கள் வாரியாக ÷ 30",
+ "Borrower pays every 30 days": "30 நாட்களுக்கு ஒருமுறை செலுத்த வேண்டிய வட்டி",
+ "30-day cycle, charged on the principal still out": "30 நாள் முறை, வெளியில் உள்ள அசலின் மீது வட்டி",
+ "The interest becomes {0} for every 30 days.": "வட்டி 30 நாட்களுக்கு {0} ஆகும்.",
+ "With the 30-day cycle, interest is due every 30 days and part of a cycle is charged by the day ÷ 30, so the due day and part month are not used.": "30 நாள் முறையில் வட்டி 30 நாட்களுக்கு ஒருமுறை; பகுதி நாட்களுக்கு நாள் கணக்கு ÷ 30. எனவே செலுத்தும் நாளும் பகுதி மாதமும் பயன்படாது."
 };
