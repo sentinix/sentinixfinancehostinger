@@ -6,6 +6,7 @@ import { inr, dateText, finPath, rateText, MODES, PAY_TYPES, amountText, matches
 import { useLoad, Badge, Loading, ErrorBox, FinHead, Figures, Stat, may, Empty } from './ui.jsx';
 import BorrowerList, { CollectedCard, LateCard, StartLending } from './Borrowers.jsx';
 import { PaymentTable } from './FinLoans.jsx';
+import { HandoverLink } from '../cash/HandoverSummary.jsx';
 import { T } from './i18n.js';
 
 // Collections: find the client, choose the finance transaction, type the amount, see how it is shared out, confirm, print the receipt.
@@ -19,7 +20,7 @@ export default function FinCollect({ ctx }) {
   const rows = home.data ? home.data.rows : [], c = home.data && home.data.cards, due = rows.filter(r => r.duePaise > 0), people = new Set(due.map(r => (r.client ? r.client.id : r.loanId))).size;
   return (
     <>
-      <FinHead title={T('Collections')} sub={clientId ? T('Record what the borrower paid.') : collector ? T('Find the borrower by name, shop number or phone, then record what they paid.') : T('Press Collect beside the person who is paying.')} />
+      <FinHead title={T('Collections')} sub={clientId ? T('Record what the borrower paid.') : collector ? T('Find the borrower by name, shop number or phone, then record what they paid.') : T('Press Collect beside the person who is paying.')}><HandoverLink ctx={ctx} module="finance" /></FinHead>
       {!canPay && <p className="note">{T('You can see collections, but recording a payment needs the “Finance: record payments” permission.')}</p>}
       {clientId ? <CollectFor ctx={ctx} clientId={clientId} loanId={loanId} choose={choose} canPay={canPay} type={sp.get('type') || ''} onSaved={saved} />
         : collector ? <ClientSearch onPick={x => choose(x)} /> : <>

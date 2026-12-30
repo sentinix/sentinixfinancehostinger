@@ -1,10 +1,11 @@
-// Agent cash handover (Cash Management): what each person collected for the chits on a day, how much of it is cash still with them, and reading a count of notes.
+// Agent cash handover (Cash Management): what each person collected for the chits and Finance on a day, how much of it is cash still with them, and reading a count of notes.
 // Pure functions, no database. The entries are the moves of services/cashInHand.js, so the cash here is the same cash Cash Management and the Day report count:
 // a receipt whose payment mode is not recorded is shown apart, never guessed to be cash. Money in paise.
 const NOTES = [500, 200, 100, 50, 20, 10];
-const COLLECTED = ['chit_payment', 'chit_late_fee', 'chit_wallet', 'chit_bad_debt'];   // money taken from members; everything else in the cash is the office's own
+const COLLECTED = ['chit_payment', 'chit_late_fee', 'chit_wallet', 'chit_bad_debt', 'fin_payment'];   // money taken from members and borrowers; everything else in the cash is the office's own
 const MAX_NOTES = 100000;
 
+const moduleOf = m => (m.source === 'fin_payment' ? 'finance' : 'chit');
 const isCollection = m => COLLECTED.includes(m.source) && m.dir === 'in' && !m.pending;
 
 // { counts: { '500': 3 }, coins: '12.50' } → { counts, coinsPaise, countedPaise, error }. An empty box is 0.
@@ -27,9 +28,10 @@ function receiptsOf(moves, about, covered) {
   const by = new Map();
   for (const m of moves) {
     const id = `${m.ref || m.key}|${m.mode}|${m.memberName}`, x = about[m.key] || {};
-    const r = by.get(id) || { id, receiptNo: m.ref || '', mode: m.mode, memberName: m.memberName, groups: [], what: m.source === 'chit_bad_debt' ? 'bad_debt' : '', time: x.time || '', enteredBy: x.enteredBy || '', enteredOn: x.enteredOn && x.enteredOn !== m.date ? x.enteredOn : '', at: x.enteredAt || '\uffff', amountPaise: 0, waitingPaise: 0, handover: '' };
+    const r = by.get(id) || { id, receiptNo: m.ref || '', mode: m.mode, memberName: m.memberName, module: moduleOf(m), groups: [], what: m.source === 'chit_bad_debt' ? 'bad_debt' : '', time: x.time || '', enteredBy: x.enteredBy || '', enteredOn: x.enteredOn && x.enteredOn !== m.date ? x.enteredOn : '', at: x.enteredAt || '\uffff', amountPaise: 0, waitingPaise: 0, handover: '' };
     r.amountPaise += m.amountPaise;
-    if (m.groupName && !r.groups.includes(m.groupName)) r.groups.push(m.groupName);
+    const of = moduleOf(m) === 'finance' ? String(m.what || '').split(' · ')[1] : m.groupName;   // the loan number, or the chit group
+    if (of && !r.groups.includes(of)) r.groups.push(of);
     if (m.counts) { const h = covered.get(m.key); if (h) r.handover = h.no; else r.waitingPaise += m.amountPaise; }
     by.set(id, r);
   }
@@ -52,4 +54,4 @@ function changedPaise(handover, moveByKey) {
   return diff;
 }
 
-module.exports = { NOTES, isCollection, readCount, personDay, changedPaise };
+module.exports = { NOTES, moduleOf, isCollection, readCount, personDay, changedPaise };

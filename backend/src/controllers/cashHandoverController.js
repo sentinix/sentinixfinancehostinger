@@ -1,7 +1,7 @@
-// Agent cash handover (Cash Management): the chit cash each person collected on a day, counted and given to the office cashier (services/cashHandover.js).
+// Agent cash handover (Cash Management): the chit and Finance cash each person collected on a day, counted and given to the office cashier (services/cashHandover.js).
 // It records who gave what to whom. It adds nothing to the office cash and changes no receipt: Cash Management, the Day report and the Cash book already count each
 // cash receipt when it is saved, and read the same after a handover as before it.
-const { CashHandover, User, Role, FinPayment, VegPayment, PropPayment } = require('../models');
+const { CashHandover, ChitGroup, ChitMember, ChitRemark, FinClient, FinFollowUp, FinLoan, User, Role, VegPayment, PropPayment } = require('../models');
 const H = require('../services/cashHandover');
 const { loadMoves, aboutEntries } = require('./cashController');
 const { isNameKey, nameKey } = require('../services/collectionPerson');
@@ -27,16 +27,16 @@ async function collections(from, to) {
   const done = await CashHandover.find({ status: 'approved', 'lines.key': { $in: moves.filter(m => m.counts).map(m => m.key) } }).lean(), covered = new Map();
   for (const h of done) for (const l of h.lines) covered.set(l.key, h);
   const nameOf = user => { const m = moves.find(x => userOf(x) === user); return m ? about[m.key].by : ''; };
-  const person = (user, day) => H.personDay(moves.filter(m => m.date === day && userOf(m) === user), about, covered);
+  const person = (user, day, only = () => true) => H.personDay(moves.filter(m => m.date === day && userOf(m) === user && only(m)), about, covered);
   return { moves, userOf, nameOf, person, moveByKey: new Map(data.moves.map(m => [m.key, m])) };
 }
 
-// Cash the same person took on the day for the other businesses. It is not chit cash, so it must not be in this count. The amount is given only to someone who may
+// Cash the same person took on the day for the other businesses. It is not chit or Finance cash, so it must not be in this count. The amount is given only to someone who may
 // see that business (or to the person themselves); anyone else is told only that there is some.
 async function otherCash(viewer, agent, date) {
-  const q = { date, by: agent, mode: 'cash', status: 'posted' }, { by, ...rest } = q, sum = list => list.reduce((t, x) => t + x.amountPaise, 0), pick = 'amountPaise';
-  const [finance, veg, property] = await Promise.all([FinPayment.find({ ...rest, kind: 'receipt', $or: [{ collectedKey: agent }, { collectedKey: { $in: ['', null] }, by }] }).select(pick).lean(), VegPayment.find({ ...q, kind: 'in' }).select(pick).lean(), PropPayment.find({ ...q, kind: { $in: ['rent', 'deposit'] } }).select(pick).lean()]);
-  return [['finance', finance], ['veg', veg], ['property', property]].filter(([, list]) => list.length)
+  const q = { date, by: agent, mode: 'cash', status: 'posted' }, sum = list => list.reduce((t, x) => t + x.amountPaise, 0), pick = 'amountPaise';
+  const [veg, property] = await Promise.all([VegPayment.find({ ...q, kind: 'in' }).select(pick).lean(), PropPayment.find({ ...q, kind: { $in: ['rent', 'deposit'] } }).select(pick).lean()]);
+  return [['veg', veg], ['property', property]].filter(([, list]) => list.length)
     .map(([business, list]) => ({ business, amountPaise: viewer.username === agent || holds(viewer, ...BUSINESS_KEYS[business]) ? sum(list) : null }));
 }
 
@@ -44,29 +44,60 @@ const publicHandover = (h, moveByKey) => ({ id: h.id, no: h.no, date: h.date, st
   differencePaise: h.countedPaise - h.expectedPaise, note: h.note, sentPaise: h.sentPaise == null ? null : h.sentPaise, sentNote: h.sentNote, sentAt: h.sentAt, approvedByName: h.approvedByName || h.approvedBy, approvedAt: h.approvedAt,
   reversedBy: h.reversedBy, reversedAt: h.reversedAt, reverseReason: h.reverseReason, changedPaise: h.status === 'approved' ? H.changedPaise(h, moveByKey) : 0 });
 
-// GET /api/cash/handover?date=&agent=: everyone who collected chit money on the day (someone without a Cash Management permission: only themselves), and one
+// The people of a day by name, with their cash of it.
+async function peopleOf(viewer, date, logins, c, records) {
+  const users = await User.find({ tenantId: viewer.tenantId, username: { $in: logins } }).select('username name roleId').lean(), roles = await Role.find({ id: { $in: users.map(u => u.roleId) } }).select('id name').lean();
+  const sent = new Set(records.filter(h => h.status === 'sent').map(h => h.agent));
+  return logins.map(username => { const u = users.find(x => x.username === username), d = c.person(username, date), role = u && roles.find(r => r.id === u.roleId);
+    return { username, noLogin: isNameKey(username), name: u ? u.name : c.nameOf(username) || (records.find(h => h.agent === username) || {}).agentName || username.replace(/^name:/, ''), role: role ? role.name : '', waitingPaise: d.waitingPaise, cashPaise: d.cashPaise, totalPaise: d.totalPaise, sent: sent.has(username), handed: d.cashPaise > 0 && d.waitingPaise === 0 }; })
+    .sort((a, b) => !!b.waitingPaise - !!a.waitingPaise || a.name.localeCompare(b.name));
+}
+
+// The day's "not paid" remarks, person by person: Map login or 'name:…' → [{ id, module, name, groups, note, remindOn, time, by }].
+async function visitsOf(date) {
+  const [chit, fin] = await Promise.all([ChitRemark.find({ date }).sort({ createdAt: 1 }).lean(), FinFollowUp.find({ date, notPaid: true }).sort({ createdAt: 1 }).lean()]);
+  const names = async (Model, ids, k = 'name') => new Map((await Model.find({ id: { $in: [...new Set(ids.filter(Boolean))] } }).select(`id ${k}`).lean()).map(x => [x.id, x[k]]));
+  const [members, groups, clients, loans] = await Promise.all([names(ChitMember, chit.map(x => x.memberId)), names(ChitGroup, chit.map(x => x.groupId)), names(FinClient, fin.map(x => x.clientId)), names(FinLoan, fin.map(x => x.loanId), 'loanNo')]);
+  const out = new Map(), put = (x, module, name, of) => { const k = x.collectedKey || x.by, l = out.get(k) || []; l.push({ id: x.id, module, name: name || '', groups: of ? [of] : [], note: x.note, remindOn: x.remindOn || '', at: x.createdAt ? x.createdAt.toISOString() : '', by: x.collectedBy || x.by }); out.set(k, l); };
+  for (const x of chit) put(x, 'chit', members.get(x.memberId), groups.get(x.groupId));
+  for (const x of fin) put(x, 'finance', clients.get(x.clientId), loans.get(x.loanId));
+  return out;
+}
+
+// GET /api/cash/handover/summary?date=: every collection person of the day on one sheet: their receipts and "not paid" visits, chit and Finance, and whether their cash
+// was handed over. It signs nothing: the sign-off is the handover of dayView, so there is one record of it. For those who see everyone's cash only.
+exports.summary = async (req, res) => {
+  if (!seesAll(req.user)) fail('You can see only your own cash', 403);
+  const date = dateOf(req.query.date), [c, records, visits] = await Promise.all([collections(date, date), CashHandover.find({ date }).sort({ createdAt: 1 }).lean(), visitsOf(date)]);
+  const logins = [...new Set([...c.moves.map(c.userOf), ...records.filter(h => h.status !== 'reversed').map(h => h.agent), ...visits.keys()])].filter(Boolean);
+  const people = (await peopleOf(req.user, date, logins, c, records)).map(p => { const mine = visits.get(p.username) || [], h = records.filter(x => x.agent === p.username && x.status === 'approved').map(x => publicHandover(x, c.moveByKey));
+    return { ...p, name: p.noLogin && mine.length ? c.nameOf(p.username) || mine[0].by : p.name, own: isOwn(req.user, p.username), receipts: c.person(p.username, date).receipts, visits: mine.map(({ by, ...x }) => x),
+      handovers: h.map(x => ({ id: x.id, no: x.no, countedPaise: x.countedPaise, differencePaise: x.differencePaise, changedPaise: x.changedPaise, approvedByName: x.approvedByName, approvedAt: x.approvedAt })) }; });
+  res.json({ date, today: today(), people, noNamePaise: c.moves.filter(m => m.counts && !c.userOf(m)).reduce((t, m) => t + m.amountPaise, 0), can: { approve: holds(req.user, 'cashcount', 'cashapprove') } });
+};
+const isOwn = (user, agent) => agent === user.username || agent === 'name:' + nameKey(user.name);
+
+// GET /api/cash/handover?date=&agent=: everyone who collected chit or Finance money on the day (someone without a Cash Management permission: only themselves), and one
 // person's receipts, handovers and the earlier days they still hold cash of.
 exports.day = async (req, res) => { res.json(await dayView(req.user, dateOf(req.query.date), loginOf(req.query.agent))); };
 async function dayView(viewer, date, asked) {
   const all = seesAll(viewer), first = await CashHandover.findOne({ status: { $ne: 'reversed' } }).sort({ date: 1 }).select('date').lean();
   const oldest = addDays(date, -EARLIER_DAYS), from = first && first.date < date ? (first.date > oldest ? first.date : oldest) : date;   // days before handovers were first used are not chased
   const [c, records] = await Promise.all([collections(from, date), CashHandover.find({ date }).sort({ createdAt: 1 }).lean()]);
-  const sent = new Set(records.filter(h => h.status === 'sent').map(h => h.agent));
   const logins = all ? [...new Set([...c.moves.filter(m => m.date === date).map(c.userOf), ...records.map(h => h.agent), asked])].filter(Boolean) : [viewer.username];
-  const users = await User.find({ tenantId: viewer.tenantId, username: { $in: logins } }).select('username name roleId').lean(), roles = await Role.find({ id: { $in: users.map(u => u.roleId) } }).select('id name').lean();
-  const agents = logins.map(username => { const u = users.find(x => x.username === username), d = c.person(username, date), role = u && roles.find(r => r.id === u.roleId);
-    return { username, noLogin: isNameKey(username), name: u ? u.name : c.nameOf(username) || (records.find(h => h.agent === username) || {}).agentName || username.replace(/^name:/, ''), role: role ? role.name : '', waitingPaise: d.waitingPaise, cashPaise: d.cashPaise, totalPaise: d.totalPaise, sent: sent.has(username), handed: d.cashPaise > 0 && d.waitingPaise === 0 }; })
-    .sort((a, b) => !!b.waitingPaise - !!a.waitingPaise || a.name.localeCompare(b.name));
+  const agents = await peopleOf(viewer, date, logins, c, records);
   const agent = all ? (logins.includes(asked) ? asked : (agents[0] || {}).username || '') : viewer.username;
   let detail = null;
   if (agent) {
     const mine = records.filter(h => h.agent === agent), { waiting, ...d } = c.person(agent, date), earlier = [];
-    for (const day of [...new Set(c.moves.filter(m => m.date < date && c.userOf(m) === agent).map(m => m.date))].sort()) { const p = c.person(agent, day).waitingPaise; if (p) earlier.push({ date: day, waitingPaise: p }); }
+    // Finance cash joined the handover later than chit cash: its days before the first handover that counted it are not chased either.
+    const fin = await CashHandover.findOne({ status: 'approved', 'lines.key': /^fin_payment:/ }).sort({ date: 1 }).select('date').lean(), chased = m => H.moduleOf(m) !== 'finance' || (!!fin && m.date >= fin.date);
+    for (const day of [...new Set(c.moves.filter(m => m.date < date && c.userOf(m) === agent).map(m => m.date))].sort()) { const p = c.person(agent, day, chased).waitingPaise; if (p) earlier.push({ date: day, waitingPaise: p }); }
     detail = { ...agents.find(a => a.username === agent), ...d, own: agent === viewer.username, earlier, otherCash: await otherCash(viewer, agent, date), handovers: mine.map(h => publicHandover(h, c.moveByKey)) };
   }
   const noName = c.moves.filter(m => m.date === date && m.counts && !c.userOf(m)).reduce((t, m) => t + m.amountPaise, 0);
   return { date, today: today(), notes: H.NOTES, seesAll: all, agents, agent: detail, noNamePaise: all ? noName : 0,
-    can: { send: !!detail && detail.own && holds(viewer, 'auction', 'chitcollect'), approve: !!detail && !detail.own && holds(viewer, 'cashcount', 'cashapprove'), reverse: !!detail && !detail.own && holds(viewer, 'cashcorrect') } };
+    can: { send: !!detail && detail.own && holds(viewer, 'auction', 'chitcollect', 'financecollect'), approve: !!detail && !detail.own && holds(viewer, 'cashcount', 'cashapprove'), reverse: !!detail && !detail.own && holds(viewer, 'cashcorrect') } };
 }
 
 // A count for one person's day: the notes, and the cash it must match, worked out again here. The screen says what it was matched against, so a receipt entered (or
@@ -113,7 +144,7 @@ exports.approve = async (req, res) => {
   const agent = loginOf(req.body.agent), day = dateOf(req.body.date);
   const u = isNameKey(agent) ? { name: (await collections(day, day)).nameOf(agent) } : agent && await User.findOne({ tenantId: req.user.tenantId, username: agent }).select('username name').lean();
   if (!u || !u.name) fail('Choose the agent', 404);
-  if (agent === req.user.username || agent === 'name:' + nameKey(req.user.name)) fail('You collected this cash, so someone else has to approve it', 403, { code: 'own' });
+  if (isOwn(req.user, agent)) fail('You collected this cash, so someone else has to approve it', 403, { code: 'own' });
   await checkCashier(req.user, req.body.password);
   const v = await readCount(req.body, agent), set = { ...v, agent, agentName: u.name, status: 'approved', approvedBy: req.user.username, approvedByName: req.user.name, approvedAt: nowIso() };
   let h = null;

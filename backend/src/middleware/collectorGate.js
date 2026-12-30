@@ -20,7 +20,8 @@ const BY_BUSINESS = {
   finance: [
     route('GET', '/finance/clients'), route('GET', '/finance/clients/:id'), route('GET', '/finance/dues'),
     route('POST', '/finance/loans/:id/allocate'),   // how a payment would be shared out, before saving it
-    route('POST', '/finance/loans/:id/payments'), route('POST', '/finance/loans/:id/followups'), route('GET', '/finance/payments/:id/receipt')
+    route('POST', '/finance/loans/:id/payments'), route('POST', '/finance/loans/:id/followups'), route('GET', '/finance/payments/:id/receipt'),
+    route('GET', '/cash/handover'), route('POST', '/cash/handover/send')   // as for Chit: one count for both
   ],
   veg: [
     route('GET', '/veg/parties'),                   // customers only (checked below)

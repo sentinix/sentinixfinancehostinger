@@ -3,7 +3,7 @@ const { tenantPlugin } = require('../services/tenancy');
 const { withOptions, DATE } = require('./options');
 const { newId } = require('../utils/ids');
 
-// Agent cash handover: the chit cash one person collected on a day, counted note by note and given to the office cashier (services/cashHandover.js). It says who holds
+// Agent cash handover: the chit and Finance cash one person collected on a day (chit only before 2026-12-30), counted note by note and given to the office cashier (services/cashHandover.js). It says who holds
 // the money; it moves no money of its own. Cash Management counts a receipt when it is saved, so a handover is never added to the office cash.
 // status: 'sent' (the agent counted and sent it) → 'approved' (the cashier counted and signed) → 'reversed' (approved wrongly; kept, with who and why).
 // lines: the cash entries it covers, each as it was when approved. An entry is in one approved handover only (the unique index), so cash is never handed over twice.

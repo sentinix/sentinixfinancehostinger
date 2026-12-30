@@ -1714,3 +1714,13 @@ button.cp-reset:not(.btn):not(#x),button.cp-reset:not(.btn):not(#x):hover:not(:d
 .cp-remark{margin-top:4px;font-size:13.5px;color:var(--ink);white-space:normal} .cp-remark b{color:var(--bad)} .cp-remark span{color:var(--muted)}
 .cp-one{max-width:420px;margin:12px 0 0} .cp-edit{flex-wrap:wrap;gap:8px} .cp-edit input{flex:1 1 150px;min-width:0}
 @media (max-width:760px){.cp-grid{grid-template-columns:minmax(0,1fr)} .cp-switch{display:flex;align-self:stretch} .cp-switch button:not(#x){flex:1 1 auto;padding:9px 12px!important}}
+
+/* ---- Agent-wise daily handover (cash/HandoverSummary.jsx): one row a collection person, clicked to list only their receipts and visits below */
+.ac .hs td{vertical-align:top} .ac .hs td:not(.l){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} .ac .hs td.l{white-space:normal} .hs tbody tr:has(.hs-name){cursor:pointer} .ac .hs tbody tr:has(.hs-name):hover td{background:var(--sunk)}
+.ac .hs tbody tr.on td{background:color-mix(in srgb,var(--mod-cash) 12%,var(--card))} .hs tbody tr.on td:first-child{box-shadow:inset 4px 0 0 var(--mod-cash)}
+.ac .hs button.hs-name:not(.btn):not(#x),.ac .hs button.hs-name:not(.btn):not(#x):hover{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0;font-size:16px!important;font-weight:700;color:var(--ink)!important;text-align:left;cursor:pointer}
+.hs-paid{color:var(--brand)} .ac .hs .hs-cash{color:var(--mod-cash);font-weight:700} .hs-check .chip{text-decoration:none} .hs-check .sub{margin-top:4px}
+.ho-back{justify-self:start;font-weight:600;color:var(--brand);text-decoration:none} .ho-back:hover{text-decoration:underline} .ac .ho .ho-pick .filters{margin:0}
+.hs-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between} .hs-top .collect-switch{flex:1 1 420px} .hs-top .btn.hs-link{border:1px solid var(--line)!important}
+@media (max-width:760px){.ac .hs td:not(.l){text-align:left} .ac .hs .hs-check{grid-column:1/-1} .hs-check .btn{width:100%} .hs-check:empty{display:none} .hs-top .hs-link{width:100%;text-align:center} .ac .ho .ho-pick .filters{flex:1 1 100%}}
+.ac .ho .ho-pick .filters button:not([aria-pressed="true"]):not(.btn):not(#x){background:transparent!important;border-color:transparent!important;color:var(--muted)!important} .hs-check .btn{text-align:center;justify-content:center}
