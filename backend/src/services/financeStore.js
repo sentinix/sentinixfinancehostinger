@@ -71,7 +71,7 @@ function planSync(loan, records, asOf) {
   }
   return out;
 }
-const accrualDoc = (loan, p, extra = {}) => ({ loanId: loan.id, clientId: loan.clientId, periodNo: p.periodNo, from: p.from, to: p.to, date: p.to, days: p.days, monthDays: p.monthDays,
+const accrualDoc = (loan, p, extra = {}) => ({ loanId: loan.id, clientId: loan.clientId, periodNo: p.periodNo, from: p.showFrom, to: p.to, date: p.to, days: p.days, monthDays: p.monthDays,
   coveredDays: p.coveredDays, basePaise: p.basePaise, rateBp: p.rateBp, ratePeriod: p.ratePeriod, method: p.method, amountPaise: p.amountPaise, formula: p.formula, ...extra });
 
 // Uses an advance the client holds for interest that has just been charged. Dated the later of the charge and the payment that made the advance.
@@ -94,7 +94,7 @@ async function syncLocked(loan, asOf) {
   }
   for (const r of plan.recalcs)
     await FinAdjustment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'interest_recalc', date: asOf, periodNo: r.period.periodNo, interestPaise: r.deltaPaise, by: 'system',
-      reason: `Period ${r.period.periodNo} (${r.period.from} to ${r.period.to}) worked out again after a change to the principal: ${r.period.formula}` });
+      reason: `Period ${r.period.periodNo} (${r.period.showFrom} to ${r.period.to}) worked out again after a change to the principal: ${r.period.formula}` });
   for (const a of made) await useAdvance(loan, a);
   return { accruals: made.length, recalcs: plan.recalcs.length };
 }

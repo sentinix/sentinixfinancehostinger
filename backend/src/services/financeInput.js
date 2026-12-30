@@ -10,7 +10,7 @@ const MODES = ['cash', 'upi', 'bank', 'other'];
 
 // What a new organization's Finance settings start as. Defaults only fill a new loan's form; a loan keeps the terms it was made with.
 const DEFAULTS = Object.freeze({
-  ratePct: '2', ratePeriod: 'month', method: 'flat', dayCount: 'act_365', partialMonth: 'prorate', rounding: 'half_up', precision: 'paise',
+  ratePct: '2', ratePeriod: 'month', method: 'cycle30', dayCount: 'act_365', partialMonth: 'prorate', rounding: 'half_up', precision: 'paise',
   dueDay: 0, graceDays: 0, accrueAfterMaturity: true, requireApproval: true,
   allocationOrder: 'charges_interest_principal', advanceTreatment: 'hold', chargesEnabled: false,
   upcomingDays: 7, maturingDays: 30,
@@ -19,7 +19,15 @@ const DEFAULTS = Object.freeze({
 });
 const ALLOCATION_ORDERS = ['charges_interest_principal', 'interest_charges_principal', 'interest_principal_charges'];
 
-function settingsOf(stored) { return { ...DEFAULTS, ...(stored || {}) }; }
+// The method a new loan starts with. `methodPick` is what someone chose in Settings since the 30-day cycle exists. Settings saved before that hold
+// flat or reducing only because the 30-day cycle was not there to choose, so a monthly rate starts with it (nothing is rewritten in the database);
+// a daily method or a yearly rate keeps what it had.
+function defaultMethod(s, stored) {
+  if (s.methodPick) return s.methodPick;
+  if (s.ratePeriod === 'month') return stored.method === 'daily' ? 'daily' : 'cycle30';
+  return stored.method && stored.method !== 'cycle30' ? stored.method : 'flat';
+}
+function settingsOf(stored) { const s = { ...DEFAULTS, ...(stored || {}) }; return { ...s, method: defaultMethod(s, stored || {}) }; }
 
 // PUT /finance/settings body → { value, errors }: only the keys sent are checked and changed.
 function readSettings(b = {}, current = DEFAULTS) {
@@ -29,6 +37,7 @@ function readSettings(b = {}, current = DEFAULTS) {
   const pick = (k, list, msg) => { if (has(k)) { if (list.includes(b[k])) v[k] = b[k]; else errors.push(msg); } };
   pick('ratePeriod', I.RATE_PERIODS, 'Choose a rate per month, year or day');
   pick('method', I.METHODS, 'Choose an interest method');
+  if (v.method) v.methodPick = v.method;
   pick('dayCount', I.DAY_COUNTS, 'Choose a day count');
   pick('partialMonth', I.PARTIAL, 'Choose how a part month is charged');
   pick('rounding', I.ROUNDINGS, 'Choose a rounding');
@@ -84,6 +93,7 @@ function readLoan(b = {}, settings = DEFAULTS) {
   const dueDay = b.dueDay == null || b.dueDay === '' ? s.dueDay : Number(b.dueDay);
   if (!Number.isInteger(dueDay) || dueDay < 0 || dueDay > 31) errors.push('The monthly due day is 1 to 31');
   v.dueDay = dueDay || 0;
+  if (v.method === 'cycle30') { v.dueDay = 0; v.partialMonth = 'prorate'; }   // due every 30 days; a part cycle is always by the day
   const grace = b.graceDays == null || b.graceDays === '' ? s.graceDays : Number(b.graceDays);
   if (!Number.isInteger(grace) || grace < 0 || grace > 365) errors.push('Grace days are 0 to 365');
   v.graceDays = grace;
@@ -92,7 +102,7 @@ function readLoan(b = {}, settings = DEFAULTS) {
   v.tenureMonths = tenure;
   v.maturityDate = text(b.maturityDate, 10);
   if (v.maturityDate && !I.isDate(v.maturityDate)) errors.push('Choose a valid maturity date');
-  if (!v.maturityDate && tenure && I.isDate(v.interestStartDate)) v.maturityDate = I.addMonths(v.interestStartDate, tenure);
+  if (!v.maturityDate && tenure && I.isDate(v.interestStartDate)) v.maturityDate = v.method === 'cycle30' ? I.addDays(v.interestStartDate, I.CYCLE_DAYS * tenure) : I.addMonths(v.interestStartDate, tenure);   // each cycle of the 30-day method is its month
   if (v.maturityDate && I.isDate(v.interestStartDate) && v.maturityDate <= v.interestStartDate) errors.push('The maturity date must be after the interest start date');
   v.accrueAfterMaturity = b.accrueAfterMaturity == null ? s.accrueAfterMaturity : !!b.accrueAfterMaturity;
   v.remarks = text(b.remarks, 300);

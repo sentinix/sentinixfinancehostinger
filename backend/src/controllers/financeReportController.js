@@ -15,7 +15,7 @@ const T = (key, label, extra = {}) => ({ key, label, type: 'text', ...extra });
 const D = (key, label) => ({ key, label, type: 'date' });
 const N = (key, label, extra = {}) => ({ key, label, type: 'num', ...extra });
 const CLIENT = [T('clientName', 'Borrower'), T('shopNo', 'Shop'), T('phone', 'Phone')];
-const METHOD = { flat: 'Flat (original principal)', reducing: 'On outstanding principal', daily: 'Daily simple interest' };
+const METHOD = { cycle30: '30-Day Standard Cycle', flat: 'Flat (original principal)', reducing: 'On outstanding principal', daily: 'Daily simple interest' };
 const MODE = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer', other: 'Other' };
 const STATUS = { draft: 'Draft', pending: 'Pending Approval', active: 'Active', overdue: 'Overdue', closed: 'Closed', cancelled: 'Cancelled' };
 const account = mode => (mode === 'cash' ? 'cash' : 'bank');

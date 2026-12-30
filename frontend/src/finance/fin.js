@@ -32,7 +32,8 @@ export const STATUS = {
 };
 export const statusText = s => T((STATUS[s] || [s || ''])[0]);
 
-export const METHODS = [['flat', 'Flat monthly interest', 'Original amount × monthly rate, every month'], ['reducing', 'On outstanding principal', 'Principal still owed at the start of each month × monthly rate'],
+export const METHODS = [['cycle30', '30-Day Standard Cycle (Tamil Nadu Vaddi)', 'Principal still out × monthly rate, every 30 days. Part of a cycle: by the day ÷ 30'],
+  ['flat', 'Flat monthly interest', 'Original amount × monthly rate, every month'], ['reducing', 'On outstanding principal', 'Principal still owed at the start of each month × monthly rate'],
   ['daily', 'Daily simple interest', 'Principal owed each day × yearly rate ÷ 365 (or 360 / actual days)']];
 export const methodText = m => T((METHODS.find(x => x[0] === m) || [m, m])[1]);
 export const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['bank', 'Bank Transfer'], ['other', 'Other']];
