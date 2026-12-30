@@ -31,11 +31,11 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
   const rid = useRef(requestId()), seq = useRef(0), loan = data && data.loan, b = loan && loan.balances;
   // What is owed now; when nothing is, the interest of the next due date less what was already paid ahead for it.
   const ahead = b && b.interestPendingPaise <= 0, next = loan && loan.nextDue;
-  useEffect(() => { if (loan && !f) setF({ interest: rupees(ahead ? Math.max(0, (next ? next.estimatePaise : 0) - b.advancePaise) : b.interestPendingPaise), principal: '', charges: rupees(b.chargesPendingPaise), mode: 'cash', reference: '' }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (loan && !f) setF({ interest: rupees(ahead ? Math.max(0, (next ? next.estimatePaise : 0) - b.advancePaise) : b.interestPendingPaise), principal: '', charges: rupees(b.chargesPendingPaise), tds: '', mode: 'cash', reference: '' }); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const part = k => (!f || String(f[k]).trim() === '' ? 0 : toPaise(f[k]));   // null: not an amount
-  const i = part('interest'), p = part('principal'), c = part('charges'), bad = [i, p, c].includes(null), total = bad ? 0 : i + p + c;
+  const i = part('interest'), p = part('principal'), c = part('charges'), cut = part('tds'), bad = [i, p, c, cut].includes(null), total = bad ? 0 : i + p + c;
   // Interest above what is owed is not sent as interest: the server keeps the rest of the amount as an advance for the next interest.
-  const body = () => ({ type: 'manual', amount: rupees(total), interest: rupees(Math.min(i, Math.max(0, b.interestPendingPaise))), principal: rupees(p), charges: rupees(c), date: t, mode: f.mode, reference: f.mode === 'cash' ? '' : f.reference });
+  const body = () => ({ type: 'manual', amount: rupees(total), tds: rupees(cut), interest: rupees(Math.min(i, Math.max(0, b.interestPendingPaise - cut))), principal: rupees(p), charges: rupees(c), date: t, mode: f.mode, reference: f.mode === 'cash' ? '' : f.reference });
   const whole = !!b && !bad && p > 0 && p >= b.principalOutPaise;   // all of the principal: a full settlement also takes the interest up to today and closes the loan
   useEffect(() => {
     const n = ++seq.current;
@@ -43,7 +43,7 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
     if (!f || !total || whole) return undefined;
     const timer = setTimeout(() => api(`/finance/loans/${loanId}/allocate`, 'POST', body()).then(r => n === seq.current && setPrev(r), e => n === seq.current && setPErr(e.message)), 250);
     return () => clearTimeout(timer);
-  }, [f && f.interest, f && f.principal, f && f.charges]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [f && f.interest, f && f.principal, f && f.charges, f && f.tds]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error && !data) return <div className="fsheet"><ErrorBox error={error} retry={reload} /><div className="acts"><button type="button" className="btn" onClick={ctx.closeSheet}>{T('Close')}</button></div></div>;
   if (!f) return <Loading />;
   const who = loan.client ? loan.client.name : '', set = k => e => { setErr(''); setF({ ...f, [k]: e.target.value }); };
@@ -61,6 +61,8 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
       <div className="acts"><button type="button" className="btn pri" autoFocus onClick={ctx.closeSheet}>{T('Done')}</button><Link className="btn" to={finPath.receipt(done.id)} onClick={ctx.closeSheet}>{T('Print Receipt')}</Link></div>
     </div>
   );
+  // TDS typed: the interest box becomes the money received, so the two together stay what is owed. It is left alone once changed by hand.
+  const setTds = e => { const was = cut, v = e.target.value, now = String(v).trim() === '' ? 0 : toPaise(v); setErr(''); setF({ ...f, tds: v, ...(now !== null && was !== null && i !== null && i + was === b.interestPendingPaise && now <= b.interestPendingPaise ? { interest: rupees(b.interestPendingPaise - now) } : {}) }); };
   const after = prev && prev.after, adv = prev ? prev.allocation.advancePaise : 0, od = loan.overdue, settle = data.settlement;
   return (
     <form className="fsheet fquick" onSubmit={save}>
@@ -68,6 +70,7 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
       <div className="fconfirm fq-line"><span>{T('Principal Still Out')}</span><b className="num">{inr(b.principalOutPaise)}</b></div>
       <label className="field"><span><b>{T('1. Interest received (₹)')}</b></span><input className="big" type="text" inputMode="decimal" value={f.interest} onChange={set('interest')} placeholder="0" />
         <small>{!ahead ? T(od.overduePaise > 0 ? '{0} is owed, {1} days late' : '{0} is owed now', [inr(b.interestPendingPaise), od.daysOverdue]) : b.advancePaise > 0 ? T('Nothing is owed now. {0} is already paid ahead.', [inr(b.advancePaise)]) : next ? T('Nothing is owed yet. This is the interest due on {0}.', [dateText(next.dueDate)]) : T('Nothing is owed now.')}</small></label>
+      {!ahead && <details className="fq-tds" open={f.tds !== '' || undefined}><summary>{T('The borrower deducted TDS')}</summary><label className="field"><span>{T('TDS deducted by borrower (₹)')}</span><input type="text" inputMode="decimal" value={f.tds} onChange={setTds} placeholder="0" /><small>{T('It clears the same interest, and goes to the TDS list to approve. It is not money received.')}</small></label></details>}
       {b.chargesPendingPaise > 0 && <label className="field"><span><b>{T('Charges received (₹)')}</b></span><input type="text" inputMode="decimal" value={f.charges} onChange={set('charges')} placeholder="0" /></label>}
       <label className="field"><span><b>{T('2. Principal returned (₹)')}</b>{' '}{T('Optional')}</span><input type="text" inputMode="decimal" value={f.principal} onChange={set('principal')} placeholder="0" />
         {od.principalOverduePaise > 0 && <small className="neg">{T('The end date was {0}: the principal is to come back.', [dateText(loan.maturityDate)])}</small>}</label>

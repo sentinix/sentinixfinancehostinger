@@ -12,7 +12,7 @@ const { today } = require('../utils/dates');
 const { fail } = require('../utils/http');
 
 const has = (req, k) => req.user.permissions.includes(k);
-const strip = ({ _id, tenantId, createdAt, updatedAt, lock, pan, ...rest }) => rest;   // pan: shown on the Chit + Finance Ledger only
+const strip = ({ _id, tenantId, createdAt, updatedAt, lock, pan, tan, ...rest }) => rest;   // pan, tan: shown on the Chit + Finance Ledger only
 const client404 = async id => (await FinClient.findOne({ id: String(id || '') }).lean()) || fail('No such borrower', 404);
 const loan404 = async id => (await FinLoan.findOne({ id: String(id || '') }).lean()) || fail('No such loan', 404);
 const amountOf = (v, what = 'the amount') => { try { const p = toPaise(v); if (!(p > 0)) throw new Error(); return p; } catch (e) { return fail(`Enter ${what} as an amount of money, more than zero`); } };
@@ -339,10 +339,23 @@ function paymentPlan(b) {
   const part = k => { if (b[k] == null || b[k] === '') return 0; try { const p = toPaise(b[k]); if (p < 0) throw new Error(); return p; } catch (e) { return fail(`Enter the ${k} part as an amount of money`); } };
   return { type, manual: type === 'manual' ? { principalPaise: part('principal'), interestPaise: part('interest'), chargesPaise: part('charges') } : {} };
 }
-function shareOut(loan, records, settings, amountPaise, plan, date, t) {
+// tdsPaise: tax the borrower cut from the interest. It clears interest before the money received is shared out.
+const cutFrom = (x, tdsPaise) => ({ ...x, interestPaise: x.interestPaise - tdsPaise, payoffPaise: x.payoffPaise - tdsPaise });
+function readTds(b) {
+  if (b.tds == null || String(b.tds).trim() === '' || Number(b.tds) === 0) return 0;
+  return amountOf(b.tds, 'the TDS the borrower cut');
+}
+function checkTds(tdsPaise, owedPaise, interestPaise) {
+  if (!tdsPaise) return;
+  if (tdsPaise > owedPaise) fail(owedPaise > 0 ? `The TDS cannot be more than the interest owed (${formatINR(owedPaise)})` : 'No interest is owed on this loan now, so there is nothing TDS can be cut from');
+  if (tdsPaise > interestPaise) fail('Enter TDS only with the interest it was cut from: this payment has less interest than TDS');
+}
+function shareOut(loan, records, settings, amountPaise, plan, date, t, tdsPaise = 0) {
   if (plan.type === 'settlement') {
-    const q = S.settlementQuote(loan, records, date, t);
+    let q = S.settlementQuote(loan, records, date, t);
     if (q.error) fail(q.error);
+    checkTds(tdsPaise, q.interestPaise, q.interestPaise - tdsPaise);
+    q = cutFrom(q, tdsPaise);
     if (q.payoffPaise <= 0) fail(q.advancePaise > 0 ? `Nothing is due; the borrower holds an advance of ${formatINR(q.advancePaise)}. Refund it, then close the loan.` : 'Nothing is due on this loan');
     if (amountPaise !== q.payoffPaise) fail(`The full settlement on ${date} is ${formatINR(q.payoffPaise)}`, 400, { code: 'settlement_amount', payoffPaise: q.payoffPaise });
     // The advance pays charges, interest and then principal; the money received pays the rest.
@@ -351,9 +364,11 @@ function shareOut(loan, records, settings, amountPaise, plan, date, t) {
     for (const k of ['interest', 'charges', 'principal']) { const use = Math.min(adv, q[k + 'Paise']); fromAdv[k] = use; adv -= use; }
     return { quote: q, fromAdv, allocation: { principalPaise: q.principalPaise - fromAdv.principal, interestPaise: q.interestPaise - fromAdv.interest, chargesPaise: q.chargesPaise - fromAdv.charges, advancePaise: 0, errors: [] } };
   }
-  const bal = B.balances(loan, records);
+  const owed = B.balances(loan, records), bal = { ...owed, interestPendingPaise: owed.interestPendingPaise - tdsPaise };
+  if (tdsPaise > owed.interestPendingPaise) checkTds(tdsPaise, owed.interestPendingPaise, tdsPaise);
   const a = B.allocate(bal, amountPaise, { type: plan.type, manual: plan.manual, order: settings.allocationOrder, advanceTreatment: settings.advanceTreatment });
   if (a.errors.length) fail(a.errors[0], 400, { errors: a.errors });
+  checkTds(tdsPaise, owed.interestPendingPaise, a.interestPaise);
   return { allocation: a };
 }
 const after = (bal, a) => ({ principalOutPaise: bal.principalOutPaise - a.principalPaise, interestPendingPaise: bal.interestPendingPaise - a.interestPaise,
@@ -366,13 +381,13 @@ exports.allocatePreview = async (req, res) => {
   if (loan.status !== 'active') fail('Payments are taken only on a running loan');
   const date = text(req.body.date, 10) || t, plan = paymentPlan(req.body);
   if (!I.isDate(date) || date > t) fail('Choose a payment date up to today');
-  const quote = S.settlementQuote(loan, records, date, t);
+  const tds = readTds(req.body), quote = cutFrom(S.settlementQuote(loan, records, date, t), tds);
   if (plan.type === 'settlement' && (req.body.amount == null || req.body.amount === '')) return res.json({ loan: view, settlement: quote });
   const amount = amountOf(req.body.amount, 'the amount received');
-  const r = shareOut(loan, records, settings, amount, plan, date, t);
-  const bal = B.balances(loan, records);
+  const r = shareOut(loan, records, settings, amount, plan, date, t, tds);
+  const b0 = B.balances(loan, records), bal = { ...b0, interestPendingPaise: b0.interestPendingPaise - tds };
   const a = r.allocation, adjusted = r.quote ? { ...bal, interestPendingPaise: bal.interestPendingPaise + r.quote.earlyInterestPaise, advancePaise: 0 } : bal;
-  res.json({ loan: view, amountPaise: amount, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...after(adjusted, a), monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
+  res.json({ loan: view, amountPaise: amount, tdsPaise: tds, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...after(adjusted, a), monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
 };
 
 // POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId }
@@ -384,14 +399,15 @@ exports.recordPayment = async (req, res) => {
   }
   const t = today(), meta = readPaymentMeta(b, t);
   if (meta.errors.length) fail(meta.errors[0]);
-  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), settings = await S.financeSettings();
+  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), tds = readTds(b), settings = await S.financeSettings();
   let saved;
   try {
     saved = await S.withLock(String(req.params.id), async loan => {
       if (loan.status !== 'active') fail(loan.status === 'closed' ? 'This loan is closed' : 'Payments are taken only after the money is given');
       if (meta.value.date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a payment cannot be earlier`);
+      if (requestId && await FinPayment.exists({ requestId })) throw Object.assign(new Error('Recorded already'), { code: 11000 });   // the same submission, a moment before: nothing is written twice
       await S.syncLocked(loan, t);
-      const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t), links = [];
+      const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t, tds), links = [];
       if (r.quote) {
         if (r.quote.early && r.quote.earlyInterestPaise > 0)
           links.push((await FinAccrual.create(S.accrualDoc(loan, r.quote.early, { date: meta.value.date, early: true }))).id);
@@ -399,9 +415,10 @@ exports.recordPayment = async (req, res) => {
         if (used > 0) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'advance_applied', date: meta.value.date, amountPaise: 0, interestPaise: r.fromAdv.interest,
           chargesPaise: r.fromAdv.charges, principalPaise: r.fromAdv.principal, advancePaise: -used, by: req.user.username, remarks: 'Advance used at full settlement' })).id);
       }
+      if (tds) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'tds', date: meta.value.date, amountPaise: 0, interestPaise: tds, by: req.user.username, remarks: 'TDS cut by the borrower' })).id);
       const a = r.allocation;
       const p = await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'receipt', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
-        amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise,
+        amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise, tdsPaise: tds,
         paymentType: plan.type, settlement: !!r.quote, links, mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, by: req.user.username });
       if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.value.date, closedBy: req.user.username, closeNote: `Full settlement, receipt ${p.receiptNo}` } });
       else await S.syncLocked(await loan404(loan.id), t);   // a backdated repayment: periods already charged are worked out again
@@ -412,7 +429,7 @@ exports.recordPayment = async (req, res) => {
     throw e;
   }
   res.locals.audit = { entityId: saved.id, next: { receiptNo: saved.receiptNo, loanId: saved.loanId, amountPaise: saved.amountPaise, principalPaise: saved.principalPaise, interestPaise: saved.interestPaise,
-    chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, mode: saved.mode, settlement: saved.settlement } };
+    chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, tdsPaise: saved.tdsPaise, mode: saved.mode, settlement: saved.settlement } };
   res.status(201).json({ payment: strip(saved), loan: (await oneLoan(saved.loanId)).view });
 };
 

@@ -31,6 +31,7 @@ export function particulars(L, r) {
     case 'waiver_charge': return L(`Charge discount: ${r.note}`, `கட்டணத் தள்ளுபடி: ${r.note}`);
     case 'charge': return L(`Charge: ${r.note}`, `கட்டணம்: ${r.note}`);
     case 'receipt': { const parts = [[r.interestPaise, L('interest', 'வட்டி')], [r.principalPaise, L('principal', 'அசல்')], [r.chargesPaise, L('charges', 'கட்டணம்')]].filter(x => x[0]); return L('Loan payment', 'கடன் வசூல்') + (parts.length ? ': ' + parts.map(([p, w]) => `${w} ${inr(p)}`).join(', ') : ''); }
+    case 'tds': return L('TDS cut by the client', 'வாடிக்கையாளர் பிடித்த TDS');
     case 'refund': return L('Advance refunded', 'முன்பணம் திருப்பித் தந்தது');
     default: return r.kind;
   }

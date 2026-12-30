@@ -34,7 +34,7 @@ function financeFigures(views) {
   const vs = views.filter(live), b = k => sum(vs, v => v.balances[k]);
   const matured = sum(vs, v => v.overdue.principalOverduePaise);
   return { loans: vs.length, activeLoans: vs.filter(v => v.status === 'active').length, givenPaise: b('disbursedPaise'), activePaise: sum(vs.filter(v => v.status === 'active'), v => v.principalPaise),
-    billedPaise: b('interestChargedPaise') + b('chargesPaise') + b('principalRepaidPaise') + matured, paidPaise: b('collectedPaise') - b('refundedPaise'), overduePaise: sum(vs, v => v.overdue.overduePaise),
+    billedPaise: b('interestChargedPaise') + b('chargesPaise') + b('principalRepaidPaise') + matured - b('tdsCutPaise'), paidPaise: b('collectedPaise') - b('refundedPaise'), overduePaise: sum(vs, v => v.overdue.overduePaise),
     daysOverdue: Math.max(0, ...vs.map(v => v.overdue.daysOverdue || 0)), outstandingPaise: b('totalPendingPaise'), principalOutPaise: b('principalOutPaise'), interestPendingPaise: b('interestPendingPaise'), chargesPendingPaise: b('chargesPendingPaise'),
     advancePaise: b('advancePaise'), lastPaymentDate: vs.map(v => v.balances.lastPaymentDate).sort().pop() || '' };
 }
@@ -70,6 +70,7 @@ function financeRows(views, recs) {
     for (const j of r.adjustments.filter(ok)) if (j.interestPaise + j.chargesPaise) rows.push({ ...base, date: j.date, kind: j.kind, note: j.kind === 'interest_recalc' ? '' : j.reason, duePaise: j.interestPaise + j.chargesPaise, paidPaise: 0 });
     for (const p of r.payments.filter(ok)) {
       if (p.kind === 'receipt') rows.push({ ...base, date: p.date, kind: 'receipt', mode: p.mode, receiptNo: p.receiptNo, principalPaise: p.principalPaise, interestPaise: p.interestPaise, chargesPaise: p.chargesPaise, duePaise: 0, paidPaise: p.amountPaise });
+      else if (p.kind === 'tds') rows.push({ ...base, date: p.date, kind: 'tds', duePaise: -p.interestPaise, paidPaise: 0 });   // no money: it lowers what is due
       else if (p.kind === 'refund') rows.push({ ...base, date: p.date, kind: 'refund', mode: p.mode, receiptNo: p.receiptNo, duePaise: -p.amountPaise, paidPaise: 0 });
     }
   }

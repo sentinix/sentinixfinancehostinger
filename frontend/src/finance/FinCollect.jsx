@@ -81,10 +81,10 @@ function CollectFor({ ctx, clientId, loanId, choose, canPay, type: type0, onSave
 
 function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   const t = ctx.data.today, b = loan.balances, od = loan.overdue;
-  const [f, setF] = useState({ amount: '', type: PAY_TYPES.some(p => p[0] === type0) ? type0 : 'auto', principal: '', interest: '', date: t, mode: 'cash', reference: '', remarks: '' });
+  const [f, setF] = useState({ amount: '', type: PAY_TYPES.some(p => p[0] === type0) ? type0 : 'auto', principal: '', interest: '', tds: '', date: t, mode: 'cash', reference: '', remarks: '' });
   const [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [review, setReview] = useState(false);
   const rid = useRef(requestId()), timer = useRef();
-  const set = k => e => { setF({ ...f, [k]: e.target.value, ...(k === 'date' && f.type === 'settlement' ? { amount: '' } : {}) }); setReview(false); };   // a new date: the settlement amount is worked out again
+  const set = k => e => { setF({ ...f, [k]: e.target.value, ...(['date', 'tds'].includes(k) && f.type === 'settlement' ? { amount: '' } : {}) }); setReview(false); };   // a new date: the settlement amount is worked out again
   // The server works out the split (and, for a full settlement, the amount); the screen only shows it.
   useEffect(() => {
     clearTimeout(timer.current);
@@ -92,18 +92,18 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
     if (!settle && !amountText(f.amount)) { setPrev(null); setPErr(''); return undefined; }
     timer.current = setTimeout(async () => {
       try {
-        const r = await api(`/finance/loans/${loan.id}/allocate`, 'POST', { ...f, amount: settle && !amountText(f.amount) ? '' : amountText(f.amount) });
+        const r = await api(`/finance/loans/${loan.id}/allocate`, 'POST', { ...f, tds: amountText(f.tds), amount: settle && !amountText(f.amount) ? '' : amountText(f.amount) });
         if (settle && !amountText(f.amount) && r.settlement) { if (r.settlement.error) { setPErr(r.settlement.error); setPrev(null); } else setF(x => ({ ...x, amount: (r.settlement.payoffPaise / 100).toFixed(2).replace(/\.00$/, '') })); return; }
         setPrev(r); setPErr('');
       } catch (e) { setPrev(null); setPErr(e.message); }
     }, 300);
     return () => clearTimeout(timer.current);
-  }, [f.amount, f.type, f.principal, f.interest, f.date]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [f.amount, f.type, f.principal, f.interest, f.date, f.tds]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     if (busy) return;
     setBusy(true); setErr('');
     try {
-      const r = await api(`/finance/loans/${loan.id}/payments`, 'POST', { ...f, amount: amountText(f.amount), requestId: rid.current });
+      const r = await api(`/finance/loans/${loan.id}/payments`, 'POST', { ...f, tds: amountText(f.tds), amount: amountText(f.amount), requestId: rid.current });
       setDone(r.payment); rid.current = requestId(); onSaved();
     } catch (x) { setErr(x.message); }
     setBusy(false);
@@ -111,7 +111,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   if (done) return (
     <div className="panel">
       <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {done.settlement ? T('Full settlement: the loan is closed') : T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
-      <div className="acts"><Link className="btn pri" to={finPath.receipt(done.id)}>{T('Print Receipt')}</Link><button type="button" className="btn" onClick={() => { setDone(null); setF({ ...f, amount: '', reference: '', remarks: '', type: 'auto' }); setReview(false); }}>{T('Record another payment')}</button>{!ctx.user.collectorOnly && <Link className="btn" to={finPath.ledger(loan.clientId, loan.id)}>{T('View Ledger')}</Link>}</div>
+      <div className="acts"><Link className="btn pri" to={finPath.receipt(done.id)}>{T('Print Receipt')}</Link><button type="button" className="btn" onClick={() => { setDone(null); setF({ ...f, amount: '', tds: '', reference: '', remarks: '', type: 'auto' }); setReview(false); }}>{T('Record another payment')}</button>{!ctx.user.collectorOnly && <Link className="btn" to={finPath.ledger(loan.clientId, loan.id)}>{T('View Ledger')}</Link>}</div>
     </div>
   );
   if (loan.status !== 'active') return <div className="panel"><p className="note">{loan.status === 'closed' ? T('{0} is closed; it takes no payments.', [loan.loanNo]) : T('{0} is not running; it takes no payments.', [loan.loanNo])}</p></div>;
@@ -124,7 +124,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
           [T('Overdue'), od.overduePaise ? T('{0} · {1} days', [inr(od.overduePaise), od.daysOverdue]) : T('Nothing'), od.overduePaise ? 'neg' : 'pos'], b.advancePaise > 0 && [T('Advance held'), inr(b.advancePaise), 'pos'],
           [T('Next due'), loan.nextDue ? T('{0} · about {1}', [dateText(loan.nextDue.dueDate), inr(loan.nextDue.estimatePaise)]) : '–'], [T('Last payment'), dateText(b.lastPaymentDate)]]} />
         {canPay && <form className="fform" onSubmit={e => { e.preventDefault(); if (ok) setReview(true); }}>
-          <fieldset className="fpills"><legend>{T('Payment for')}</legend>{PAY_TYPES.map(([k, txt, hint]) => <label key={k} className={f.type === k ? 'on' : ''} title={T(hint)}><input type="radio" name="ptype" checked={f.type === k} onChange={() => { setF({ ...f, type: k, amount: k === 'settlement' ? '' : f.amount }); setReview(false); }} />{T(txt)}</label>)}</fieldset>
+          <fieldset className="fpills"><legend>{T('Payment for')}</legend>{PAY_TYPES.map(([k, txt, hint]) => <label key={k} className={f.type === k ? 'on' : ''} title={T(hint)}><input type="radio" name="ptype" checked={f.type === k} onChange={() => { setF({ ...f, type: k, tds: k === 'principal' ? '' : f.tds, amount: k === 'settlement' ? '' : f.amount }); setReview(false); }} />{T(txt)}</label>)}</fieldset>
           <p className="sub">{T((PAY_TYPES.find(p => p[0] === f.type) || [])[2] || '')}</p>
           <label className="field"><span>{T('Amount received (₹)')}{' '}<i className="req">{T('required')}</i></span><input className="big" type="text" inputMode="decimal" value={f.amount} onChange={set('amount')} placeholder="0" autoFocus readOnly={f.type === 'settlement'} /></label>
           {f.type === 'manual' && <div className="frow"><label className="field">{T('To principal (₹)')}<input type="text" inputMode="decimal" value={f.principal} onChange={set('principal')} /></label><label className="field">{T('To interest (₹)')}<input type="text" inputMode="decimal" value={f.interest} onChange={set('interest')} /></label></div>}
@@ -133,6 +133,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
             <label className="field">{T('Payment date')}<input type="date" value={f.date} max={t} min={loan.disbursement && loan.disbursement.date} onChange={set('date')} /></label>
             {f.mode !== 'cash' && <label className="field">{T('Transaction reference')}<input type="text" value={f.reference} onChange={set('reference')} placeholder={T('UPI / UTR number')} maxLength={80} /></label>}
           </div>
+          {f.type !== 'principal' && <label className="field">{T('TDS deducted by borrower (₹)')}<input type="text" inputMode="decimal" value={f.tds} onChange={set('tds')} placeholder={T('Optional')} /><small className="sub">{T('Only if they cut tax from the interest. Type the money received above, without this. The TDS clears the same interest, and goes to the TDS list to approve.')}</small></label>}
           <label className="field">{T('Remarks')}<input type="text" value={f.remarks} onChange={set('remarks')} maxLength={200} placeholder={T('Optional')} /></label>
           {!review && <div className="acts"><button className="btn pri big" disabled={!ok}>{T('Continue ›')}</button></div>}
         </form>}
@@ -146,6 +147,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
             <tr><td>{T('Interest')}</td><td className="r num">{inr(a.interestPaise)}</td></tr>
             <tr><td>{T('Principal')}</td><td className="r num">{inr(a.principalPaise)}</td></tr>
             {a.advancePaise > 0 && <tr><td>{T('Kept as advance')}</td><td className="r num">{inr(a.advancePaise)}</td></tr>}
+            {prev.tdsPaise > 0 && <tr><td>{T('TDS deducted by borrower (clears interest)')}</td><td className="r num">{inr(prev.tdsPaise)}</td></tr>}
             <tr className="ftotal"><td>{T('Amount received')}</td><td className="r num">{inr(prev.amountPaise)}</td></tr>
           </tbody></table>
           <h3>{T('After this payment')}</h3>

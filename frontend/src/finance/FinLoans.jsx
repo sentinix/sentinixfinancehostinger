@@ -185,7 +185,7 @@ export function LoanDetail({ ctx }) {
   const appr = may(ctx, 'financeapprove'), edit = may(ctx, 'finance', 'financeapprove'), active = l.status === 'active';
   const act = (title, path, opts = {}) => confirm(ctx, { title, reason: !!opts.reason, confirmLabel: opts.label || T('Confirm'), danger: !!opts.danger, children: opts.children,
     onConfirm: async reason => { await api(`/finance/loans/${l.id}/${path}`, 'POST', { ...(opts.body || {}), reason }); ctx.toast(opts.done || T('Saved')); reload(); } });
-  const receipts = payments.filter(p => p.kind !== 'advance_applied');
+  const receipts = payments.filter(p => !['advance_applied', 'tds'].includes(p.kind));
   return (
     <>
       <FinHead title={`${l.loanNo} · ${c.name || ''}`} sub={<><Badge status={l.displayStatus} /> · {T('Shop {0} · {1} · {2} at {3}', [c.shopNo, c.phone, inr(l.principalPaise), rateText(l.rate)])}, {methodText(l.method)}</>}>

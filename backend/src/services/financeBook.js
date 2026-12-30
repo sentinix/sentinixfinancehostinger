@@ -52,7 +52,7 @@ function balances(loan, { accruals = [], adjustments = [], payments = [] }, asOf
     interestPaidPaise: interestPaid, interestPendingPaise: interestPending,
     chargesPaise: chargesAdded - chargesWaived, chargesPaidPaise: chargesPaid, chargesPendingPaise: chargesPending,
     advancePaise: advance, owedPaise: owed, totalPendingPaise: Math.max(0, owed - advance),
-    collectedPaise: sum(receipts, 'amountPaise'), refundedPaise: -sum(refunds, 'amountPaise'), lastPaymentDate: last, receiptCount: receipts.length
+    tdsCutPaise: sum(P.filter(p => p.kind === 'tds'), 'interestPaise'), collectedPaise: sum(receipts, 'amountPaise'), refundedPaise: -sum(refunds, 'amountPaise'), lastPaymentDate: last, receiptCount: receipts.length
   };
 }
 
@@ -139,7 +139,7 @@ function ledgerRows(loan, records) {
     if (j.status === 'reversed') ev.push({ kind: 'reversal', date: j.reversedDate, seq: j.seq || 0, ref: j.adjNo || '', description: `Reversed: ${what}`, interestChargedPaise: -(j.interestPaise || 0), chargesPaise: -(j.chargesPaise || 0), reversal: true });
   }
   for (const p of records.payments) {
-    const what = p.kind === 'advance_applied' ? 'Advance used for interest' : p.kind === 'refund' ? 'Advance refunded' : `Payment received (${p.mode || ''}${p.reference ? ', ' + p.reference : ''})${p.settlement ? ', full settlement' : ''}`;
+    const what = p.kind === 'advance_applied' ? 'Advance used for interest' : p.kind === 'tds' ? 'TDS cut by the borrower' : p.kind === 'refund' ? 'Advance refunded' : `Payment received (${p.mode || ''}${p.reference ? ', ' + p.reference : ''})${p.settlement ? ', full settlement' : ''}`;
     const row = { ref: p.receiptNo || '', description: what, principalRepaidPaise: p.principalPaise || 0, interestPaidPaise: p.interestPaise || 0, chargesPaidPaise: p.chargesPaise || 0, advancePaise: p.advancePaise || 0, cashPaise: p.amountPaise || 0 };
     add('payment', p, row);
     if (p.status === 'reversed') ev.push({ kind: 'reversal', date: p.reversedDate, seq: p.seq || 0, ref: p.receiptNo || '', description: `Reversed: ${what} (${p.reverseReason || ''})`, reversal: true,

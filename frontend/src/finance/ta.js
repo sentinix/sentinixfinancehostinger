@@ -809,5 +809,11 @@ export default {
  "‹ Back": "‹ பின்செல்",
  "‹ Back to {0}": "‹ {0} க்குத் திரும்பு",
  "‹ Change": "‹ மாற்று",
- "‹ Previous": "‹ முந்தையது"
+ "‹ Previous": "‹ முந்தையது",
+ "TDS deducted by borrower (₹)": "கடன் வாங்கியவர் பிடித்த TDS (₹)",
+ "TDS deducted by borrower (clears interest)": "கடன் வாங்கியவர் பிடித்த TDS (வட்டியில் கழிகிறது)",
+ "TDS you deducted (also cleared from interest)": "நீங்கள் பிடித்த TDS (வட்டியில் கழிக்கப்பட்டது)",
+ "The borrower deducted TDS": "கடன் வாங்கியவர் TDS பிடித்தார்",
+ "Only if they cut tax from the interest. Type the money received above, without this. The TDS clears the same interest, and goes to the TDS list to approve.": "வட்டியில் வரி பிடித்திருந்தால் மட்டும். மேலே கையில் வந்த தொகையை மட்டும் எழுதவும். இந்த TDS அதே வட்டியில் கழியும்; ஒப்புதலுக்கு TDS பட்டியலில் வரும்.",
+ "It clears the same interest, and goes to the TDS list to approve. It is not money received.": "இது அதே வட்டியில் கழியும்; ஒப்புதலுக்கு TDS பட்டியலில் வரும். இது கையில் வந்த பணம் அல்ல."
 };

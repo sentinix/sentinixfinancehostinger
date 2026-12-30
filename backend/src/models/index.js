@@ -45,6 +45,7 @@ module.exports = {
   LedgerLink: require('./LedgerLink'),
   TdsEntry: require('./TdsEntry'),
   TdsChallan: require('./TdsChallan'),
+  TdsDismissal: require('./TdsDismissal'),
   VegParty: require('./VegParty'),
   VegLot: require('./VegLot'),      // legacy, migration only
   VegSale: require('./VegSale'),    // legacy, migration only

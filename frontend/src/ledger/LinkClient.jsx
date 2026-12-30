@@ -27,8 +27,8 @@ export function LinkBox({ L, person, rows, reload, toast }) {
   </div>;
 }
 export function PanBox({ L, person, reload, toast }) {
-  const [v, setV] = useState(null), [busy, setBusy] = useState(false);
-  const put = async e => { e.preventDefault(); setBusy(true); try { await api('/client-ledger/pan', 'POST', { memberId: person.memberId, clientId: (person.clients[0] || {}).id, pan: v }); toast(L('PAN saved', 'PAN சேமிக்கப்பட்டது')); setV(null); await reload(); } catch (x) { toast(x.message); } finally { setBusy(false); } };
-  if (v === null) return <button type="button" className="btn sm no-print" onClick={() => setV(person.pan)}>{person.pan ? L('Change PAN', 'PAN மாற்று') : L('Add PAN', 'PAN சேர்')}</button>;
-  return <form className="cl-pan no-print" onSubmit={put}><input aria-label="PAN" autoFocus value={v} maxLength={10} placeholder="ABCDE1234F" onChange={e => setV(e.target.value.toUpperCase())} /><button className="btn sm pri" disabled={busy}>{L('Save', 'சேமி')}</button><button type="button" className="btn sm" onClick={() => setV(null)}>{L('Cancel', 'வேண்டாம்')}</button></form>;
+  const [v, setV] = useState(null), [tan, setTan] = useState(''), [busy, setBusy] = useState(false), fin = person.clients[0];
+  const put = async e => { e.preventDefault(); setBusy(true); try { await api('/client-ledger/pan', 'POST', { memberId: person.memberId, clientId: (fin || {}).id, pan: v, ...(fin ? { tan } : {}) }); toast(L('Saved', 'சேமிக்கப்பட்டது')); setV(null); await reload(); } catch (x) { toast(x.message); } finally { setBusy(false); } };
+  if (v === null) return <button type="button" className="btn sm no-print" onClick={() => { setV(person.pan); setTan(person.tan || ''); }}>{fin ? L('PAN and TAN', 'PAN, TAN') : person.pan ? L('Change PAN', 'PAN மாற்று') : L('Add PAN', 'PAN சேர்')}</button>;
+  return <form className="cl-pan no-print" onSubmit={put}><input aria-label="PAN" autoFocus value={v} maxLength={10} placeholder="ABCDE1234F" onChange={e => setV(e.target.value.toUpperCase())} />{fin && <input aria-label={L('TAN, if they cut TDS', 'TDS பிடிப்பவர் என்றால் TAN')} title={L('TAN, if they cut TDS from the interest they pay', 'செலுத்தும் வட்டியில் TDS பிடிப்பவர் என்றால் அவர் TAN')} value={tan} maxLength={10} placeholder="TAN: ABCD12345E" onChange={e => setTan(e.target.value.toUpperCase())} />}<button className="btn sm pri" disabled={busy}>{L('Save', 'சேமி')}</button><button type="button" className="btn sm" onClick={() => setV(null)}>{L('Cancel', 'வேண்டாம்')}</button></form>;
 }

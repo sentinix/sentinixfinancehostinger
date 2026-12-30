@@ -22,11 +22,14 @@ const tdsEntrySchema = new Schema({
   note: { type: String, default: '', maxlength: 200 },
   challan: { date: { type: String, default: '' }, no: { type: String, default: '' }, id: { type: String, default: '' }, by: { type: String, default: '' } },            // payable: the deposit; id: its TdsChallan
   credit: { date: { type: String, default: '' }, amountPaise: { type: Number, default: 0 }, quarter: { type: String, default: '' }, note: { type: String, default: '', maxlength: 200 }, by: { type: String, default: '' } },     // receivable: the credit seen in 26AS / 168 and the quarter the deductor filed it in
+  // The payments an approved suggestion came from ('expense:<id>', 'finexpense:<id>', 'finpayment:<id>'); one payment is in one standing entry only.
+  sources: { type: [String], default: undefined }, sourced: { type: Boolean, default: false },
   status: { type: String, enum: ['posted', 'reversed'], default: 'posted' },
   reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' }, reversedDate: { type: String, default: '' },
   by: { type: String, default: '' }
 }, withOptions());
 
 tdsEntrySchema.index({ tenantId: 1, date: 1 });
+tdsEntrySchema.index({ tenantId: 1, sources: 1 }, { unique: true, partialFilterExpression: { status: 'posted', sourced: true } });
 tdsEntrySchema.plugin(tenantPlugin);
 module.exports = model('TdsEntry', tdsEntrySchema, 'tdsentries');
