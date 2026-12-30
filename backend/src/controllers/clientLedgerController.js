@@ -1,7 +1,7 @@
 // The Chit + Finance Ledger: a client's Chit account and Finance account read as one, everyone's dues over both, the profit and loss of both, and the TDS register.
 // The figures are the Chit's and Finance's own (chitBookController, financeController): nothing is worked out a second way. A user sees only the business their role opens.
 'use strict';
-const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, Setting, LedgerLink, TdsEntry, TdsChallan, TdsDismissal, FinPayment } = require('../models');
+const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, Setting, LedgerLink, TdsEntry, TdsChallan, TdsDismissal, FinPayment, FinLoan, FinAccrual, ChitAuction, ChitPayment } = require('../models');
 const chitBook = require('./chitBookController');
 const { portfolio } = require('./financeController');
 const companyStore = require('../services/chitCompanyStore');
@@ -12,6 +12,7 @@ const T = require('../services/tds');
 const G = require('../services/tdsSuggest');
 const { nameKey, people, financeFigures, chitRows, financeRows, inOrder, loanSchedule } = require('../services/clientLedger');
 const { toPaise } = require('../services/money');
+const { DATE } = require('../models/options');
 const { today, isDate } = require('../utils/dates');
 const { fail } = require('../utils/http');
 
@@ -145,6 +146,20 @@ exports.profitLoss = async (req, res) => {
   res.json({ from, to, today: today(), sees, chit, finance, shared });
 };
 
+// GET /client-ledger/records?from&to: what is stored at all, so an empty report explains itself: how many records of each kind, the first and last date, how many in the dates asked,
+// and how many have a date nobody can read (services/dateFormat.js). Reversed records are left out, as in the reports.
+exports.records = async (req, res) => {
+  const { from, to } = range(req), sees = seesOf(req), d = '$_d', iso = { $and: [{ $eq: [{ $type: d }, 'string'] }, { $regexMatch: { input: { $cond: [{ $eq: [{ $type: d }, 'string'] }, d, ''] }, regex: DATE } }] };
+  const list = [...(sees.chit ? [['auctions', ChitAuction, { status: 'held' }], ['collections', ChitPayment, { status: 'held', kind: { $in: ['payment', 'advance'] } }]] : []),
+    ...(sees.finance ? [['loans', FinLoan, { status: { $in: ['active', 'closed'] } }, '$dateGiven'], ['interest', FinAccrual, { status: 'posted' }], ['receipts', FinPayment, { status: 'posted', kind: 'receipt' }], ['financeExpenses', FinExpense, { status: 'posted' }]] : []),
+    ...(has(req, 'expenses') ? [['expenses', Expense, {}], ...(has(req, 'cashview') ? [['cashExpenses', CashTxn, { kind: 'expense', status: 'confirmed' }]] : [])] : [])];
+  res.json({ from, to, list: await Promise.all(list.map(async ([key, Model, where, field = '$date']) => {
+    const [r] = await Model.aggregate([{ $match: where }, { $project: { _d: field } }, { $project: { _d: 1, ok: iso } },
+      { $group: { _id: null, count: { $sum: 1 }, unread: { $sum: { $cond: ['$ok', 0, 1] } }, first: { $min: { $cond: ['$ok', d, null] } }, last: { $max: { $cond: ['$ok', d, null] } }, within: { $sum: { $cond: [{ $and: ['$ok', { $gte: [d, from] }, { $lte: [d, to] }] }, 1, 0] } } } }]);
+    return { key, count: 0, unread: 0, within: 0, ...(r || {}), _id: undefined, first: (r && r.first) || '', last: (r && r.last) || '' };
+  })) });
+};
+
 // ---- The TDS register
 
 const entry404 = async (req, side) => {
@@ -178,8 +193,8 @@ exports.setCompany = async (req, res) => {
   res.json({ tan, pan });
 };
 
-// POST /client-ledger/tds { side, business, kind, date, party, memberId?, clientId?, pan?, tan?, section?, gross, rate, tds?, note?, suggestion?, year? }. suggestion: the key of the suggestion this
-// entry was changed from before saving; its payments are then not suggested again.
+// POST /client-ledger/tds { side, business, kind, date, party, memberId?, clientId?, pan?, tan?, section?, gross, rate, tds?, note?, suggestion?, from?, to? }. suggestion: the key of the suggestion this
+// entry was changed from before saving, with the dates it was shown for; its payments are then not suggested again.
 exports.createTds = async (req, res) => {
   const b = req.body || {}, edits = editsOf(req), { value: v, errors } = T.readEntry(b, today());
   if (errors.length) fail(errors[0], 400, { errors });
@@ -197,19 +212,19 @@ exports.createTds = async (req, res) => {
 
 const post = async (req, doc) => { try { return await TdsEntry.create({ ...doc, by: req.user.username }); } catch (e) { if (e.code === 11000) fail('These payments are already in the register. Load the page again', 409); throw e; } };
 
-// ---- Suggested entries (services/tdsSuggest.js). The payments of a whole tax year are read, whoever asks, because the limit is the company's; a user gets only the suggestions they
+// ---- Suggested entries (services/tdsSuggest.js) of the dates chosen. The payments from 1 April of the first year are read, whoever asks, because the limit is the company's; a user gets only the suggestions they
 // may save themselves, and those about expenses only with the Expenses permission.
-async function suggestions(req, year) {
-  const { from, to } = G.yearRange(year), date = { $gte: from, $lte: to }, posted = { status: 'posted', date };
+async function suggestions(req, { from, to }) {
+  const date = { $gte: G.yearStart(from), $lte: G.yearEnd(to) }, inDates = x => x.date >= from && x.date <= to, posted = { status: 'posted', date };
   const [own, fin, paid, clients, entries, known, off] = await Promise.all([Expense.find({ date }).lean(), FinExpense.find(posted).lean(), FinPayment.find({ ...posted, kind: { $in: ['receipt', 'advance_applied'] }, interestPaise: { $gt: 0 } }).lean(), FinClient.find().select('id name pan tan mergedInto').lean(),
-    TdsEntry.find(posted).lean(), TdsEntry.find({ status: 'posted', $or: [{ pan: { $gt: '' } }, { tan: { $gt: '' } }] }).sort({ date: 1, _id: 1 }).select('side party clientId pan tan').lean(), TdsDismissal.find({ year }).sort({ _id: -1 }).lean()]);
+    TdsEntry.find(posted).lean(), TdsEntry.find({ status: 'posted', $or: [{ pan: { $gt: '' } }, { tan: { $gt: '' } }] }).sort({ date: 1, _id: 1 }).select('side party clientId pan tan').lean(), TdsDismissal.find({ year: { $gte: T.yearOf(from), $lte: T.yearOf(to) } }).sort({ _id: -1 }).lean()]);
   const pans = new Map(), tans = new Map(), byId = new Map(clients.map(c => [c.id, c])), txns = [], unnamed = { count: 0, amountPaise: 0 };
   for (const e of known) { if (e.pan) pans.set(e.side + (e.clientId || nameKey(e.party)), e.pan); if (e.tan && e.clientId) tans.set(e.clientId, e.tan); }
   const spent = (key, x, business, amountPaise) => {
-    const kind = G.kindOf(x.category, x.payee), who = nameKey(x.payee);
+    const kind = G.kindOf(x.category, x.payee, x.note), who = nameKey(x.payee);
     if (!kind) return;
-    if (!who) { unnamed.count++; unnamed.amountPaise += amountPaise; return; }
-    txns.push({ key, side: 'payable', kind, business, date: x.date, party: x.payee.trim(), who, amountPaise, ref: x.category, pan: pans.get('payable' + who) || '' });
+    if (!who) { if (inDates(x)) { unnamed.count++; unnamed.amountPaise += amountPaise; } return; }
+    txns.push({ key, side: 'payable', kind, business, date: x.date, party: x.payee.trim(), who, amountPaise, ref: x.note ? `${x.category} (${x.note})` : x.category, pan: pans.get('payable' + who) || '' });
   };
   for (const x of own) spent('expense:' + x.id, x, x.module || 'common', Math.round(x.amount * 100));
   for (const x of fin) spent('finexpense:' + x.id, x, 'finance', x.amountPaise);
@@ -220,29 +235,30 @@ async function suggestions(req, year) {
   // Entries whose payment was later deleted or reversed: the register still has them, so they are named.
   const there = new Set([...own.map(x => 'expense:' + x.id), ...fin.map(x => 'finexpense:' + x.id), ...paid.map(x => 'finpayment:' + x.id)]);
   const may = maySuggest(req);
-  return { list: G.suggest({ txns, entries, dismissed: new Set(off.flatMap(d => d.sources)) }).filter(may).map(s => ({ ...s, year })), dismissed: off.filter(may), unnamed, gone: entries.filter(e => (e.sources || []).some(k => !there.has(k)) && may(e)) };
+  return { list: G.suggest({ txns: txns.filter(x => x.date <= to), entries, dismissed: new Set(off.flatMap(d => d.sources)) }).filter(s => inDates(s) && may(s)), dismissed: off.filter(d => inDates(d) && may(d)), unnamed, scanned: txns.filter(inDates).length + unnamed.count, gone: entries.filter(e => (e.sources || []).some(k => !there.has(k)) && inDates(e) && may(e)) };
 }
 const maySuggest = req => { const edits = editsOf(req), spend = has(req, 'expenses'); return s => edits[s.business] && (s.side === 'receivable' || spend); };
-const yearIn = v => { const y = id(v) || T.yearOf(today()); if (!/^\d{4}-\d{2}$/.test(y) || T.yearOf(`${y.slice(0, 4)}-04-01`) !== y) fail('Choose a valid tax year'); return y; };
-const suggested = async (req, b) => { const year = yearIn(b.year); return (year < G.FIRST_YEAR ? null : (await suggestions(req, year)).list.find(s => s.key === id(b.suggestion || b.key))) || fail('This suggestion has changed or is already done. Load the page again', 409); };
+// The dates to scan: as chosen, but not before the first year whose limits are known, and not past today. null: nothing of them is left.
+const scanOf = q => { const { from, to } = range({ query: q }), t = today(), s = { from: from < G.FIRST_DATE ? G.FIRST_DATE : from, to: to > t ? t : to }; return s.from <= s.to ? s : null; };
+const suggested = async (req, b) => { const scan = scanOf(b); return (scan && (await suggestions(req, scan)).list.find(s => s.key === id(b.suggestion || b.key))) || fail('This suggestion has changed or is already done. Load the page again', 409); };
 
-// GET /client-ledger/tds-suggestions?year=2026-27: what is not in the register yet, what was dismissed, commission or interest paid with no name, and entries whose payment is gone.
+// GET /client-ledger/tds-suggestions?from&to: what is not in the register yet, what was dismissed, commission or interest paid with no name, and entries whose payment is gone.
 exports.listSuggestions = async (req, res) => {
-  const year = yearIn(req.query.year), edits = editsOf(req);
-  if (year < G.FIRST_YEAR) return res.json({ year, tooOld: true, list: [], dismissed: [], unnamed: { count: 0, amountPaise: 0 }, gone: [] });
-  const s = await suggestions(req, year);
-  res.json({ year, limits: G.LIMIT_PAISE, unnamed: edits.common && has(req, 'expenses') ? s.unnamed : { count: 0, amountPaise: 0 }, gone: s.gone.map(e => ({ id: e.id, party: e.party, date: e.date, tdsPaise: e.tdsPaise })),
-    list: s.list.map(({ sources, totalPaise, ...x }) => ({ ...x, ...(edits.common ? { totalPaise } : {}) })), dismissed: s.dismissed.map(d => ({ id: d.id, side: d.side, kind: d.kind, business: d.business, party: d.party, date: d.date, grossPaise: d.grossPaise, tdsPaise: d.tdsPaise, by: d.by })) });
+  const scan = scanOf(req.query), edits = editsOf(req);
+  if (!scan) return res.json({ scan, firstDate: G.FIRST_DATE, list: [], dismissed: [], unnamed: { count: 0, amountPaise: 0 }, gone: [] });
+  const s = await suggestions(req, scan);
+  res.json({ scan, firstDate: G.FIRST_DATE, unnamed: edits.common && has(req, 'expenses') ? s.unnamed : { count: 0, amountPaise: 0 }, ...(edits.common && has(req, 'expenses') ? { scanned: s.scanned } : {}), gone: s.gone.map(e => ({ id: e.id, party: e.party, date: e.date, tdsPaise: e.tdsPaise })),
+    list: s.list.map(({ sources, totalPaise, ...x }) => ({ ...x, ...(edits.common ? { totalPaise } : {}) })), dismissed: s.dismissed.map(d => ({ id: d.id, year: d.year, side: d.side, kind: d.kind, business: d.business, party: d.party, date: d.date, grossPaise: d.grossPaise, tdsPaise: d.tdsPaise, by: d.by })) });
 };
 
-// POST /client-ledger/tds-suggestions/approve { key, year }: the suggestion, worked out again here, goes into the register as it was shown.
+// POST /client-ledger/tds-suggestions/approve { key, from, to }: the suggestion, worked out again here, goes into the register as it was shown.
 exports.approveSuggestion = async (req, res) => {
   const s = await suggested(req, req.body || {}), { side, business, kind, date, party, clientId, pan, tan, section, grossPaise, rateBp, tdsPaise, sources } = s;
   const e = await post(req, { side, business, kind, date, party, clientId, pan, tan: side === 'receivable' ? tan : '', section, grossPaise, rateBp, tdsPaise, note: '', sources, sourced: true });
   res.locals.audit = { entityId: e.id, next: { side, business, party, date, grossPaise, tdsPaise, payments: sources.length } };
   res.status(201).json(answer(e.toObject(), editsOf(req)));
 };
-// POST /client-ledger/tds-suggestions/dismiss { key, year }: not needed (exempt). Later payments to the same person are still suggested.
+// POST /client-ledger/tds-suggestions/dismiss { key, from, to }: not needed (exempt). Later payments to the same person are still suggested.
 exports.dismissSuggestion = async (req, res) => {
   const { year, side, kind, business, party, date, grossPaise, tdsPaise, sources } = await suggested(req, req.body || {});
   const d = await TdsDismissal.create({ year, side, kind, business, party, date, grossPaise, tdsPaise, sources, by: req.user.username });

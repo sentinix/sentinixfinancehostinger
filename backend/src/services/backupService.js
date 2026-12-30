@@ -59,6 +59,7 @@ async function restoreBackup(data) {
     if (docs.length) await db.collection(name).insertMany(docs, { ordered: true });
   }
   await require('./tenancyMigration').ensureTenancy(); // a backup from before tenants has records with none: they belong to the first organization
+  await require('./dateFormat').fixDates();
 }
 
 module.exports = { writeBackup, readBackup, restoreBackup, collectionNames };

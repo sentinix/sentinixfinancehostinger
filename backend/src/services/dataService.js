@@ -199,6 +199,7 @@ async function prepareDatabase() {
   await dropLegacyIndexes();
   await ensureTenancy();   // the first organization, and every existing user and record belongs to it
   await companyWinsOnce();
+  await require('./dateFormat').fixDates();   // dates put into the database another way (DD-MM-YYYY), so every report finds them
   await runWithTenant(DEFAULT_TENANT_ID, async () => {
     if (!(await Setting.exists({}))) {
       console.log('Empty database: setting up business settings and masters');
