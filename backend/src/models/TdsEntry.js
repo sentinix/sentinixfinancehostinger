@@ -9,8 +9,8 @@ const { newId } = require('../utils/ids');
 const tdsEntrySchema = new Schema({
   id: { type: String, required: true, unique: true, default: () => newId('td') },
   side: { type: String, enum: ['payable', 'receivable'], required: true },
-  business: { type: String, enum: ['chit', 'finance'], required: true },
-  kind: { type: String, enum: ['commission', 'interest', 'bank_interest', 'other'], required: true },
+  business: { type: String, enum: ['chit', 'finance', 'common'], required: true },   // common: shared by both, such as the auditor's fee
+  kind: { type: String, enum: ['commission', 'interest', 'contractor', 'professional', 'technical', 'bank_interest', 'other'], required: true },
   date: { type: String, required: true, match: DATE },          // paid or credited, whichever came first
   party: { type: String, required: true, maxlength: 80 },
   memberId: { type: String, default: '' }, clientId: { type: String, default: '' },   // the Chit member or Finance client the party is, when they are one

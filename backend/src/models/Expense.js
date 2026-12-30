@@ -9,6 +9,7 @@ const expenseSchema = new Schema({
   date: { type: String, required: true, match: DATE, index: true },
   category: { type: String, required: true, trim: true, maxlength: 40 },
   amount: { type: Number, required: true, min: 0.01 },
+  module: { type: String, enum: ['chit', 'finance', 'common'], default: 'common' },   // the business it was for; common: shared (and every expense from before this was asked)
   mode: { type: String, default: '', trim: true, maxlength: 40 },
   payee: { type: String, default: '', trim: true, maxlength: 80 },     // who was paid
   note: { type: String, default: '', trim: true, maxlength: 200 },

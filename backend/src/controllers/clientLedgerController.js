@@ -1,7 +1,7 @@
 // The Chit + Finance Ledger: a client's Chit account and Finance account read as one, everyone's dues over both, the profit and loss of both, and the TDS register.
 // The figures are the Chit's and Finance's own (chitBookController, financeController): nothing is worked out a second way. A user sees only the business their role opens.
 'use strict';
-const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, LedgerLink, TdsEntry, TdsChallan } = require('../models');
+const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, Setting, LedgerLink, TdsEntry, TdsChallan } = require('../models');
 const chitBook = require('./chitBookController');
 const { portfolio } = require('./financeController');
 const companyStore = require('../services/chitCompanyStore');
@@ -16,8 +16,9 @@ const { fail } = require('../utils/http');
 
 const CHIT = ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect'], FIN = ['finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'];
 const has = (req, ...keys) => keys.some(k => req.user.permissions.includes(k));
-const seesOf = req => ({ chit: has(req, ...CHIT), finance: has(req, ...FIN) });
-const editsOf = req => ({ chit: has(req, 'auction'), finance: has(req, 'finance', 'financeapprove'), link: has(req, 'auction') && has(req, 'finance') });
+// 'common' entries belong to both businesses: only a login with both sees them, and only one that may change both changes them.
+const seesOf = req => ({ chit: has(req, ...CHIT), finance: has(req, ...FIN), common: has(req, ...CHIT) && has(req, ...FIN) });
+const editsOf = req => { const chit = has(req, 'auction'), finance = has(req, 'finance', 'financeapprove'); return { chit, finance, common: chit && finance, link: chit && has(req, 'finance') }; };
 const id = v => String(v == null ? '' : v).trim();
 
 // Everyone the user may see, as people (services/clientLedger.people). A user of one business sees that business's records alone, with nothing about the other.
@@ -107,11 +108,11 @@ exports.setPan = async (req, res) => {
 
 const range = req => { const from = id(req.query.from), to = id(req.query.to); if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates'); if (from > to) fail('The from date is after the to date'); return { from, to }; };
 // Where an expense goes on the profit and loss, by the words of its category.
-const headOf = c => (/bad ?debt|write|written/i.test(c) ? 'badDebt' : /bank|cheque|upi charge/i.test(c) ? 'bank' : /commission|incentive/i.test(c) ? 'agent' : 'other');
+const headOf = c => (/bad ?debt|write|written/i.test(c) ? 'badDebt' : /salar|wage|payroll|staff|சம்பள/i.test(c) ? 'salary' : /bank|cheque|upi charge/i.test(c) ? 'bank' : /commission|incentive/i.test(c) ? 'agent' : 'other');
 const byCategory = list => { const m = new Map(); for (const x of list) m.set(x.category, (m.get(x.category) || 0) + x.amountPaise); return [...m].map(([category, amountPaise]) => ({ category, head: headOf(category), amountPaise })).sort((a, b) => a.category.localeCompare(b.category)); };
 
 // GET /client-ledger/pl?from&to: the profit and loss of the Chit (as on Profit & Company Fund), of Finance (as on its Profit and loss report, both earned and received), and the
-// expenses not marked for either business (the Expenses menu and Cash Management), which only the two together can carry.
+// common expenses (Expenses menu entries marked Common, and Cash Management), which only the two together can carry. An Expenses menu entry marked Chit or Finance is on that side.
 exports.profitLoss = async (req, res) => {
   const { from, to } = range(req), sees = { chit: seesOf(req).chit, finance: has(req, 'financereports'), shared: has(req, 'expenses') }, inDates = d => !!d && d >= from && d <= to, date = { $gte: from, $lte: to };
   let chit = null, finance = null, shared = null;
@@ -133,7 +134,10 @@ exports.profitLoss = async (req, res) => {
   }
   if (sees.shared) {
     const [own, cash] = await Promise.all([Expense.find({ date }).lean(), has(req, 'cashview') ? CashTxn.find({ kind: 'expense', status: 'confirmed', date }).lean() : []]);
-    shared = { expenses: byCategory([...own.map(x => ({ category: x.category, amountPaise: Math.round(x.amount * 100) })), ...cash.map(x => ({ category: 'Cash Management expenses', amountPaise: x.amountPaise }))]), cashShown: has(req, 'cashview') };
+    const of = m => own.filter(x => (x.module || 'common') === m).map(x => ({ category: x.category, amountPaise: Math.round(x.amount * 100) }));
+    shared = { expenses: byCategory([...of('common'), ...cash.map(x => ({ category: 'Cash Management expenses', amountPaise: x.amountPaise }))]), cashShown: has(req, 'cashview') };
+    if (chit) chit.expenses = byCategory(of('chit'));
+    if (finance) finance.expenses = byCategory([...finance.expenses, ...of('finance')]);
   }
   res.json({ from, to, today: today(), sees, chit, finance, shared });
 };
@@ -153,18 +157,29 @@ const answer = (e, edits) => { const s = T.shapeEntry(e, today()); return edits.
 exports.listTds = async (req, res) => {
   const { from, to } = range(req), sees = seesOf(req), edits = editsOf(req), business = { $in: Object.keys(sees).filter(k => sees[k]) };
   const inRange = { $gte: from, $lte: to }, live = { business, status: 'posted' };
-  const [rows, unpaid, toCheck, challans] = await Promise.all([TdsEntry.find({ business, date: inRange }).sort({ date: -1, _id: -1 }).lean(), TdsEntry.find({ ...live, side: 'payable', 'challan.date': '' }).sort({ date: 1, _id: 1 }).lean(),
+  const [company, rows, unpaid, toCheck, challans] = await Promise.all([Setting.findOne().select('companyTan companyPan').lean(), TdsEntry.find({ business, date: inRange }).sort({ date: -1, _id: -1 }).lean(), TdsEntry.find({ ...live, side: 'payable', 'challan.date': '' }).sort({ date: 1, _id: 1 }).lean(),
     TdsEntry.find({ ...live, side: 'receivable' }).sort({ date: 1, _id: 1 }).lean(), TdsChallan.find({ status: 'posted' }).lean()]);
   const t = today(), late = unpaid.filter(e => e.date < from || e.date > to), mine = challans.filter(c => c.businesses.every(b => sees[b]));
-  res.json({ from, to, today: t, sees, edits, rows: rows.map(e => answer(e, edits)), elsewhere: { count: late.length, tdsPaise: late.reduce((s, e) => s + e.tdsPaise, 0), late: late.filter(e => T.dueDateOf(e.date) < t).length },
+  res.json({ from, to, today: t, sees, edits, company: { tan: (company || {}).companyTan || '', pan: edits.chit || edits.finance ? (company || {}).companyPan || '' : T.maskPan((company || {}).companyPan) }, rows: rows.map(e => answer(e, edits)), elsewhere: { count: late.length, tdsPaise: late.reduce((s, e) => s + e.tdsPaise, 0), late: late.filter(e => T.dueDateOf(e.date) < t).length },
     unpaid: unpaid.map(e => answer(e, edits)), receivable: toCheck.map(e => answer(e, edits)), challans: mine.map(c => ({ id: c.id, bank: c.bank, count: c.entryIds.length, totalPaise: c.totalPaise, interestPaise: c.interestPaise, feePaise: c.feePaise })) });
+};
+
+// PUT /client-ledger/company { tan, pan }: the company's own TAN and PAN, one for the whole register.
+exports.setCompany = async (req, res) => {
+  if (!editsOf(req).common) fail('Changing the company TAN and PAN needs both the Chit and the Finance permission', 403);
+  const tan = T.code((req.body || {}).tan), pan = T.code((req.body || {}).pan);
+  if (tan && !T.TAN.test(tan)) fail('A TAN is 4 letters, 5 digits and 1 letter');
+  if (pan && !T.PAN.test(pan)) fail('A PAN is 5 letters, 4 digits and 1 letter');
+  await Setting.updateOne({}, { $set: { companyTan: tan, companyPan: pan } });
+  res.locals.audit = { next: { tan, pan: pan ? T.maskPan(pan) : '' } };
+  res.json({ tan, pan });
 };
 
 // POST /client-ledger/tds { side, business, kind, date, party, memberId?, clientId?, pan?, tan?, section?, gross, rate, tds?, note? }
 exports.createTds = async (req, res) => {
   const b = req.body || {}, edits = editsOf(req), { value: v, errors } = T.readEntry(b, today());
   if (errors.length) fail(errors[0], 400, { errors });
-  if (!edits[v.business]) fail(v.business === 'chit' ? 'Recording Chit TDS needs the Chit permission' : 'Recording Finance TDS needs the Finance permission', 403);
+  if (!edits[v.business]) fail({ chit: 'Recording Chit TDS needs the Chit permission', finance: 'Recording Finance TDS needs the Finance permission', common: 'Recording common TDS needs both the Chit and the Finance permission' }[v.business], 403);
   const sees = seesOf(req), memberId = sees.chit ? id(b.memberId) : '', clientId = sees.finance ? id(b.clientId) : '';
   if (memberId && !(await ChitMember.exists({ id: memberId }))) fail('No such Chit member', 404);
   if (clientId && !(await FinClient.exists({ id: clientId }))) fail('No such Finance client', 404);
@@ -206,7 +221,7 @@ exports.undoChallan = async (req, res) => {
   const e = await entry404(req, 'payable'), edits = editsOf(req);
   if (!e.challan.date) fail('This entry has no challan', 409);
   const c = e.challan.id ? await TdsChallan.findOne({ id: e.challan.id }).lean() : null;
-  if (c && c.businesses.some(b => !edits[b])) fail('This challan also settled entries of the other business. Ask someone who can change both', 403);
+  if (c && c.businesses.some(b => !edits[b])) fail('This challan also settled entries you cannot change. Ask someone who can change both', 403);
   if (c) await dropChallan(c.id, req.user.username); else await TdsEntry.updateOne({ id: e.id }, { $set: { challan: NO_CHALLAN } });
   res.locals.audit = { previous: { date: e.challan.date, no: e.challan.no, entries: c ? c.entryIds.length : 1 }, next: { date: '', no: '' } };
   res.json({ count: c ? c.entryIds.length : 1 });

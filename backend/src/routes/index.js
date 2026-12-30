@@ -536,6 +536,7 @@ r.get('/client-ledger/pl', lRead, ledger.profitLoss);
 r.post('/client-ledger/links', lWrite, ledger.setLink);
 r.post('/client-ledger/pan', lWrite, ledger.setPan);
 r.get('/client-ledger/tds', lRead, ledger.listTds);
+r.put('/client-ledger/company', lWrite, ledger.setCompany);
 r.post('/client-ledger/tds', lWrite, ledger.createTds);
 r.post('/client-ledger/tds-challan', lWrite, ledger.addChallan);
 r.post('/client-ledger/tds/:id/challan-undo', lWrite, ledger.undoChallan);

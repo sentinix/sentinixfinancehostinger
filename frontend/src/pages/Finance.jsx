@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import FinDashboard from '../finance/FinDashboard.jsx';
 import { ClientList, ClientProfile } from '../finance/FinClients.jsx';
 import { LoanList, LoanForm, LoanDetail } from '../finance/FinLoans.jsx';
@@ -27,6 +27,7 @@ export default function Finance({ ctx }) {
   else if (p === '/finance/dues') screen = <FinDues ctx={ctx} />;
   else if (p === '/finance/ledger') screen = <FinLedger ctx={ctx} />;
   else if (p === '/finance/reports') screen = <FinReports ctx={ctx} />;
+  else if (p === '/finance/pl' || p === '/finance/tds') return <Navigate to={'/client-ledger?tab=' + p.slice(9)} replace />;   // one register for Chit and Finance together
   else if (p === '/finance/settings') screen = <FinSettings ctx={ctx} />;
   else if (p.startsWith('/finance/receipt/')) screen = <FinReceipt ctx={ctx} />;
   else screen = <FinDashboard ctx={ctx} />;

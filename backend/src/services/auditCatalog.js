@@ -89,6 +89,7 @@ const RULES = [
   R('POST /finance/expenses/:id/reverse', 'finance_expense_reversed', 'finance_expense', 'id', { important: true, label: 'Finance expense reversed' }),
   R('POST /client-ledger/links', 'ledger_link_changed', 'finance_client', null, { important: true, label: 'Finance client linked to / kept apart from a Chit member' }),
   R('POST /client-ledger/pan', 'ledger_pan_changed', 'client', null, { important: true, label: 'Client PAN changed' }),
+  R('PUT /client-ledger/company', 'company_tax_numbers_changed', 'settings', null, { important: true, label: 'Company TAN / PAN changed' }),
   R('POST /client-ledger/tds', 'tds_entry_added', 'tds', null, { important: true, label: 'TDS entry recorded' }),
   R('POST /client-ledger/tds-challan', 'tds_challan_recorded', 'tds', null, { important: true, label: 'TDS deposited (challan)' }),
   R('POST /client-ledger/tds/:id/challan-undo', 'tds_challan_undone', 'tds', 'id', { important: true, label: 'TDS challan undone' }),
