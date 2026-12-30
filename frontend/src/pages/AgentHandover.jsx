@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { dateText, localToday } from '../chit/chitBook.js';
 import { modeName } from '../chit/dayBook.js';
 import { setBusiness } from '../chit/exportTable.js';
-import { bizName, countsOf, difference, groupsText, printSlip, readCount, rupees, signed, stamp } from '../cash/handoverView.js';
+import HandoverSummary from '../cash/HandoverSummary.jsx';
+import { HANDOVER_STAFF, bizName, countsOf, difference, groupsText, handoverPath, printSlip, readCount, rupees, signed, stamp } from '../cash/handoverView.js';
 
-// Agent cash handover: the chit cash one person collected on a day, counted note by note and signed for by the office cashier. An agent sees and sends only their own;
+// Agent cash handover: the chit and Finance cash one person collected on a day, counted note by note and signed for by the office cashier. An agent sees and sends only their own;
 // the cashier approves with their own password. The server works out what must be handed over; approving adds nothing to the office cash (receipts are already in it).
 const receiptsText = (n, L) => L(`${n} receipt${n === 1 ? '' : 's'}`, `${n} ரசீது`);
 
@@ -73,11 +74,11 @@ function Receipts({ a, L }) {
   return (
     <div className="panel"><h2>{L(`Receipts of ${a.name}`, `${a.name} ரசீதுகள்`)} ({a.receipts.length})</h2><p className="sub">{L('Check the cash receipts against the notes, and the UPI ones against the bank account.', 'ரொக்க ரசீதுகளை நோட்டுகளுடனும், UPI ரசீதுகளை வங்கிக் கணக்குடனும் சரிபார்க்கவும்.')}</p>
       <div className="scroll db-cardrows db-log ho-log" style={{ marginTop: 10 }}><table>
-        <thead><tr><th className="l">{L('Receipt', 'ரசீது')}</th><th className="l">{L('Member and group', 'உறுப்பினர் & குழு')}</th><th className="l">{L('Mode', 'முறை')}</th><th>{L('Amount', 'தொகை')}</th></tr></thead>
+        <thead><tr><th className="l">{L('Receipt', 'ரசீது')}</th><th className="l">{L('Name and group or loan', 'பெயர் & குழு / கடன்')}</th><th className="l">{L('Mode', 'முறை')}</th><th>{L('Amount', 'தொகை')}</th></tr></thead>
         <tbody>{a.receipts.map(x => <tr key={x.id}>
           <td className="l ho-no"><b>{x.receiptNo || '—'}</b><div className="sub">{x.enteredOn ? L(`entered ${dateText(x.enteredOn)}`, `பதிவு ${dateText(x.enteredOn)}`) : x.time}</div>{x.enteredBy && <div className="sub">{L(`entered by ${x.enteredBy}`, `பதிந்தவர் ${x.enteredBy}`)}</div>}</td>
-          <td className="l db-name"><b>{x.memberName}</b><div className="sub">{x.what === 'bad_debt' ? L('Bad debt', 'வராக்கடன்') : groupsText(x)}</div></td>
-          <td className="l ho-mode"><span className={'chip db-' + x.mode}>{modeName(x.mode, L)}</span>{x.mode === 'cash' && x.waitingPaise === 0 && <div className="sub">{L('Handed over', 'ஒப்படைத்தது')}</div>}</td>
+          <td className="l db-name"><b>{x.memberName}</b><div className="sub">{x.what === 'bad_debt' ? L('Bad debt', 'வராக்கடன்') : [bizName(x.module, L), groupsText(x)].filter(Boolean).join(' · ')}</div></td>
+          <td className="l ho-mode"><span className={'chip db-' + x.mode}>{modeName(x.mode, L)}</span>{x.handover && x.waitingPaise === 0 && <div className="sub">{L('Handed over', 'ஒப்படைத்தது')}</div>}</td>
           <td className="ho-sumcell"><b>{rupees(x.amountPaise)}</b></td></tr>)}</tbody>
         <tfoot><tr><td className="l db-name" colSpan={3}>{L('Total collected', 'மொத்த வசூல்')}</td><td className="ho-sumcell db-in">{rupees(a.totalPaise)}</td></tr></tfoot></table></div>
     </div>
@@ -85,11 +86,20 @@ function Receipts({ a, L }) {
 }
 
 const EMPTY = { counts: {}, coins: '', note: '', password: '' };
+// The office opens on everyone's day (HandoverSummary) and counts one person from there; anyone else sees their own count.
 export default function AgentHandover({ ctx }) {
+  const [sp, setSp] = useSearchParams(), now = localToday(), staff = !ctx.user.collectorOnly && HANDOVER_STAFF.some(ctx.can);
+  setBusiness(ctx.data && ctx.data.settings && ctx.data.settings.business);   // the name on the printed slip and sheet
+  if (!staff || sp.get('a')) return <OnePerson ctx={ctx} staff={staff} />;
+  const at = { d: sp.get('d') || '', m: ['chit', 'finance'].includes(sp.get('m')) ? sp.get('m') : '', s: sp.get('s') || '' };
+  const go = o => setSp(Object.fromEntries(Object.entries({ ...at, ...o }).filter(([k, v]) => v && !(k === 'd' && v === now))), { replace: true });
+  return <HandoverSummary L={ctx.L} date={at.d || now} now={now} module={at.m} person={at.s} onGo={go} />;
+}
+
+function OnePerson({ ctx, staff }) {
   const { L } = ctx, [sp, setSp] = useSearchParams(), now = localToday(), date = sp.get('d') || now, asked = sp.get('a') || '';
   const [r, setR] = useState(null), [error, setError] = useState(''), [f, setF] = useState(EMPTY), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
-  setBusiness(ctx.data && ctx.data.settings && ctx.data.settings.business);   // the name on the printed slip
-  const go = (d, a = '') => setSp({ ...(d !== now ? { d } : {}), ...(a ? { a } : {}) }, { replace: true });
+  const go = (d, a = '') => setSp({ ...(d !== now ? { d } : {}), ...(a ? { a } : {}), ...(sp.get('m') ? { m: sp.get('m') } : {}) }, { replace: true });
   const path = `/cash/handover?date=${date}${asked ? `&agent=${encodeURIComponent(asked)}` : ''}`;
   // A new day or person starts with what the agent counted and sent, when they did (the cashier counts the notes against it).
   const show = x => { setR(x); const s = x.agent && x.agent.handovers.find(h => h.status === 'sent'); setF(s ? { ...EMPTY, ...countsOf(s), note: s.note } : EMPTY); };
@@ -102,7 +112,8 @@ export default function AgentHandover({ ctx }) {
   const draft = counted ? { counts: f.counts, coinsPaise: readCount([], {}, f.coins).countedPaise, countedPaise: count.countedPaise, expectedPaise: a.waitingPaise, note: count.countedPaise === a.waitingPaise ? '' : f.note } : null;
   return (
     <div className="ac"><div className="grid db ho" style={{ gap: 14 }}>
-      <div className="ho-title"><div><h1>{L('Agent cash handover', 'முகவர் ரொக்க ஒப்படைப்பு')}</h1><p className="sub">{r && !r.seesAll ? L('Count the chit cash you collected and send it to the cashier.', 'நீங்கள் வசூலித்த சீட்டு ரொக்கத்தை எண்ணி காசாளருக்கு அனுப்பவும்.') : L('Count the chit cash an agent brings in, and sign for it.', 'முகவர் கொண்டுவரும் சீட்டு ரொக்கத்தை எண்ணி ஒப்புதல் தரவும்.')}</p></div>
+      {staff && <Link className="ho-back" to={handoverPath({ date: date === now ? '' : date, module: sp.get('m') || '' })}>‹ {L('All collection persons', 'அனைத்து வசூலிப்பவர்கள்')}</Link>}
+      <div className="ho-title"><div><h1>{L('Agent cash handover', 'முகவர் ரொக்க ஒப்படைப்பு')}</h1><p className="sub">{r && !r.seesAll ? L('Count the cash you collected for Chit and Finance and send it to the cashier.', 'நீங்கள் வசூலித்த சீட்டு, நிதி ரொக்கத்தை எண்ணி காசாளருக்கு அனுப்பவும்.') : L('Count the Chit and Finance cash an agent brings in, and sign for it.', 'முகவர் கொண்டுவரும் சீட்டு, நிதி ரொக்கத்தை எண்ணி ஒப்புதல் தரவும்.')}</p></div>
         <div className="ho-pick">
           {r && r.seesAll && r.agents.length > 0 && <select aria-label={L('Agent', 'முகவர்')} value={a ? a.username : ''} onChange={e => go(date, e.target.value)}>{r.agents.map(x => <option key={x.username} value={x.username}>{x.name} · {x.waitingPaise ? rupees(x.waitingPaise) + (x.sent ? L(' · sent', ' · அனுப்பியது') : '') : x.handed ? L('handed over', 'ஒப்படைத்தது') : L('no cash', 'ரொக்கம் இல்லை')}</option>)}</select>}
           <input type="date" aria-label={L('Collection day', 'வசூல் நாள்')} value={date} max={now} onChange={e => e.target.value && go(e.target.value, asked)} />
@@ -112,11 +123,11 @@ export default function AgentHandover({ ctx }) {
       {!r && !error && <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>}
       {r && r.noNamePaise > 0 && <p className="note">{L(`${rupees(r.noNamePaise)} of cash on this day has no name on it, so it is not under any agent.`, `இந்த நாளின் ${rupees(r.noNamePaise)} ரொக்கத்துக்குப் பெயர் பதிவாகவில்லை; எந்த முகவரின் கீழும் இல்லை.`)}</p>}
       {a && a.earlier.length > 0 && <div className="alert ho-early">{L('Cash of earlier days not handed over yet:', 'முந்தைய நாட்களின் ஒப்படைக்காத ரொக்கம்:')} {a.earlier.map(x => <button key={x.date} type="button" className="btn sm" onClick={() => go(x.date, a.username)}>{dateText(x.date)} · {rupees(x.waitingPaise)}</button>)}</div>}
-      {r && (!a || !(a.receipts.length || a.handovers.length)) && <div className="panel"><p className="note">{r.seesAll ? L('Nobody collected chit money on this day.', 'இந்த நாளில் சீட்டு வசூல் இல்லை.') : L('You have no chit collections on this day.', 'இந்த நாளில் உங்கள் சீட்டு வசூல் இல்லை.')}</p></div>}
+      {r && (!a || !(a.receipts.length || a.handovers.length)) && <div className="panel"><p className="note">{r.seesAll ? L('Nobody collected money on this day.', 'இந்த நாளில் வசூல் இல்லை.') : L('You have no collections on this day.', 'இந்த நாளில் உங்கள் வசூல் இல்லை.')}</p></div>}
       {a && (a.receipts.length > 0 || a.handovers.length > 0) && <>
         <Cards a={a} L={L} expected={open || !approved.length ? a.waitingPaise : sum('expectedPaise')} counted={open ? (counted ? count.countedPaise : null) : approved.length ? sum('countedPaise') : null} />
         {a.unknownPaise > 0 && <p className="note neg">{L(`${rupees(a.unknownPaise)} has no payment mode recorded, so it is not in the cash to hand over. Set its mode in Cash Management first.`, `${rupees(a.unknownPaise)} தொகைக்கு முறை பதிவாகவில்லை; ஒப்படைக்கும் ரொக்கத்தில் இல்லை. முதலில் பண நிர்வாகத்தில் முறையைக் குறிக்கவும்.`)}</p>}
-        {a.otherCash.length > 0 && <p className="note">{a.own ? L('Chit cash only. You also took cash for', 'சீட்டு ரொக்கம் மட்டும். நீங்கள் பிற தொழில்களுக்கும் ரொக்கம் பெற்றீர்கள்:') : L('Chit cash only. This person also took cash for', 'சீட்டு ரொக்கம் மட்டும். இவர் பிற தொழில்களுக்கும் ரொக்கம் பெற்றார்:')} {a.otherCash.map(x => bizName(x.business, L) + (x.amountPaise == null ? '' : ` ${rupees(x.amountPaise)}`)).join(', ')}{L(' on this day. Keep it apart from this count.', '. அதை இதில் சேர்க்க வேண்டாம்.')}</p>}
+        {a.otherCash.length > 0 && <p className="note">{a.own ? L('Chit and Finance cash only. You also took cash for', 'சீட்டு, நிதி ரொக்கம் மட்டும். நீங்கள் பிற தொழில்களுக்கும் ரொக்கம் பெற்றீர்கள்:') : L('Chit and Finance cash only. This person also took cash for', 'சீட்டு, நிதி ரொக்கம் மட்டும். இவர் பிற தொழில்களுக்கும் ரொக்கம் பெற்றார்:')} {a.otherCash.map(x => bizName(x.business, L) + (x.amountPaise == null ? '' : ` ${rupees(x.amountPaise)}`)).join(', ')}{L(' on this day. Keep it apart from this count.', '. அதை இதில் சேர்க்க வேண்டாம்.')}</p>}
         <div className="ho-cols">
           <div className="ho-side">
             {canCount ? <CountForm {...{ r, a, f, setF, count, busy, L }} error={msg} onSubmit={submit} />

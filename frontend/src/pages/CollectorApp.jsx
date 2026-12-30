@@ -50,7 +50,7 @@ export default function CollectorApp({ data, ctx }) {
         <nav data-in={here || undefined} aria-label={L('Collection', 'வசூல்')}>
           {mine.map(b => <React.Fragment key={b}>
             <span className="rail-label">{L(COLLECTOR_PAGES[b].en, COLLECTOR_PAGES[b].ta)}</span>
-            {COLLECTOR_PAGES[b].pages.map(([path, en, ta]) => <NavLink key={path} to={path}>{L(en, ta)}</NavLink>)}
+            {COLLECTOR_PAGES[b].pages.filter(([path]) => !(path === '/finance/handover' && mine.includes('chit'))).map(([path, en, ta]) => <NavLink key={path} to={path}>{L(en, ta)}</NavLink>)}
           </React.Fragment>)}
           <NavLink to="/account" className="nav-me">{L('Account', 'கணக்கு')}</NavLink>
         </nav>
@@ -70,6 +70,7 @@ export default function CollectorApp({ data, ctx }) {
           </>}
           {mine.includes('finance') && <>
             <Route path="/finance/collect" element={<div className="fin"><FinCollect ctx={c} /></div>} />
+            <Route path="/finance/handover" element={<AgentHandover ctx={c} />} />
             <Route path="/finance/dues" element={<div className="fin"><FinDues ctx={c} /></div>} />
             <Route path="/finance/receipt/:id" element={<div className="fin"><FinReceipt ctx={c} /></div>} />
           </>}

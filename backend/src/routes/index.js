@@ -250,8 +250,9 @@ r.post('/cash/days/:date/reopen', cashCorrect, cash.reopenDay);
 
 // Agent cash handover (controllers/cashHandoverController.js): an agent sees and sends only their own; the cashier (who may count the office cash) approves, never their own.
 const handover = require('../controllers/cashHandoverController');
-r.get('/cash/handover', can('cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect', 'auction', 'chitcollect'), handover.day);
-r.post('/cash/handover/send', chitCollect, handover.send);
+r.get('/cash/handover', can('cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect', 'auction', 'chitcollect', 'financecollect'), handover.day);
+r.get('/cash/handover/summary', cashRead, handover.summary);
+r.post('/cash/handover/send', can('auction', 'chitcollect', 'financecollect'), handover.send);
 r.post('/cash/handover/approve', cashCount, handover.approve);
 r.post('/cash/handover/:id/reverse', cashCorrect, handover.reverse);
 

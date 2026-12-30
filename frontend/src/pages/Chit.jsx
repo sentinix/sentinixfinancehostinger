@@ -29,6 +29,7 @@ import { GraceBadge, GraceEditor, LateFeeFields } from '../chit/LateFee.jsx';
 import { lateFeeLine } from '../chit/lateFee.js';
 import { CollectionDays, PlanBadge, PlanEditor, PlanSelect, PlanTabs } from '../chit/PaymentPlan.jsx';
 import { collectionPlanPath, PLANS, planText } from '../chit/paymentPlan.js';
+import { HandoverLink } from '../cash/HandoverSummary.jsx';
 import CollectMembers from '../chit/CollectMembers.jsx';
 import SparePlace from '../chit/SparePlace.jsx';
 import ChitDiscontinued from './ChitDiscontinued.jsx';
@@ -134,8 +135,8 @@ export default function Chit({ ctx }) {
         : onSheet ? <ChitSheet L={L} groups={groups} groupId={search.get('g') || ''} month={Number(search.get('m')) || 0} onPick={(id, m) => navigate(sheetPath(id, m), { replace: true })} />
         : onGroupDues ? <ChitGroupDues L={L} onCollect={id => navigate(memberCollectPath(id))} />
         : onDues ? <ChitDues L={L} refInterest={canEdit ? interestRefPath() : ''} business={ctx.data.settings.business} onCollect={id => navigate(memberCollectPath(id))} />
-        : onMemberPay ? <div className="grid" style={{ gap: 14 }}><CollectSwitch L={L} by="member" /><MemberCollect L={L} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>
-        : onCollection ? <CollectionView L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} onPick={(id, m) => navigate(collectionPath(id, m), { replace: true })} onPlan={p => navigate(collectionPlanPath(p), { replace: true })} />
+        : onMemberPay ? <div className="grid" style={{ gap: 14 }}><div className="hs-top"><CollectSwitch L={L} by="member" /><HandoverLink ctx={ctx} module="chit" /></div><MemberCollect L={L} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>
+        : onCollection ? <CollectionView ctx={ctx} L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} onPick={(id, m) => navigate(collectionPath(id, m), { replace: true })} onPlan={p => navigate(collectionPlanPath(p), { replace: true })} />
         : onAuction ? <AuctionView L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} onPick={(id, m) => navigate(auctionPath(id, m), { replace: true })} />
         : onMembers ? <MembersView L={L} groups={groups} members={members} canEdit={canEdit} reload={load} toast={ctx.toast} />
         : openId && !open ? <div className="panel"><p className="note">{L('That group was not found. Choose one above.', 'அந்த குழு கிடைக்கவில்லை. மேலே ஒன்றைத் தேர்ந்தெடுங்கள்.')}</p></div>
@@ -187,7 +188,7 @@ function MonthAuctions({ L, groups, q, ym, setYm, onPick }) {
 }
 
 // The Collection tab: choose a group (and month), then collect from its members. Both are kept in the address (?g=&m=), so they come back on reload.
-function CollectionView({ L, groups, canEdit, canCollect, toast, onPick, onPlan }) {
+function CollectionView({ ctx, L, groups, canEdit, canCollect, toast, onPick, onPlan }) {
   const [params] = useSearchParams(), list = sortedGroups(groups), chosen = list.find(g => g.id === params.get('g')) || (list.length === 1 && !params.get('plan') ? list[0] : null);
   const plan = PLANS.includes(params.get('plan')) ? params.get('plan') : 'all', [dues, setDues] = useState(null), [failed, setFailed] = useState(false), showing = !chosen;
   const loadDues = useCallback(() => api('/chit/groups-dues').then(r => { setDues(r); setFailed(false); }, () => setFailed(true)), []);
@@ -203,7 +204,7 @@ function CollectionView({ L, groups, canEdit, canCollect, toast, onPick, onPlan 
     : <CollectMembers L={L} dues={dues} reload={loadDues} plan={plan} onPlan={onPlan} canCollect={canCollect} canEdit={canEdit} toast={toast} />;
   return (
     <div className="grid" style={{ gap: 14 }}>
-      <CollectSwitch L={L} by="group" />
+      <div className="hs-top"><CollectSwitch L={L} by="group" /><HandoverLink ctx={ctx} module="chit" /></div>
       {chosen && <PlanTabs L={L} value="" counts={null} onPick={onPlan} />}
       {plan === 'all' ? <>{groupsPanel}{everyone}</> : <>{everyone}{groupsPanel}</>}
       {chosen && <ChitCollection L={L} key={chosen.id} group={chosen} canEdit={canEdit} canCollect={canCollect} toast={toast} month={params.get('m')} onMonth={m => onPick(chosen.id, m)} />}

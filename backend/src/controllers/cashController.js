@@ -398,12 +398,14 @@ exports.checkReport = async (req, res) => {
 // A bad debt collection and a refund keep who recorded them but no time, so none is given.
 async function aboutEntries(from, to) {
   const date = { $gte: from, $lte: to }, held = { status: 'held', date }, pick = 'id month createdBy createdAt collectedBy collectedKey';
-  const [payments, deposits, badDebts, payouts, exits, paybacks, company] = await Promise.all([
+  const [payments, deposits, badDebts, payouts, exits, paybacks, company, finance] = await Promise.all([
     ChitPayment.find({ ...held, kind: { $in: ['payment', 'advance'] } }).select(pick).lean(), ChitWallet.find({ ...held, kind: 'deposit' }).select(pick).lean(), ChitBadDebt.find({ 'entries.date': date }).select('id entries').lean(),
-    ChitPayout.find(held).select(pick).lean(), ChitExit.find({ status: 'held', refundStatus: 'paid', refundDate: date }).select('id refundBy').lean(), ChitExcessPayback.find(held).select(pick).lean(), ChitCompanyEntry.find(held).select(pick).lean()]);
+    ChitPayout.find(held).select(pick).lean(), ChitExit.find({ status: 'held', refundStatus: 'paid', refundDate: date }).select('id refundBy').lean(), ChitExcessPayback.find(held).select(pick).lean(), ChitCompanyEntry.find(held).select(pick).lean(),
+    FinPayment.find({ status: 'posted', kind: 'receipt', date }).select('id by createdAt collectedBy collectedKey').lean()]);
   const about = {}, put = (key, x) => { about[key] = { by: x.createdBy || '', person: x.collectedKey || '', personName: x.collectedBy || '', month: x.month || 0, ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), enteredOn: dayOf(x.createdAt), time: timeOf(x.createdAt) } : {}) }; };
   for (const [source, list] of [['chit_payment', payments], ['chit_late_fee', payments], ['chit_wallet', deposits], ['chit_payout', payouts], ['chit_payout_kept', payouts], ['chit_payout_deduction', payouts], ['chit_payback', paybacks], ['chit_company', company]]) for (const x of list) put(`${source}:${x.id}`, x);
   for (const b of badDebts) for (const e of b.entries || []) about[`chit_bad_debt:${b.id}:${e.id}`] = { by: e.by || '' };
+  for (const x of finance) put(`fin_payment:${x.id}`, { ...x, createdBy: x.by });
   for (const x of exits) about[`chit_refund:${x.id}`] = { by: x.refundBy || '' };
   const users = await User.find({ username: { $in: [...new Set(Object.values(about).map(x => x.by).filter(Boolean))] } }).select('username name').lean(), names = Object.fromEntries(users.map(u => [u.username, u.name]));
   // user: whose collection it is (services/collectionPerson.js); by: the name shown; enteredBy: the name of the login that entered it, when it was someone else.
