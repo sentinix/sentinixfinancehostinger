@@ -26,7 +26,8 @@ const finPaymentSchema = new Schema({
   tdsPaise: { type: Number, default: 0, min: 0 },              // receipt: the TDS the borrower cut, held by its 'tds' entry (not in amountPaise)
   paymentType: { type: String, enum: ['auto', 'interest', 'principal', 'manual', 'settlement', ''], default: '' },
   settlement: { type: Boolean, default: false },
-  links: { type: [String], default: [] },                      // settlement: the accrual and advance entries it made, reversed with it
+  links: { type: [String], default: [] },                      // settlement: the accrual, advance and rebate entries it made, reversed with it
+  closing: { type: Schema.Types.Mixed, default: undefined },   // settlement: how the closing amount was worked out, for its receipt (closingOf in financeController.js)
   accrualId: { type: String, default: '' },                    // advance_applied: the interest it paid
   mode: { type: String, enum: ['cash', 'upi', 'bank', 'other', ''], default: '' },
   reference: { type: String, default: '', maxlength: 80 },

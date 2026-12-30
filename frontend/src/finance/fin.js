@@ -27,9 +27,11 @@ export const daysBetween = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.sli
 // Status words, each with a tone for its badge. The word is always shown: colour is never the only signal.
 export const STATUS = {
   active: ['Active', 'good'], inactive: ['Inactive', 'mute'], draft: ['Draft', 'mute'], pending: ['Pending Approval', 'gold'],
-  overdue: ['Overdue', 'bad'], closed: ['Closed', 'mute'], settled: ['Settled', 'good'], cancelled: ['Cancelled', 'mute'],
+  overdue: ['Overdue', 'bad'], closed: ['Closed', 'mute'], foreclosed: ['Closed (Foreclosed)', 'mute'], settled: ['Settled', 'good'], cancelled: ['Cancelled', 'mute'],
   upcoming: ['Upcoming', 'info'], due_today: ['Due Today', 'gold'], reversed: ['Reversed', 'bad'], posted: ['Posted', 'good']
 };
+// A loan's status word: one paid off before its end date says so.
+export const loanStatus = l => (l.status === 'closed' && l.closeKind === 'foreclosed' ? 'foreclosed' : l.displayStatus);
 export const statusText = s => T((STATUS[s] || [s || ''])[0]);
 
 export const METHODS = [['cycle30', '30-Day Standard Cycle (Tamil Nadu Vaddi)', 'Principal still out × monthly rate, every 30 days. Part of a cycle: by the day ÷ 30'],
@@ -46,7 +48,7 @@ export const PAY_TYPES = [
   ['auto', 'Interest and principal', 'Interest first, then principal'],
   ['interest', 'Interest only', 'Anything extra is kept as an advance for the next interest'],
   ['principal', 'Principal only', 'Reduces the amount owed'],
-  ['settlement', 'Full settlement', 'Everything owed today; closes the loan'],
+  ['settlement', 'Close loan early (foreclosure)', 'Everything owed on the closing date; closes the loan'],
   ['manual', 'Choose the split', 'Type how much goes to principal and to interest']
 ];
 

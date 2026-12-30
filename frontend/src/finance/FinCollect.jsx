@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import CollectionPerson, { ME, NotPaidForm, PaidSwitch, personBody } from '../components/CollectionPerson.jsx';
 import { api } from '../api/client.js';
-import { inr, dateText, finPath, rateText, MODES, PAY_TYPES, amountText, matches, requestId } from './fin.js';
+import { inr, dateText, finPath, rateText, MODES, PAY_TYPES, amountText, matches, requestId, loanStatus } from './fin.js';
 import { useLoad, Badge, Loading, ErrorBox, FinHead, Figures, Stat, may, Empty } from './ui.jsx';
 import BorrowerList, { CollectedCard, LateCard, StartLending } from './Borrowers.jsx';
 import { PaymentTable } from './FinLoans.jsx';
 import { HandoverLink } from '../cash/HandoverSummary.jsx';
 import { T } from './i18n.js';
+import Foreclose from './Foreclose.jsx';
 
 // Collections: find the client, choose the finance transaction, type the amount, see how it is shared out, confirm, print the receipt.
 export default function FinCollect({ ctx }) {
@@ -72,7 +73,7 @@ function CollectFor({ ctx, clientId, loanId, choose, canPay, type: type0, onSave
       </div>
       {act.length === 0 && !loan ? <Empty title={T('{0} has no running loan.', [c.name])} /> : act.length > 1 && <div className="fcards">
         {act.map(l => <button key={l.id} type="button" className={'fcard pick' + (l.id === loanId ? ' on' : '')} onClick={() => choose(clientId, l.id)} aria-pressed={l.id === loanId}>
-          <div className="fcard-h"><b>{l.loanNo}</b><Badge status={l.displayStatus} /></div>
+          <div className="fcard-h"><b>{l.loanNo}</b><Badge status={loanStatus(l)} /></div>
           <span className="sub">{inr(l.principalPaise)} · {rateText(l.rate)}</span>
           <span>{T('Pending')}{' '}<b className="num">{inr(l.balances.totalPendingPaise)}</b></span></button>)}
       </div>}
@@ -86,16 +87,14 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   const [f, setF] = useState({ amount: '', type: PAY_TYPES.some(p => p[0] === type0) ? type0 : 'auto', principal: '', interest: '', tds: '', date: t, mode: 'cash', reference: '', remarks: '' });
   const [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [review, setReview] = useState(false), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false), { L } = ctx;
   const rid = useRef(requestId()), timer = useRef();
-  const set = k => e => { setF({ ...f, [k]: e.target.value, ...(['date', 'tds'].includes(k) && f.type === 'settlement' ? { amount: '' } : {}) }); setReview(false); };   // a new date: the settlement amount is worked out again
-  // The server works out the split (and, for a full settlement, the amount); the screen only shows it.
+  const set = k => e => { setF({ ...f, [k]: e.target.value }); setReview(false); };
+  // The server works out the split ; the screen only shows it.
   useEffect(() => {
     clearTimeout(timer.current);
-    const settle = f.type === 'settlement';
-    if (!settle && !amountText(f.amount)) { setPrev(null); setPErr(''); return undefined; }
+    if (!amountText(f.amount) || f.type === 'settlement') { setPrev(null); setPErr(''); return undefined; }
     timer.current = setTimeout(async () => {
       try {
-        const r = await api(`/finance/loans/${loan.id}/allocate`, 'POST', { ...f, tds: amountText(f.tds), amount: settle && !amountText(f.amount) ? '' : amountText(f.amount) });
-        if (settle && !amountText(f.amount) && r.settlement) { if (r.settlement.error) { setPErr(r.settlement.error); setPrev(null); } else setF(x => ({ ...x, amount: (r.settlement.payoffPaise / 100).toFixed(2).replace(/\.00$/, '') })); return; }
+        const r = await api(`/finance/loans/${loan.id}/allocate`, 'POST', { ...f, tds: amountText(f.tds), amount: amountText(f.amount) });
         setPrev(r); setPErr('');
       } catch (e) { setPrev(null); setPErr(e.message); }
     }, 300);
@@ -111,9 +110,11 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
     setBusy(false);
   };
   const remark = async b => { setBusy(true); setErr(''); try { await api(`/finance/loans/${loan.id}/followups`, 'POST', { ...b, notPaid: true }); ctx.toast(L('Remark saved', 'குறிப்பு சேமிக்கப்பட்டது')); setNotPaid(false); setWho(ME); onSaved(); } catch (x) { setErr(x.message); } setBusy(false); };
+  // Closing the loan has a form of its own (Foreclose.jsx), the same one everywhere it is opened.
+  if (f.type === 'settlement' && canPay) return <div className="panel"><Foreclose ctx={ctx} loanId={loan.id} onSaved={onSaved} onClose={loan.status === 'active' ? () => setF({ ...f, type: 'auto', amount: '' }) : null} /></div>;
   if (done) return (
     <div className="panel">
-      <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {done.settlement ? T('Full settlement: the loan is closed') : T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
+      <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
       <div className="acts"><Link className="btn pri" to={finPath.receipt(done.id)}>{T('Print Receipt')}</Link><button type="button" className="btn" onClick={() => { setDone(null); setF({ ...f, amount: '', tds: '', reference: '', remarks: '', type: 'auto' }); setWho(ME); setReview(false); }}>{T('Record another payment')}</button>{!ctx.user.collectorOnly && <Link className="btn" to={finPath.ledger(loan.clientId, loan.id)}>{T('View Ledger')}</Link>}</div>
     </div>
   );
@@ -122,16 +123,16 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   return (
     <div className="fgrid">
       <div className="panel">
-        <h2>{loan.loanNo} <Badge status={loan.displayStatus} /></h2>
+        <h2>{loan.loanNo} <Badge status={loanStatus(loan)} /></h2>
         <Figures items={[[T('Principal still out'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), od.interestOverduePaise ? 'neg' : ''], b.chargesPendingPaise > 0 && [T('Charges pending'), inr(b.chargesPendingPaise)],
           [T('Overdue'), od.overduePaise ? T('{0} · {1} days', [inr(od.overduePaise), od.daysOverdue]) : T('Nothing'), od.overduePaise ? 'neg' : 'pos'], b.advancePaise > 0 && [T('Advance held'), inr(b.advancePaise), 'pos'],
           [T('Next due'), loan.nextDue ? T('{0} · about {1}', [dateText(loan.nextDue.dueDate), inr(loan.nextDue.estimatePaise)]) : '–'], [T('Last payment'), dateText(b.lastPaymentDate)]]} />
         {canPay && <PaidSwitch L={L} notPaid={notPaid} onChange={v => { setErr(''); setNotPaid(v); }} />}
         {canPay && notPaid && <>{err && <div className="alert" role="alert">{err}</div>}<NotPaidForm L={L} who={who} onWho={setWho} busy={busy} today={t} onSave={remark} /></>}
         {canPay && !notPaid && <form className="fform" onSubmit={e => { e.preventDefault(); if (ok) setReview(true); }}>
-          <fieldset className="fpills"><legend>{T('Payment for')}</legend>{PAY_TYPES.map(([k, txt, hint]) => <label key={k} className={f.type === k ? 'on' : ''} title={T(hint)}><input type="radio" name="ptype" checked={f.type === k} onChange={() => { setF({ ...f, type: k, tds: k === 'principal' ? '' : f.tds, amount: k === 'settlement' ? '' : f.amount }); setReview(false); }} />{T(txt)}</label>)}</fieldset>
+          <fieldset className="fpills"><legend>{T('Payment for')}</legend>{PAY_TYPES.map(([k, txt, hint]) => <label key={k} className={f.type === k ? 'on' : ''} title={T(hint)}><input type="radio" name="ptype" checked={f.type === k} onChange={() => { setF({ ...f, type: k, tds: k === 'principal' ? '' : f.tds }); setReview(false); }} />{T(txt)}</label>)}</fieldset>
           <p className="sub">{T((PAY_TYPES.find(p => p[0] === f.type) || [])[2] || '')}</p>
-          <label className="field"><span>{T('Amount received (₹)')}{' '}<i className="req">{T('required')}</i></span><input className="big" type="text" inputMode="decimal" value={f.amount} onChange={set('amount')} placeholder="0" autoFocus readOnly={f.type === 'settlement'} /></label>
+          <label className="field"><span>{T('Amount received (₹)')}{' '}<i className="req">{T('required')}</i></span><input className="big" type="text" inputMode="decimal" value={f.amount} onChange={set('amount')} placeholder="0" autoFocus /></label>
           {f.type === 'manual' && <div className="frow"><label className="field">{T('To principal (₹)')}<input type="text" inputMode="decimal" value={f.principal} onChange={set('principal')} /></label><label className="field">{T('To interest (₹)')}<input type="text" inputMode="decimal" value={f.interest} onChange={set('interest')} /></label></div>}
           <fieldset className="fpills"><legend>{T('Paid by')}</legend>{MODES.map(([k, txt]) => <label key={k} className={f.mode === k ? 'on' : ''}><input type="radio" name="pmode" checked={f.mode === k} onChange={() => setF({ ...f, mode: k })} />{T(txt)}</label>)}</fieldset>
           <div className="frow">
@@ -148,7 +149,6 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
         <h2>{T('How it is shared out')}</h2>
         {pErr ? <div className="alert" role="alert">{pErr}</div> : !a ? <p className="sub">{T('Enter the amount to see the split and the new balance.')}</p> : <>
           <table className="fmini"><tbody>
-            {a.fromAdvance && (a.fromAdvance.interest + a.fromAdvance.principal + a.fromAdvance.charges) > 0 && <tr><td>{T('From the advance held')}</td><td className="r num">{inr(a.fromAdvance.interest + a.fromAdvance.principal + a.fromAdvance.charges)}</td></tr>}
             {a.chargesPaise > 0 && <tr><td>{T('Charges')}</td><td className="r num">{inr(a.chargesPaise)}</td></tr>}
             <tr><td>{T('Interest')}</td><td className="r num">{inr(a.interestPaise)}</td></tr>
             <tr><td>{T('Principal')}</td><td className="r num">{inr(a.principalPaise)}</td></tr>
@@ -158,8 +158,6 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
           </tbody></table>
           <h3>{T('After this payment')}</h3>
           <Figures items={[[T('Principal still out'), inr(after.principalOutPaise)], [T('Interest pending'), inr(after.interestPendingPaise)], after.advancePaise > 0 && [T('Advance held'), inr(after.advancePaise), 'pos'], [T('Total pending'), inr(after.totalPendingPaise)]]} />
-          {f.type === 'settlement' && prev.settlement && prev.settlement.earlyInterestPaise > 0 && <p className="sub">{T('Includes interest for the current period up to {0}: {1}.', [dateText(f.date), inr(prev.settlement.earlyInterestPaise)])} ({prev.settlement.early && prev.settlement.early.formula})</p>}
-          {f.type === 'settlement' && <p className="note">{T('Full settlement: the loan will be closed.')}</p>}
         </>}
         {review && ok && <div className="fconfirmbox">
           <p><b>{T('Record {0} from {1} by {2} on {3}?', [inr(prev.amountPaise), loan.client ? loan.client.name : '', T(MODES.find(m => m[0] === f.mode)[1]), dateText(f.date)])}</b>{who.name && <> · {L(`collected by ${who.name}`, `வசூலித்தவர் ${who.name}`)}</>}</p>

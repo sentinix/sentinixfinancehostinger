@@ -5,6 +5,7 @@ import { api } from '../api/client.js';
 import { inr, dateText, finPath, MODES, toPaise, matches, requestId } from './fin.js';
 import { useLoad, Loading, ErrorBox, Empty } from './ui.jsx';
 import { T } from './i18n.js';
+import Foreclose from './Foreclose.jsx';
 
 const rupees = p => (p > 0 ? (p / 100).toFixed(2).replace(/\.00$/, '') : '');
 
@@ -28,7 +29,7 @@ export default function QuickCollect({ ctx, rows, loanId: first = '', onSaved })
 
 function CollectForm({ ctx, loanId, onSaved, back }) {
   const { data, error, reload } = useLoad(() => api(`/finance/loans/${loanId}`), [loanId]), t = ctx.data.today;
-  const [f, setF] = useState(null), [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false), { L } = ctx;
+  const [f, setF] = useState(null), [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false), [closing, setClosing] = useState(false), { L } = ctx;
   const rid = useRef(requestId()), seq = useRef(0), loan = data && data.loan, b = loan && loan.balances;
   // What is owed now; when nothing is, the interest of the next due date less what was already paid ahead for it.
   const ahead = b && b.interestPendingPaise <= 0, next = loan && loan.nextDue;
@@ -67,6 +68,7 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
   const setTds = e => { const was = cut, v = e.target.value, now = String(v).trim() === '' ? 0 : toPaise(v); setErr(''); setF({ ...f, tds: v, ...(now !== null && was !== null && i !== null && i + was === b.interestPendingPaise && now <= b.interestPendingPaise ? { interest: rupees(b.interestPendingPaise - now) } : {}) }); };
   const after = prev && prev.after, adv = prev ? prev.allocation.advancePaise : 0, od = loan.overdue, settle = data.settlement;
   const head = <div className="fq-head"><div><small>{T('Collect')} · {loan.loanNo}</small><h2>{who0}</h2></div>{back && <button type="button" className="btn sm fquiet" onClick={back}>{T('Change borrower')}</button>}</div>, paid = <PaidSwitch L={L} notPaid={notPaid} onChange={setNotPaid} />;
+  if (closing) return <Foreclose ctx={ctx} loanId={loan.id} onSaved={onSaved} onClose={ctx.closeSheet} />;
   if (notPaid) return <div className="fsheet fquick">{head}{paid}{err && <div className="alert" role="alert">{err}</div>}<NotPaidForm L={L} who={who} onWho={setWho} busy={busy} today={t} onSave={remark} onCancel={ctx.closeSheet} /></div>;
   return (
     <form className="fsheet fquick" onSubmit={save}>
@@ -78,7 +80,7 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
       {b.chargesPendingPaise > 0 && <label className="field"><span><b>{T('Charges received (₹)')}</b></span><input type="text" inputMode="decimal" value={f.charges} onChange={set('charges')} placeholder="0" /></label>}
       <label className="field"><span><b>{T('2. Principal returned (₹)')}</b>{' '}{T('Optional')}</span><input type="text" inputMode="decimal" value={f.principal} onChange={set('principal')} placeholder="0" />
         {od.principalOverduePaise > 0 && <small className="neg">{T('The end date was {0}: the principal is to come back.', [dateText(loan.maturityDate)])}</small>}</label>
-      {whole ? <div className="note">{p > b.principalOutPaise ? T('Only {0} of principal is still out.', [inr(b.principalOutPaise)]) : <>{T('All the principal is coming back: use a full settlement. It adds the interest up to today and closes the loan.')}{settle && !settle.error ? ' ' + T('To pay today: {0}.', [inr(settle.payoffPaise)]) : ''}{' '}<Link to={finPath.collect(loan.clientId, loan.id) + '&type=settlement'} onClick={ctx.closeSheet}>{T('Open full settlement')}</Link></>}</div>
+      {whole ? <div className="note">{p > b.principalOutPaise ? T('Only {0} of principal is still out.', [inr(b.principalOutPaise)]) : <>{T('All the principal is coming back: use a full settlement. It adds the interest up to today and closes the loan.')}{settle && !settle.error ? ' ' + T('To pay today: {0}.', [inr(settle.payoffPaise)]) : ''}{' '}<button type="button" className="btn sm" onClick={() => setClosing(true)}>{T('Close Early')}</button></>}</div>
         : after && (p > 0 || adv > 0) && <div className="fok" role="status">
           {p > 0 && <span>{T('Principal drops to {0}.', [inr(after.principalOutPaise)])}{' '}{loan.method === 'flat' ? T('Interest stays {0} a month: this loan charges on the original amount.', [inr(after.monthlyInterestPaise)])
             : loan.method === 'cycle30' ? T('The interest becomes {0} for every 30 days.', [inr(after.monthlyInterestPaise)]) : next && loan.method === 'reducing' ? T('From {0} the interest is {1} a month.', [dateText(next.dueDate), inr(after.monthlyInterestPaise)]) : T('The interest becomes about {0} a month.', [inr(after.monthlyInterestPaise)])}</span>}
@@ -88,7 +90,8 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
       <CollectionPerson L={L} value={who} onChange={setWho} />
       {(err || pErr || bad) && <div className="alert" role="alert">{err || pErr || T('Enter the amounts in rupees.')}</div>}
       <div className="acts"><button className="btn pri collect" disabled={busy || !total || whole || !!pErr}>{busy ? T('Saving…') : T('Save Receipt ({0})', [inr(total)])}</button><button type="button" className="btn fquiet" disabled={busy} onClick={ctx.closeSheet}>{T('Cancel')}</button></div>
-      <Link className="fq-more" to={finPath.collect(loan.clientId, loan.id)} onClick={ctx.closeSheet}>{T('Another date or full settlement ›')}</Link>
+      <button type="button" className="btn sm fquiet" onClick={() => setClosing(true)}>{T('Close Loan Early (Foreclosure)')}</button>
+      <Link className="fq-more" to={finPath.collect(loan.clientId, loan.id)} onClick={ctx.closeSheet}>{T('Another date or a split by hand ›')}</Link>
     </form>
   );
 }

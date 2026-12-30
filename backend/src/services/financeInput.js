@@ -11,7 +11,7 @@ const MODES = ['cash', 'upi', 'bank', 'other'];
 // What a new organization's Finance settings start as. Defaults only fill a new loan's form; a loan keeps the terms it was made with.
 const DEFAULTS = Object.freeze({
   ratePct: '2', ratePeriod: 'month', method: 'cycle30', dayCount: 'act_365', partialMonth: 'prorate', rounding: 'half_up', precision: 'paise',
-  dueDay: 0, graceDays: 0, accrueAfterMaturity: true, requireApproval: true,
+  dueDay: 0, graceDays: 0, minInterestDays: 0, accrueAfterMaturity: true, requireApproval: true,
   allocationOrder: 'charges_interest_principal', advanceTreatment: 'hold', chargesEnabled: false,
   upcomingDays: 7, maturingDays: 30,
   clientPrefix: 'CL', loanPrefix: 'FN', receiptPrefix: 'FR',
@@ -47,6 +47,7 @@ function readSettings(b = {}, current = DEFAULTS) {
   const int = (k, lo, hi, msg) => { if (has(k)) { const n = Number(b[k]); if (Number.isInteger(n) && n >= lo && n <= hi) v[k] = n; else errors.push(msg); } };
   int('dueDay', 0, 31, 'The due day is 1 to 31 (or 0 for the day the interest starts)');
   int('graceDays', 0, 365, 'Grace days are 0 to 365');
+  int('minInterestDays', 0, I.CYCLE_DAYS, 'Minimum interest days are 0 to 30');
   int('upcomingDays', 1, 90, '“Upcoming” is 1 to 90 days');
   int('maturingDays', 1, 365, '“Nearing maturity” is 1 to 365 days');
   for (const k of ['accrueAfterMaturity', 'requireApproval', 'chargesEnabled']) if (has(k)) v[k] = !!b[k];

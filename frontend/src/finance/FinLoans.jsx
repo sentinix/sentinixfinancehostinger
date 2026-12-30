@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { inr, dateText, finPath, rateText, methodText, modeText, matches, METHODS, MODES, amountText, pct, statusText } from './fin.js';
+import { inr, dateText, finPath, rateText, methodText, modeText, matches, METHODS, MODES, amountText, pct, statusText, loanStatus } from './fin.js';
 import { useLoad, Badge, Loading, ErrorBox, FinHead, DataTable, Tabs, Figures, confirm, may, Empty, ClientPicker } from './ui.jsx';
 import { T, noteText } from './i18n.js';
 import { StartLending } from './Borrowers.jsx';
 import QuickLoan from './QuickLoan.jsx';
+import Foreclose from './Foreclose.jsx';
 import BackLink from '../components/BackLink.jsx';
 
 const today = ctx => ctx.data.today;
@@ -34,7 +35,7 @@ export function LoanList({ ctx }) {
           { key: 'clientName', label: T('Borrower'), render: l => <><b>{l.clientName}</b><div className="sub">{l.loanNo}{l.security ? ` · ${l.security}` : ''}</div></> },
           { key: 'principalPaise', label: T('Amount given'), type: 'money', render: l => <>{inr(l.principalPaise)}<div className="sub">{rateText(l.rate)}</div></> }, { key: 'dateGiven', label: T('Date given'), type: 'date' },
           { key: 'po', label: T('Principal Still Out'), type: 'money' }, { key: 'ip', label: T('Interest to pay'), type: 'money' }, { key: 'nd', label: T('Next due'), type: 'date' },
-          { key: 'displayStatus', label: T('Status'), render: l => <Badge status={l.displayStatus} /> }]} />
+          { key: 'displayStatus', label: T('Status'), render: l => <Badge status={loanStatus(l)} /> }]} />
       </>}
     </>
   );
@@ -188,11 +189,13 @@ export function LoanDetail({ ctx }) {
   const appr = may(ctx, 'financeapprove'), edit = may(ctx, 'finance', 'financeapprove'), active = l.status === 'active';
   const act = (title, path, opts = {}) => confirm(ctx, { title, reason: !!opts.reason, confirmLabel: opts.label || T('Confirm'), danger: !!opts.danger, children: opts.children,
     onConfirm: async reason => { await api(`/finance/loans/${l.id}/${path}`, 'POST', { ...(opts.body || {}), reason }); ctx.toast(opts.done || T('Saved')); reload(); } });
+  const foreclose = () => ctx.openSheet(<Foreclose ctx={ctx} loanId={l.id} onSaved={reload} onClose={ctx.closeSheet} />);
   const receipts = payments.filter(p => !['advance_applied', 'tds'].includes(p.kind));
   return (
     <>
-      <FinHead title={`${l.loanNo} · ${c.name || ''}`} sub={<><Badge status={l.displayStatus} /> · {T('Shop {0} · {1} · {2} at {3}', [c.shopNo, c.phone, inr(l.principalPaise), rateText(l.rate)])}, {methodText(l.method)}</>}>
+      <FinHead title={`${l.loanNo} · ${c.name || ''}`} sub={<><Badge status={loanStatus(l)} /> · {T('Shop {0} · {1} · {2} at {3}', [c.shopNo, c.phone, inr(l.principalPaise), rateText(l.rate)])}, {methodText(l.method)}</>}>
         {active && may(ctx, 'financecollect') && <Link className="btn pri collect" to={finPath.collect(l.clientId, l.id)}>{T('Collect')}</Link>}
+        {active && may(ctx, 'financecollect') && b.principalOutPaise > 0 && <button type="button" className="btn" onClick={foreclose}>{T('Close Early')}</button>}
         {['draft', 'pending'].includes(l.status) && (appr) && <button type="button" className="btn pri" onClick={() => ctx.openSheet(<DisburseSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Confirm disbursement')}</button>}
         {l.status === 'draft' && edit && <button type="button" className="btn" onClick={() => act(T('Send for approval?'), 'submit', { done: T('Sent for approval'), label: T('Send') })}>{T('Send for approval')}</button>}
         {['draft', 'pending'].includes(l.status) && edit && <button type="button" className="btn" onClick={() => navigate(finPath.loan(l.id) + '?edit=1')}>{T('Edit')}</button>}
@@ -216,7 +219,7 @@ export function LoanDetail({ ctx }) {
         <button type="button" className="btn sm" onClick={() => ctx.openSheet(<TermsSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Change terms')}</button>
         <button type="button" className="btn sm" onClick={() => ctx.openSheet(<AdjustSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Charge / waiver')}</button>
         {b.advancePaise > 0 && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<RefundSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Refund advance')}</button>}
-        <button type="button" className="btn sm" onClick={() => settlement && settlement.payoffPaise > 0 ? confirm(ctx, { title: T('Not fully paid yet'), confirmLabel: T('Go to Collections'), children: <p className="sub">{T('{0} is still to be paid today (principal {1}, interest {2}). Record it as a Full settlement in Collections; the loan then closes.', [inr(settlement.payoffPaise), inr(settlement.principalPaise), inr(settlement.interestPaise)])}</p>, onConfirm: async () => navigate(finPath.collect(l.clientId, l.id) + '&type=settlement') })
+        <button type="button" className="btn sm" onClick={() => settlement && settlement.payoffPaise > 0 ? (may(ctx, 'financecollect') ? foreclose() : ctx.toast(T('{0} is still to be paid.', [inr(settlement.payoffPaise)])))
           : act(T('Close {0}?', [l.loanNo]), 'close', { label: T('Close Loan'), done: T('Closed'), children: <p className="sub">{T('Nothing is left to pay. It will be marked Closed.')}</p> })}>{T('Close Loan')}</button>
         {receipts.filter(p => p.status === 'posted').length === 0 && <button type="button" className="btn sm ghost" onClick={() => act(T('Reverse the disbursement?'), 'reverse-disbursement', { reason: true, danger: true, label: T('Reverse disbursement'), done: T('Disbursement reversed'), children: <p className="sub">{T('Use this only if the money was recorded as given by mistake. The interest charged on it is reversed too. Everything stays on record.')}</p> })}>{T('Reverse disbursement')}</button>}
       </div>}
