@@ -21,7 +21,7 @@ export default function FinReceipt({ ctx }) {
         <table><tbody>
           <tr><td>{T('Receipt number')}</td><td><b>{p.receiptNo}</b></td></tr>
           <tr><td>{T('Date')}</td><td>{dateText(p.date)}</td></tr>
-          <tr><td>{T('Client')}</td><td>{c.name} ({c.clientNo})</td></tr>
+          <tr><td>{T('Borrower')}</td><td>{c.name} ({c.clientNo})</td></tr>
           <tr><td>{T('Shop / Phone')}</td><td>{c.shopNo} · {c.phone}</td></tr>
           <tr><td>{T('Loan')}</td><td>{T('{0} · {1} at {2}', [l.loanNo, inr(l.principalPaise), rateText(l.rate)])}</td></tr>
           <tr className="ftotal"><td>{refund ? T('Amount refunded') : T('Amount received')}</td><td><b>{inr(Math.abs(p.amountPaise))}</b></td></tr>

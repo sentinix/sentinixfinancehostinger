@@ -21,7 +21,7 @@ export function ClientForm({ ctx, client, onSaved }) {
   };
   const validate = () => {
     const e = {};
-    if (f.name.trim().length < 2) e.name = 'Enter the client’s name (at least 2 letters).';
+    if (f.name.trim().length < 2) e.name = 'Enter the borrower’s name (at least 2 letters).';
     if (!f.shopNo.trim()) e.shopNo = 'Enter the shop number.';
     if (!/^\d{10}$/.test(digits)) e.phone = 'Enter a 10-digit phone number.';
     setErrs(e); return !Object.keys(e).length;
@@ -34,35 +34,35 @@ export function ClientForm({ ctx, client, onSaved }) {
       const body = { ...f, ...(anyway ? { allowDuplicate: true, reason } : {}) };
       const r = edit ? await api(`/finance/clients/${client.id}`, 'PUT', body) : await api('/finance/clients', 'POST', body);
       if (onSaved) onSaved(r);
-      if (edit) { ctx.toast(T('Client details saved')); ctx.closeSheet(); } else setSaved(r);
+      if (edit) { ctx.toast(T('Borrower details saved')); ctx.closeSheet(); } else setSaved(r);
     } catch (x) { if (x.data && x.data.code === 'client_exists') setDup(x.data.existing); setErr(x.message); }
     setBusy(false);
   };
   if (saved) return (
     <div className="fsheet">
-      <div className="fok" role="status"><b>{T('Client saved')}</b><span>{T('{0} · {1} · Shop {2}', [saved.name, saved.clientNo, saved.shopNo])}</span></div>
+      <div className="fok" role="status"><b>{T('Borrower saved')}</b><span>{T('{0} · {1} · Shop {2}', [saved.name, saved.clientNo, saved.shopNo])}</span></div>
       <p className="sub">{T('What next?')}</p>
       <div className="acts fcol">
         <button type="button" className="btn pri" onClick={() => { ctx.closeSheet(); navigate(finPath.newLoan(saved.id)); }}>{T('Give New Loan')}</button>
-        <button type="button" className="btn" onClick={() => { ctx.closeSheet(); navigate(finPath.client(saved.id)); }}>{T('Open client profile')}</button>
-        <button type="button" className="btn" onClick={() => { setSaved(null); setF({ name: '', shopNo: '', phone: '' }); setDup(null); setAnyway(false); setReason(''); }}>{T('Add another client')}</button>
+        <button type="button" className="btn" onClick={() => { ctx.closeSheet(); navigate(finPath.client(saved.id)); }}>{T('Open borrower profile')}</button>
+        <button type="button" className="btn" onClick={() => { setSaved(null); setF({ name: '', shopNo: '', phone: '' }); setDup(null); setAnyway(false); setReason(''); }}>{T('Add another borrower')}</button>
         <button type="button" className="btn ghost" onClick={ctx.closeSheet}>{T('Close')}</button>
       </div>
     </div>
   );
   return (
     <form className="fsheet" onSubmit={save} noValidate>
-      <h2>{edit ? T('Edit client') : T('Add Client')}</h2>
-      {!edit && <p className="sub">{T('The client ID is given automatically.')}</p>}
-      <label className="field"><span>{T('Client name')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={f.name} onChange={set('name')} maxLength={80} autoFocus aria-invalid={!!errs.name} />{errs.name && <small className="ferr">{errs.name}</small>}</label>
+      <h2>{edit ? T('Edit borrower') : T('Add Borrower')}</h2>
+      {!edit && <p className="sub">{T('The borrower ID is given automatically.')}</p>}
+      <label className="field"><span>{T('Borrower name')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={f.name} onChange={set('name')} maxLength={80} autoFocus aria-invalid={!!errs.name} />{errs.name && <small className="ferr">{errs.name}</small>}</label>
       <label className="field"><span>{T('Shop number')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={f.shopNo} onChange={set('shopNo')} maxLength={30} aria-invalid={!!errs.shopNo} />{errs.shopNo && <small className="ferr">{errs.shopNo}</small>}</label>
       <label className="field"><span>{T('Phone number')}{' '}<i className="req">{T('required')}</i></span><input type="tel" inputMode="numeric" value={f.phone} onChange={set('phone')} onBlur={check} maxLength={16} placeholder={T('10 digits')} aria-invalid={!!errs.phone} />{errs.phone && <small className="ferr">{errs.phone}</small>}</label>
-      {dup && <div className="note">{T('This phone number belongs to {0} (Shop {1}, {2}).', [dup.name, dup.shopNo, dup.clientNo])} <Link to={finPath.client(dup.id)} onClick={ctx.closeSheet}>{T('Open that client')}</Link>
-        {!edit && may(ctx, 'financeapprove') && <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={anyway} onChange={e => setAnyway(e.target.checked)} /><span>{T('This is a different client: add anyway')}<small>{T('Only when two clients really share one phone. A reason is kept.')}</small></span></label>}
+      {dup && <div className="note">{T('This phone number belongs to {0} (Shop {1}, {2}).', [dup.name, dup.shopNo, dup.clientNo])} <Link to={finPath.client(dup.id)} onClick={ctx.closeSheet}>{T('Open that borrower')}</Link>
+        {!edit && may(ctx, 'financeapprove') && <label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={anyway} onChange={e => setAnyway(e.target.checked)} /><span>{T('This is a different borrower: add anyway')}<small>{T('Only when two borrowers really share one phone. A reason is kept.')}</small></span></label>}
         {anyway && <label className="field">{T('Reason')}<input type="text" value={reason} onChange={e => setReason(e.target.value)} placeholder={T('e.g. Brothers with separate shops')} /></label>}
       </div>}
       {err && !dup && <div className="alert" role="alert">{err}</div>}
-      <div className="acts"><button className="btn pri" disabled={busy || (dup && !anyway)}>{busy ? T('Saving…') : edit ? T('Save changes') : T('Save client')}</button><button type="button" className="btn" onClick={ctx.closeSheet}>{T('Cancel')}</button></div>
+      <div className="acts"><button className="btn pri" disabled={busy || (dup && !anyway)}>{busy ? T('Saving…') : edit ? T('Save changes') : T('Save borrower')}</button><button type="button" className="btn" onClick={ctx.closeSheet}>{T('Cancel')}</button></div>
     </form>
   );
 }
@@ -78,31 +78,27 @@ export function ClientList({ ctx }) {
   const counts = data ? { all: data.clients.length, active: data.clients.filter(c => c.status === 'active').length, inactive: data.clients.filter(c => c.status === 'inactive').length } : {};
   const add = () => ctx.openSheet(<ClientForm ctx={ctx} onSaved={reload} />);
   const cols = [
-    { key: 'name', label: T('Client Name'), render: c => <><b>{c.name}</b><div className="sub">{c.clientNo}</div></> },
-    { key: 'shopNo', label: T('Shop Number') }, { key: 'phone', label: T('Phone Number') },
-    { key: 'activeFinancePaise', label: T('Active Finance Amount'), type: 'money' }, { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money' },
-    { key: 'interestPendingPaise', label: T('Interest Pending'), type: 'money', render: c => <span className={c.overduePaise > 0 ? 'neg' : ''}>{inr(c.interestPendingPaise)}{c.overduePaise > 0 ? T(' · overdue') : ''}</span> },
+    { key: 'name', label: T('Borrower'), render: c => <><b>{c.name}</b><div className="sub">{T('Shop')}{' '}{c.shopNo} · {c.phone}</div></> },
+    { key: 'activeLoans', label: T('Running loans'), type: 'num' }, { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money' },
+    { key: 'interestPendingPaise', label: T('Interest to pay'), type: 'money', render: c => <span className={c.overduePaise > 0 ? 'neg' : ''}>{inr(c.interestPendingPaise)}{c.overduePaise > 0 ? T(' · overdue') : ''}</span> },
     { key: 'status', label: T('Status'), render: c => <Badge status={c.status} /> },
-    { key: 'actions', label: T('Actions'), nosort: true, render: c => <span className="facts" onClick={e => e.stopPropagation()}>
-      <Link className="btn sm" to={finPath.client(c.id)}>{T('View')}</Link>
-      {canEdit && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<ClientForm ctx={ctx} client={c} onSaved={reload} />)}>{T('Edit')}</button>}
-      <Link className="btn sm" to={finPath.client(c.id) + '?tab=loans'}>{T('Finance History')}</Link></span> }
+    ...(canEdit ? [{ key: 'actions', label: T('Actions'), nosort: true, render: c => <span className="facts" onClick={e => e.stopPropagation()}><button type="button" className="btn sm fquiet" onClick={() => ctx.openSheet(<ClientForm ctx={ctx} client={c} onSaved={reload} />)}>{T('Edit')}</button></span> }] : [])
   ];
   return (
     <>
-      <FinHead title={T('Clients')} sub={T('Everyone you give finance to. Search by name, shop number or phone.')}>
-        {canEdit && <button type="button" className="btn pri" onClick={add}>{T('+ Add Client')}</button>}
+      <FinHead title={T('Borrowers')} sub={T('Everyone you lend to. Press a row to open it.')}>
+        {canEdit && <button type="button" className="btn pri" onClick={add}>{T('+ Add Borrower')}</button>}
       </FinHead>
       <div className="fbar">
-        <input type="search" value={q} onChange={e => setQ('q', e.target.value)} placeholder={T('Search name, shop number or phone')} aria-label={T('Search clients')} className="fsearch" />
+        <input type="search" value={q} onChange={e => setQ('q', e.target.value)} placeholder={T('Search name, shop number or phone')} aria-label={T('Search borrowers')} className="fsearch" />
         <div className="filters" role="group" aria-label={T('Status')}>
           {[['all', 'All'], ['active', 'Active'], ['inactive', 'Inactive']].map(([k, t]) => <button key={k} type="button" aria-pressed={status === k} onClick={() => setQ('status', k)}>{T(t)}{data ? ` (${counts[k]})` : ''}</button>)}
         </div>
       </div>
       <ErrorBox error={error} retry={reload} />
       {loading && !data ? <Loading /> : data && (data.clients.length === 0
-        ? <Empty title={T('No clients yet')}>{canEdit ? <>{T('Press')}{' '}<b>{T('Add Client')}</b>{' '}{T('to add the first one.')}</> : T('Clients appear here once they are added.')}</Empty>
-        : <DataTable columns={cols} rows={rows} onRow={c => navigate(finPath.client(c.id))} empty={T('No client matches “{0}”{1}.', [q, status !== 'all' ? T(status === 'active' ? ' among active clients' : ' among inactive clients') : ''])} initialSort={{ key: 'name', dir: 'asc' }} />)}
+        ? <Empty title={T('No borrowers yet')}>{canEdit ? <>{T('Press')}{' '}<b>{T('Add Borrower')}</b>{' '}{T('to add the first one.')}</> : T('Borrowers appear here once they are added.')}</Empty>
+        : <DataTable columns={cols} rows={rows} onRow={c => navigate(finPath.client(c.id))} empty={T('No borrower matches “{0}”{1}.', [q, status !== 'all' ? T(status === 'active' ? ' among active borrowers' : ' among inactive borrowers') : ''])} initialSort={{ key: 'name', dir: 'asc' }} />)}
     </>
   );
 }
@@ -131,8 +127,8 @@ export function ClientProfile({ ctx }) {
         {canEdit && <button type="button" className="btn" onClick={toggle}>{c.status === 'active' ? T('Deactivate') : T('Activate')}</button>}
         {may(ctx, 'financeapprove') && !c.mergedInto && <button type="button" className="btn ghost" onClick={merge}>{T('Merge duplicate…')}</button>}
       </FinHead>
-      <BackLink backLabel={T('‹ Back')} to={finPath.clients()} className="fback">{T('‹ All clients')}</BackLink>
-      <Tabs label={T('Client')} value={tab} onChange={setTab} tabs={[['overview', T('Overview')], ['loans', T('Loans'), loans.length], ['collections', T('Collections'), payments.length], ['ledger', T('Ledger')]]} />
+      <BackLink backLabel={T('‹ Back')} to={finPath.clients()} className="fback">{T('‹ All borrowers')}</BackLink>
+      <Tabs label={T('Borrower')} value={tab} onChange={setTab} tabs={[['overview', T('Overview')], ['loans', T('Loans'), loans.length], ['collections', T('Collections'), payments.length], ['ledger', T('Ledger')]]} />
       {tab === 'overview' && <>
         <div className="panel">
           <Figures items={[[T('Total given'), inr(s.givenPaise)], [T('Principal repaid'), inr(s.principalRepaidPaise)], [T('Principal still out'), inr(s.principalOutPaise)], [T('Interest pending'), inr(s.interestPendingPaise), s.overduePaise > 0 ? 'neg' : ''],
@@ -144,17 +140,17 @@ export function ClientProfile({ ctx }) {
             <div className="fcards">{active.map(l => <LoanCard key={l.id} l={l} canPay={canPay} />)}</div>}
         </div>
         {data.followUps.length > 0 && <div className="panel"><h2>{T('Follow-up notes')}</h2><ul className="flist">{data.followUps.slice(0, 5).map(f => <li key={f.id}><b>{dateText(f.date)}</b> {f.note}{f.remindOn && <span className="sub">{' '}{T('· call again')}{' '}{dateText(f.remindOn)}</span>}{f.done && <span className="sub">{' '}{T('· done')}</span>}</li>)}</ul></div>}
-        {c.history && c.history.length > 0 && <details className="panel"><summary>{T('Changes to this client ({0})', [c.history.length])}</summary><ul className="flist">{c.history.map((h, i) => <li key={i}>{T('{0} by {1}:', [dateText(h.at.slice(0, 10)), h.by])} {h.changes.map(x => `${x.field} ${x.from || '–'} → ${x.to}`).join(', ')}{h.reason ? ` (${h.reason})` : ''}</li>)}</ul></details>}
+        {c.history && c.history.length > 0 && <details className="panel"><summary>{T('Changes to this borrower ({0})', [c.history.length])}</summary><ul className="flist">{c.history.map((h, i) => <li key={i}>{T('{0} by {1}:', [dateText(h.at.slice(0, 10)), h.by])} {h.changes.map(x => `${x.field} ${x.from || '–'} → ${x.to}`).join(', ')}{h.reason ? ` (${h.reason})` : ''}</li>)}</ul></details>}
       </>}
       {tab === 'loans' && <DataTable rows={loans} onRow={l => navigate(finPath.loan(l.id))} empty={T('No loans yet.')} columns={[
-        { key: 'loanNo', label: T('Finance ID') }, { key: 'principalPaise', label: T('Amount given'), type: 'money' }, { key: 'rate', label: T('Rate'), render: l => rateText(l.rate) },
+        { key: 'loanNo', label: T('Loan number') }, { key: 'principalPaise', label: T('Amount given'), type: 'money' }, { key: 'rate', label: T('Rate'), render: l => rateText(l.rate) },
         { key: 'method', label: T('Method'), render: l => methodText(l.method) }, { key: 'dateGiven', label: T('Date given'), type: 'date' },
         { key: 'po', label: T('Principal still out'), type: 'money', render: l => inr(l.balances.principalOutPaise), nosort: true }, { key: 'ip', label: T('Interest pending'), type: 'money', render: l => inr(l.balances.interestPendingPaise), nosort: true },
         { key: 'displayStatus', label: T('Status'), render: l => <Badge status={l.displayStatus} /> },
         { key: 'a', label: T('Actions'), nosort: true, render: l => <span className="facts" onClick={e => e.stopPropagation()}><Link className="btn sm" to={finPath.loan(l.id)}>{T('View')}</Link>{canPay && l.status === 'active' && <Link className="btn sm" to={finPath.collect(c.id, l.id)}>{T('Collect')}</Link>}</span> }]}
         footer={false} />}
       {tab === 'collections' && <DataTable rows={payments} empty={T('No payments yet.')} columns={[
-        { key: 'date', label: T('Date'), type: 'date' }, { key: 'receiptNo', label: T('Receipt') }, { key: 'loanNo', label: T('Finance ID'), render: p => (loans.find(l => l.id === p.loanId) || {}).loanNo },
+        { key: 'date', label: T('Date'), type: 'date' }, { key: 'receiptNo', label: T('Receipt') }, { key: 'loanNo', label: T('Loan number'), render: p => (loans.find(l => l.id === p.loanId) || {}).loanNo },
         { key: 'amountPaise', label: T('Amount'), type: 'money' }, { key: 'principalPaise', label: T('Principal'), type: 'money' }, { key: 'interestPaise', label: T('Interest'), type: 'money' },
         { key: 'mode', label: T('Paid by'), render: p => (p.kind === 'refund' ? 'Refund · ' : '') + modeText(p.mode) }, { key: 'status', label: T('Status'), render: p => <Badge status={p.status} /> },
         { key: 'r', label: '', nosort: true, render: p => <Link className="btn sm" to={finPath.receipt(p.id)}>{T('Print Receipt')}</Link> }]} rowKey={p => p.id} totals={null} />}
@@ -179,16 +175,16 @@ function MergeSheet({ ctx, from, clients, onDone }) {
   const [into, setInto] = useState(''), [reason, setReason] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async e => {
     e.preventDefault(); setErr('');
-    if (!into) { setErr(T('Choose the client to keep.')); return; }
+    if (!into) { setErr(T('Choose the borrower to keep.')); return; }
     if (reason.trim().length < 5) { setErr(T('Give a reason (at least 5 letters).')); return; }
     setBusy(true);
     try { await api(`/finance/clients/${from.id}/merge`, 'POST', { intoId: into, reason }); ctx.toast(T('Records merged')); ctx.closeSheet(); onDone(into); } catch (x) { setErr(x.message); setBusy(false); }
   };
   return (
     <form className="fsheet" onSubmit={go}>
-      <h2>{T('Merge')}{' '}{from.name}{' '}{T('into another client')}</h2>
-      <p className="sub">{T('Use this when the same person was added twice. All loans, payments and notes of {0} move to the client you choose. This record stays on file, inactive, marked as merged.', [from.clientNo])}</p>
-      <label className="field">{T('Client to keep')}<ClientPicker clients={clients} value={into} onChange={setInto} includeInactive /></label>
+      <h2>{T('Merge')}{' '}{from.name}{' '}{T('into another borrower')}</h2>
+      <p className="sub">{T('Use this when the same person was added twice. All loans, payments and notes of {0} move to the borrower you choose. This record stays on file, inactive, marked as merged.', [from.clientNo])}</p>
+      <label className="field">{T('Borrower to keep')}<ClientPicker clients={clients} value={into} onChange={setInto} includeInactive /></label>
       <label className="field">{T('Reason')}<input type="text" value={reason} onChange={e => setReason(e.target.value)} placeholder={T('e.g. Same person entered twice')} /></label>
       {err && <div className="alert" role="alert">{err}</div>}
       <div className="acts"><button className="btn pri" disabled={busy}>{busy ? T('Merging…') : T('Merge')}</button><button type="button" className="btn" onClick={ctx.closeSheet}>{T('Cancel')}</button></div>

@@ -13,7 +13,7 @@ const { fail } = require('../utils/http');
 
 const has = (req, k) => req.user.permissions.includes(k);
 const strip = ({ _id, tenantId, createdAt, updatedAt, lock, pan, ...rest }) => rest;   // pan: shown on the Chit + Finance Ledger only
-const client404 = async id => (await FinClient.findOne({ id: String(id || '') }).lean()) || fail('No such client', 404);
+const client404 = async id => (await FinClient.findOne({ id: String(id || '') }).lean()) || fail('No such borrower', 404);
 const loan404 = async id => (await FinLoan.findOne({ id: String(id || '') }).lean()) || fail('No such loan', 404);
 const amountOf = (v, what = 'the amount') => { try { const p = toPaise(v); if (!(p > 0)) throw new Error(); return p; } catch (e) { return fail(`Enter ${what} as an amount of money, more than zero`); } };
 const clientShort = c => (c ? { id: c.id, clientNo: c.clientNo, name: c.name, shopNo: c.shopNo, phone: c.phone, status: c.status } : null);
@@ -38,7 +38,7 @@ async function oneLoan(id) {
 
 // ---------------- Clients
 
-const clientExists = c => fail('A client with this phone number already exists.', 409, { code: 'client_exists', existing: clientShort(c) });
+const clientExists = c => fail('A borrower with this phone number already exists.', 409, { code: 'client_exists', existing: clientShort(c) });
 
 // GET /finance/clients?q=&status=active|inactive: every client with their finance figures.
 exports.listClients = async (req, res) => {
@@ -74,8 +74,8 @@ exports.createClient = async (req, res) => {
   let dupOf = '', dupReason = '';
   if (dup) {
     if (!b.allowDuplicate) clientExists(dup);
-    if (!has(req, 'financeapprove')) fail('Only an approver can add a second client with the same phone number', 403);
-    dupReason = reasonOf(b) || fail('Give a reason (at least 5 letters) for adding a second client with this phone number');
+    if (!has(req, 'financeapprove')) fail('Only an approver can add a second borrower with the same phone number', 403);
+    dupReason = reasonOf(b) || fail('Give a reason (at least 5 letters) for adding a second borrower with this phone number');
     dupOf = dup.id;
   }
   const settings = await S.financeSettings();
@@ -108,7 +108,7 @@ exports.getClient = async (req, res) => {
 exports.updateClient = async (req, res) => {
   const was = await client404(req.params.id), { value, errors } = readClient(req.body);
   if (errors.length) fail(errors[0], 400, { errors });
-  if (was.mergedInto) fail('This record was merged into another client; change that client instead');
+  if (was.mergedInto) fail('This record was merged into another borrower; change that borrower instead');
   if (value.phoneKey !== was.phoneKey) {
     const dup = await FinClient.findOne({ phoneKey: value.phoneKey, mergedInto: '', id: { $ne: was.id } }).lean();
     if (dup) clientExists(dup);
@@ -125,7 +125,7 @@ exports.updateClient = async (req, res) => {
 exports.setClientStatus = async (req, res) => {
   const was = await client404(req.params.id), status = req.body.status;
   if (!['active', 'inactive'].includes(status)) fail('Choose Active or Inactive');
-  if (was.mergedInto) fail('This record was merged into another client');
+  if (was.mergedInto) fail('This record was merged into another borrower');
   if (status !== was.status) {
     await FinClient.updateOne({ id: was.id }, { $set: { status }, $push: { history: { at: stamp(), by: req.user.username, reason: text(req.body.reason, 300), changes: [{ field: 'status', from: was.status, to: status }] } } });
     res.locals.audit = { entityId: was.id, previous: { status: was.status }, next: { status } };
@@ -138,7 +138,7 @@ exports.setClientStatus = async (req, res) => {
 exports.mergeClient = async (req, res) => {
   const from = await client404(req.params.id), into = await client404(req.body.intoId);
   const reason = reasonOf(req.body) || fail('Give a reason for the merge (at least 5 letters)');
-  if (from.id === into.id) fail('Choose a different client to merge into');
+  if (from.id === into.id) fail('Choose a different borrower to merge into');
   if (from.mergedInto || into.mergedInto) fail('One of these records is already merged');
   const q = { clientId: from.id }, set = { $set: { clientId: into.id } };
   const moved = { loans: (await FinLoan.updateMany(q, set)).modifiedCount };
@@ -190,8 +190,8 @@ exports.createLoan = async (req, res) => {
   const settings = await S.financeSettings(), { value, errors } = readLoan(req.body, settings);
   if (errors.length) fail(errors[0], 400, { errors });
   const client = await client404(value.clientId);
-  if (client.mergedInto) fail('This client record was merged into another; choose that client');
-  if (client.status !== 'active') fail(`${client.name} is inactive. Make the client active before giving a new finance amount.`);
+  if (client.mergedInto) fail('This borrower record was merged into another; choose that borrower');
+  if (client.status !== 'active') fail(`${client.name} is inactive. Make the borrower active before giving a new finance amount.`);
   const action = ['draft', 'submit', 'disburse'].includes(req.body.action) ? req.body.action : 'draft';
   const doc = { ...value, status: action === 'draft' ? 'draft' : action === 'submit' ? 'pending' : 'active', createdBy: req.user.username, submittedBy: action === 'draft' ? '' : req.user.username };
   if (action === 'disburse') doc.disbursement = checkDisburse(req, doc, settings);
@@ -223,7 +223,7 @@ exports.updateLoan = async (req, res) => {
   const settings = await S.financeSettings(), { value, errors } = readLoan({ clientId: was.clientId, ...req.body }, settings);
   if (errors.length) fail(errors[0], 400, { errors });
   const c = await client404(value.clientId);
-  if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active client`);
+  if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active borrower`);
   const show = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
   const changes = Object.keys(value).filter(k => show(value[k]) !== show(was[k])).map(k => ({ field: k, from: show(was[k]), to: show(value[k]) }));
   if (changes.length) {
@@ -247,7 +247,7 @@ exports.disburseLoan = async (req, res) => {
   const was = await loan404(req.params.id), settings = await S.financeSettings();
   if (!['draft', 'pending'].includes(was.status)) fail('This loan is not waiting to be given');
   const c = await client404(was.clientId);
-  if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active client`);
+  if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active borrower`);
   const d = checkDisburse(req, was, settings);
   const r = await FinLoan.updateOne({ id: was.id, status: was.status }, { $set: { status: 'active', disbursement: d } });
   if (!r.modifiedCount) fail('Someone else changed this loan just now. Open it again.', 409);
@@ -343,7 +343,7 @@ function shareOut(loan, records, settings, amountPaise, plan, date, t) {
   if (plan.type === 'settlement') {
     const q = S.settlementQuote(loan, records, date, t);
     if (q.error) fail(q.error);
-    if (q.payoffPaise <= 0) fail(q.advancePaise > 0 ? `Nothing is due; the client holds an advance of ${formatINR(q.advancePaise)}. Refund it, then close the loan.` : 'Nothing is due on this loan');
+    if (q.payoffPaise <= 0) fail(q.advancePaise > 0 ? `Nothing is due; the borrower holds an advance of ${formatINR(q.advancePaise)}. Refund it, then close the loan.` : 'Nothing is due on this loan');
     if (amountPaise !== q.payoffPaise) fail(`The full settlement on ${date} is ${formatINR(q.payoffPaise)}`, 400, { code: 'settlement_amount', payoffPaise: q.payoffPaise });
     // The advance pays charges, interest and then principal; the money received pays the rest.
     let adv = q.advancePaise;
@@ -479,7 +479,7 @@ exports.refundAdvance = async (req, res) => {
     if (!['active', 'closed'].includes(loan.status)) fail('Nothing to refund on this loan');
     await S.syncLocked(loan, t);
     const b = B.balances(loan, await S.recordsOf(loan.id));
-    if (amount > b.advancePaise) fail(`The client holds an advance of ${formatINR(b.advancePaise)}; a refund cannot be more`);
+    if (amount > b.advancePaise) fail(`The borrower holds an advance of ${formatINR(b.advancePaise)}; a refund cannot be more`);
     return (await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'refund', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
       amountPaise: -amount, advancePaise: -amount, mode: meta.value.mode, reference: meta.value.reference, remarks: reason, by: req.user.username })).toObject();
   });
@@ -495,7 +495,7 @@ exports.closeLoan = async (req, res) => {
     await S.syncLocked(l, t);
     const q = S.settlementQuote(l, await S.recordsOf(l.id), t, t);
     if (q.payoffPaise > 0) fail(`${formatINR(q.payoffPaise)} is still to be paid (principal ${formatINR(q.principalPaise)}, interest to date ${formatINR(q.interestPaise)}${q.chargesPaise ? `, charges ${formatINR(q.chargesPaise)}` : ''}). Record it as a full settlement in Collections.`, 400, { code: 'not_settled', payoffPaise: q.payoffPaise });
-    if (q.advancePaise > 0) fail(`The client still holds an advance of ${formatINR(q.advancePaise)}. Refund it first.`);
+    if (q.advancePaise > 0) fail(`The borrower still holds an advance of ${formatINR(q.advancePaise)}. Refund it first.`);
     await FinLoan.updateOne({ id: l.id }, { $set: { status: 'closed', closedDate: t, closedBy: req.user.username, closeNote: text(req.body.note, 200) || 'Closed: nothing left to pay' } });
     return l;
   });
