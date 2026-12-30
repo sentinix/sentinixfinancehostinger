@@ -228,6 +228,7 @@ r.get('/cash/schemes', cashRead, cash.schemes);
 r.get('/cash/schemes-report', cashRead, cash.schemesReport);
 r.get('/cash/commission', cashRead, cash.commission);
 r.get('/cash/schemes/:id', cashRead, cash.schemeDetail);
+r.get('/cash/transfer', cashEntry, cash.transferInfo);   // the balances shown in the Cash ↔ Bank Transfer window
 r.post('/cash/transactions', cashEntry, cash.createTxn);
 r.post('/cash/transactions/:id/approve', cashApprove, cash.approveTxn);
 r.put('/cash/transactions/:id', cashCorrect, cash.correctTxn);

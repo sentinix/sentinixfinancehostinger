@@ -136,6 +136,16 @@ exports.createTxn = async (req, res) => {
   res.status(201).json(t.toJSON());
 };
 
+// GET /api/cash/transfer?date=: what the Cash ↔ Bank Transfer window shows before saving (the entry itself is POST /cash/transactions, kind 'to_bank' or 'from_bank'): the cash and
+// the bank / UPI balance at the end of that day, the same figures as the Chit day summary. approved: the day is approved, so nothing can be added to it. countedOn: the
+// latest day after it on which the cash was counted and approved (or the opening entered): that count already left the money out, so from then on only the bank changes.
+exports.transferInfo = async (req, res) => {
+  const date = dateOf(req.query.date || today()), data = await load(date), rows = rowsOf(data, date, date);
+  const later = await CashDay.find({ date: { $gt: date }, $or: [{ start: true }, { status: 'verified' }] }).sort({ date: -1 }).limit(1).select('date').lean(), day = data.days.find(d => d.date === date);
+  const { office, closing } = B.balances({ moves: data.moves, rows, banked: B.bankedOf(data.txns), from: date, to: date });
+  res.json({ date, office, cashPaise: closing.cashPaise, accountPaise: closing.accountPaise, approved: !!day && day.status === 'verified', countedOn: later.length ? later[0].date : '', needsApproval: !can(req.user, 'cashapprove') });
+};
+
 async function txn404(id) { return (await CashTxn.findOne({ id: text(id, 40) }).lean()) || fail('No such cash entry', 404); }
 const reasonOf = b => { const r = text(b.reason); if (r.length < 5) fail('Give a reason of at least 5 characters'); return r; };
 
@@ -382,9 +392,8 @@ exports.dayBook = async (req, res) => {
   const auctions = await ChitAuction.find({ status: 'held', groupId: { $in: [...new Set(inPeriod.map(a => a.groupId))] } }).select('id groupId month date status commissionPaise dividendPaise createdAt').lean();
   const seesCash = can(req.user, 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect');
   const rows = seesCash && !groupId ? rowsOf(data, from, to) : [], drawer = B.drawerFigures({ rows, moves: data.moves, from, to });
-  const banked = data.txns.filter(t => t.status === 'confirmed' && (t.kind === 'to_bank' || t.kind === 'from_bank')).map(t => ({ date: t.date, amountPaise: t.kind === 'to_bank' ? t.amountPaise : -t.amountPaise }));
   res.json({ from, to, today: today(), groupId, ...B.dayBook({ moves: data.moves, about, auctions, groups: data.groups, from, to, groupId }), seesCash, cashStart: seesCash && data.start ? data.start.date : '',
-    drawer, balances: B.balances({ moves: data.moves, rows: drawer ? rows : null, banked, from, to, groupId }) });
+    drawer, balances: B.balances({ moves: data.moves, rows: drawer ? rows : null, banked: B.bankedOf(data.txns), from, to, groupId }), transfers: groupId ? null : B.transferFigures(data.txns, from, to) });
 };
 
 // GET /api/chit/advance-report?date=&groupId=: (Chit module, near the Final report) the members who paid ahead on that day, group by group: each one's advance

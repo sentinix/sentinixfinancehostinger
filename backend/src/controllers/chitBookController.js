@@ -18,6 +18,7 @@ const lateFee = require('../services/chitLateFee');
 const { collectionDaysOf, planOf, planProgress, readPlan } = require('../services/chitPlan');
 const { memberPassbook } = require('../services/chitPassbook');
 const interestRef = require('../services/chitInterestRef');
+const { bankedOf } = require('../services/chitDayBook');
 const { today, addDays } = require('../utils/dates');
 const { assertDate } = require('../services/pastDate');
 const { monthSheet } = require('../services/chitSheet');
@@ -1923,8 +1924,9 @@ exports.cashbook = async (req, res) => {
 // GET /api/chit/funds?groupId=: what is there to pay a winner from. The group's own collection (collected − paid out − refunds) and the company's overall cash and account
 // balance today (the cash book of every group, company auctions included), so staff can see where the money for a payout is. Figures only: nothing is held back or blocked.
 exports.funds = async (req, res) => {
-  const raw = await group404(String(req.query.groupId || '')), day = today(), [r, book] = await Promise.all([groupReport(raw), loadCashBook(day, day)]);
-  const { collectedPaise, paidOutPaise, refundsPaidPaise, cashHeldPaise } = r.pl, { cashPaise, accountPaise } = book.closing;
+  const raw = await group404(String(req.query.groupId || '')), day = today(), [r, book, moved] = await Promise.all([groupReport(raw), loadCashBook(day, day),
+    CashTxn.find({ kind: { $in: ['to_bank', 'from_bank'] }, status: 'confirmed', date: { $lte: day } }).select('kind status date amountPaise').lean()]);
+  const { collectedPaise, paidOutPaise, refundsPaidPaise, cashHeldPaise } = r.pl, banked = bankedOf(moved).reduce((t, b) => t + b.amountPaise, 0), cashPaise = book.closing.cashPaise - banked, accountPaise = book.closing.accountPaise + banked;   // cash ↔ bank transfers
   res.json({ today: day, group: { id: raw.id, name: raw.name, collectedPaise, paidOutPaise, refundsPaidPaise, availablePaise: cashHeldPaise },
     company: { cashPaise, accountPaise, availablePaise: cashPaise + accountPaise } });
 };

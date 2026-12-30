@@ -24,9 +24,9 @@ export function logRows(rows, mode = '') {
 // The cash shown: the whole office's when the reader may see it (as in Cash Management), else what the chits' own entries come to.
 export const cashLabel = (r, L = en) => (r.balances.office ? L('Cash in hand (office)', 'கையிருப்பு ரொக்கம் (அலுவலகம்)') : L('Chit cash in hand', 'சீட்டு கையிருப்பு ரொக்கம்'));
 export function balanceTable(r, L = en) {
-  const B = r.balances, other = B.days.some(d => d.otherCashPaise), M = { money: true }, sum = k => B.days.reduce((t, d) => t + d[k], 0), unk = B.days.some(d => d.unknownInPaise || d.unknownOutPaise), keys = ['cashInPaise', 'accountInPaise', ...(unk ? ['unknownInPaise'] : []), 'cashOutPaise', 'accountOutPaise', ...(other ? ['otherCashPaise'] : []), ...(unk ? ['unknownOutPaise'] : [])];
+  const B = r.balances, other = B.days.some(d => d.otherCashPaise), moved = B.days.some(d => d.bankedPaise), M = { money: true }, sum = k => B.days.reduce((t, d) => t + d[k], 0), unk = B.days.some(d => d.unknownInPaise || d.unknownOutPaise), keys = ['cashInPaise', 'accountInPaise', ...(unk ? ['unknownInPaise'] : []), 'cashOutPaise', 'accountOutPaise', ...(other ? ['otherCashPaise'] : []), ...(moved ? ['bankedPaise'] : []), ...(unk ? ['unknownOutPaise'] : [])];
   return { title: L('Cash and bank, day by day', 'ரொக்கம் & வங்கி, நாள் வாரியாக'), subtitle: periodText(r),
-    columns: [{ label: L('Date', 'தேதி'), nowrap: true }, { label: L('Cash in', 'ரொக்க வரவு'), ...M }, { label: L('Bank / UPI in', 'வங்கி / UPI வரவு'), ...M }, ...(unk ? [{ label: L('In, mode not recorded', 'வரவு, முறை பதிவாகவில்லை'), ...M }] : []), { label: L('Cash out', 'ரொக்க செலவு'), ...M }, { label: L('Bank / UPI out', 'வங்கி / UPI செலவு'), ...M }, ...(other ? [{ label: L('Other cash (expenses, bank)', 'பிற ரொக்கம் (செலவு, வங்கி)'), ...M }] : []), ...(unk ? [{ label: L('Out, mode not recorded', 'செலவு, முறை பதிவாகவில்லை'), ...M }] : []),
+    columns: [{ label: L('Date', 'தேதி'), nowrap: true }, { label: L('Cash in', 'ரொக்க வரவு'), ...M }, { label: L('Bank / UPI in', 'வங்கி / UPI வரவு'), ...M }, ...(unk ? [{ label: L('In, mode not recorded', 'வரவு, முறை பதிவாகவில்லை'), ...M }] : []), { label: L('Cash out', 'ரொக்க செலவு'), ...M }, { label: L('Bank / UPI out', 'வங்கி / UPI செலவு'), ...M }, ...(other ? [{ label: L('Other cash (expenses)', 'பிற ரொக்கம் (செலவு)'), ...M }] : []), ...(moved ? [{ label: L('Cash moved to bank (− drawn)', 'வங்கிக்கு மாற்றியது (− எடுத்தது)'), ...M }] : []), ...(unk ? [{ label: L('Out, mode not recorded', 'செலவு, முறை பதிவாகவில்லை'), ...M }] : []),
       { label: cashLabel(r, L), ...M }, { label: L('Bank / UPI balance', 'வங்கி / UPI இருப்பு'), ...M }],
     rows: B.days.map(d => [dateText(d.date), ...keys.map(k => d[k]), d.cashPaise, d.accountPaise]), foot: [L('Total', 'மொத்தம்'), ...keys.map(sum), B.closing.cashPaise, B.closing.accountPaise] };
 }
@@ -35,6 +35,10 @@ export function balanceTable(r, L = en) {
 export function tallyRows(r, L = en) {
   const T = r.totals, add = (...list) => ({ cash: list.reduce((t, a) => t + a.cashPaise, 0), acc: list.reduce((t, a) => t + accountPaise(a), 0), unk: list.reduce((t, a) => t + a.unknownPaise, 0) }), i = add(T.collected, T.lateFee, T.otherIn), o = add(T.prize, T.otherOut), d = r.drawer;
   const rows = [['in', L('Received (+)', 'வரவு (+)'), i.cash, i.acc, i.unk, T.inPaise], ['out', L('Paid out (−)', 'செலவு (−)'), o.cash, o.acc, o.unk, T.outPaise], ['net', L('Net of the chits', 'சீட்டுகளின் நிகரம்'), i.cash - o.cash, i.acc - o.acc, i.unk - o.unk, T.netPaise]];
+  // Cash taken to the bank or drawn from it: the same amount off one side and on the other, 0 in all.
+  const t = r.transfers, move = (label, p) => rows.push(['', label, -p, p, null, 0]);
+  if (t && t.toBankPaise) move(L('Cash deposited in the bank', 'வங்கியில் செலுத்திய ரொக்கம்'), t.toBankPaise);
+  if (t && t.fromBankPaise) move(L('Cash withdrawn from the bank', 'வங்கியிலிருந்து எடுத்த ரொக்கம்'), -t.fromBankPaise);
   if (!d) return rows;
   const cash = (kind, label, p) => rows.push([kind, label, p, null, null, null]);
   rows.unshift(['', L('Opening cash in the office', 'அலுவலக தொடக்க ரொக்கம்'), d.openingPaise, null, null, null]);

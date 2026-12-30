@@ -7,6 +7,7 @@ import { shiftDay } from '../chit/dayReport.js';
 import { monthStart } from '../chit/chitInsights.js';
 import { accountPaise, balanceTable, cashLabel, csvName, dayBookCsv, entryName, extraColumns, groupTitle, logRows, modeName, periodText, printDayBook, tallyRows, whenText } from '../chit/dayBook.js';
 import ExportBar from '../chit/ExportBar.jsx';
+import BankTransferButton from '../cash/BankTransfer.jsx';
 import { download } from '../utils/format.js';
 
 // Whole rupees without the .00, so the amounts fit; the minus is a true minus sign.
@@ -39,7 +40,7 @@ function Cards({ r, L }) {
 // The money in hand at the end of each day (the old Cash book), and a place to type what was counted.
 function Balances({ r, L }) {
   const B = r.balances, [counted, setCounted] = useState(''), paise = parsePaise(counted), diff = paise == null ? null : paise - B.closing.cashPaise, sum = k => B.days.reduce((t, d) => t + d[k], 0);
-  const other = B.days.some(d => d.otherCashPaise), unknown = B.closing.unknownPaise !== 0, th = { ci: L('Cash in', 'ரொக்க வரவு'), ai: L('Bank / UPI in', 'வங்கி / UPI வரவு'), out: L('Paid out', 'செலவு'), ...(other ? { oth: L('Other cash (expenses, bank)', 'பிற ரொக்கம் (செலவு, வங்கி)') } : {}), cash: cashLabel(r, L), acc: L('Bank / UPI balance', 'வங்கி / UPI இருப்பு') };
+  const other = B.days.some(d => d.otherCashPaise), moved = B.days.some(d => d.bankedPaise), unknown = B.closing.unknownPaise !== 0, th = { ci: L('Cash in', 'ரொக்க வரவு'), ai: L('Bank / UPI in', 'வங்கி / UPI வரவு'), out: L('Paid out', 'செலவு'), ...(other ? { oth: L('Other cash (expenses)', 'பிற ரொக்கம் (செலவு)') } : {}), ...(moved ? { mov: L('Cash moved to bank', 'வங்கிக்கு மாற்றிய ரொக்கம்') } : {}), cash: cashLabel(r, L), acc: L('Bank / UPI balance', 'வங்கி / UPI இருப்பு') };
   return (
     <div className="panel"><div className="head"><h3>{L('Cash and bank, day by day', 'ரொக்கம் & வங்கி, நாள் வாரியாக')}</h3><ExportBar make={() => balanceTable(r, L)} L={L} /></div>
       <p className="sub">{B.office ? L('The cash is the whole office\'s, as in Cash Management: expenses and other cash count too. The bank side is what was recorded here, not the bank\'s own statement.', 'ரொக்கம் பண நிர்வாகத்தில் உள்ளபடி முழு அலுவலகத்துடையது: செலவுகளும் சேரும். வங்கி இருப்பு இங்கு பதிந்தது மட்டும், வங்கி அறிக்கை அல்ல.')
@@ -47,8 +48,9 @@ function Balances({ r, L }) {
       {!B.days.length ? <p className="note">{L('No money moved in this period.', 'இந்த காலத்தில் பண நடமாட்டம் இல்லை.')}</p> : <div className="scroll db-cardrows" style={{ marginTop: 10 }}><table>
         <thead><tr><th className="l">{L('Day', 'நாள்')}</th>{Object.values(th).map(t => <th key={t}>{t}</th>)}</tr></thead>
         <tbody>{B.days.map(d => <tr key={d.date}><td className="l db-name"><b>{dateText(d.date)}</b></td><td data-label={th.ci}>{some(d.cashInPaise)}</td><td data-label={th.ai}>{some(d.accountInPaise)}</td>
-          <td data-label={th.out} className="db-out">{some(d.outPaise)}{d.cashOutPaise > 0 && d.accountOutPaise > 0 && <div className="sub">{L('cash', 'ரொக்கம்')} {short(d.cashOutPaise)}</div>}</td>{other && <td data-label={th.oth}>{some(d.otherCashPaise)}</td>}<td data-label={th.cash}><b>{short(d.cashPaise)}</b></td><td data-label={th.acc}>{short(d.accountPaise)}</td></tr>)}</tbody>
-        <tfoot><tr><td className="l db-name"><b>{L('Total', 'மொத்தம்')}</b></td><td data-label={th.ci}>{some(sum('cashInPaise'))}</td><td data-label={th.ai}>{some(sum('accountInPaise'))}</td><td data-label={th.out} className="db-out">{some(sum('outPaise'))}</td>{other && <td data-label={th.oth}>{some(sum('otherCashPaise'))}</td>}<td data-label={th.cash}>{short(B.closing.cashPaise)}</td><td data-label={th.acc}>{short(B.closing.accountPaise)}</td></tr></tfoot></table></div>}
+          <td data-label={th.out} className="db-out">{some(d.outPaise)}{d.cashOutPaise > 0 && d.accountOutPaise > 0 && <div className="sub">{L('cash', 'ரொக்கம்')} {short(d.cashOutPaise)}</div>}</td>{other && <td data-label={th.oth}>{some(d.otherCashPaise)}</td>}{moved && <td data-label={th.mov}>{some(d.bankedPaise)}</td>}<td data-label={th.cash}><b>{short(d.cashPaise)}</b></td><td data-label={th.acc}>{short(d.accountPaise)}</td></tr>)}</tbody>
+        <tfoot><tr><td className="l db-name"><b>{L('Total', 'மொத்தம்')}</b></td><td data-label={th.ci}>{some(sum('cashInPaise'))}</td><td data-label={th.ai}>{some(sum('accountInPaise'))}</td><td data-label={th.out} className="db-out">{some(sum('outPaise'))}</td>{other && <td data-label={th.oth}>{some(sum('otherCashPaise'))}</td>}{moved && <td data-label={th.mov}>{some(sum('bankedPaise'))}</td>}<td data-label={th.cash}>{short(B.closing.cashPaise)}</td><td data-label={th.acc}>{short(B.closing.accountPaise)}</td></tr></tfoot></table></div>}
+      {moved && <p className="sub">{L('Cash moved to bank: a minus is cash drawn from the bank.', 'வங்கிக்கு மாற்றிய ரொக்கம்: கழித்தல் குறி என்றால் வங்கியிலிருந்து எடுத்தது.')}</p>}
       {unknown && <p className="note neg">{L(`${short(B.closing.unknownPaise)} has no payment mode on record, so it is in neither balance.`, `${short(B.closing.unknownPaise)}-க்கு பணம் செலுத்திய முறை பதிவாகவில்லை; எந்த இருப்பிலும் சேரவில்லை.`)}</p>}
       <div className="row db-count"><label>{L('Cash counted in the drawer', 'பெட்டியில் எண்ணிய ரொக்கம்')}<input inputMode="decimal" value={counted} onChange={e => setCounted(e.target.value)} placeholder="₹" /></label>
         {diff != null && <b className={diff === 0 ? 'pos' : 'neg'} role="status">{diff === 0 ? L('✓ Matches', '✓ ஒத்துப்போகிறது') : diff > 0 ? L(`${short(diff)} more than this page`, `${short(diff)} அதிகம்`) : L(`${short(-diff)} less than this page`, `${short(-diff)} குறைவு`)}</b>}<span className="sub">{L('A quick check only: nothing is saved.', 'சரிபார்க்க மட்டும்: எதுவும் சேமிக்கப்படாது.')}</span></div>
@@ -63,6 +65,7 @@ function Tally({ r, L }) {
       <div className="scroll" style={{ marginTop: 10 }}><table className="db-tally">
         <thead><tr><th className="l" /><th>{L('Cash', 'ரொக்கம்')}</th><th>{L('Bank / UPI', 'வங்கி / UPI')}</th>{unk && <th>{L('Mode not recorded', 'முறை பதிவாகவில்லை')}</th>}<th>{L('Total', 'மொத்தம்')}</th></tr></thead>
         <tbody>{rows.map(([kind, label, c, a, u, t]) => <tr key={label} className={kind ? 'db-t-' + kind : undefined}><td className="l">{label}</td><td>{short(c)}</td><td>{a == null ? '' : short(a)}</td>{unk && <td>{u == null ? '' : short(u)}</td>}<td>{t == null ? '' : short(t)}</td></tr>)}</tbody></table></div>
+      {r.seesCash && r.transfers && r.transfers.pending > 0 && <p className="note neg">{L(`${short(r.transfers.pendingPaise)} of cash ↔ bank transfers wait for approval, so they are not in these balances yet.`, `${short(r.transfers.pendingPaise)} ரொக்கம் ↔ வங்கி மாற்றம் ஒப்புதலுக்காக உள்ளது; இன்னும் இருப்பில் சேரவில்லை.`)} <Link to={`/cash/transactions?from=${r.from}&to=${r.to}&only=entries`}>{L('Open', 'திற')} →</Link></p>}
       {!r.drawer && r.seesCash && !r.groupId && <p className="note">{r.cashStart ? L(`The office cash is kept from ${dateText(r.cashStart)}, so there is no opening or closing for this period.`, `அலுவலக ரொக்கக் கணக்கு ${dateText(r.cashStart)} முதல்; இந்தக் காலத்துக்கு தொடக்கம்/இறுதி இல்லை.`)
         : <>{L('To see the opening and closing cash here, first enter the opening cash in', 'தொடக்க மற்றும் இறுதி ரொக்கம் காண, முதலில் தொடக்க ரொக்கத்தைப் பதியவும்:')} <Link to="/cash">{L('Actual Cash in Hand', 'உண்மையான கையிருப்பு ரொக்கம்')}</Link>.</>}</p>}
       {unk && <p className="note neg">{L('Some entries do not say how they were paid. They are not counted as cash until someone says so in Cash Management.', 'சில பதிவுகளில் பணம் செலுத்திய முறை இல்லை. பண நிர்வாகத்தில் சரிபார்க்கும் வரை அவை ரொக்கமாகக் கணக்கில் சேராது.')}</p>}
@@ -103,10 +106,10 @@ function Log({ r, mode, L }) {
 }
 
 // The day summary: the figures, the cash and bank tally, the balance of each day, each group, and every entry, for one day or a period, with a register to print and sign.
-export default function DayBook({ L, groups, date, to, onGo }) {
+export default function DayBook({ ctx, L, groups, date, to, onGo }) {
   const now = localToday(), from = date || now, last = to && to >= from ? to : from;
-  const [range, setRange] = useState(last !== from), [groupId, setGroupId] = useState(''), [mode, setMode] = useState(''), [r, setR] = useState(null), [error, setError] = useState('');
-  useEffect(() => { let live = true; setR(null); setError(''); api(`/chit/day-book?from=${from}&to=${last}${groupId ? `&groupId=${encodeURIComponent(groupId)}` : ''}`).then(x => live && setR(x), e => live && setError(e.message)); return () => { live = false; }; }, [from, last, groupId]);
+  const [range, setRange] = useState(last !== from), [groupId, setGroupId] = useState(''), [mode, setMode] = useState(''), [r, setR] = useState(null), [error, setError] = useState(''), [saved, setSaved] = useState(0);
+  useEffect(() => { let live = true; setR(null); setError(''); api(`/chit/day-book?from=${from}&to=${last}${groupId ? `&groupId=${encodeURIComponent(groupId)}` : ''}`).then(x => live && setR(x), e => live && setError(e.message)); return () => { live = false; }; }, [from, last, groupId, saved]);
   const group = groups.find(g => g.id === groupId), opts = { mode, groupName: group ? group.name : '' };
   const go = (d, t = '') => onGo(d, { to: t });
   return (
@@ -122,7 +125,7 @@ export default function DayBook({ L, groups, date, to, onGo }) {
         <label className="db-check"><input type="checkbox" checked={range} onChange={e => { setRange(e.target.checked); if (!e.target.checked) go(from); }} />{L('Several days', 'பல நாட்கள்')}</label>
         <select aria-label={L('Chit group', 'சீட்டுக் குழு')} value={groupId} onChange={e => setGroupId(e.target.value)}><option value="">{L('All groups', 'எல்லா குழுக்களும்')}</option>{sortedGroups(groups).map(g => <option key={g.id} value={g.id}>{g.name} ({g.number})</option>)}</select>
         <select aria-label={L('Payment mode', 'பண முறை')} value={mode} onChange={e => setMode(e.target.value)}><option value="">{L('All payment modes', 'எல்லா முறைகளும்')}</option>{['cash', 'upi', 'bank'].map(m => <option key={m} value={m}>{modeName(m, L)}</option>)}</select>
-        <span className="db-acts"><button type="button" className="btn sm quiet" disabled={!r} onClick={() => printDayBook(r, opts, L)}>{L('Print / PDF', 'அச்சிடு / PDF')}</button><button type="button" className="btn sm" disabled={!r} onClick={() => download(csvName(r), dayBookCsv(r, opts, L), 'text/csv;charset=utf-8')}>{L('Export CSV', 'CSV பதிவிறக்கு')}</button></span>
+        <span className="db-acts"><BankTransferButton ctx={ctx} date={last} onSaved={() => setSaved(n => n + 1)} /><button type="button" className="btn sm quiet" disabled={!r} onClick={() => printDayBook(r, opts, L)}>{L('Print / PDF', 'அச்சிடு / PDF')}</button><button type="button" className="btn sm" disabled={!r} onClick={() => download(csvName(r), dayBookCsv(r, opts, L), 'text/csv;charset=utf-8')}>{L('Export CSV', 'CSV பதிவிறக்கு')}</button></span>
       </div>
       {error && <div className="alert" role="alert">{error}</div>}
       {!r && !error && <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>}

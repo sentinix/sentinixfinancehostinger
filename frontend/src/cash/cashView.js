@@ -12,6 +12,8 @@ export const KINDS = [
   ['to_bank', 'Cash deposited in the bank', 'வங்கியில் செலுத்திய ரொக்கம்'],
   ['from_bank', 'Cash withdrawn from the bank', 'வங்கியிலிருந்து எடுத்த ரொக்கம்']
 ];
+// The two balances after a cash ↔ bank transfer: one goes down by what the other goes up, so together they stay the same.
+export const afterTransfer = (b, kind, paise) => { const p = kind === 'to_bank' ? paise : -paise; return { cashPaise: b.cashPaise - p, accountPaise: b.accountPaise + p }; };
 export const kindText = (k, L = en => en) => { const x = KINDS.find(r => r[0] === k); return x ? L(x[1], x[2]) : k === 'verify' ? L('Mode verified', 'முறை சரிபார்க்கப்பட்டது') : k; };
 export const MODE_TEXT = { cash: ['Cash', 'ரொக்கம்'], upi: ['UPI', 'UPI'], bank: ['Bank', 'வங்கி'], unknown: ['Not known', 'தெரியவில்லை'], none: ['No money', 'பணமில்லை'] };
 export const modeText = (m, L = en => en) => { const x = MODE_TEXT[m] || [m, m]; return L(x[0], x[1]); };
@@ -110,7 +112,7 @@ export function summaryTable(s, schemeName = '') {
       ...(s.commission.held ? [['', ''], [`Owner's commission up to ${dateText(s.commission.held.to)}`, ''], ['Commission earned (all auctions so far)', s.commission.held.earnedPaise],
         ['Taken out by the owner', s.commission.held.takenPaise], ['Commission held in the cash', s.commission.held.balancePaise],
         ...(s.company.chitMoneyPaise != null ? [["Rest of the cash: the chits' money", s.company.chitMoneyPaise]] : [])] : []),
-      ['', ''], ['Not physical cash', ''], ['UPI received', s.nonCash.upiInPaise], ['UPI paid', s.nonCash.upiOutPaise], ['Bank received', s.nonCash.bankInPaise], ['Bank paid', s.nonCash.bankOutPaise],
+      ['', ''], ['Not physical cash', ''], ['UPI received', s.nonCash.upiInPaise], ['UPI paid', s.nonCash.upiOutPaise], ['Bank received', s.nonCash.bankInPaise], ['Bank paid', s.nonCash.bankOutPaise], ['Cash deposited in the bank', s.nonCash.toBankPaise], ['Cash withdrawn from the bank', s.nonCash.fromBankPaise], ['Net in the account (UPI + bank)', s.nonCash.accountNetPaise],
       ['Settled without money (payouts kept, dues deducted)', s.nonCash.noMoneyPaise], ['To verify (mode not known)', s.nonCash.toVerifyPaise], ['Waiting for approval', s.nonCash.pendingPaise]]
   };
 }

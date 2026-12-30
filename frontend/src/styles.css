@@ -1615,3 +1615,10 @@ body.mpb-open{overflow:hidden}
 .ac .gms-table :is(th,td){text-align:left;font-size:13.5px;padding:7px 6px} .ac .gms-table :is(td,tfoot th).n{text-align:right;white-space:nowrap} .ac .gms-table thead th{font-size:11.5px;letter-spacing:0;vertical-align:middle}
 .ac .gms-table :is(td:nth-child(2),td:nth-child(7)){white-space:nowrap} .ac .gms-table td:nth-child(3){min-width:130px} .ac .gms-table thead th.gms-hi{background:var(--pending-strong);color:var(--ink)}
 @media (max-width:760px){.gas-table .gas-who{display:none} .gas-name{display:block;white-space:normal;overflow-wrap:anywhere;font-weight:600} .gas-bar label{flex:1 1 100%} .ac .gas-table :is(th,td){font-size:13px;padding:7px 4px} .ac .gas-table thead th{font-size:11px}}
+
+/* Cash ↔ Bank Transfer window (cash/BankTransfer.jsx) */
+.ac .ac-modal.bt-box{width:min(560px,100%)}
+.bt-kinds{display:grid;grid-template-columns:1fr 1fr;gap:10px} .bt-host{display:contents} .ac .bt-kinds .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;white-space:normal;text-align:center;line-height:1.3} .bt-kinds .btn.choice[aria-pressed]::before{content:none} .bt-kinds small{font-size:12.5px;font-weight:500;opacity:.85}
+.ac .bt-box .wa-pick input{width:100%;max-width:none;flex:none;box-sizing:border-box;height:44px;min-height:44px;font-size:16px;color:var(--ink)}
+@media (max-width:560px){.ac .bt-box .wa-pick{grid-template-columns:1fr 1fr;align-items:end} .ac .bt-box .wa-pick input{padding-inline:10px}}
+.ac .bt-table{width:100%} .ac .bt-table td{font-variant-numeric:tabular-nums} .ac .bt-table .l{white-space:normal} .ac .bt-table .bt-sum td{font-weight:700;background:var(--sunk)}
