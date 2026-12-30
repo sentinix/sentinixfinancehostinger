@@ -82,7 +82,7 @@ Use a test group, not live data, or a copy of the database.
 ### Finance smoke test (10 minutes, on a copy of the database)
 
 1. Finance → Clients → **Add Client** (name, shop number, phone). Adding the same phone again is refused and names the existing client.
-2. **Create Finance Transaction** for the client: ₹1,00,000, 2% a month, flat, given today; check the preview shows ₹2,000 a month. Save as draft, send for approval, then **Confirm disbursement** as an approver.
+2. **Give New Loan** for the client: ₹1,00,000, 2% a month, flat, given today; check the preview shows ₹2,000 a month. Save as draft, send for approval, then **Confirm disbursement** as an approver.
 3. Collections: find the client by shop number, choose the transaction, record ₹2,000 interest only; print the receipt.
 4. Record ₹10,000 “Interest and principal”; the preview shows the split; the principal outstanding drops.
 5. Reverse the ₹10,000 payment with a reason; the balances return; Activity shows who did it and why.

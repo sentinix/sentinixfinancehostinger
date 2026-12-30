@@ -45,7 +45,7 @@ export const PAY_TYPES = [
   ['auto', 'Interest and principal', 'Interest first, then principal'],
   ['interest', 'Interest only', 'Anything extra is kept as an advance for the next interest'],
   ['principal', 'Principal only', 'Reduces the amount owed'],
-  ['settlement', 'Full settlement', 'Everything owed today; closes the finance transaction'],
+  ['settlement', 'Full settlement', 'Everything owed today; closes the loan'],
   ['manual', 'Choose the split', 'Type how much goes to principal and to interest']
 ];
 
@@ -108,7 +108,7 @@ export function reportCsv(report) {
 // The client-ledger table as exportTable takes it.
 export function ledgerTable(rows, title, subtitle) {
   const cols = [['date', 'Date', 'date'], ['loanNo', 'Finance ID'], ['description', 'Description'], ['givenPaise', 'Amount given', 'money'], ['interestChargedPaise', 'Interest charged', 'money'],
-    ['principalRepaidPaise', 'Principal repaid', 'money'], ['interestPaidPaise', 'Interest paid', 'money'], ['chargesPaise', 'Charges', 'money'], ['principalOutPaise', 'Principal outstanding', 'money'],
+    ['principalRepaidPaise', 'Principal repaid', 'money'], ['interestPaidPaise', 'Interest paid', 'money'], ['chargesPaise', 'Charges', 'money'], ['principalOutPaise', 'Principal still out', 'money'],
     ['interestOutPaise', 'Interest outstanding', 'money'], ['advanceBalPaise', 'Advance', 'money'], ['totalPendingPaise', 'Total pending', 'money']];
   return { title, subtitle, columns: cols.map(([, label, t]) => ({ label: T(label), money: t === 'money' })), rows: rows.map(r => cols.map(([k, , t]) => (t === 'date' ? dateText(r[k]) : r[k] ?? ''))) };
 }

@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { inr, dateText, finPath, rateText, methodText, modeText, matches, METHODS, MODES, amountText, pct, statusText } from './fin.js';
 import { useLoad, Badge, Loading, ErrorBox, FinHead, DataTable, Tabs, Figures, confirm, may, Empty, ClientPicker } from './ui.jsx';
 import { T, noteText } from './i18n.js';
+import QuickLoan from './QuickLoan.jsx';
 import BackLink from '../components/BackLink.jsx';
 
 const today = ctx => ctx.data.today;
@@ -21,18 +22,18 @@ export function LoanList({ ctx }) {
   const canMake = may(ctx, 'finance', 'financeapprove');
   return (
     <>
-      <FinHead title={T('Finance Transactions')} sub={T('Every amount given: its terms, what is outstanding and what is due next.')}>
-        {canMake && <Link className="btn pri" to={finPath.newLoan()}>{T('+ Create Finance Transaction')}</Link>}
+      <FinHead title={T('Loans')} sub={T('Every amount given: its terms, what is outstanding and what is due next.')}>
+        {canMake && <button type="button" className="btn pri" onClick={() => ctx.openSheet(<QuickLoan ctx={ctx} onSaved={reload} />)}>{T('+ Give New Loan')}</button>}
       </FinHead>
       <div className="fbar">
-        <input type="search" className="fsearch" value={q} onChange={e => set('q', e.target.value)} placeholder={T('Search Finance ID, client, shop or phone')} aria-label={T('Search finance transactions')} />
+        <input type="search" className="fsearch" value={q} onChange={e => set('q', e.target.value)} placeholder={T('Search Finance ID, client, shop or phone')} aria-label={T('Search loans')} />
       </div>
       <Tabs label={T('Status')} value={st} onChange={v => set('status', v)} tabs={[['all', T('All'), count('all')], ['active', T('Active'), count('active')], ['overdue', T('Overdue'), count('overdue')], ['pending', T('Pending Approval'), count('pending')], ['draft', T('Draft'), count('draft')], ['closed', T('Closed'), count('closed')], ['cancelled', T('Cancelled'), count('cancelled')]]} />
       <ErrorBox error={error} retry={reload} />
-      {loading && !data ? <Loading /> : <DataTable rows={rows} onRow={l => navigate(finPath.loan(l.id))} empty={all.length ? T('No finance transaction matches.') : T('No finance transactions yet.')} columns={[
+      {loading && !data ? <Loading /> : <DataTable rows={rows} onRow={l => navigate(finPath.loan(l.id))} empty={all.length ? T('No loan matches.') : T('No loans yet.')} columns={[
         { key: 'loanNo', label: T('Finance ID') }, { key: 'clientName', label: T('Client'), render: l => <><b>{l.clientName}</b><div className="sub">{T('Shop')}{' '}{l.client && l.client.shopNo} · {l.client && l.client.phone}</div></> },
         { key: 'principalPaise', label: T('Amount given'), type: 'money' }, { key: 'rate', label: T('Rate'), render: l => rateText(l.rate), nosort: true }, { key: 'dateGiven', label: T('Date given'), type: 'date' },
-        { key: 'po', label: T('Principal outstanding'), type: 'money' }, { key: 'ip', label: T('Interest pending'), type: 'money' }, { key: 'nd', label: T('Next due'), type: 'date' },
+        { key: 'po', label: T('Principal still out'), type: 'money' }, { key: 'ip', label: T('Interest pending'), type: 'money' }, { key: 'nd', label: T('Next due'), type: 'date' },
         { key: 'displayStatus', label: T('Status'), render: l => <Badge status={l.displayStatus} /> }]} />}
     </>
   );
@@ -40,10 +41,10 @@ export function LoanList({ ctx }) {
 
 // ---- Create (or edit a draft): pick the client, the amount, the rate and method, the dates; the server previews the interest; review; save.
 const blank = (s, t, clientId) => ({ clientId: clientId || '', amount: '', dateGiven: t, ratePct: s.ratePct, ratePeriod: s.ratePeriod, method: s.method, interestStartDate: '', dueDay: s.dueDay ? String(s.dueDay) : '',
-  tenureMonths: '', maturityDate: '', graceDays: String(s.graceDays), partialMonth: s.partialMonth, dayCount: s.dayCount, precision: s.precision, accrueAfterMaturity: s.accrueAfterMaturity, remarks: '' });
+  tenureMonths: '', maturityDate: '', graceDays: String(s.graceDays), partialMonth: s.partialMonth, dayCount: s.dayCount, precision: s.precision, accrueAfterMaturity: s.accrueAfterMaturity, remarks: '', security: '' });
 const fromLoan = l => ({ clientId: l.clientId, amount: String(l.principalPaise / 100), dateGiven: l.dateGiven, ratePct: String(l.rates[0].rateBp / 100), ratePeriod: l.rates[0].ratePeriod, method: l.method,
   interestStartDate: l.interestStartDate === l.dateGiven ? '' : l.interestStartDate, dueDay: l.dueDay ? String(l.dueDay) : '', tenureMonths: l.tenureMonths ? String(l.tenureMonths) : '', maturityDate: l.tenureMonths ? '' : l.maturityDate,
-  graceDays: String(l.graceDays), partialMonth: l.partialMonth, dayCount: l.dayCount, precision: l.precision, accrueAfterMaturity: l.accrueAfterMaturity, remarks: l.remarks });
+  graceDays: String(l.graceDays), partialMonth: l.partialMonth, dayCount: l.dayCount, precision: l.precision, accrueAfterMaturity: l.accrueAfterMaturity, remarks: l.remarks, security: l.security || '' });
 
 export function LoanForm({ ctx, loan }) {
   const navigate = useNavigate(), [sp] = useSearchParams(), edit = !!loan;
@@ -76,12 +77,12 @@ export function LoanForm({ ctx, loan }) {
     } catch (x) { setErr(x.message); setBusy(false); }
   };
   const giveMoney = () => confirm(ctx, { title: T('Give {0} to {1}?', [inr(preview.terms.principalPaise), client.name]), confirmLabel: T('Yes, the money is given'),
-    children: <p className="sub">{T('From now on it counts as principal outstanding and earns interest from {0}. Paid by {1}{2}.', [dateText(preview.terms.interestStartDate), modeText(mode), ref ? ` (ref ${ref})` : ''])}</p>,
+    children: <p className="sub">{T('From now on it counts as principal still out and earns interest from {0}. Paid by {1}{2}.', [dateText(preview.terms.interestStartDate), modeText(mode), ref ? ` (ref ${ref})` : ''])}</p>,
     onConfirm: async () => { await save('disburse'); } });
 
   return (
     <>
-      <FinHead title={edit ? T('Edit {0}', [loan.loanNo]) : T('Create Finance Transaction')} sub={step === 'form' ? T('Fill in the terms. The interest is worked out as you type.') : T('Check everything once more, then save.')} />
+      <FinHead title={edit ? T('Edit {0}', [loan.loanNo]) : T('Give New Loan')} sub={step === 'form' ? T('Fill in the terms. The interest is worked out as you type.') : T('Check everything once more, then save.')} />
       <BackLink backLabel={T('‹ Back')} to={edit ? finPath.loan(loan.id) : finPath.loans()} className="fback">{T('‹ Back')}</BackLink>
       {step === 'form' && <form className="fgrid" onSubmit={e => { e.preventDefault(); if (!problems.length && preview) setStep('review'); }}>
         <div className="panel fform">
@@ -118,6 +119,7 @@ export function LoanForm({ ctx, loan }) {
             <label className="field">{T('Round interest to')}<select value={f.precision} onChange={set('precision')}><option value="paise">{T('Paise')}</option><option value="rupee">{T('Whole rupees')}</option></select></label>
             <label className="check"><input type="checkbox" checked={f.accrueAfterMaturity} onChange={set('accrueAfterMaturity')} /><span>{T('Interest continues after maturity')}<small>{T('Untick if the agreement stops interest at maturity')}</small></span></label>
           </div>}
+          <label className="field">{T('Security / guarantor / chit')}<input type="text" value={f.security} onChange={set('security')} maxLength={200} placeholder={T('e.g. Cheque 1024, or guarantor Balaji K')} /></label>
           <label className="field">{T('Remarks')}<input type="text" value={f.remarks} onChange={set('remarks')} maxLength={300} placeholder={T('Optional')} /></label>
         </div>
         <div className="panel fpreview" aria-live="polite">
@@ -133,6 +135,7 @@ export function LoanForm({ ctx, loan }) {
           <Figures items={[[T('Client'), T('{0} · Shop {1}', [client.name, client.shopNo])], [T('Phone'), client.phone], [T('Amount given'), inr(preview.terms.principalPaise)], [T('Date given'), dateText(preview.terms.dateGiven)],
             [T('Rate'), rateText(preview.terms.rates[0])], [T('Method'), methodText(preview.terms.method)], [T('Interest starts'), dateText(preview.terms.interestStartDate)],
             [T('First due date'), dateText(preview.firstDueDate)], [T('Maturity'), dateText(preview.terms.maturityDate) || T('None')], [T('Grace days'), String(preview.terms.graceDays)]]} />
+          {preview.terms.security && <p className="sub">{T('Security:')}{' '}{preview.terms.security}</p>}
           {preview.terms.remarks && <p className="sub">{T('Remarks:')}{' '}{preview.terms.remarks}</p>}
           {!edit || loan.status === 'draft' || loan.status === 'pending' ? <>
             {canDisburse && <div className="frow"><label className="field">{T('Money given by')}<select value={mode} onChange={e => setMode(e.target.value)}>{MODES.map(([k, t]) => <option key={k} value={k}>{T(t)}</option>)}</select></label>
@@ -155,7 +158,7 @@ export function LoanForm({ ctx, loan }) {
 function body(f) {
   return { clientId: f.clientId, amount: amountText(f.amount), dateGiven: f.dateGiven, ratePct: f.ratePct, ratePeriod: f.ratePeriod, method: f.method, interestStartDate: f.interestStartDate || f.dateGiven,
     dueDay: f.dueDay || 0, tenureMonths: f.tenureMonths || 0, maturityDate: f.maturityDate, graceDays: f.graceDays === '' ? 0 : f.graceDays, partialMonth: f.partialMonth, dayCount: f.dayCount,
-    precision: f.precision, accrueAfterMaturity: f.accrueAfterMaturity, remarks: f.remarks };
+    precision: f.precision, accrueAfterMaturity: f.accrueAfterMaturity, remarks: f.remarks, security: f.security };
 }
 function PreviewBox({ p }) {
   return (
@@ -185,7 +188,7 @@ export function LoanDetail({ ctx }) {
   return (
     <>
       <FinHead title={`${l.loanNo} · ${c.name || ''}`} sub={<><Badge status={l.displayStatus} /> · {T('Shop {0} · {1} · {2} at {3}', [c.shopNo, c.phone, inr(l.principalPaise), rateText(l.rate)])}, {methodText(l.method)}</>}>
-        {active && may(ctx, 'financecollect') && <Link className="btn pri collect" to={finPath.collect(l.clientId, l.id)}>{T('Record Payment')}</Link>}
+        {active && may(ctx, 'financecollect') && <Link className="btn pri collect" to={finPath.collect(l.clientId, l.id)}>{T('Collect')}</Link>}
         {['draft', 'pending'].includes(l.status) && (appr) && <button type="button" className="btn pri" onClick={() => ctx.openSheet(<DisburseSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Confirm disbursement')}</button>}
         {l.status === 'draft' && edit && <button type="button" className="btn" onClick={() => act(T('Send for approval?'), 'submit', { done: T('Sent for approval'), label: T('Send') })}>{T('Send for approval')}</button>}
         {['draft', 'pending'].includes(l.status) && edit && <button type="button" className="btn" onClick={() => navigate(finPath.loan(l.id) + '?edit=1')}>{T('Edit')}</button>}
@@ -194,10 +197,11 @@ export function LoanDetail({ ctx }) {
       </FinHead>
       <BackLink backLabel={T('‹ Back')} to={finPath.client(l.clientId)} className="fback">‹ {c.name}</BackLink>
       <div className="panel">
-        <Figures items={[[T('Principal outstanding'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), l.overdue.interestOverduePaise > 0 ? 'neg' : ''], b.chargesPendingPaise > 0 && [T('Charges pending'), inr(b.chargesPendingPaise)],
+        <Figures items={[[T('Principal still out'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), l.overdue.interestOverduePaise > 0 ? 'neg' : ''], b.chargesPendingPaise > 0 && [T('Charges pending'), inr(b.chargesPendingPaise)],
           b.advancePaise > 0 && [T('Advance held'), inr(b.advancePaise), 'pos'], [T('Total pending'), inr(b.totalPendingPaise)], l.overdue.overduePaise > 0 && [T('Overdue'), T('{0} · {1} days', [inr(l.overdue.overduePaise), l.overdue.daysOverdue]), 'neg'],
           [T('Next due'), l.nextDue ? T('{0} · about {1}', [dateText(l.nextDue.dueDate), inr(l.nextDue.estimatePaise)]) : '–'], l.interestSoFarPaise != null && [T('Interest so far this period'), inr(l.interestSoFarPaise)],
           [T('Principal repaid'), inr(b.principalRepaidPaise)], [T('Interest collected'), inr(b.interestPaidPaise)], [T('Last payment'), dateText(b.lastPaymentDate)]]} />
+        {l.security && <p className="sub">{T('Security:')}{' '}<b>{l.security}</b></p>}
         {l.status === 'pending' && <p className="note">{T('Waiting for approval. The amount is not counted as outstanding until the disbursement is confirmed.')}</p>}
         {l.status === 'draft' && <p className="note">{T('Draft: not sent for approval yet. Nothing is counted until the money is given.')}</p>}
         {l.status === 'closed' && <p className="note">{T('Closed on')}{' '}{dateText(l.closedDate)}{l.closeNote ? ` · ${noteText(l.closeNote)}` : ''}.</p>}
@@ -208,8 +212,8 @@ export function LoanDetail({ ctx }) {
         <button type="button" className="btn sm" onClick={() => ctx.openSheet(<TermsSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Change terms')}</button>
         <button type="button" className="btn sm" onClick={() => ctx.openSheet(<AdjustSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Charge / waiver')}</button>
         {b.advancePaise > 0 && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<RefundSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Refund advance')}</button>}
-        <button type="button" className="btn sm" onClick={() => settlement && settlement.payoffPaise > 0 ? confirm(ctx, { title: T('Not fully paid yet'), confirmLabel: T('Go to Collections'), children: <p className="sub">{T('{0} is still to be paid today (principal {1}, interest {2}). Record it as a Full settlement in Collections; the transaction then closes.', [inr(settlement.payoffPaise), inr(settlement.principalPaise), inr(settlement.interestPaise)])}</p>, onConfirm: async () => navigate(finPath.collect(l.clientId, l.id) + '&type=settlement') })
-          : act(T('Close {0}?', [l.loanNo]), 'close', { label: T('Close Finance Transaction'), done: T('Closed'), children: <p className="sub">{T('Nothing is left to pay. It will be marked Closed.')}</p> })}>{T('Close Finance Transaction')}</button>
+        <button type="button" className="btn sm" onClick={() => settlement && settlement.payoffPaise > 0 ? confirm(ctx, { title: T('Not fully paid yet'), confirmLabel: T('Go to Collections'), children: <p className="sub">{T('{0} is still to be paid today (principal {1}, interest {2}). Record it as a Full settlement in Collections; the loan then closes.', [inr(settlement.payoffPaise), inr(settlement.principalPaise), inr(settlement.interestPaise)])}</p>, onConfirm: async () => navigate(finPath.collect(l.clientId, l.id) + '&type=settlement') })
+          : act(T('Close {0}?', [l.loanNo]), 'close', { label: T('Close Loan'), done: T('Closed'), children: <p className="sub">{T('Nothing is left to pay. It will be marked Closed.')}</p> })}>{T('Close Loan')}</button>
         {receipts.filter(p => p.status === 'posted').length === 0 && <button type="button" className="btn sm ghost" onClick={() => act(T('Reverse the disbursement?'), 'reverse-disbursement', { reason: true, danger: true, label: T('Reverse disbursement'), done: T('Disbursement reversed'), children: <p className="sub">{T('Use this only if the money was recorded as given by mistake. The interest charged on it is reversed too. Everything stays on record.')}</p> })}>{T('Reverse disbursement')}</button>}
       </div>}
       <Tabs label={T('Details')} value={tab} onChange={setTab} tabs={[['summary', T('Terms & schedule')], ['payments', T('Payments'), receipts.length], ['adjustments', T('Adjustments'), adjustments.length], ['notes', T('Follow-ups'), followUps.length], ['history', T('Changes'), termHistory.length]]} />
@@ -248,7 +252,7 @@ export function PaymentTable({ ctx, rows, onChanged, showClient = false }) {
     { key: 'status', label: T('Status'), render: p => <span title={p.reverseReason || ''}><Badge status={p.status} />{p.settlement ? ' ' + T('settlement') : ''}</span> },
     { key: 'a', label: T('Actions'), nosort: true, render: p => <span className="facts"><Link className="btn sm" to={finPath.receipt(p.id)}>{T('Print Receipt')}</Link>
       {p.status === 'posted' && may(ctx, 'financereverse') && <button type="button" className="btn sm" onClick={() => confirm(ctx, { title: T('Reverse receipt {0}?', [p.receiptNo]), reason: true, danger: true, confirmLabel: T('Reverse payment'),
-        children: <p className="sub">{T('{0} on {1}. It stays on record, marked reversed with your name and the reason, and stops counting.', [inr(Math.abs(p.amountPaise)), dateText(p.date)])}{p.settlement ? <> {T('The finance transaction reopens.')}</> : ''}</p>,
+        children: <p className="sub">{T('{0} on {1}. It stays on record, marked reversed with your name and the reason, and stops counting.', [inr(Math.abs(p.amountPaise)), dateText(p.date)])}{p.settlement ? <> {T('The loan reopens.')}</> : ''}</p>,
         onConfirm: async reason => { await api(`/finance/payments/${p.id}/reverse`, 'POST', { reason }); ctx.toast(T('Receipt {0} reversed', [p.receiptNo])); onChanged(); } })}>{T('Reverse')}</button>}</span> }]} />;
 }
 
@@ -270,7 +274,7 @@ function DisburseSheet({ ctx, l, onDone }) {
   const [mode, setMode] = useState('cash'), [ref, setRef] = useState('');
   return <ConfirmLike ctx={ctx} title={T('Give {0} to {1}?', [inr(l.principalPaise), l.client ? l.client.name : ''])} label={T('Yes, the money is given')}
     run={async () => { await api(`/finance/loans/${l.id}/disburse`, 'POST', { disbursementMode: mode, disbursementReference: ref }); ctx.toast(T('{0}: amount given and recorded', [l.loanNo])); onDone(); }}>
-    <p className="sub">{T('Dated {0}. From now on it counts as principal outstanding and earns interest from {1} at {2}.', [dateText(l.dateGiven), dateText(l.interestStartDate), rateText(l.rate)])}</p>
+    <p className="sub">{T('Dated {0}. From now on it counts as principal still out and earns interest from {1} at {2}.', [dateText(l.dateGiven), dateText(l.interestStartDate), rateText(l.rate)])}</p>
     <div className="frow"><label className="field">{T('Money given by')}<select value={mode} onChange={e => setMode(e.target.value)}>{MODES.map(([k, t]) => <option key={k} value={k}>{T(t)}</option>)}</select></label>
       <label className="field">{T('Reference (optional)')}<input type="text" value={ref} onChange={e => setRef(e.target.value)} /></label></div>
   </ConfirmLike>;
@@ -285,7 +289,7 @@ function ConfirmLike({ ctx, title, label, run, children, valid = true }) {
 
 function TermsSheet({ ctx, l, onDone }) {
   const cur = l.rate || { rateBp: 0, ratePeriod: 'month' };
-  const [f, setF] = useState({ ratePct: String(cur.rateBp / 100), ratePeriod: cur.ratePeriod, graceDays: String(l.graceDays), maturityDate: l.maturityDate || '', remarks: l.remarks || '', reason: '' });
+  const [f, setF] = useState({ ratePct: String(cur.rateBp / 100), ratePeriod: cur.ratePeriod, graceDays: String(l.graceDays), maturityDate: l.maturityDate || '', remarks: l.remarks || '', security: l.security || '', reason: '' });
   const set = k => e => setF({ ...f, [k]: e.target.value });
   return <ConfirmLike ctx={ctx} title={T('Change the terms of {0}', [l.loanNo])} label={T('Save change')} valid={f.reason.trim().length >= 5}
     run={async () => { await api(`/finance/loans/${l.id}/terms`, 'POST', f); ctx.toast(T('Terms changed')); onDone(); }}>
@@ -293,6 +297,7 @@ function TermsSheet({ ctx, l, onDone }) {
     <div className="frow"><label className="field">{T('Interest rate (%)')}<input type="text" inputMode="decimal" value={f.ratePct} onChange={set('ratePct')} /></label>
       <label className="field">{T('Per')}<select value={f.ratePeriod} onChange={set('ratePeriod')}><option value="month">{T('Month')}</option><option value="year">{T('Year')}</option>{l.method === 'daily' && <option value="day">{T('Day')}</option>}</select></label></div>
     <div className="frow"><label className="field">{T('Grace days')}<input type="number" min="0" value={f.graceDays} onChange={set('graceDays')} /></label><label className="field">{T('Maturity date')}<input type="date" value={f.maturityDate} onChange={set('maturityDate')} min={ctx.data.today} /></label></div>
+    <label className="field">{T('Security / guarantor / chit')}<input type="text" value={f.security} onChange={set('security')} maxLength={200} /></label>
     <label className="field">{T('Remarks')}<input type="text" value={f.remarks} onChange={set('remarks')} /></label>
     <label className="field"><span>{T('Reason')}{' '}<i className="req">{T('required')}</i></span><input type="text" value={f.reason} onChange={set('reason')} placeholder={T('e.g. Rate reduced as agreed with the client')} /></label>
   </ConfirmLike>;

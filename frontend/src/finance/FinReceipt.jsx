@@ -23,13 +23,13 @@ export default function FinReceipt({ ctx }) {
           <tr><td>{T('Date')}</td><td>{dateText(p.date)}</td></tr>
           <tr><td>{T('Client')}</td><td>{c.name} ({c.clientNo})</td></tr>
           <tr><td>{T('Shop / Phone')}</td><td>{c.shopNo} · {c.phone}</td></tr>
-          <tr><td>{T('Finance transaction')}</td><td>{T('{0} · {1} at {2}', [l.loanNo, inr(l.principalPaise), rateText(l.rate)])}</td></tr>
+          <tr><td>{T('Loan')}</td><td>{T('{0} · {1} at {2}', [l.loanNo, inr(l.principalPaise), rateText(l.rate)])}</td></tr>
           <tr className="ftotal"><td>{refund ? T('Amount refunded') : T('Amount received')}</td><td><b>{inr(Math.abs(p.amountPaise))}</b></td></tr>
           {!refund && <><tr><td>{T('Towards interest')}</td><td>{inr(p.interestPaise)}</td></tr><tr><td>{T('Towards principal')}</td><td>{inr(p.principalPaise)}</td></tr>
             {p.chargesPaise > 0 && <tr><td>{T('Towards charges')}</td><td>{inr(p.chargesPaise)}</td></tr>}{p.advancePaise > 0 && <tr><td>{T('Kept as advance')}</td><td>{inr(p.advancePaise)}</td></tr>}</>}
           <tr><td>{T('Paid by')}</td><td>{modeText(p.mode)}{p.reference ? ` · ${p.reference}` : ''}</td></tr>
-          {p.settlement && <tr><td colSpan="2"><b>{T('Full settlement: the finance transaction is closed.')}</b></td></tr>}
-          {after && <><tr><td>{T('Principal outstanding after this')}</td><td>{inr(after.principalOutPaise)}</td></tr><tr><td>{T('Interest outstanding after this')}</td><td>{inr(after.interestOutPaise)}</td></tr>
+          {p.settlement && <tr><td colSpan="2"><b>{T('Full settlement: the loan is closed.')}</b></td></tr>}
+          {after && <><tr><td>{T('Principal still out after this')}</td><td>{inr(after.principalOutPaise)}</td></tr><tr><td>{T('Interest outstanding after this')}</td><td>{inr(after.interestOutPaise)}</td></tr>
             {after.advanceBalPaise > 0 && <tr><td>{T('Advance held after this')}</td><td>{inr(after.advanceBalPaise)}</td></tr>}<tr><td>{T('Total pending after this')}</td><td><b>{inr(after.totalPendingPaise)}</b></td></tr></>}
           {p.remarks && <tr><td>{T('Remarks')}</td><td>{p.remarks}</td></tr>}
           <tr><td>{T('Recorded by')}</td><td>{p.by}</td></tr>

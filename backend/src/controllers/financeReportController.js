@@ -25,10 +25,10 @@ const monthOf = d => d.slice(0, 7);
 // The reports, by category, in the order the screen lists them.
 const LIST = [
   ['Client reports', [['client-master', 'Client master'], ['client-history', 'Client finance history'], ['client-status', 'Active and inactive clients']]],
-  ['Finance reports', [['register', 'Finance register'], ['disbursements', 'Finance disbursements'], ['principal-outstanding', 'Principal outstanding'], ['closures', 'Loan closure and settlement'], ['maturity', 'Loan maturity']]],
+  ['Finance reports', [['register', 'Finance register'], ['disbursements', 'Finance disbursements'], ['principal-outstanding', 'Principal still out'], ['closures', 'Loan closure and settlement'], ['maturity', 'Loan maturity']]],
   ['Interest reports', [['interest-accrual', 'Monthly interest accrual'], ['interest-collection', 'Interest collection'], ['pending-interest', 'Pending interest'], ['interest-income', 'Interest income: accrued vs collected']]],
   ['Collection reports', [['daily-collection', 'Daily collection'], ['monthly-collection', 'Monthly collection'], ['principal-recovery', 'Principal recovery'], ['client-ledger', 'Client ledger'], ['payment-methods', 'Payment method summary'], ['staff-collection', 'Staff-wise collection'], ['reversals', 'Payment reversals and adjustments']]],
-  ['Overdue reports', [['overdue-loans', 'Overdue finance transactions'], ['overdue-interest', 'Overdue interest'], ['overdue-principal', 'Overdue principal'], ['client-pending', 'Client-wise total pending']]],
+  ['Overdue reports', [['overdue-loans', 'Overdue loans'], ['overdue-interest', 'Overdue interest'], ['overdue-principal', 'Overdue principal'], ['client-pending', 'Client-wise total pending']]],
   ['Cash and financial reports', [['cashbook', 'Cash and bank book'], ['expenses', 'Finance expenses'], ['profit-loss', 'Profit and loss']]]
 ];
 const TITLE = Object.fromEntries(LIST.flatMap(([, rs]) => rs));
@@ -97,7 +97,7 @@ exports.report = async (req, res) => {
         columns = [T('clientNo', 'Client ID'), ...CLIENT, T('status', 'Status'), N('activeLoans', 'Active finance', { sum: true })];
         rows = all.map(c => ({ ...cl(c), status: c.status === 'active' ? 'Active' : 'Inactive', activeLoans: byClient(c).length }));
       } else {
-        columns = [T('status', 'Status'), N('clients', 'Clients', { sum: true }), N('activeLoans', 'Active finance transactions', { sum: true }), M('principalOutPaise', 'Principal outstanding')];
+        columns = [T('status', 'Status'), N('clients', 'Clients', { sum: true }), N('activeLoans', 'Active loans', { sum: true }), M('principalOutPaise', 'Principal still out')];
         rows = ['active', 'inactive'].map(s => { const list = all.filter(c => c.status === s), ls = list.flatMap(byClient);
           return { status: s === 'active' ? 'Active' : 'Inactive', clients: list.length, activeLoans: ls.length, principalOutPaise: ls.reduce((x, v) => x + asOf(v).principalOutPaise, 0) }; });
       }
@@ -114,11 +114,11 @@ exports.report = async (req, res) => {
           advancePaise: s('advancePaise'), totalPendingPaise: s('totalPendingPaise'), overduePaise: ls.reduce((x, v) => x + odOf(v).overduePaise, 0), lastPaymentDate: bs.map(b => b.lastPaymentDate).sort().pop() || '' };
       });
       if (key === 'client-history') {
-        columns = [...CLIENT, N('loans', 'Finance transactions', { sum: true }), M('givenPaise', 'Amount given'), M('principalRepaidPaise', 'Principal repaid'), M('principalOutPaise', 'Principal outstanding'),
+        columns = [...CLIENT, N('loans', 'Loans', { sum: true }), M('givenPaise', 'Amount given'), M('principalRepaidPaise', 'Principal repaid'), M('principalOutPaise', 'Principal still out'),
           M('interestChargedPaise', 'Interest charged'), M('interestPaidPaise', 'Interest collected'), M('interestPendingPaise', 'Interest pending'), D('lastPaymentDate', 'Last payment')];
         rows = list;
       } else {
-        columns = [...CLIENT, M('principalOutPaise', 'Principal outstanding'), M('interestPendingPaise', 'Interest pending'), M('chargesPendingPaise', 'Charges pending'), M('advancePaise', 'Advance held'),
+        columns = [...CLIENT, M('principalOutPaise', 'Principal still out'), M('interestPendingPaise', 'Interest pending'), M('chargesPendingPaise', 'Charges pending'), M('advancePaise', 'Advance held'),
           M('totalPendingPaise', 'Total pending'), M('overduePaise', 'Of which overdue'), D('lastPaymentDate', 'Last payment')];
         rows = list.filter(r => r.totalPendingPaise > 0 || r.advancePaise > 0).sort((a, b) => b.totalPendingPaise - a.totalPendingPaise);
       }
@@ -135,7 +135,7 @@ exports.report = async (req, res) => {
         .sort((a, b) => (a.date < b.date ? -1 : 1));
       break;
     case 'principal-outstanding':
-      columns = [T('loanNo', 'Finance ID'), ...CLIENT, D('dateGiven', 'Date given'), M('givenPaise', 'Amount given'), M('principalRepaidPaise', 'Principal repaid'), M('principalOutPaise', 'Principal outstanding'), D('maturityDate', 'Maturity')];
+      columns = [T('loanNo', 'Finance ID'), ...CLIENT, D('dateGiven', 'Date given'), M('givenPaise', 'Amount given'), M('principalRepaidPaise', 'Principal repaid'), M('principalOutPaise', 'Principal still out'), D('maturityDate', 'Maturity')];
       rows = vs.filter(v => B.disbursedOn(v, to)).map(v => { const b = asOf(v); return { ...base(v), dateGiven: v.dateGiven, givenPaise: b.disbursedPaise, principalRepaidPaise: b.principalRepaidPaise, principalOutPaise: b.principalOutPaise, maturityDate: v.maturityDate }; })
         .filter(r => r.principalOutPaise > 0);
       note = `As of ${to}.`;
@@ -145,7 +145,7 @@ exports.report = async (req, res) => {
       rows = vs.filter(v => v.status === 'closed' && inRange(v.closedDate)).map(v => { const b = v.balances; return { ...base(v), closedDate: v.closedDate, principalPaise: v.principalPaise, interestPaidPaise: b.interestPaidPaise, collectedPaise: b.collectedPaise, note: v.closeNote }; });
       break;
     case 'maturity':
-      columns = [D('maturityDate', 'Maturity'), T('loanNo', 'Finance ID'), ...CLIENT, M('principalOutPaise', 'Principal outstanding'), M('interestPendingPaise', 'Interest pending'), T('status', 'Status')];
+      columns = [D('maturityDate', 'Maturity'), T('loanNo', 'Finance ID'), ...CLIENT, M('principalOutPaise', 'Principal still out'), M('interestPendingPaise', 'Interest pending'), T('status', 'Status')];
       rows = vs.filter(v => v.maturityDate && inRange(v.maturityDate) && ['active', 'closed'].includes(v.status)).map(v => { const b = asOf(v); return { ...base(v), maturityDate: v.maturityDate, principalOutPaise: b.principalOutPaise, interestPendingPaise: b.interestPendingPaise, status: STATUS[v.displayStatus] }; })
         .sort((a, b) => (a.maturityDate < b.maturityDate ? -1 : 1));
       break;
@@ -205,11 +205,11 @@ exports.report = async (req, res) => {
       note = 'Principal recovered is the client’s own money coming back. It is not income.';
       break;
     case 'client-ledger': {
-      if (!q.clientId && !q.loanId) { columns = [T('message', '')]; note = 'Choose a client (or a finance transaction) to see the ledger.'; break; }
+      if (!q.clientId && !q.loanId) { columns = [T('message', '')]; note = 'Choose a client (or a loan) to see the ledger.'; break; }
       const which = vs.filter(v => B.disbursedOn(v) || v.status === 'closed' || (v.status === 'cancelled' && v.disbursement.date));
       const led = clientLedgerRows(which, recs, { loanId: q.loanId, from, to });
       columns = [D('date', 'Date'), T('loanNo', 'Finance ID'), T('ref', 'Ref'), T('description', 'Description'), M('givenPaise', 'Amount given'), M('interestChargedPaise', 'Interest charged'), M('principalRepaidPaise', 'Principal repaid'),
-        M('interestPaidPaise', 'Interest paid'), M('chargesPaise', 'Charges'), M('principalOutPaise', 'Principal outstanding', { total: false }), M('interestOutPaise', 'Interest outstanding', { total: false }),
+        M('interestPaidPaise', 'Interest paid'), M('chargesPaise', 'Charges'), M('principalOutPaise', 'Principal still out', { total: false }), M('interestOutPaise', 'Interest outstanding', { total: false }),
         M('advanceBalPaise', 'Advance', { total: false }), M('totalPendingPaise', 'Total pending', { total: false })];
       rows = led.rows;
       if (from) rows.unshift({ date: from, description: 'Opening balance', principalOutPaise: led.opening.principal, interestOutPaise: led.opening.interest, advanceBalPaise: led.opening.advance, totalPendingPaise: Math.max(0, led.opening.principal + led.opening.interest + led.opening.charges - led.opening.advance) });
@@ -250,7 +250,7 @@ exports.report = async (req, res) => {
         return { ...base(v), interestOverduePaise: o.interestOverduePaise + o.chargesOverduePaise, principalOverduePaise: o.principalOverduePaise, maturityDate: v.maturityDate, overduePaise: o.overduePaise, value: pick(o),
           totalPendingPaise: b.totalPendingPaise, since: o.overdueSince, daysOverdue: o.daysOverdue, lastPaymentDate: b.lastPaymentDate }; })
         .filter(r => r.value > 0).sort((a, b) => b.daysOverdue - a.daysOverdue);
-      note = `As of ${to}, after each finance transaction’s grace days.`;
+      note = `As of ${to}, after each loan’s grace days.`;
       break;
     }
     case 'cashbook': {

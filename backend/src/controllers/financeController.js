@@ -14,7 +14,7 @@ const { fail } = require('../utils/http');
 const has = (req, k) => req.user.permissions.includes(k);
 const strip = ({ _id, tenantId, createdAt, updatedAt, lock, pan, ...rest }) => rest;   // pan: shown on the Chit + Finance Ledger only
 const client404 = async id => (await FinClient.findOne({ id: String(id || '') }).lean()) || fail('No such client', 404);
-const loan404 = async id => (await FinLoan.findOne({ id: String(id || '') }).lean()) || fail('No such finance transaction', 404);
+const loan404 = async id => (await FinLoan.findOne({ id: String(id || '') }).lean()) || fail('No such loan', 404);
 const amountOf = (v, what = 'the amount') => { try { const p = toPaise(v); if (!(p > 0)) throw new Error(); return p; } catch (e) { return fail(`Enter ${what} as an amount of money, more than zero`); } };
 const clientShort = c => (c ? { id: c.id, clientNo: c.clientNo, name: c.name, shopNo: c.shopNo, phone: c.phone, status: c.status } : null);
 const stamp = () => new Date().toISOString();
@@ -224,7 +224,7 @@ exports.updateLoan = async (req, res) => {
   if (errors.length) fail(errors[0], 400, { errors });
   const c = await client404(value.clientId);
   if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active client`);
-  const show = v => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+  const show = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
   const changes = Object.keys(value).filter(k => show(value[k]) !== show(was[k])).map(k => ({ field: k, from: show(was[k]), to: show(value[k]) }));
   if (changes.length) {
     await FinLoan.updateOne({ id: was.id }, { $set: value, $push: { termHistory: { at: stamp(), by: req.user.username, reason: 'Edited before the money was given', changes } } });
@@ -245,12 +245,12 @@ exports.submitLoan = async (req, res) => {
 // does it count as principal outstanding and earn interest.
 exports.disburseLoan = async (req, res) => {
   const was = await loan404(req.params.id), settings = await S.financeSettings();
-  if (!['draft', 'pending'].includes(was.status)) fail('This finance transaction is not waiting to be given');
+  if (!['draft', 'pending'].includes(was.status)) fail('This loan is not waiting to be given');
   const c = await client404(was.clientId);
   if (c.status !== 'active' || c.mergedInto) fail(`${c.name} is not an active client`);
   const d = checkDisburse(req, was, settings);
   const r = await FinLoan.updateOne({ id: was.id, status: was.status }, { $set: { status: 'active', disbursement: d } });
-  if (!r.modifiedCount) fail('Someone else changed this finance transaction just now. Open it again.', 409);
+  if (!r.modifiedCount) fail('Someone else changed this loan just now. Open it again.', 409);
   res.locals.audit = { entityId: was.id, previous: { status: was.status }, next: { status: 'active', disbursement: d }, approval: { by: req.user.username, permission: 'financeapprove' } };
   res.json((await oneLoan(was.id)).view);
 };
@@ -259,7 +259,7 @@ exports.disburseLoan = async (req, res) => {
 exports.cancelLoan = async (req, res) => {
   const was = await loan404(req.params.id), reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
   if (!['draft', 'pending'].includes(was.status)) fail('Only a draft or one waiting for approval can be cancelled. If the money was given by mistake, reverse the disbursement.');
-  if (!has(req, 'financeapprove') && was.createdBy !== req.user.username) fail('Only an approver can cancel someone else’s finance transaction', 403);
+  if (!has(req, 'financeapprove') && was.createdBy !== req.user.username) fail('Only an approver can cancel someone else’s loan', 403);
   await FinLoan.updateOne({ id: was.id }, { $set: { status: 'cancelled', cancelReason: reason, cancelledBy: req.user.username } });
   res.locals.audit = { entityId: was.id, previous: { status: was.status }, next: { status: 'cancelled' }, reason };
   res.json((await oneLoan(was.id)).view);
@@ -270,8 +270,8 @@ exports.cancelLoan = async (req, res) => {
 exports.reverseDisbursement = async (req, res) => {
   const reason = reasonOf(req.body) || fail('Give a reason (at least 5 letters)');
   const out = await S.withLock(String(req.params.id), async loan => {
-    if (loan.status !== 'active') fail('Only a running finance transaction’s disbursement can be reversed');
-    if (await FinPayment.exists({ loanId: loan.id, status: 'posted', kind: { $in: ['receipt', 'refund'] } })) fail('Payments stand on this finance transaction. Reverse them first.');
+    if (loan.status !== 'active') fail('Only a running loan’s disbursement can be reversed');
+    if (await FinPayment.exists({ loanId: loan.id, status: 'posted', kind: { $in: ['receipt', 'refund'] } })) fail('Payments stand on this loan. Reverse them first.');
     const t = today(), set = { $set: { status: 'reversed', reversedDate: t, reverseReason: reason, reversedBy: req.user.username } };
     await FinAccrual.updateMany({ loanId: loan.id, status: 'posted' }, set);
     await FinAdjustment.updateMany({ loanId: loan.id, status: 'posted' }, set);
@@ -283,12 +283,12 @@ exports.reverseDisbursement = async (req, res) => {
   res.json((await oneLoan(out.id)).view);
 };
 
-// POST /finance/loans/:id/terms { ratePct?, ratePeriod?, graceDays?, maturityDate?, remarks?, reason }: after the money is given. A new rate counts from
+// POST /finance/loans/:id/terms { ratePct?, ratePeriod?, graceDays?, maturityDate?, remarks?, security?, reason }: after the money is given. A new rate counts from
 // the next interest period that has not started (never backwards); every change is kept with who, when and why.
 exports.changeTerms = async (req, res) => {
   const reason = reasonOf(req.body) || fail('Give a reason for the change (at least 5 letters)'), b = req.body;
   const out = await S.withLock(String(req.params.id), async loan => {
-    if (loan.status !== 'active') fail('Terms can be changed here only while the finance transaction is running');
+    if (loan.status !== 'active') fail('Terms can be changed here only while the loan is running');
     const t = today(), terms = S.termsOf(loan), set = {}, changes = [];
     if (b.ratePct !== undefined && b.ratePct !== '') {
       let bp; try { bp = toPaise(b.ratePct); } catch (e) { fail('Enter the interest rate as a percentage (at most 2 decimals)'); }
@@ -316,6 +316,7 @@ exports.changeTerms = async (req, res) => {
       set.maturityDate = m; changes.push({ field: 'maturityDate', from: loan.maturityDate || 'none', to: m || 'none' });
     }
     if (b.remarks !== undefined && text(b.remarks, 300) !== loan.remarks) { set.remarks = text(b.remarks, 300); changes.push({ field: 'remarks', from: loan.remarks, to: set.remarks }); }
+    if (b.security !== undefined && text(b.security, 200) !== (loan.security || '')) { set.security = text(b.security, 200); changes.push({ field: 'security', from: loan.security || '', to: set.security }); }
     if (!changes.length) fail('Nothing was changed');
     await FinLoan.updateOne({ id: loan.id }, { $set: set, $push: { termHistory: { at: stamp(), by: req.user.username, reason, changes } } });
     return { loan, changes };
@@ -342,7 +343,7 @@ function shareOut(loan, records, settings, amountPaise, plan, date, t) {
   if (plan.type === 'settlement') {
     const q = S.settlementQuote(loan, records, date, t);
     if (q.error) fail(q.error);
-    if (q.payoffPaise <= 0) fail(q.advancePaise > 0 ? `Nothing is due; the client holds an advance of ${formatINR(q.advancePaise)}. Refund it, then close the finance transaction.` : 'Nothing is due on this finance transaction');
+    if (q.payoffPaise <= 0) fail(q.advancePaise > 0 ? `Nothing is due; the client holds an advance of ${formatINR(q.advancePaise)}. Refund it, then close the loan.` : 'Nothing is due on this loan');
     if (amountPaise !== q.payoffPaise) fail(`The full settlement on ${date} is ${formatINR(q.payoffPaise)}`, 400, { code: 'settlement_amount', payoffPaise: q.payoffPaise });
     // The advance pays charges, interest and then principal; the money received pays the rest.
     let adv = q.advancePaise;
@@ -362,7 +363,7 @@ const after = (bal, a) => ({ principalOutPaise: bal.principalOutPaise - a.princi
 // POST /finance/loans/:id/allocate { amount, type, principal?, interest?, charges?, date? }: how a payment would be shared out, before it is saved.
 exports.allocatePreview = async (req, res) => {
   const { t, loan, records, settings, view } = await oneLoan(req.params.id);
-  if (loan.status !== 'active') fail('Payments are taken only on a running finance transaction');
+  if (loan.status !== 'active') fail('Payments are taken only on a running loan');
   const date = text(req.body.date, 10) || t, plan = paymentPlan(req.body);
   if (!I.isDate(date) || date > t) fail('Choose a payment date up to today');
   const quote = S.settlementQuote(loan, records, date, t);
@@ -371,7 +372,7 @@ exports.allocatePreview = async (req, res) => {
   const r = shareOut(loan, records, settings, amount, plan, date, t);
   const bal = B.balances(loan, records);
   const a = r.allocation, adjusted = r.quote ? { ...bal, interestPendingPaise: bal.interestPendingPaise + r.quote.earlyInterestPaise, advancePaise: 0 } : bal;
-  res.json({ loan: view, amountPaise: amount, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: after(adjusted, a), settlement: quote });
+  res.json({ loan: view, amountPaise: amount, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...after(adjusted, a), monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
 };
 
 // POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId }
@@ -387,7 +388,7 @@ exports.recordPayment = async (req, res) => {
   let saved;
   try {
     saved = await S.withLock(String(req.params.id), async loan => {
-      if (loan.status !== 'active') fail(loan.status === 'closed' ? 'This finance transaction is closed' : 'Payments are taken only after the money is given');
+      if (loan.status !== 'active') fail(loan.status === 'closed' ? 'This loan is closed' : 'Payments are taken only after the money is given');
       if (meta.value.date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a payment cannot be earlier`);
       await S.syncLocked(loan, t);
       const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t), links = [];
@@ -475,7 +476,7 @@ exports.refundAdvance = async (req, res) => {
   if (meta.errors.length) fail(meta.errors[0]);
   const amount = amountOf(req.body.amount, 'the refund'), settings = await S.financeSettings();
   const p = await S.withLock(String(req.params.id), async loan => {
-    if (!['active', 'closed'].includes(loan.status)) fail('Nothing to refund on this finance transaction');
+    if (!['active', 'closed'].includes(loan.status)) fail('Nothing to refund on this loan');
     await S.syncLocked(loan, t);
     const b = B.balances(loan, await S.recordsOf(loan.id));
     if (amount > b.advancePaise) fail(`The client holds an advance of ${formatINR(b.advancePaise)}; a refund cannot be more`);
@@ -490,7 +491,7 @@ exports.refundAdvance = async (req, res) => {
 exports.closeLoan = async (req, res) => {
   const t = today();
   const loan = await S.withLock(String(req.params.id), async l => {
-    if (l.status !== 'active') fail('Only a running finance transaction can be closed');
+    if (l.status !== 'active') fail('Only a running loan can be closed');
     await S.syncLocked(l, t);
     const q = S.settlementQuote(l, await S.recordsOf(l.id), t, t);
     if (q.payoffPaise > 0) fail(`${formatINR(q.payoffPaise)} is still to be paid (principal ${formatINR(q.principalPaise)}, interest to date ${formatINR(q.interestPaise)}${q.chargesPaise ? `, charges ${formatINR(q.chargesPaise)}` : ''}). Record it as a full settlement in Collections.`, 400, { code: 'not_settled', payoffPaise: q.payoffPaise });
@@ -511,7 +512,7 @@ exports.addAdjustment = async (req, res) => {
   const amount = amountOf(req.body.amount), settings = await S.financeSettings(), t = today();
   if (kind === 'charge' && !settings.chargesEnabled) fail('Charges are switched off in Finance settings. Switch them on only if the agreement and the law allow them.');
   const j = await S.withLock(String(req.params.id), async loan => {
-    if (loan.status !== 'active') fail('Adjustments are made only on a running finance transaction');
+    if (loan.status !== 'active') fail('Adjustments are made only on a running loan');
     await S.syncLocked(loan, t);
     const b = B.balances(loan, await S.recordsOf(loan.id));
     const doc = { loanId: loan.id, clientId: loan.clientId, kind, date: t, reason, by: req.user.username };
@@ -573,6 +574,31 @@ exports.dues = async (req, res) => {
     followUp: nextFollow.has(v.id) ? { note: nextFollow.get(v.id).note, remindOn: nextFollow.get(v.id).remindOn, id: nextFollow.get(v.id).id } : null }))
     .sort((a, b) => b.daysOverdue - a.daysOverdue || b.overduePaise - a.overduePaise || (a.dueDate < b.dueDate ? -1 : 1));
   res.json({ today: today(), counts: Object.fromEntries(DUE_CATS.map(c => [c, rows.filter(r => r.categories.includes(c)).length])), rows });
+};
+
+// GET /finance/home: the first Finance screen. Four figures as of today, and every running loan with what the borrower has to pay now, the most overdue first.
+exports.home = async (req, res) => {
+  const { t, views } = await portfolio({ status: 'active' });
+  const [receipts, pending, drafts] = await Promise.all([FinPayment.find({ kind: 'receipt', status: 'posted', date: t }).select('amountPaise mode').lean(),
+    FinLoan.countDocuments({ status: 'pending' }), FinLoan.countDocuments({ status: 'draft' })]);
+  const rows = views.map(v => {
+    const b = v.balances, od = v.overdue, ended = !!v.maturityDate && v.maturityDate <= t && b.principalOutPaise > 0;   // the end date has come: the principal is to be returned
+    const duePaise = Math.max(0, b.interestPendingPaise + b.chargesPendingPaise + (ended ? b.principalOutPaise : 0) - b.advancePaise);
+    const state = od.overduePaise > 0 ? 'overdue' : duePaise > 0 ? 'due' : 'on_track';
+    const since = [od.interestDueSince, ended ? v.maturityDate : ''].filter(Boolean).sort()[0] || t;
+    return { loanId: v.id, loanNo: v.loanNo, client: v.client, security: v.security || '', rate: v.rate, method: v.method, state, duePaise,
+      dueDate: state === 'overdue' ? od.overdueSince : state === 'due' ? since : v.nextDue ? v.nextDue.dueDate : v.maturityDate || '', daysOverdue: od.daysOverdue,
+      principalOutPaise: b.principalOutPaise, monthlyInterestPaise: v.monthlyInterestPaise, interestPendingPaise: b.interestPendingPaise, chargesPendingPaise: b.chargesPendingPaise, advancePaise: b.advancePaise,
+      principalDuePaise: ended ? b.principalOutPaise : 0, maturityDate: v.maturityDate || '', nextDuePaise: v.nextDue ? v.nextDue.estimatePaise : 0,
+      interestOverduePaise: od.interestOverduePaise + od.chargesOverduePaise, principalOverduePaise: od.principalOverduePaise };
+  });
+  const order = { overdue: 0, due: 1, on_track: 2 };
+  rows.sort((a, b) => order[a.state] - order[b.state] || b.daysOverdue - a.daysOverdue || (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
+  const sum = (list, k) => list.reduce((s, x) => s + x[k], 0), people = list => new Set(list.map(x => x.client ? x.client.id : x.loanId)).size, late = rows.filter(r => r.state === 'overdue');
+  const got = modes => sum(receipts.filter(p => modes.includes(p.mode)), 'amountPaise'), all = sum(receipts, 'amountPaise'), cash = got(['cash']), bank = got(['bank', 'upi']);
+  res.json({ today: t, rows, cards: { principalOutPaise: sum(rows, 'principalOutPaise'), borrowers: people(rows), loans: rows.length, monthlyInterestPaise: sum(rows, 'monthlyInterestPaise'),
+    interestOverduePaise: sum(rows, 'interestOverduePaise'), principalOverduePaise: sum(rows, 'principalOverduePaise'), overdueBorrowers: people(late),
+    collectedPaise: all, collectedCashPaise: cash, collectedBankPaise: bank, collectedOtherPaise: all - cash - bank, pendingApproval: pending, drafts } });
 };
 
 const monthOf = d => d.slice(0, 7);

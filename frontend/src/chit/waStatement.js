@@ -5,7 +5,7 @@ import { dateText, phoneText } from './chitBook.js';
 import { openGroup, rupees, shownMonths, unpaidMonths } from './passbook.js';
 
 const FENCE = '```', en = t => t;
-const plain = t => String(t || '').replace(/[*_~`]/g, ' ').replace(/\s+/g, ' ').trim();   // a mark inside a name would break the bold around it
+export const plain = t => String(t || '').replace(/[*_~`]/g, ' ').replace(/\s+/g, ' ').trim();   // a mark inside a name would break the bold around it
 const sum = (list, f) => list.reduce((t, x) => t + f(x), 0);
 const footer = (business, L) => ['', `— *${plain(business)}*`, `_${L('Please ignore if already paid. Thank you!', 'ஏற்கனவே செலுத்தியிருந்தால் பொருட்படுத்த வேண்டாம். நன்றி!')}_`];
 

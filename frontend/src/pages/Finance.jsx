@@ -21,7 +21,7 @@ export default function Finance({ ctx }) {
   else if (p === '/finance/clients') screen = <ClientList ctx={ctx} />;
   else if (p.startsWith('/finance/clients/')) screen = <ClientProfile ctx={ctx} />;
   else if (p === '/finance/loans') screen = <LoanList ctx={ctx} />;
-  else if (p === '/finance/loans/new') screen = may(ctx, 'finance', 'financeapprove') ? <LoanForm ctx={ctx} /> : <p className="note">{T('Creating a finance transaction needs the Finance permission.')}</p>;
+  else if (p === '/finance/loans/new') screen = may(ctx, 'finance', 'financeapprove') ? <LoanForm ctx={ctx} /> : <p className="note">{T('Creating a loan needs the Finance permission.')}</p>;
   else if (p.startsWith('/finance/loans/')) screen = <LoanDetail ctx={ctx} />;
   else if (p === '/finance/collect') screen = <FinCollect ctx={ctx} />;
   else if (p === '/finance/dues') screen = <FinDues ctx={ctx} />;

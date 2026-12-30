@@ -18,17 +18,17 @@ export default function FinSettings({ ctx }) {
   const save = async e => {
     e.preventDefault(); setBusy(true); setErr(''); setMsg('');
     const { openingCashPaise, openingBankPaise, ...body } = f;
-    try { await api('/finance/settings', 'PUT', body); setMsg(T('Settings saved. Existing finance transactions keep their own terms.')); reload(); } catch (x) { setErr(x.message); }
+    try { await api('/finance/settings', 'PUT', body); setMsg(T('Settings saved. Existing loans keep their own terms.')); reload(); } catch (x) { setErr(x.message); }
     setBusy(false);
   };
   const post = async () => { try { const r = await api('/finance/accruals/run', 'POST', {}); ctx.toast(r.accruals ? T('Interest posted for {0} period{1}', [r.accruals, r.accruals === 1 ? '' : 's']) : T('All interest is already posted')); } catch (x) { ctx.toast(x.message); } };
   return (
     <>
-      <FinHead title={T('Finance settings')} sub={T('Defaults for new finance transactions. Existing ones keep the terms they were made with.')} />
+      <FinHead title={T('Finance settings')} sub={T('Defaults for new loans. Existing ones keep the terms they were made with.')} />
       {!canEdit && <p className="note">{T('You can see the settings; changing them needs the “Business settings” permission.')}</p>}
       <form onSubmit={save}>
         <fieldset disabled={!canEdit} className="fset">
-          <div className="panel fform"><h2>{T('Defaults for a new finance transaction')}</h2>
+          <div className="panel fform"><h2>{T('Defaults for a new loan')}</h2>
             <div className="frow"><label className="field">{T('Interest rate (%)')}<input type="text" inputMode="decimal" value={f.ratePct} onChange={set('ratePct')} /></label>
               <label className="field">{T('Per')}<select value={f.ratePeriod} onChange={set('ratePeriod')}><option value="month">{T('Month')}</option><option value="year">{T('Year')}</option>{f.method === 'daily' && <option value="day">{T('Day')}</option>}</select></label>
               <label className="field">{T('Method')}<select value={f.method} onChange={set('method')}>{METHODS.map(([k, t]) => <option key={k} value={k}>{T(t)}</option>)}</select></label></div>
