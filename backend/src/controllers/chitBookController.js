@@ -2058,6 +2058,20 @@ exports.dailySummary = async (req, res) => {
   res.json({ ...r, today: today() });
 };
 
+// GET /api/chit/to-pay?date=YYYY-MM-DD: only the winners still to be paid as of that day, the same list as toPay of the Daily summary (same groups, auctions and payouts), read
+// with three light queries and without writing anything. For Chit home and Pay winners, which must not wait for the whole report.
+exports.toPay = async (req, res) => {
+  const date = String(req.query.date || '').trim() || today();
+  if (!isDate(date)) fail('Choose a valid date');
+  const groups = (await ChitGroup.find({ startDate: { $lte: date } }).select('id name memberIds settledAt').lean()).filter(g => g.memberIds.length && !(g.settledAt && date >= g.settledAt));
+  const names = new Map(groups.map(g => [g.id, g.name])), upTo = { status: 'held', date: { $lte: date } };
+  const auctions = await ChitAuction.find({ ...upTo, groupId: { $in: [...names.keys()] } }).select('id groupId month winnerName netPayablePaise').lean();
+  const paid = new Map();
+  for (const p of await ChitPayout.find({ ...upTo, auctionId: { $in: auctions.map(a => a.id) } }).select('auctionId amountPaise').lean()) paid.set(p.auctionId, (paid.get(p.auctionId) || 0) + p.amountPaise);
+  const toPay = auctions.map(a => ({ auctionId: a.id, groupId: a.groupId, groupName: names.get(a.groupId), month: a.month, winnerName: a.winnerName, toPayPaise: a.netPayablePaise - (paid.get(a.id) || 0) })).filter(x => x.toPayPaise > 0);
+  res.json({ date, toPay });
+};
+
 // ---- Excess members paid back, and settling a finished group.
 const paybackRow = p => ({ id: p.id, groupId: p.groupId, memberId: p.memberId, memberName: p.memberName, amountPaise: p.amountPaise, mode: p.mode, date: p.date, note: p.note || '', status: p.status,
   reverseReason: p.reverseReason || '', reversedBy: p.reversedBy || '', reversedAt: p.reversedAt || '', createdBy: p.createdBy || '' });

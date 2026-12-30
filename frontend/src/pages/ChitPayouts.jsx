@@ -8,7 +8,7 @@ import { Payout } from './ChitAuctions.jsx';
 // Pay winners: every payout still to make, over all groups. Pay opens the same payout form as the auction screen, here in the list.
 export default function ChitPayouts({ L, canEdit, toast, auctionId, onOpen }) {
   const [list, setList] = useState(null), [error, setError] = useState(''), [detail, setDetail] = useState(null);
-  const load = useCallback(() => api(`/chit/summary?date=${localToday()}`).then(r => { setList(r.toPay); setError(''); return r.toPay; }).catch(e => setError(e.message)), []);
+  const load = useCallback(() => api(`/chit/to-pay?date=${localToday()}`).then(r => { setList(r.toPay); setError(''); return r.toPay; }).catch(e => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
   const row = list && list.find(p => p.auctionId === auctionId), groupId = row ? row.groupId : '';
   const loadDetail = useCallback(async () => {
