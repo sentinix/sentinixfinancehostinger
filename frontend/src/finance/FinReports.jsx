@@ -7,6 +7,7 @@ import ExportBar from '../chit/ExportBar.jsx';
 import { download } from '../utils/format.js';
 import { presets } from '../reports/common.jsx';
 import { T, noteText } from './i18n.js';
+import SharedLinks from '../ledger/SharedLinks.jsx';
 import { nextDay } from '../utils/dates.js';
 
 // Report columns whose values the server writes in English (entries, items, statuses, payment methods): shown through the dictionary.
@@ -35,6 +36,7 @@ export default function FinReports({ ctx }) {
   if (!key) return (
     <>
       <FinHead title={T('Reports')} sub={T('Choose a report. Each one has its own filters, totals, and Print, PDF and Excel.')} />
+      <SharedLinks L={ctx.L} />
       <ErrorBox error={list.error} retry={list.reload} />
       {!list.data ? <Loading /> : <div className="frepcats">{cats.map(c => <div key={c.name} className="panel"><h2>{T(c.name)}</h2><ul>{c.reports.map(r => <li key={r.key}><button type="button" className="flink" onClick={() => set('r', r.key)}>{T(r.title)}</button></li>)}</ul></div>)}</div>}
     </>
@@ -53,7 +55,7 @@ export default function FinReports({ ctx }) {
           {F.date.includes(key) && <label className="field">{T('From')}<input type="date" value={f.from} max={f.to} onChange={e => set('from', e.target.value)} /></label>}
           <label className="field">{F.asof.includes(key) ? T('As of') : T('To')}<input type="date" value={f.to} max={nextDay(t)} onChange={e => set('to', e.target.value || t)} /></label>
         </>}
-        {F.client.includes(key) && <label className="field fwide">{T('Client')}<ClientPicker clients={clients.data ? [{ id: '', name: 'All clients', shopNo: '–', phone: '', status: 'active' }, ...clients.data.clients] : []} value={f.clientId} includeInactive onChange={v => set('client', v)} /></label>}
+        {F.client.includes(key) && <label className="field fwide">{T('Borrower')}<ClientPicker clients={clients.data ? [{ id: '', name: T('All borrowers'), shopNo: '–', phone: '', status: 'active' }, ...clients.data.clients] : []} value={f.clientId} includeInactive onChange={v => set('client', v)} /></label>}
         {F.loan.includes(key) && <label className="field">{T('Loan')}<select value={f.loanId} onChange={e => set('loan', e.target.value)}><option value="">{T('All')}</option>{loanOpts.map(l => <option key={l.id} value={l.id}>{l.loanNo} · {l.client ? l.client.name : ''}</option>)}</select></label>}
         {F.status[key] && <label className="field">{T('Status')}<select value={f.status} onChange={e => set('status', e.target.value)}><option value="">{T('All')}</option>{F.status[key].map(s => <option key={s} value={s}>{T(STATUS[s][0])}</option>)}</select></label>}
         {F.mode.includes(key) && <label className="field">{T('Payment method')}<select value={f.mode} onChange={e => set('mode', e.target.value)}><option value="">{T('All')}</option>{MODES.map(([k, txt]) => <option key={k} value={k}>{T(txt)}</option>)}</select></label>}

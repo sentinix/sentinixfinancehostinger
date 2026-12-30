@@ -49,7 +49,7 @@ export default function FinSettings({ ctx }) {
             <label className="check"><input type="checkbox" checked={f.chargesEnabled} onChange={set('chargesEnabled')} /><span>{T('Allow charges (late fees) to be added by approvers')}<small>{T('Only if your agreements and the applicable law permit them. Nothing is ever charged automatically.')}</small></span></label>
           </div>
           <div className="panel fform"><h2>{T('Numbering and cash book')}</h2>
-            <div className="frow"><label className="field">{T('Client ID prefix')}<input type="text" value={f.clientPrefix} onChange={set('clientPrefix')} maxLength={6} /></label><label className="field">{T('Finance ID prefix')}<input type="text" value={f.loanPrefix} onChange={set('loanPrefix')} maxLength={6} /></label>
+            <div className="frow"><label className="field">{T('Borrower ID prefix')}<input type="text" value={f.clientPrefix} onChange={set('clientPrefix')} maxLength={6} /></label><label className="field">{T('Loan number prefix')}<input type="text" value={f.loanPrefix} onChange={set('loanPrefix')} maxLength={6} /></label>
               <label className="field">{T('Receipt prefix')}<input type="text" value={f.receiptPrefix} onChange={set('receiptPrefix')} maxLength={6} /></label></div>
             <p className="sub">{T('Numbers continue from the last one given (e.g. {0}-0001, {1}-0002…). Currency: Indian Rupee (₹).', [f.receiptPrefix, f.receiptPrefix])}</p>
             <div className="frow"><label className="field">{T('Opening balances as of')}<input type="date" value={f.openingDate} onChange={set('openingDate')} /></label><label className="field">{T('Opening cash (₹)')}<input type="text" inputMode="decimal" value={f.openingCash} onChange={set('openingCash')} /></label>

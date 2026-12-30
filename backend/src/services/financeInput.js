@@ -51,7 +51,7 @@ function readSettings(b = {}, current = DEFAULTS) {
 // body: { name, shopNo, phone } → { value, errors }.
 function readClient(b = {}) {
   const errors = [], name = text(b.name), shopNo = text(b.shopNo, 30).toUpperCase(), phone = text(b.phone, 20), phoneKey = normalizePhone(phone);
-  if (name.length < 2) errors.push('Enter the client’s name (at least 2 letters)');
+  if (name.length < 2) errors.push('Enter the borrower’s name (at least 2 letters)');
   if (!shopNo) errors.push('Enter the shop number');
   if (!/^\d{10}$/.test(phoneKey)) errors.push('Enter a 10-digit phone number');
   return { value: { name, shopNo, phone: phoneKey, phoneKey }, errors };
@@ -61,7 +61,7 @@ function readClient(b = {}) {
 // accrueAfterMaturity?, dayCount?, partialMonth?, rounding?, precision?, graceDays?, remarks?, security? }. Anything not sent comes from the settings.
 function readLoan(b = {}, settings = DEFAULTS) {
   const s = settingsOf(settings), errors = [], v = { clientId: text(b.clientId, 40) };
-  if (!v.clientId) errors.push('Choose the client');
+  if (!v.clientId) errors.push('Choose the borrower');
   try { v.principalPaise = toPaise(b.amount); if (!(v.principalPaise > 0)) errors.push('The amount given must be more than zero'); } catch (e) { errors.push('Enter the amount given as an amount of money'); }
   v.dateGiven = text(b.dateGiven, 10);
   if (!I.isDate(v.dateGiven)) errors.push('Choose the date the amount is given');

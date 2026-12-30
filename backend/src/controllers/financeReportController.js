@@ -14,7 +14,7 @@ const M = (key, label, extra = {}) => ({ key, label, type: 'money', ...extra });
 const T = (key, label, extra = {}) => ({ key, label, type: 'text', ...extra });
 const D = (key, label) => ({ key, label, type: 'date' });
 const N = (key, label, extra = {}) => ({ key, label, type: 'num', ...extra });
-const CLIENT = [T('clientName', 'Client'), T('shopNo', 'Shop'), T('phone', 'Phone')];
+const CLIENT = [T('clientName', 'Borrower'), T('shopNo', 'Shop'), T('phone', 'Phone')];
 const METHOD = { flat: 'Flat (original principal)', reducing: 'On outstanding principal', daily: 'Daily simple interest' };
 const MODE = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer', other: 'Other' };
 const STATUS = { draft: 'Draft', pending: 'Pending Approval', active: 'Active', overdue: 'Overdue', closed: 'Closed', cancelled: 'Cancelled' };
@@ -24,11 +24,11 @@ const monthOf = d => d.slice(0, 7);
 
 // The reports, by category, in the order the screen lists them.
 const LIST = [
-  ['Client reports', [['client-master', 'Client master'], ['client-history', 'Client finance history'], ['client-status', 'Active and inactive clients']]],
+  ['Borrower reports', [['client-master', 'Borrower master'], ['client-history', 'Borrower finance history'], ['client-status', 'Active and inactive borrowers']]],
   ['Finance reports', [['register', 'Finance register'], ['disbursements', 'Finance disbursements'], ['principal-outstanding', 'Principal still out'], ['closures', 'Loan closure and settlement'], ['maturity', 'Loan maturity']]],
   ['Interest reports', [['interest-accrual', 'Monthly interest accrual'], ['interest-collection', 'Interest collection'], ['pending-interest', 'Pending interest'], ['interest-income', 'Interest income: accrued vs collected']]],
-  ['Collection reports', [['daily-collection', 'Daily collection'], ['monthly-collection', 'Monthly collection'], ['principal-recovery', 'Principal recovery'], ['client-ledger', 'Client ledger'], ['payment-methods', 'Payment method summary'], ['staff-collection', 'Staff-wise collection'], ['reversals', 'Payment reversals and adjustments']]],
-  ['Overdue reports', [['overdue-loans', 'Overdue loans'], ['overdue-interest', 'Overdue interest'], ['overdue-principal', 'Overdue principal'], ['client-pending', 'Client-wise total pending']]],
+  ['Collection reports', [['daily-collection', 'Daily collection'], ['monthly-collection', 'Monthly collection'], ['principal-recovery', 'Principal recovery'], ['client-ledger', 'Borrower ledger'], ['payment-methods', 'Payment method summary'], ['staff-collection', 'Staff-wise collection'], ['reversals', 'Payment reversals and adjustments']]],
+  ['Overdue reports', [['overdue-loans', 'Overdue loans'], ['overdue-interest', 'Overdue interest'], ['overdue-principal', 'Overdue principal'], ['client-pending', 'Borrower-wise total pending']]],
   ['Cash and financial reports', [['cashbook', 'Cash and bank book'], ['expenses', 'Finance expenses'], ['profit-loss', 'Profit and loss']]]
 ];
 const TITLE = Object.fromEntries(LIST.flatMap(([, rs]) => rs));
@@ -52,7 +52,7 @@ function clientLedgerRows(views, recs, { loanId, from, to }) {
 
 // GET /finance/clients/:id/ledger?loanId=&from=&to=
 exports.clientLedger = async (req, res) => {
-  const c = (await FinClient.findOne({ id: String(req.params.id) }).lean()) || fail('No such client', 404);
+  const c = (await FinClient.findOne({ id: String(req.params.id) }).lean()) || fail('No such borrower', 404);
   const { views, recs } = await portfolio({ clientId: c.id });
   const loanId = String(req.query.loanId || ''), from = I.isDate(req.query.from) ? req.query.from : '', to = I.isDate(req.query.to) ? req.query.to : '';
   const vs = views.filter(v => (v.status === 'active' || v.status === 'closed' || (v.status === 'cancelled' && v.disbursement.date)) && (!loanId || v.id === loanId));
@@ -94,10 +94,10 @@ exports.report = async (req, res) => {
       const all = (await FinClient.find({ mergedInto: '' }).sort({ name: 1 }).lean()).filter(c => clientOk(c.id) && (!q.status || c.status === q.status));
       const byClient = c => vs.filter(v => v.clientId === c.id && v.status === 'active');
       if (key === 'client-master') {
-        columns = [T('clientNo', 'Client ID'), ...CLIENT, T('status', 'Status'), N('activeLoans', 'Active finance', { sum: true })];
+        columns = [T('clientNo', 'Borrower ID'), ...CLIENT, T('status', 'Status'), N('activeLoans', 'Active finance', { sum: true })];
         rows = all.map(c => ({ ...cl(c), status: c.status === 'active' ? 'Active' : 'Inactive', activeLoans: byClient(c).length }));
       } else {
-        columns = [T('status', 'Status'), N('clients', 'Clients', { sum: true }), N('activeLoans', 'Active loans', { sum: true }), M('principalOutPaise', 'Principal still out')];
+        columns = [T('status', 'Status'), N('clients', 'Borrowers', { sum: true }), N('activeLoans', 'Active loans', { sum: true }), M('principalOutPaise', 'Principal still out')];
         rows = ['active', 'inactive'].map(s => { const list = all.filter(c => c.status === s), ls = list.flatMap(byClient);
           return { status: s === 'active' ? 'Active' : 'Inactive', clients: list.length, activeLoans: ls.length, principalOutPaise: ls.reduce((x, v) => x + asOf(v).principalOutPaise, 0) }; });
       }
@@ -125,32 +125,32 @@ exports.report = async (req, res) => {
       break;
     }
     case 'register':
-      columns = [T('loanNo', 'Finance ID'), ...CLIENT, M('principalPaise', 'Amount given'), T('rate', 'Rate'), T('method', 'Method'), D('dateGiven', 'Date given'), D('interestStartDate', 'Interest from'), D('maturityDate', 'Maturity'), T('status', 'Status')];
+      columns = [T('loanNo', 'Loan number'), ...CLIENT, M('principalPaise', 'Amount given'), T('rate', 'Rate'), T('method', 'Method'), D('dateGiven', 'Date given'), D('interestStartDate', 'Interest from'), D('maturityDate', 'Maturity'), T('status', 'Status')];
       rows = vs.filter(statusOk).filter(v => !from || v.dateGiven >= from).filter(v => v.dateGiven <= to)
         .map(v => ({ ...base(v), principalPaise: v.principalPaise, rate: v.rate ? `${I.pctText(v.rate.rateBp)} a ${v.rate.ratePeriod}` : '', method: METHOD[v.method], dateGiven: v.dateGiven, interestStartDate: v.interestStartDate, maturityDate: v.maturityDate, status: STATUS[loanStatus(v)] }));
       break;
     case 'disbursements':
-      columns = [D('date', 'Date given'), T('loanNo', 'Finance ID'), ...CLIENT, M('principalPaise', 'Amount given'), T('mode', 'Paid by'), T('by', 'Approved by')];
+      columns = [D('date', 'Date given'), T('loanNo', 'Loan number'), ...CLIENT, M('principalPaise', 'Amount given'), T('mode', 'Paid by'), T('by', 'Approved by')];
       rows = vs.filter(v => inRange(B.disbursedOn(v, to))).map(v => ({ ...base(v), date: v.disbursement.date, principalPaise: v.principalPaise, mode: MODE[v.disbursement.mode] || '', by: v.disbursement.by }))
         .sort((a, b) => (a.date < b.date ? -1 : 1));
       break;
     case 'principal-outstanding':
-      columns = [T('loanNo', 'Finance ID'), ...CLIENT, D('dateGiven', 'Date given'), M('givenPaise', 'Amount given'), M('principalRepaidPaise', 'Principal repaid'), M('principalOutPaise', 'Principal still out'), D('maturityDate', 'Maturity')];
+      columns = [T('loanNo', 'Loan number'), ...CLIENT, D('dateGiven', 'Date given'), M('givenPaise', 'Amount given'), M('principalRepaidPaise', 'Principal repaid'), M('principalOutPaise', 'Principal still out'), D('maturityDate', 'Maturity')];
       rows = vs.filter(v => B.disbursedOn(v, to)).map(v => { const b = asOf(v); return { ...base(v), dateGiven: v.dateGiven, givenPaise: b.disbursedPaise, principalRepaidPaise: b.principalRepaidPaise, principalOutPaise: b.principalOutPaise, maturityDate: v.maturityDate }; })
         .filter(r => r.principalOutPaise > 0);
       note = `As of ${to}.`;
       break;
     case 'closures':
-      columns = [D('closedDate', 'Closed on'), T('loanNo', 'Finance ID'), ...CLIENT, M('principalPaise', 'Amount given'), M('interestPaidPaise', 'Interest collected'), M('collectedPaise', 'Total received'), T('note', 'How')];
+      columns = [D('closedDate', 'Closed on'), T('loanNo', 'Loan number'), ...CLIENT, M('principalPaise', 'Amount given'), M('interestPaidPaise', 'Interest collected'), M('collectedPaise', 'Total received'), T('note', 'How')];
       rows = vs.filter(v => v.status === 'closed' && inRange(v.closedDate)).map(v => { const b = v.balances; return { ...base(v), closedDate: v.closedDate, principalPaise: v.principalPaise, interestPaidPaise: b.interestPaidPaise, collectedPaise: b.collectedPaise, note: v.closeNote }; });
       break;
     case 'maturity':
-      columns = [D('maturityDate', 'Maturity'), T('loanNo', 'Finance ID'), ...CLIENT, M('principalOutPaise', 'Principal still out'), M('interestPendingPaise', 'Interest pending'), T('status', 'Status')];
+      columns = [D('maturityDate', 'Maturity'), T('loanNo', 'Loan number'), ...CLIENT, M('principalOutPaise', 'Principal still out'), M('interestPendingPaise', 'Interest pending'), T('status', 'Status')];
       rows = vs.filter(v => v.maturityDate && inRange(v.maturityDate) && ['active', 'closed'].includes(v.status)).map(v => { const b = asOf(v); return { ...base(v), maturityDate: v.maturityDate, principalOutPaise: b.principalOutPaise, interestPendingPaise: b.interestPendingPaise, status: STATUS[v.displayStatus] }; })
         .sort((a, b) => (a.maturityDate < b.maturityDate ? -1 : 1));
       break;
     case 'interest-accrual':
-      columns = [T('month', 'Month'), D('date', 'Charged on'), T('loanNo', 'Finance ID'), ...CLIENT, T('period', 'Period'), M('basePaise', 'On principal', { total: false }), T('rate', 'Rate'), M('amountPaise', 'Interest'), T('formula', 'Working')];
+      columns = [T('month', 'Month'), D('date', 'Charged on'), T('loanNo', 'Loan number'), ...CLIENT, T('period', 'Period'), M('basePaise', 'On principal', { total: false }), T('rate', 'Rate'), M('amountPaise', 'Interest'), T('formula', 'Working')];
       for (const v of vs) {
         const r = recs.get(v.id);
         for (const a of r.accruals.filter(x => B.live(x, to) && inRange(x.date)))
@@ -162,12 +162,12 @@ exports.report = async (req, res) => {
       note = 'Interest charged on each due date; waivers and recalculations are listed as their own lines, so the total is the net interest charged.';
       break;
     case 'interest-collection':
-      columns = [D('date', 'Date'), T('receiptNo', 'Receipt'), T('loanNo', 'Finance ID'), ...CLIENT, M('interestPaise', 'Interest collected'), T('mode', 'Paid by')];
+      columns = [D('date', 'Date'), T('receiptNo', 'Receipt'), T('loanNo', 'Loan number'), ...CLIENT, M('interestPaise', 'Interest collected'), T('mode', 'Paid by')];
       rows = entries.filter(p => p.interestPaise > 0 && inRange(p.date) && (!q.mode || p.mode === q.mode)).map(p => ({ ...base(p.v), date: p.date, receiptNo: p.receiptNo || '(advance used)', interestPaise: p.interestPaise, mode: MODE[p.mode] || 'Advance' }))
         .sort((a, b) => (a.date < b.date ? -1 : 1));
       break;
     case 'pending-interest':
-      columns = [T('loanNo', 'Finance ID'), ...CLIENT, M('interestPendingPaise', 'Interest pending'), M('advancePaise', 'Advance held'), M('interestOverduePaise', 'Overdue'), D('since', 'Unpaid since'), N('daysOverdue', 'Days overdue')];
+      columns = [T('loanNo', 'Loan number'), ...CLIENT, M('interestPendingPaise', 'Interest pending'), M('advancePaise', 'Advance held'), M('interestOverduePaise', 'Overdue'), D('since', 'Unpaid since'), N('daysOverdue', 'Days overdue')];
       rows = vs.filter(v => B.disbursedOn(v, to)).map(v => { const b = asOf(v), o = odOf(v); return { ...base(v), interestPendingPaise: b.interestPendingPaise, advancePaise: b.advancePaise, interestOverduePaise: o.interestOverduePaise, since: o.interestDueSince, daysOverdue: o.interestOverduePaise ? o.daysOverdue : 0 }; })
         .filter(r => r.interestPendingPaise > 0).sort((a, b) => b.interestPendingPaise - a.interestPendingPaise);
       note = `As of ${to}.`;
@@ -200,15 +200,15 @@ exports.report = async (req, res) => {
       break;
     }
     case 'principal-recovery':
-      columns = [D('date', 'Date'), T('receiptNo', 'Receipt'), T('loanNo', 'Finance ID'), ...CLIENT, M('principalPaise', 'Principal recovered'), T('mode', 'Paid by')];
+      columns = [D('date', 'Date'), T('receiptNo', 'Receipt'), T('loanNo', 'Loan number'), ...CLIENT, M('principalPaise', 'Principal recovered'), T('mode', 'Paid by')];
       rows = entries.filter(p => p.principalPaise > 0 && inRange(p.date)).map(p => ({ ...base(p.v), date: p.date, receiptNo: p.receiptNo || '(advance used)', principalPaise: p.principalPaise, mode: MODE[p.mode] || 'Advance' })).sort((a, b) => (a.date < b.date ? -1 : 1));
-      note = 'Principal recovered is the client’s own money coming back. It is not income.';
+      note = 'Principal recovered is the borrower’s own money coming back. It is not income.';
       break;
     case 'client-ledger': {
-      if (!q.clientId && !q.loanId) { columns = [T('message', '')]; note = 'Choose a client (or a loan) to see the ledger.'; break; }
+      if (!q.clientId && !q.loanId) { columns = [T('message', '')]; note = 'Choose a borrower (or a loan) to see the ledger.'; break; }
       const which = vs.filter(v => B.disbursedOn(v) || v.status === 'closed' || (v.status === 'cancelled' && v.disbursement.date));
       const led = clientLedgerRows(which, recs, { loanId: q.loanId, from, to });
-      columns = [D('date', 'Date'), T('loanNo', 'Finance ID'), T('ref', 'Ref'), T('description', 'Description'), M('givenPaise', 'Amount given'), M('interestChargedPaise', 'Interest charged'), M('principalRepaidPaise', 'Principal repaid'),
+      columns = [D('date', 'Date'), T('loanNo', 'Loan number'), T('ref', 'Ref'), T('description', 'Description'), M('givenPaise', 'Amount given'), M('interestChargedPaise', 'Interest charged'), M('principalRepaidPaise', 'Principal repaid'),
         M('interestPaidPaise', 'Interest paid'), M('chargesPaise', 'Charges'), M('principalOutPaise', 'Principal still out', { total: false }), M('interestOutPaise', 'Interest outstanding', { total: false }),
         M('advanceBalPaise', 'Advance', { total: false }), M('totalPendingPaise', 'Total pending', { total: false })];
       rows = led.rows;
@@ -225,7 +225,7 @@ exports.report = async (req, res) => {
       break;
     }
     case 'reversals':
-      columns = [D('date', 'Date'), T('what', 'What'), T('ref', 'Ref'), T('loanNo', 'Finance ID'), ...CLIENT, M('amountPaise', 'Amount', { total: false }), T('reason', 'Reason'), T('by', 'By')];
+      columns = [D('date', 'Date'), T('what', 'What'), T('ref', 'Ref'), T('loanNo', 'Loan number'), ...CLIENT, M('amountPaise', 'Amount', { total: false }), T('reason', 'Reason'), T('by', 'By')];
       for (const v of vs) {
         const r = recs.get(v.id);
         for (const p of r.payments.filter(x => x.status === 'reversed' && inRange(x.reversedDate) && x.kind !== 'advance_applied'))
@@ -244,7 +244,7 @@ exports.report = async (req, res) => {
     case 'overdue-interest':
     case 'overdue-principal': {
       const pick = { 'overdue-loans': o => o.overduePaise, 'overdue-interest': o => o.interestOverduePaise + o.chargesOverduePaise, 'overdue-principal': o => o.principalOverduePaise }[key];
-      columns = [T('loanNo', 'Finance ID'), ...CLIENT, ...(key !== 'overdue-principal' ? [M('interestOverduePaise', 'Interest overdue')] : []), ...(key !== 'overdue-interest' ? [M('principalOverduePaise', 'Principal overdue'), D('maturityDate', 'Maturity')] : []),
+      columns = [T('loanNo', 'Loan number'), ...CLIENT, ...(key !== 'overdue-principal' ? [M('interestOverduePaise', 'Interest overdue')] : []), ...(key !== 'overdue-interest' ? [M('principalOverduePaise', 'Principal overdue'), D('maturityDate', 'Maturity')] : []),
         ...(key === 'overdue-loans' ? [M('overduePaise', 'Total overdue')] : []), M('totalPendingPaise', 'Total pending'), D('since', 'Overdue since'), N('daysOverdue', 'Days overdue'), D('lastPaymentDate', 'Last payment')];
       rows = vs.filter(v => B.disbursedOn(v, to) && (v.status === 'active' || to < t)).map(v => { const o = odOf(v), b = asOf(v);
         return { ...base(v), interestOverduePaise: o.interestOverduePaise + o.chargesOverduePaise, principalOverduePaise: o.principalOverduePaise, maturityDate: v.maturityDate, overduePaise: o.overduePaise, value: pick(o),
@@ -275,7 +275,7 @@ exports.report = async (req, res) => {
       let cash = settings.openingCashPaise || 0, bank = settings.openingBankPaise || 0;
       const counted = moves.filter(m => !od || m.date >= od);
       for (const m of counted.filter(m2 => from && m2.date < from)) { const dl = (m.inPaise || 0) - (m.outPaise || 0); if (m.acc === 'cash') cash += dl; else bank += dl; }
-      columns = [D('date', 'Date'), T('what', 'Entry'), T('ref', 'Ref'), T('clientName', 'Client'), M('cashInPaise', 'Cash in'), M('cashOutPaise', 'Cash out'), M('bankInPaise', 'Bank in'), M('bankOutPaise', 'Bank out'),
+      columns = [D('date', 'Date'), T('what', 'Entry'), T('ref', 'Ref'), T('clientName', 'Borrower'), M('cashInPaise', 'Cash in'), M('cashOutPaise', 'Cash out'), M('bankInPaise', 'Bank in'), M('bankOutPaise', 'Bank out'),
         M('cashBalPaise', 'Cash balance', { total: false }), M('bankBalPaise', 'Bank balance', { total: false })];
       rows = [{ date: from || od || '', what: 'Opening balance', ref: '', clientName: '', cashBalPaise: cash, bankBalPaise: bank }];
       for (const m of counted.filter(m2 => inRange(m2.date))) {
@@ -312,7 +312,7 @@ exports.report = async (req, res) => {
         { item: 'Net profit', cashPaise: interestCol + chargesCol - expTotal, accrualPaise: accrued + adjusted + charges - expTotal },
         { item: 'Principal recovered (not income, for reference)', cashPaise: principal, accrualPaise: null }
       ];
-      note = 'Cash basis counts interest and charges actually received; accrual basis counts what was charged (net of waivers). Principal repaid is the client returning the amount given: it is never income.';
+      note = 'Cash basis counts interest and charges actually received; accrual basis counts what was charged (net of waivers). Principal repaid is the borrower returning the amount given: it is never income.';
       break;
     }
     default: break;

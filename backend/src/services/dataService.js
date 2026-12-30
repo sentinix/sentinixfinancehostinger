@@ -12,7 +12,7 @@ const ALL_MODELS = [Setting, Collector, PaymentMode, Block, Scheme, Member, Chit
 async function getSettings() {
   const s = await Setting.findOne().select(PUBLIC).lean();
   if (!s) fail('Settings are missing. Restart the server to set up the database.', 500);
-  const { deletePwHash, ...rest } = s; // the hash stays on the server; the screens only learn whether a delete password is set
+  const { deletePwHash, companyTan, companyPan, ...rest } = s; // the hash stays on the server; the screens only learn whether a delete password is set. The company TAN and PAN go only to the TDS register
   return { ...rest, deletePassword: !!deletePwHash };
 }
 // Names in a master list: the active ones by default, the archived ones with archived = true.

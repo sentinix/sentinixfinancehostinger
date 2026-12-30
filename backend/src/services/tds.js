@@ -6,15 +6,17 @@ const { toPaise } = require('./money');
 const { isDate } = require('../utils/dates');
 
 const NEW_ACT = '2026-04-01';
-const KINDS = { payable: ['commission', 'interest', 'other'], receivable: ['interest', 'bank_interest', 'other'] };
+const KINDS = { payable: ['commission', 'interest', 'contractor', 'professional', 'technical', 'other'], receivable: ['interest', 'bank_interest', 'other'] };
 const PAN = /^[A-Z]{5}\d{4}[A-Z]$/, TAN = /^[A-Z]{4}\d{5}[A-Z]$/;
 const code = v => String(v == null ? '' : v).toUpperCase().replace(/\s/g, '');
 const text = (v, max) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, max);
 const maskPan = p => (p ? '••••••' + p.slice(-4) : '');
 
-// The usual section and rate (basis points) for a kind of payment on a date. Commission fell from 5% to 2% on 1 October 2024.
-function usual(kind, date) {
+// The usual section and rate (basis points) for a kind of payment on a date. A contractor who is a person or a Hindu undivided family (4th letter of the PAN P or H) is 1%, any other 2%. Commission fell from 5% to 2% on 1 October 2024.
+function usual(kind, date, pan = '') {
   const now = date >= NEW_ACT;
+  if (kind === 'contractor') return { section: now ? '393(1) Sl. 6(i)' : '194C', rateBp: 'PH'.includes(pan[3] || '-') ? 100 : 200 };
+  if (kind === 'professional' || kind === 'technical') return { section: now ? '393(1) Sl. 6(iii)' : '194J', rateBp: kind === 'professional' ? 1000 : 200 };
   if (kind === 'commission') return { section: now ? '393(1) Sl. 1(ii)' : '194H', rateBp: date >= '2024-10-01' ? 200 : 500 };
   if (kind === 'interest') return { section: now ? '393(1) Sl. 5(iii)' : '194A', rateBp: 1000 };
   if (kind === 'bank_interest') return { section: now ? '393(1) Sl. 5(ii)' : '194A', rateBp: 1000 };
@@ -55,7 +57,7 @@ function readEntry(b = {}, today) {
   const errors = [], v = { side: b.side, business: b.business, kind: b.kind, date: text(b.date, 10), party: text(b.party, 80), pan: code(b.pan), tan: code(b.tan), section: text(b.section, 60), note: text(b.note, 200) };
   if (!KINDS[v.side]) errors.push('Choose whether the TDS is payable or receivable');
   else if (!KINDS[v.side].includes(v.kind)) errors.push('Choose what the payment was for');
-  if (!['chit', 'finance'].includes(v.business)) errors.push('Choose Chit or Finance');
+  if (!['chit', 'finance', 'common'].includes(v.business)) errors.push('Choose Chit, Finance or Common');
   if (!isDate(v.date)) errors.push('Choose the date'); else if (v.date > today) errors.push('The date cannot be in the future');
   if (v.party.length < 2) errors.push('Enter the name');
   if (v.pan && !PAN.test(v.pan)) errors.push('A PAN is 5 letters, 4 digits and 1 letter');

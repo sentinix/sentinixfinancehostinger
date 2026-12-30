@@ -72,9 +72,9 @@ const BUSINESSES = [
   //   ['/schemes', 'Schemes', 'திட்டங்கள்', Schemes, ['schemes']], ['/masters', 'Masters', 'மாஸ்டர்', Masters, ['masters']]] },
   // Finance: clients, finance transactions with monthly interest, collections, dues, ledger, reports and settings.
   { key: 'finance', en: 'Finance', ta: 'நிதி', hint: 'Monthly interest finance', pages: [
-    ['/finance', 'Dashboard', 'முகப்பு', Finance, FIN_VIEW], ['/finance/clients', 'Clients', 'வாடிக்கையாளர்கள்', Finance, FIN_VIEW], ['/finance/loans', 'Loans', 'கடன்கள்', Finance, FIN_VIEW],
-    ['/finance/collect', 'Collections', 'வசூல்', Finance, FIN_VIEW], ['/finance/dues', 'Pending Dues', 'நிலுவைகள்', Finance, FIN_VIEW], ['/finance/ledger', 'Client Ledger', 'வாடிக்கையாளர் லெட்ஜர்', Finance, FIN_VIEW],
-    ['/finance/reports', 'Reports', 'அறிக்கைகள்', Finance, ['financereports']], ['/finance/settings', 'Settings', 'அமைப்புகள்', Finance, FIN_VIEW]] },
+    ['/finance', 'Dashboard', 'முகப்பு', Finance, FIN_VIEW], ['/finance/clients', 'Borrowers', 'வாடிக்கையாளர்கள்', Finance, FIN_VIEW], ['/finance/loans', 'Loans', 'கடன்கள்', Finance, FIN_VIEW],
+    ['/finance/collect', 'Collections', 'வசூல்', Finance, FIN_VIEW], ['/finance/dues', 'Pending Dues', 'நிலுவைகள்', Finance, FIN_VIEW], ['/finance/ledger', 'Borrower Ledger', 'வாடிக்கையாளர் லெட்ஜர்', Finance, FIN_VIEW],
+    ['/finance/reports', 'Reports', 'அறிக்கைகள்', Finance, ['financereports']], ['/finance/pl', 'Total Income & P&L', 'வருமானம் & லாபம்', Finance, ['financereports']], ['/finance/tds', 'TDS (26AS)', 'TDS (26AS)', Finance, FIN_VIEW], ['/finance/settings', 'Settings', 'அமைப்புகள்', Finance, FIN_VIEW]] },
   // Vegetables wholesale: Patti from vendors, transport, quality, batches, distribution, invoices, trays, returns, wastage, money and reports. Kept apart from Finance: its own permissions, admin and manager.
   { key: 'veg', en: 'Vegetables', ta: 'காய்கறிகள்', hint: 'Wholesale: Patti, stock, distribution and billing', pages: [
     ['/veg', 'Dashboard', 'முகப்பு', Vegetables, VEG_VIEW], ['/veg/load-invoices', 'Load invoice', 'சரக்கு பில்', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/load-stock', 'Load stock', 'சரக்கு இருப்பு', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/arrival-entry', 'Arrival entry', 'வரவு பதிவு', Vegetables, ['veg', 'vegpurchase', 'vegcounter', 'vegdesk']], ['/veg/arrival-register', 'Arrival register', 'வரவு பதிவேடு', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/load-invoice-report', 'Load invoice report', 'சரக்கு பில் அறிக்கை', Vegetables, [...VEG_REPORTS, 'vegdesk']], ['/veg/arrival-report', 'Arrival report', 'வரவு அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/recent-arrivals', 'Recent arrivals', 'சமீபத்திய வரவுகள்', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/arrival-billing', 'Billing', 'பில்லிங்', Vegetables, ['veg', 'vegsell', 'vegapprove']], ['/veg/change-requests', 'Edit & delete requests', 'திருத்த / நீக்க கோரிக்கைகள்', Vegetables, ['veg', 'vegsell', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegapprove']], ['/veg/pattis', 'Purchase & Patti', 'கொள்முதல் & பட்டி', Vegetables, VEG_VIEW],
@@ -132,7 +132,7 @@ const MENU_GROUPS = {
   ],   // Pending rent, Payment report and the Properties and Renters lists are not in a group: always on the menu, under Dashboard
   finance: [
     ['daily', 'Daily work', 'தினசரி பணி', ['/finance/clients', '/finance/loans', '/finance/collect', '/finance/dues', '/finance/ledger']],
-    ['more', 'Reports & settings', 'அறிக்கைகள் & அமைப்புகள்', ['/finance/reports', '/finance/settings']]
+    ['more', 'Reports & settings', 'அறிக்கைகள் & அமைப்புகள்', ['/finance/reports', '/finance/pl', '/finance/tds', '/finance/settings']]
   ]
 };
 const ROOTS = ['/veg', '/chit', '/finance', '/property', '/cash'];

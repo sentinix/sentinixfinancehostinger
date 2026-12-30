@@ -3,40 +3,46 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { inr, dateText, finPath, DUE_TABS, matches } from './fin.js';
 import { useLoad, Loading, ErrorBox, FinHead, DataTable, Tabs, may } from './ui.jsx';
+import { StartLending, WhatsApp, reminderOf } from './Borrowers.jsx';
+import QuickCollect from './QuickCollect.jsx';
 import { T } from './i18n.js';
 
 // Pending Dues: what is due and overdue, in groups, each with quick links to the ledger, the details and recording a payment.
 // Overdue is worked out on the server from the actual due dates and each transaction's grace days.
 export default function FinDues({ ctx }) {
-  const [sp, setSp] = useSearchParams(), tab = sp.get('tab') || 'overdue_interest', q = sp.get('q') || '';
+  const [sp, setSp] = useSearchParams(), q = sp.get('q') || '';
   const set = (k, v) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
   const { data, error, loading, reload } = useLoad(() => api('/finance/dues'), []);
+  const tab = sp.get('tab') || (data && DUE_TABS.map(x => x[0]).find(k => k !== 'closed' && data.counts[k] > 0)) || 'overdue_interest';   // opens on the first group with someone in it
   const collector = !!ctx.user.collectorOnly;   // a collector login: dues and Record Payment only
   const canPay = may(ctx, 'financecollect'), canNote = !collector && may(ctx, 'finance', 'financecollect');
+  const home = useLoad(() => (collector ? Promise.resolve(null) : api('/finance/home')), []), saved = () => { reload(); home.reload(); };
+  const remind = new Map((home.data ? home.data.rows : []).map(x => [x.loanId, x]));
   const rows = useMemo(() => (data ? data.rows : []).filter(r => r.categories.includes(tab)).filter(r => matches({ ...r.client, loanNo: r.loanNo }, q, ['name', 'shopNo', 'phone', 'loanNo']))
     .map(r => ({ ...r, id: r.loanId, clientName: r.client ? r.client.name : '', shopNo: r.client ? r.client.shopNo : '', phone: r.client ? r.client.phone : '' })), [data, tab, q]);
   const due = tab === 'upcoming' ? 'nextDueDate' : tab === 'maturing' || tab === 'overdue_principal' ? 'maturityDate' : tab === 'closed' ? 'closedDate' : 'dueDate';
   const cols = [
-    { key: 'clientName', label: T('Client'), render: r => <><b>{r.clientName}</b><div className="sub">{T('Shop')}{' '}{r.shopNo} · <a href={`tel:${r.phone}`}>{r.phone}</a></div>
+    { key: 'clientName', label: T('Borrower'), render: r => <>{collector ? <b>{r.clientName}</b> : <Link className="fname" to={finPath.loan(r.loanId)}>{r.clientName}</Link>}<div className="sub">{r.loanNo} · <a href={`tel:${r.phone}`}>{r.phone}</a></div>
       {r.followUp && <div className="sub" title={r.followUp.note}>{T('Note:')}{' '}{r.followUp.note.slice(0, 40)}{r.followUp.remindOn ? T(' · call {0}', [dateText(r.followUp.remindOn)]) : ''}</div>}</> },
-    { key: 'loanNo', label: T('Finance ID') }, { key: due, label: tab === 'closed' ? T('Closed on') : tab === 'upcoming' ? T('Next due') : tab === 'maturing' || tab === 'overdue_principal' ? T('Maturity') : T('Due date'), type: 'date' },
-    ...(tab === 'upcoming' ? [{ key: 'nextDuePaise', label: T('Expected interest'), type: 'money' }] : []),
-    { key: 'interestPendingPaise', label: T('Interest Pending'), type: 'money' }, { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money' },
-    { key: 'totalPendingPaise', label: T('Total Pending'), type: 'money' }, ...(tab.startsWith('overdue') ? [{ key: 'daysOverdue', label: T('Days Overdue'), type: 'num', render: r => <span className="neg">{r.daysOverdue}</span> }] : []),
-    { key: 'lastPaymentDate', label: T('Last Payment'), type: 'date' },
-    { key: 'a', label: T('Actions'), nosort: true, render: r => <span className="facts">
-      {!collector && <><Link className="btn sm" to={finPath.ledger(r.client.id, r.loanId)}>{T('Ledger')}</Link><Link className="btn sm" to={finPath.loan(r.loanId)}>{T('Details')}</Link></>}
-      {canPay && r.status !== 'closed' && <Link className="btn sm pri collect" to={finPath.collect(r.client.id, r.loanId)}>{T('Collect')}</Link>}
-      {canNote && r.status !== 'closed' && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<NoteSheet ctx={ctx} r={r} onDone={reload} />)}>{T('Note')}</button>}</span> }
+    { key: due, label: tab === 'closed' ? T('Closed on') : tab === 'maturing' || tab === 'overdue_principal' ? T('End date') : T('Due date'), type: 'date', render: r => <>{dateText(r[due])}{tab.startsWith('overdue') && <div className="neg">{T(r.daysOverdue === 1 ? '{0} day late' : '{0} days late', [r.daysOverdue])}</div>}</> },
+    tab === 'upcoming' ? { key: 'nextDuePaise', label: T('Expected interest'), type: 'money' } : { key: 'interestPendingPaise', label: T('Interest to pay'), type: 'money' },
+    { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money' }, { key: 'lastPaymentDate', label: T('Last Payment'), type: 'date' },
+    ...(tab === 'closed' ? [] : [{ key: 'a', label: T('Actions'), nosort: true, render: r => <span className="facts">
+      {remind.has(r.loanId) && <WhatsApp r={remind.get(r.loanId)} o={reminderOf(ctx)} />}
+      {canNote && <button type="button" className="btn sm fquiet" onClick={() => ctx.openSheet(<NoteSheet ctx={ctx} r={r} onDone={reload} />)}>{T('Note')}</button>}
+      {canPay && (collector ? <Link className="btn sm pri collect" to={finPath.collect(r.client.id, r.loanId)}>{T('Collect')}</Link>
+        : <button type="button" className="btn sm pri collect" onClick={() => ctx.openSheet(<QuickCollect ctx={ctx} rows={[]} loanId={r.loanId} onSaved={saved} />)}>{T('Collect')}</button>)}</span> }])
   ];
   return (
     <>
-      <FinHead title={T('Pending Dues')} sub={T('What is due and overdue as of {0}. Overdue means past the due date and its grace days.', [dateText(ctx.data.today)])} />
-      <Tabs label={T('Dues')} value={tab} onChange={v => set('tab', v)} tabs={DUE_TABS.map(([k, t]) => [k, T(t), data ? data.counts[k] : undefined])} />
-      <div className="fbar"><input type="search" className="fsearch" value={q} onChange={e => set('q', e.target.value)} placeholder={T('Search name, shop, phone or Finance ID')} aria-label={T('Search dues')} /></div>
+      <FinHead title={T('Pending Dues')} sub={T('Who has to pay, as of {0}', [dateText(ctx.data.today)])} />
       <ErrorBox error={error} retry={reload} />
-      {loading && !data ? <Loading /> : <DataTable rows={rows} columns={cols} rowKey={r => r.loanId} empty={q ? T('Nothing matches the search.') : T('Nothing here right now.')}
-        initialSort={tab.startsWith('overdue') ? { key: 'daysOverdue', dir: 'desc' } : { key: due, dir: 'asc' }} />}
+      {!data ? loading && <Loading /> : !data.rows.length && !collector ? <StartLending ctx={ctx} onSaved={saved} /> : <>
+      <Tabs label={T('Dues')} value={tab} onChange={v => set('tab', v)} tabs={DUE_TABS.map(([k, t]) => [k, T(t), data.counts[k]])} />
+      <div className="fbar"><input type="search" className="fsearch" value={q} onChange={e => set('q', e.target.value)} placeholder={T('Search name, shop, phone or loan number')} aria-label={T('Search dues')} /></div>
+      <DataTable rows={rows} columns={cols} rowKey={r => r.loanId} empty={q ? T('Nothing matches the search.') : T('Nothing here right now.')}
+        initialSort={tab.startsWith('overdue') ? { key: 'daysOverdue', dir: 'desc' } : { key: due, dir: 'asc' }} />
+      </>}
     </>
   );
 }

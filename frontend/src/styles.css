@@ -1686,3 +1686,8 @@ button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{bor
   .ac .task-row:not(:has(.btn+.btn)) .task-status{text-align:left} .ac.chit-ui:not(.on-home)>.head .btn.collect{display:none}   /* Collect is on the bottom bar */
 }
 .ac.chit-ui .filters button:not([aria-pressed="true"]):not(.btn):not(#x){background:transparent!important;border-color:transparent!important;color:var(--muted)!important}
+.cl-mod.cl-common{color:var(--muted)} .cl-co{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:14.5px;color:var(--muted)} .cl-co b{color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.03em} .ac .cl-co .cl-pan input{width:12.5em}
+/* The way from Chit Reports and Finance Reports to the one register of the company. */
+.shared-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14.5px;color:var(--muted)} .shared-links a{display:inline-flex;align-items:center;min-height:40px;padding:4px 14px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-weight:700;text-decoration:none} .shared-links a:hover{border-color:var(--brand)} @media print{.shared-links{display:none}} @media (max-width:760px){.shared-links a{flex:1 1 100%;justify-content:center;text-align:center}}
+@media (min-width:1100px){.fin .fstats.fhome.three{grid-template-columns:repeat(3,1fr)}} @media (max-width:760px){.fin .fstats.fhome.three>:first-child{grid-column:1/-1}}
+.fin .fstart{align-items:flex-start;gap:12px;padding:24px} .fin .fstart p{margin:0;max-width:60ch}
