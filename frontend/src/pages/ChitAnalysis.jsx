@@ -6,6 +6,9 @@ import { paiseINR } from '../chit/shared.js';
 import { dateText, reportPath, phoneText } from '../chit/chitBook.js';
 import { memberCollectPath, matchMember } from '../chit/memberPay.js';
 import { excessRows, excessMonths, excessTable, pendingRows, pendingTable, isRed, RED_MONTHS, shownGroups, byAuction } from '../chit/analysis.js';
+import MoreFold from '../chit/MoreFold.jsx';
+import { TaskRow } from '../chit/TaskLists.jsx';
+import { short as rupees } from '../chit/paymentPlan.js';
 import ExportBar from '../chit/ExportBar.jsx';
 import { standingRows, standingTable, SORTS, auctionText, moneyOrDash } from '../chit/standing.js';
 
@@ -46,15 +49,15 @@ export function ChitPending({ L = (en) => en }) {
   const paidOf = x => x.groups.reduce((t, g) => t + (g.paidPaise || 0), 0);
   const sum = xs => xs.reduce((t, x) => t + x.shortPaise, 0);
   return (
+    <div className="grid" style={{ gap: 14 }}>
+      <Tiles>
+        <Tile label={L('Total Member Shortage', 'உறுப்பினர்கள் மொத்த பாக்கி')} value={rupees(sum(all))} className={all.length ? 'neg' : 'pos'} />
+        <Tile label={L('Members to pay', 'செலுத்த வேண்டிய உறுப்பினர்கள்')} value={all.length} />
+        <Tile label={L(`Follow up now (${RED_MONTHS} or more months)`, `உடனே தொடர்பு கொள்ள (${RED_MONTHS}+ மாதங்கள்)`)} value={red.length} className={red.length ? 'neg' : ''} />
+        <Tile label={L('Their shortage', 'அவர்களின் பாக்கி')} value={rupees(sum(red))} className={red.length ? 'neg' : ''} />
+      </Tiles>
     <div className="panel">
       <div className="toolbar-end"><ExportBar make={() => pendingTable(r, rows, showAll, auction)} L={L} /></div>
-      <p className="note">{L(`As of ${dateText(r.today)}.`, `${dateText(r.today)} நிலவரப்படி.`)} <b className="neg">{L('Red', 'சிவப்பு')}</b>: {L(`${RED_MONTHS} or more months pending across their chits.`, `அவர்களின் சீட்டுகளில் ${RED_MONTHS} அல்லது அதற்கு மேற்பட்ட மாதங்கள் நிலுவை.`)}</p>
-      <Tiles>
-        <Tile label={L('Members pending', 'நிலுவை உள்ள உறுப்பினர்கள்')} value={all.length} />
-        <Tile label={L('Red (follow up now)', 'சிவப்பு (உடனே தொடர்பு கொள்ளவும்)')} value={red.length} className="neg" />
-        <Tile label={L('Pending, all members', 'நிலுவை, எல்லா உறுப்பினர்களும்')} value={paiseINR(sum(all))} className="neg" />
-        <Tile label={L('Pending, red members', 'நிலுவை, சிவப்பு உறுப்பினர்கள்')} value={paiseINR(sum(red))} className="neg" />
-      </Tiles>
       <div className="row" style={{ gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
         <span className="row" role="group" aria-label={L('Show', 'காட்டு')} style={{ gap: 4 }}>
           <button type="button" className="btn sm choice" aria-pressed={!showAll} onClick={() => setShowAll(false)}>{L('Pending only', 'நிலுவை மட்டும்')}</button>
@@ -63,9 +66,14 @@ export function ChitPending({ L = (en) => en }) {
           {[['all', L('All', 'அனைத்தும்')], ['taken', L('Auction taken', 'ஏலம் எடுத்தவர்')], ['not', L('Not taken', 'எடுக்காதவர்')]].map(([k, label]) =>
             <button key={k} type="button" className="btn sm choice" aria-pressed={auction === k} onClick={() => setAuction(k)}>{label}</button>)}</span>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={L('Search name or phone', 'பெயர் அல்லது போன் தேடு')} style={{ maxWidth: 320 }} />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, flexDirection: 'row', textTransform: 'none', letterSpacing: 0, fontSize: 14, color: 'var(--ink)' }}><input type="checkbox" checked={onlyRed} onChange={e => setOnlyRed(e.target.checked)} style={{ width: 'auto' }} /> {L('Only red', 'சிவப்பு மட்டும்')}</label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, flexDirection: 'row', textTransform: 'none', letterSpacing: 0, fontSize: 14, color: 'var(--ink)' }}><input type="checkbox" checked={onlyRed} onChange={e => setOnlyRed(e.target.checked)} style={{ width: 'auto' }} /> {L('Only follow up now', 'உடனே தொடர்பு கொள்ள வேண்டியவர்கள் மட்டும்')}</label>
       </div>
-      {!rows.length ? <p className="note">{all.length ? L('Nobody matches.', 'யாரும் பொருந்தவில்லை.') : showAll ? L('No members yet.', 'உறுப்பினர்கள் இல்லை.') : L('Nobody owes for a due month.', 'தவணை வந்த மாதத்திற்கு யாருக்கும் நிலுவை இல்லை.')}</p> : <div className="scroll"><table className="asprint">
+      {!rows.length ? <p className="note">{all.length ? L('Nobody matches.', 'யாரும் பொருந்தவில்லை.') : showAll ? L('No members yet.', 'உறுப்பினர்கள் இல்லை.') : L('Nobody owes for a due month.', 'தவணை வந்த மாதத்திற்கு யாருக்கும் நிலுவை இல்லை.')}</p> : <><ul className="task-list">{rows.map(x => <TaskRow key={x.memberId} title={x.name} tone={x.shortPaise ? 'neg' : 'pos'} status={x.shortPaise ? rupees(x.shortPaise) : L('No dues', 'நிலுவை இல்லை')}
+        sub={<>{phoneText(x.phone)} · {shownGroups(x, showAll).map(g => g.name).join(', ')}{x.overdueMonths > 0 && <> · {L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'} short`, `${x.overdueMonths} மாத பாக்கி`)}</>}{isRed(x) && <> <span className="ch-tag due">{L('Follow up now', 'உடனே தொடர்பு')}</span></>}</>}>
+        <Link className={'btn sm' + (x.shortPaise ? ' pri collect' : '')} to={memberCollectPath(x.memberId)}>{x.shortPaise ? L('Collect', 'வசூல் செய்') : L('View', 'பார்')}</Link></TaskRow>)}</ul>
+      <MoreFold title={L('Full table: months, auctions and payouts', 'முழு அட்டவணை: மாதங்கள், ஏலங்கள், வழங்கியவை')}>
+      <p className="note">{L(`As of ${dateText(r.today)}.`, `${dateText(r.today)} நிலவரப்படி.`)} <b className="neg">{L('Red', 'சிவப்பு')}</b>: {L(`${RED_MONTHS} or more months pending across their chits.`, `அவர்களின் சீட்டுகளில் ${RED_MONTHS} அல்லது அதற்கு மேற்பட்ட மாதங்கள் நிலுவை.`)}</p>
+<div className="scroll"><table className="asprint">
         <thead><tr><th className="num">{L('No.', 'எண்')}</th><th className="l">{L('Member', 'உறுப்பினர்')}</th><th className="l">{L('Phone', 'போன்')}</th><th className="l">{L('Group', 'குழு')}</th>
           <th className="l">{L('Pending months (date · amount)', 'நிலுவை மாதங்கள் (தேதி · தொகை)')}</th><th className="num">{L('Months', 'மாதம்')}</th><th className="num">{L('Paid', 'செலுத்தியது')}</th><th className="num">{L('Group pending', 'குழு நிலுவை')}</th>
           <th className="l">{L('Auction taken', 'ஏலம் எடுத்தது')}</th><th className="num">{L('Auction amount', 'ஏலத் தொகை')}</th><th className="num">{L('Payout paid', 'வழங்கியது')}</th>
@@ -91,7 +99,8 @@ export function ChitPending({ L = (en) => en }) {
         <tfoot><tr><th /><th className="l">{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</th><th /><th /><th /><th className="num">{rows.reduce((t, x) => t + x.overdueMonths, 0)}</th>
           <th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(rows.reduce((t, x) => t + paidOf(x), 0))}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(sum(rows))}</th><th /><th /><th />
           <th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(rows.reduce((t, x) => t + paidOf(x), 0))}</th><th className="num" style={{ whiteSpace: 'nowrap' }}>{paiseINR(sum(rows))}</th><th className="l">{L(`${rows.filter(isRed).length} red`, `${rows.filter(isRed).length} சிவப்பு`)}</th></tr></tfoot>
-      </table></div>}
+      </table></div></MoreFold></>}
+    </div>
     </div>
   );
 }

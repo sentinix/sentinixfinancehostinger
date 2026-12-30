@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
 import { Link } from 'react-router-dom';
+import MoreFold from '../chit/MoreFold.jsx';
+import { TaskRow } from '../chit/TaskLists.jsx';
 import DuesFigures from '../chit/DuesFigures.jsx';
 import { statusText, owedCell, isFinalized } from '../chit/duesView.js';
 import { groupDuesLink } from '../chit/groupDues.js';
@@ -72,26 +74,22 @@ const SHOW_MEMBERS = 50;
 // The tabs keep those with a daily, weekly or monthly plan in any of their groups; on Daily and Weekly those behind come first.
 function MemberList({ people, q, dues, onPick, L }) {
   const [plan, setPlan] = useState('all'), plansOf = m => (((dues || {})[m.id] || {}).groups || []).filter(g => g.plan && !g.seatId), pays = (m, p) => plansOf(m).some(g => g.plan.paymentPlan === p);
+  const owes = m => ((dues || {})[m.id] || {}).shortPaise || 0;   // those who owe come first, the most on top
   const missed = m => plansOf(m).reduce((t, g) => t + (g.plan.paymentPlan === plan ? g.plan.catchUpPaise : 0), 0);
   const counts = dues && Object.fromEntries([['all', people.length], ...PLANS.map(p => [p, people.filter(m => pays(m, p)).length])]);
-  const found = suggestMembers(plan === 'all' ? people : people.filter(m => pays(m, plan)), q, people.length), list = plan === 'daily' || plan === 'weekly' ? [...found].sort((a, b) => missed(b) - missed(a)) : found, shown = list.slice(0, SHOW_MEMBERS);
+  const found = suggestMembers(plan === 'all' ? people : people.filter(m => pays(m, plan)), q, people.length), list = plan === 'daily' || plan === 'weekly' ? [...found].sort((a, b) => missed(b) - missed(a)) : !q && dues ? [...found].sort((a, b) => owes(b) - owes(a)) : found, shown = list.slice(0, SHOW_MEMBERS);
   const tabs = <PlanTabs L={L} value={plan} counts={counts} onPick={setPlan} />;
   if (!list.length) return <div style={{ marginTop: 12 }}>{tabs}<p className="note" style={{ marginTop: 10 }}>{!q ? L('No member pays this way.', 'இப்படிச் செலுத்தும் உறுப்பினர் இல்லை.') : L(`No member matches “${q}”.`, `“${q}” என்ற உறுப்பினர் இல்லை.`)}</p></div>;
   return (
     <div style={{ marginTop: 12 }}>
       {tabs}
       <p className="sub" style={{ margin: '10px 0 4px' }}>{q ? L(`${list.length} of ${people.length} members match`, `${people.length} உறுப்பினர்களில் ${list.length} பொருந்துகின்றனர்`) : L(`${list.length} member${list.length === 1 ? '' : 's'}`, `${list.length} உறுப்பினர்கள்`)}{list.length > SHOW_MEMBERS ? L(` · showing the first ${SHOW_MEMBERS}; type to narrow`, ` · முதல் ${SHOW_MEMBERS} மட்டும்; தேட டைப் செய்யுங்கள்`) : ''}</p>
-      <table>
-        <thead><tr><th className="l">{L('Member and groups', 'உறுப்பினர் மற்றும் குழுக்கள்')}</th><th>{L('Gross overdue', 'மொத்த தாமதம்')}</th></tr></thead>
-        <tbody>{shown.map(m => { const d = dues && dues[m.id];
-          return <tr key={m.id} onClick={() => onPick(m.id)} style={{ cursor: 'pointer' }}>
-            <td className="l" style={{ whiteSpace: 'normal' }}><b>{m.name}</b> <span className="sub">· {phoneText(m.phone)}</span>
-              {d && plansOf(m).length ? plansOf(m).map(g => <div key={g.id} className="sub">{g.name} <PlanBadge L={L} plan={g.plan.paymentPlan} />{spreads(g.plan) && g.plan.catchUpPaise > 0 && <b className="neg" style={{ display: 'block' }}>{L(`${short(g.plan.catchUpPaise)} due up to today (${unitsText(g.plan, g.plan.behind)})`, `இன்று வரை ${short(g.plan.catchUpPaise)} பாக்கி (${unitsText(g.plan, g.plan.behind, L)})`)}</b>}</div>) : <div className="sub">{(m.groups || []).map(g => g.name).join(', ')}</div>}
-              <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={e => { e.stopPropagation(); onPick(m.id); }}>{L('Collect', 'வசூல் செய்')}</button></td>
-            <td style={{ whiteSpace: 'normal' }}>{!dues ? <span className="sub">…</span> : <><b className={d && d.shortPaise ? 'neg' : 'pos'}>{paiseINR(d ? d.shortPaise : 0)}</b>
-              {d && d.overdueMonths > 0 && <div className="sub">{L(`${d.overdueMonths} month${d.overdueMonths === 1 ? '' : 's'}`, `${d.overdueMonths} மாதம்`)}</div>}
-              {d && d.walletPaise > 0 && <div className="pos">{L('old amount', 'பழைய தொகை')} {paiseINR(d.walletPaise)}</div>}</>}</td></tr>; })}</tbody>
-      </table>
+      <ul className="task-list">{shown.map(m => { const d = dues && dues[m.id], plans = plansOf(m).filter(g => spreads(g.plan));
+        return <TaskRow key={m.id} title={m.name} tone={d && d.shortPaise ? 'neg' : 'pos'} status={!dues ? '…' : d && d.shortPaise ? short(d.shortPaise) : L('No dues', 'நிலுவை இல்லை')}
+          sub={<>{phoneText(m.phone)} · {(m.groups || []).map(g => g.name).join(', ')}{d && d.overdueMonths > 0 && <> · {L(`${d.overdueMonths} month${d.overdueMonths === 1 ? '' : 's'} short`, `${d.overdueMonths} மாத பாக்கி`)}</>}
+            {plans.map(g => <span key={g.id} style={{ display: 'block' }}>{g.name} <PlanBadge L={L} plan={g.plan.paymentPlan} />{g.plan.catchUpPaise > 0 && <b className="neg pp-early"> {L(`${short(g.plan.catchUpPaise)} due up to today (${unitsText(g.plan, g.plan.behind)})`, `இன்று வரை ${short(g.plan.catchUpPaise)} பாக்கி (${unitsText(g.plan, g.plan.behind, L)})`)}</b>}</span>)}
+            {d && d.walletPaise > 0 && <span className="pos" style={{ display: 'block' }}>{L('old amount', 'பழைய தொகை')} {short(d.walletPaise)}</span>}</>}>
+          <button type="button" className={'btn sm' + (d && !d.shortPaise ? '' : ' pri collect')} onClick={() => onPick(m.id)}>{L('Collect', 'வசூல் செய்')}</button></TaskRow>; })}</ul>
     </div>
   );
 }
@@ -140,7 +138,12 @@ function MemberPay({ member, canEdit, canCollect = canEdit, toast, L, links = tr
   return (
     <div className="panel">
       <div className="head"><h3>{member.name} <span className="sub">· {phoneText(member.phone)}</span></h3><span className="row" style={{ gap: 14, padding: 0 }}><Link to={passbookPath(member.id)}>{L('Passbook', 'பாஸ்புக்')}</Link>{links && <Link to={reportPath('member', member.id)}>{L('Member report', 'உறுப்பினர் அறிக்கை')}</Link>}</span></div>
-      <DuesFigures f={T} L={L} />
+      <Tiles>
+        <Tile label={L('To pay now', 'இப்போது செலுத்த வேண்டியது')} value={short(T.grossOverduePaise)} className={T.grossOverduePaise ? 'neg' : 'pos'} />
+        <Tile label={L('Paid so far', 'இதுவரை செலுத்தியது')} value={short(T.allocatedPaise)} />
+        {T.advanceBalancePaise > 0 && <Tile label={L('Paid ahead', 'முன்பணம்')} value={short(T.advanceBalancePaise)} className="pos" />}
+      </Tiles>
+      <details className="help"><summary>{L('How these figures are worked out', 'இந்த கணக்கு எப்படி வந்தது')}</summary><DuesFigures f={T} L={L} /></details>
       {saved && <div className="row" style={{ background: 'var(--good-soft)', padding: '8px 12px', borderRadius: 8, margin: '6px 0' }}>
         <span>{L('Saved', 'சேமிக்கப்பட்டது')}{saved.receiptNo ? <> · {L('receipt', 'ரசீது')} <b>{saved.receiptNo}</b></> : null}{saved.lateFeePaise > 0 && <> · {splitText(saved.amountPaise, saved.lateFeePaise, L)}</>}</span>
         {saved.receiptNo && <button type="button" className="btn sm pri" onClick={() => receipt(`/chit/collections/${saved.linkId}/receipt`)}>{L('Print receipt', 'ரசீது அச்சிடு')}</button>}
@@ -215,12 +218,13 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onQuick, onTy
       </div>
       <PlanLine L={L} plan={c.plan} />
       {canEdit && <QuickChips L={L} plan={c.plan} paise={paise} onPick={onQuick} />}
-      <DuesFigures f={c} L={L} min={130} />
+      <p style={{ margin: '8px 0 0' }}>{c.grossOverduePaise > 0 ? <b className="neg">{L('To pay now', 'இப்போது செலுத்த வேண்டியது')} {short(c.grossOverduePaise)}</b> : <b className="pos">{L('No dues', 'நிலுவை இல்லை')}</b>}{c.advanceBalancePaise > 0 && <span className="pos"> · {L('Paid ahead', 'முன்பணம்')} {short(c.advanceBalancePaise)}</span>}</p>
       {c.overdueMonths > 0 && <div className="sub">{L(`${c.overdueMonths} month${c.overdueMonths === 1 ? '' : 's'} overdue`, `${c.overdueMonths} மாதம் தாமதம்`)}</div>}
       {c.lateMonths.filter(x => c.open.some(m => m.month === x.month)).map(x => <div key={x.month} style={{ marginTop: 2 }}><LateLine L={L} x={x} days={c.extraGraceDays} note={c.graceNote} date={date || localToday()} month /></div>)}
       {spread && spread.parts.length > 0 && <p className="note" style={{ margin: '8px 0 0' }}>{L('This pays', 'இது செலுத்துவது')}: {spread.parts.map(x => `${L('Month', 'மாதம்')} ${x.month} ${paiseINR(x.paise)}`).join(' · ')}{spread.advancePaise > 0 && L(` (${paiseINR(spread.advancePaise)} of it is an advance)`, ` (இதில் ${paiseINR(spread.advancePaise)} முன்பணம்)`)}
         {spread.overPaise > 0 && <b className="neg"> · {L(`${paiseINR(spread.overPaise)} more than all its months`, `எல்லா மாதங்களை விட ${paiseINR(spread.overPaise)} அதிகம்`)}</b>}</p>}
       <details style={{ marginTop: 6 }}><summary className="sub" style={{ cursor: 'pointer' }}>{L('Month by month', 'மாதம் வாரியாக')}</summary>
+        <DuesFigures f={c} L={L} min={130} />
         <table style={{ marginTop: 4 }}><thead><tr><th className="l">{L('Month', 'மாதம்')}</th><th>{L('Owed / Estimated Share', 'நிலுவை / மதிப்பிட்ட பங்கு')}</th><th>{L('Paid', 'செலுத்தியது')}</th><th>{L('Overdue / Advance', 'தாமதம் / முன்பணம்')}</th></tr></thead>
           <tbody>{c.monthRows.map(m => <tr key={m.month} style={isFinalized(m) ? undefined : { opacity: 0.8 }}><td className="l">{L('Month', 'மாதம்')} {m.month} <span className="sub">· {dateText(m.date)}{isFinalized(m) ? '' : ` · ${statusText(L, m.status)}`}</span></td>
             <td style={isFinalized(m) ? undefined : { fontStyle: 'italic' }}>{owedCell(L, m)}</td><td>{paiseINR(m.paidPaise)}{(m.late || {}).chargedPaise > 0 && <div className="sub">{L(`+ late fee ${paiseINR(m.late.chargedPaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(m.late.chargedPaise)}`)}</div>}</td>
@@ -235,43 +239,51 @@ function ChitCard({ c, canEdit, value, paise, first = '', onFirst, onQuick, onTy
 export function ChitDues({ onCollect, L = (en) => en, links = true, business = '', refInterest = '' }) {   // refInterest: the address of the internal interest report, for managers only
   const [wa, setWa] = useState(null);   // the WhatsApp window: { memberId } or {} for the whole list
   const [paper, setPaper] = useState(null);   // the A4 statements: { people, list? }
-  const [r, setR] = useState(null), [error, setError] = useState(''), [q, setQ] = useState(''), [onlyShort, setOnlyShort] = useState(true);
+  const [r, setR] = useState(null), [error, setError] = useState(''), [q, setQ] = useState(''), [onlyShort, setOnlyShort] = useState(true), [open, setOpen] = useState('');   // open: the member whose months are shown
   useEffect(() => { api('/chit/dues').then(setR).catch(e => setError(e.message)); }, []);
   if (error) return <div className="alert" role="alert">{error}</div>;
   if (!r) return <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>;
   const rows = r.rows.filter(x => !x.isCompany && x.kind !== 'seat' && (!onlyShort || x.shortPaise > 0) && matchMember(x, q)), T = r.totals, old = r.oldAmounts || [], oldPaise = old.reduce((t, x) => t + x.paise, 0);   // the company's own member and its seats are not members' dues
   return (
-    <div className="panel">
+    <div className="grid" style={{ gap: 14 }}>
       {wa && <WhatsAppStatement L={L} business={business} dues={{ ...r, rows }} memberId={wa.memberId} onClose={() => setWa(null)} />}
       {paper && <PassbookPrint L={L} business={business} onlyDues={onlyShort} {...paper} onClose={() => setPaper(null)} />}
-      <div className="toolbar-end" style={{ flexWrap: 'wrap', gap: 6 }}>{refInterest && <><Link className="btn sm quiet" to={refInterest} title={L('Internal only, not collected', 'உள் பயன்பாடு மட்டும், வசூலிக்கப்படாது')}>{L('View Ref. Interest', 'குறிப்பு வட்டி')}</Link> </>}<button type="button" className="btn sm pri" disabled={!shortRows(rows).length} onClick={() => setWa({})}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} print={t => setPaper({ people: rows, list: () => printTable(t) })} pdf={t => setPaper({ people: rows, list: () => pdfTable(t) })} /></div>
-      <p className="note">{L(`As of ${dateText(r.today)}. Only finalized months (auction recorded) are counted. A month whose auction date has passed but is not recorded is Auction Pending, and a month whose date has not come is Not Due Yet: their Estimated Share is shown apart and is in no total. Gross overdue is what is unpaid of finalized months; an advance pays an earlier short month of the same group on its own; what remains of it is shown apart (net = gross overdue − advance).`, `${dateText(r.today)} நிலவரப்படி. ஏலம் பதிவான மாதங்கள் மட்டுமே கணக்கில். ஏல தேதி கடந்தும் பதிவாகாத மாதம் ''ஏலம் பதிவாகவில்லை'', தேதி வராத மாதம் ''இன்னும் தவணை வரவில்லை'': அவற்றின் மதிப்பிட்ட பங்கு தனியாகக் காட்டப்படும்.`)}</p>
-      <DuesFigures f={T} L={L} />
-      {r.company && r.company.members > 0 && <p className="sub">{L(`The company's own member and the places it took over are not listed and not in these totals (the company's months unpaid: ${paiseINR(r.company.shortPaise)}).`, `நிறுவனத்தின் சொந்த உறுப்பினர் மற்றும் அது எடுத்த இடங்கள் இங்கு இல்லை (நிறுவனத்தின் நிலுவை: ${paiseINR(r.company.shortPaise)}).`)}</p>}
       <Tiles>
-        <Tile label={L('Members short', 'நிலுவை உள்ள உறுப்பினர்கள்')} value={T.members} />
-        <Tile label={L('Months short', 'நிலுவை மாதங்கள்')} value={T.overdueMonths} />
-        <Tile label={L('Auction Pending months', 'ஏலம் பதிவாகாத மாதங்கள்')} value={T.auctionPendingMonths || 0} />
+        <Tile label={L('Total Member Shortage', 'உறுப்பினர்கள் மொத்த பாக்கி')} value={short(T.shortPaise)} className={T.shortPaise ? 'neg' : 'pos'} />
+        <Tile label={L('Members to pay', 'செலுத்த வேண்டிய உறுப்பினர்கள்')} value={T.members} />
+        <Tile label={L('Months unpaid', 'செலுத்தாத மாதங்கள்')} value={T.overdueMonths} />
+        {T.advanceBalancePaise > 0 && <Tile label={L('Paid ahead', 'முன்பணம்')} value={short(T.advanceBalancePaise)} className="pos" />}
       </Tiles>
+      <div className="panel">
+      <div className="toolbar-end" style={{ flexWrap: 'wrap', gap: 6 }}>{refInterest && <><Link className="btn sm quiet" to={refInterest} title={L('Internal only, not collected', 'உள் பயன்பாடு மட்டும், வசூலிக்கப்படாது')}>{L('View Ref. Interest', 'குறிப்பு வட்டி')}</Link> </>}<button type="button" className="btn sm" disabled={!shortRows(rows).length} onClick={() => setWa({})}>{L('Copy list (WhatsApp)', 'பட்டியலை நகலெடு (WhatsApp)')}</button> <ExportBar make={() => duesTable(r, rows)} L={L} print={t => setPaper({ people: rows, list: () => printTable(t) })} pdf={t => setPaper({ people: rows, list: () => pdfTable(t) })} /></div>
       {oldPaise > 0 && <div className="note" style={{ margin: '8px 0' }}><b>{L(`Old amounts not in any chit: ${paiseINR(oldPaise)}.`, `எந்த சீட்டிலும் இல்லாத பழைய தொகைகள்: ${paiseINR(oldPaise)}.`)}</b> {L('Open the member to put it in a chit:', 'சீட்டில் சேர்க்க உறுப்பினரைத் திறக்கவும்:')}
         <div className="row" style={{ gap: 6, marginTop: 6 }}>{old.map(x => <button type="button" key={x.memberId} className="btn sm" onClick={() => onCollect(x.memberId)}>{x.name} · {paiseINR(x.paise)}</button>)}</div></div>}
       <div className="row" style={{ margin: '6px 0' }}>
         <input aria-label={L('Search', 'தேடு')} value={q} onChange={e => setQ(e.target.value)} placeholder={L('Name or phone', 'பெயர் அல்லது போன்')} style={{ maxWidth: 260 }} />
         <span className="row" style={{ gap: 6 }}><input id="only-short" type="checkbox" checked={onlyShort} onChange={e => setOnlyShort(e.target.checked)} /><label htmlFor="only-short" style={{ margin: 0, textTransform: 'none' }}>{L('Only members who are short', 'நிலுவை உள்ள உறுப்பினர்கள் மட்டும்')}</label></span>
       </div>
-      {!rows.length ? <p className="note">{onlyShort ? L('Nobody is short.', 'யாருக்கும் நிலுவை இல்லை.') : L('No member found.', 'உறுப்பினர் கிடைக்கவில்லை.')}</p> : <div className="scroll"><table>
-        <thead><tr><th className="l">{L('Member and groups', 'உறுப்பினர் மற்றும் குழுக்கள்')}</th><th>{L('Short', 'நிலுவை')}</th></tr></thead>
-        <tbody>{rows.map(x => <tr key={x.memberId}>
-          <td className="l" style={{ whiteSpace: 'normal' }}><b>{x.name}</b>{x.kind === 'seat' ? <span className="sub"> · {L('company seat', 'நிறுவன இடம்')}</span> : null} <span className="sub">· {phoneText(x.phone)}</span>
+      {!rows.length ? <p className="note">{onlyShort ? L('Nobody is short.', 'யாருக்கும் நிலுவை இல்லை.') : L('No member found.', 'உறுப்பினர் கிடைக்கவில்லை.')}</p> : <ul className="task-list">{rows.map(x => { const on = open === x.memberId;
+        return <React.Fragment key={x.memberId}>
+          <TaskRow title={x.name} tone={x.shortPaise ? 'neg' : 'pos'} status={<>{x.shortPaise ? short(x.shortPaise) : L('No dues', 'நிலுவை இல்லை')}{x.lateFeePaise > 0 && <small className="neg">{L(`+ late fee ${short(x.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${short(x.lateFeePaise)}`)}</small>}</>}
+            sub={<>{phoneText(x.phone)} · {x.groups.map(g => g.name).join(', ')}{x.overdueMonths > 0 && <> · {L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'} short`, `${x.overdueMonths} மாத பாக்கி`)}</>}
+              {x.advanceBalancePaise > 0 && <span style={{ display: 'block' }}>{L('Paid ahead', 'முன்பணம்')} {short(x.advanceBalancePaise)} · {L('left after it', 'கழித்தபின்')} {short(x.netOutstandingPaise)}</span>}{x.walletPaise > 0 && <span className="pos" style={{ display: 'block' }}>{L('old amount not in any chit', 'எந்த சீட்டிலும் இல்லாத பழைய தொகை')} {short(x.walletPaise)}</span>}</>}>
+            <button type="button" className="btn sm" aria-expanded={on} aria-label={L(`Months of ${x.name}`, `${x.name}: மாதங்கள்`)} onClick={() => setOpen(on ? '' : x.memberId)}>{L('Months', 'மாதங்கள்')} {on ? '▴' : '▾'}</button>
+            {x.shortPaise > 0 && <button type="button" className="btn sm" onClick={() => setWa({ memberId: x.memberId })}>WhatsApp</button>}
+            <button type="button" className="btn sm pri collect" onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button></TaskRow>
+          {on && <li className="task-open"><div className="open-panel">
             {x.groups.map(g => <div key={g.id + (g.seatId || '')} className="sub">{links ? <Link to={groupDuesLink(g.id)}>{g.name}</Link> : g.name}{g.seatId && <span className="sub"> · {L(`place of ${g.placeOf || 'a member who left'} (company seat)`, `${g.placeOf || ''} இடம் (நிறுவன இடம்)`)}</span>}{g.auctionPendingMonths > 0 && <span className="sub"> · {L('Auction Pending', 'ஏலம் பதிவாகவில்லை')}</span>}{g.shortPaise ? <span className="neg"> · {paiseINR(g.shortPaise)} ({L(`${g.overdueMonths} month${g.overdueMonths === 1 ? '' : 's'}`, `${g.overdueMonths} மாதம்`)})</span> : L(' · paid up', ' · முழுவதும் செலுத்தியது')}
               {g.won && <span className={g.won.length ? 'pos' : 'sub'} style={{ fontWeight: 400 }}> · {wonText(g.won, L)}</span>}
               {g.seatId && g.shortPaise > 0 && <div><button type="button" className="btn sm" style={{ margin: '4px 0' }} onClick={() => onCollect(g.seatId)}>{L(`Collect for ${g.placeOf || 'this'} place`, `${g.placeOf || ''} இடத்துக்கு வசூல்`)}</button></div>}
               {(g.pending || []).length > 0 && <div className="sub" style={{ paddingLeft: 12 }}>{g.pending.map(m => <div key={m.month}>{L(`Month ${m.month}`, `மாதம் ${m.month}`)}{m.date ? ` · ${dateText(m.date)}` : ''} · {L('due', 'தவணை')} {paiseINR(m.duePaise)} · {L('paid', 'செலுத்தியது')} {paiseINR(m.paidPaise)} · <span className="neg">{L('short', 'நிலுவை')} {paiseINR(m.pendingPaise)}</span>{m.dueDate && <> · <LateLine L={L} x={{ ...m, feePaise: m.lateFeePaise, chargedPaise: 0 }} days={g.extraGraceDays} note={g.graceNote} date={r.today} /></>}</div>)}</div>}</div>)}
-            {x.kind !== 'seat' && <button type="button" className="btn sm pri collect" style={{ marginTop: 6 }} onClick={() => onCollect(x.memberId)}>{L('Collect', 'வசூல் செய்')}</button>} {x.shortPaise > 0 && <button type="button" className="btn sm" style={{ marginTop: 6 }} onClick={() => setWa({ memberId: x.memberId })}>WhatsApp</button>} <button type="button" className="btn sm" style={{ marginTop: 6 }} aria-label={L(`Print the passbook of ${x.name}`, `${x.name}: பாஸ்புக் அச்சிடு`)} onClick={() => setPaper({ people: [x] })}>{L('Print', 'அச்சிடு')}</button></td>
-          <td style={{ whiteSpace: 'normal' }}><b className={x.shortPaise ? 'neg' : 'pos'}>{paiseINR(x.shortPaise)}</b><div className="sub">{L(`${x.overdueMonths} month${x.overdueMonths === 1 ? '' : 's'}`, `${x.overdueMonths} மாதம்`)}</div>{x.lateFeePaise > 0 && <div className="sub neg">{L(`+ late fee ${paiseINR(x.lateFeePaise)}`, `+ தாமதக் கட்டணம் ${paiseINR(x.lateFeePaise)}`)}</div>}
-            {x.advanceBalancePaise > 0 && <div className="sub">{L('advance', 'முன்பணம்')} {paiseINR(x.advanceBalancePaise)} · {L('net', 'நிகர')} {paiseINR(x.netOutstandingPaise)}</div>}{x.walletPaise > 0 && <div className="pos">{L('old amount not in any chit', 'எந்த சீட்டிலும் இல்லாத பழைய தொகை')} {paiseINR(x.walletPaise)}</div>}</td></tr>)}</tbody>
-        <tfoot><tr><th className="l">{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</th><th>{paiseINR(rows.reduce((t, x) => t + x.shortPaise, 0))}</th></tr></tfoot>
-      </table></div>}
+            <button type="button" className="btn sm" style={{ marginTop: 8 }} aria-label={L(`Print the passbook of ${x.name}`, `${x.name}: பாஸ்புக் அச்சிடு`)} onClick={() => setPaper({ people: [x] })}>{L('Print passbook', 'பாஸ்புக் அச்சிடு')}</button></div></li>}
+        </React.Fragment>; })}</ul>}
+      {rows.length > 0 && <p className="ch-total"><span>{L(`Total · ${rows.length} member${rows.length === 1 ? '' : 's'}`, `மொத்தம் · ${rows.length} உறுப்பினர்`)}</span><b>{short(rows.reduce((t, x) => t + x.shortPaise, 0))}</b></p>}
+      <MoreFold title={L('How these figures are worked out', 'இந்த கணக்கு எப்படி வந்தது')}>
+      <p className="note">{L(`As of ${dateText(r.today)}. Only finalized months (auction recorded) are counted. A month whose auction date has passed but is not recorded is Auction Pending, and a month whose date has not come is Not Due Yet: their Estimated Share is shown apart and is in no total. Gross overdue is what is unpaid of finalized months; an advance pays an earlier short month of the same group on its own; what remains of it is shown apart (net = gross overdue − advance).`, `${dateText(r.today)} நிலவரப்படி. ஏலம் பதிவான மாதங்கள் மட்டுமே கணக்கில். ஏல தேதி கடந்தும் பதிவாகாத மாதம் ''ஏலம் பதிவாகவில்லை'', தேதி வராத மாதம் ''இன்னும் தவணை வரவில்லை'': அவற்றின் மதிப்பிட்ட பங்கு தனியாகக் காட்டப்படும்.`)}</p>
+      <DuesFigures f={T} L={L} />
+      {r.company && r.company.members > 0 && <p className="sub">{L(`The company's own member and the places it took over are not listed and not in these totals (the company's months unpaid: ${paiseINR(r.company.shortPaise)}).`, `நிறுவனத்தின் சொந்த உறுப்பினர் மற்றும் அது எடுத்த இடங்கள் இங்கு இல்லை (நிறுவனத்தின் நிலுவை: ${paiseINR(r.company.shortPaise)}).`)}</p>}
+      </MoreFold>
+    </div>
     </div>
   );
 }

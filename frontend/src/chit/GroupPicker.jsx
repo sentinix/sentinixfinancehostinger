@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { suggestGroups, STATUS_TEXT, roundText } from './chitBook.js';
-import { paiseINR } from './shared.js';
+import { short as rupees } from './paymentPlan.js';
+import { TaskRow } from './TaskLists.jsx';
 
 const STATUS_TA = { running: 'நடக்கிறது', completed: 'முடிந்தது', upcoming: 'பின்னர் தொடங்கும்' };
-const about = (g, L) => L(`${g.number} · ${paiseINR(g.valuePaise)} · ${g.months} months${g.round > 1 ? ' · ' + roundText(g) : ''}`, `${g.number} · ${paiseINR(g.valuePaise)} · ${g.months} மாதம்${g.round > 1 ? ' · சுற்று ' + g.round : ''}`);
+const about = (g, L) => L(`${g.number} · ${rupees(g.valuePaise)} · ${g.months} months${g.round > 1 ? ' · ' + roundText(g) : ''}`, `${g.number} · ${rupees(g.valuePaise)} · ${g.months} மாதம்${g.round > 1 ? ' · சுற்று ' + g.round : ''}`);
 
 // Choose a group by typing part of its name or number: matching groups are suggested as you type (arrow keys and Enter, or tap one). Until one is chosen, every group
 // is listed below the box, following what is typed, each with a button (action) to open it; renderList(q) draws another list there instead. value: the chosen id;
 // onPick(id) ('' when cleared).
-export default function GroupPicker({ groups, value, onPick, action = 'Open', renderList, L = (en) => en }) {
+export default function GroupPicker({ groups, value, onPick, action = 'Open', renderList, autoFocus = true, L = (en) => en }) {
   const chosen = groups.find(g => g.id === value);
   const [q, setQ] = useState(''), [open, setOpen] = useState(false), [at, setAt] = useState(0), box = useRef(null);
   const list = suggestGroups(groups, q, groups.length);   // every match: the box scrolls, and a group that starts later must not be cut off after the running ones
@@ -31,7 +32,7 @@ export default function GroupPicker({ groups, value, onPick, action = 'Open', re
       <div className="picker-row">
       <div ref={box} style={{ position: 'relative', maxWidth: 560, flex: '1 1 320px' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--muted)', maxWidth: 560 }}>{L('Group', 'குழு')}
-          <input role="combobox" aria-label={L('Group', 'குழு')} aria-expanded={open && list.length > 0} aria-autocomplete="list" autoComplete="off" autoFocus={!chosen}
+          <input role="combobox" aria-label={L('Group', 'குழு')} aria-expanded={open && list.length > 0} aria-autocomplete="list" autoComplete="off" autoFocus={autoFocus && !chosen}
             value={open || !chosen ? q : `${chosen.name} · ${chosen.number}`} placeholder={L('Type the group name or number', 'குழு பெயர் அல்லது நம்பரை டைப் செய்யுங்கள்')}
             style={{ width: '100%', textTransform: 'none', letterSpacing: 0, fontSize: 15, color: 'var(--ink)' }}
             onFocus={() => { setOpen(true); if (chosen) setQ(''); }} onChange={e => { setQ(e.target.value); setOpen(true); }} onKeyDown={key} />
@@ -60,14 +61,8 @@ function GroupList({ groups, q, onPick, action, L }) {
   return (
     <div style={{ marginTop: 12 }}>
       <p className="sub" style={{ margin: '0 0 4px' }}>{q ? L(`${list.length} of ${groups.length} groups match`, `${groups.length} குழுக்களில் ${list.length} பொருந்துகின்றன`) : L(`${groups.length} groups`, `${groups.length} குழுக்கள்`)}</p>
-      <table>
-        <thead><tr><th className="l">{L('Group', 'குழு')}</th><th>{L('Members', 'உறுப்பினர்கள்')}</th></tr></thead>
-        <tbody>{list.map(g => <tr key={g.id} onClick={() => onPick(g.id)} style={{ cursor: 'pointer' }}>
-          <td className="l" style={{ whiteSpace: 'normal' }}><b>{g.name}</b> <span className={g.status === 'running' ? 'pos' : 'sub'}>· {statusText(g.status)}</span>
-            <div className="sub">{about(g, L)}</div>
-            <button type="button" className="btn sm pri" style={{ marginTop: 6 }} onClick={e => { e.stopPropagation(); onPick(g.id); }}>{action}</button></td>
-          <td>{g.memberCount}</td></tr>)}</tbody>
-      </table>
+      <ul className="task-list">{list.map(g => <TaskRow key={g.id} title={g.name} sub={<>{about(g, L)} · {L(`${g.memberCount} members`, `${g.memberCount} உறுப்பினர்கள்`)}</>} status={statusText(g.status)} tone={g.status === 'running' ? 'pos' : ''}>
+        <button type="button" className="btn sm pri" onClick={() => onPick(g.id)}>{action}</button></TaskRow>)}</ul>
     </div>
   );
 }

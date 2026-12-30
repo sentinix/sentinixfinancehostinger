@@ -54,7 +54,9 @@ export function QuickChips({ L, plan, paise, onPick }) {
 }
 
 // All members / Daily / Weekly / Monthly. counts: { all, daily, weekly, monthly } or null while loading.
+// Not shown while every member pays monthly: there is nothing to choose between.
 export function PlanTabs({ L, value, counts, onPick }) {
+  if (counts && value === 'all' && !counts.daily && !counts.weekly) return null;
   return <div className="gw-chips pp-tabs" role="group" aria-label={L('Payment plan', 'செலுத்தும் முறை')}>{['all', ...PLANS].map(k => <button key={k} type="button" className="btn sm quiet" aria-pressed={value === k} onClick={() => onPick(k)}>{k === 'all' ? L('All Members', 'எல்லா உறுப்பினர்கள்') : planText(k, L)}{counts && ` (${counts[k]})`}</button>)}</div>;
 }
 
