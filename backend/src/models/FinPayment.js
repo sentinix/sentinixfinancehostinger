@@ -7,6 +7,7 @@ const { newId } = require('../utils/ids');
 // and what was left over held as an advance. Kinds:
 //   receipt          money received (cash, UPI, bank transfer, other), with a receipt number FR-0001…;
 //   advance_applied  no money moves: an advance already held is used for interest as it falls due (or, at settlement, for the rest);
+//   tds              no money moves: tax the borrower cut from the interest (TDS). It clears that interest, and is reversed with its receipt;
 //   refund           an advance paid back to the client (money out, amountPaise below zero).
 // requestId makes a repeated submission (a double tap, a retry) record the payment once. A wrong payment is reversed with a reason,
 // never deleted.
@@ -15,13 +16,14 @@ const finPaymentSchema = new Schema({
   receiptNo: { type: String, default: '' },
   loanId: { type: String, required: true, index: true },
   clientId: { type: String, required: true, index: true },
-  kind: { type: String, enum: ['receipt', 'advance_applied', 'refund'], required: true },
+  kind: { type: String, enum: ['receipt', 'advance_applied', 'tds', 'refund'], required: true },
   date: { type: String, required: true, match: DATE },
   amountPaise: { type: Number, required: true },               // money that moved: + in, − out, 0 for an advance used
   principalPaise: { type: Number, default: 0, min: 0 },
   interestPaise: { type: Number, default: 0, min: 0 },
   chargesPaise: { type: Number, default: 0, min: 0 },
   advancePaise: { type: Number, default: 0 },                  // + held as advance, − advance used or refunded
+  tdsPaise: { type: Number, default: 0, min: 0 },              // receipt: the TDS the borrower cut, held by its 'tds' entry (not in amountPaise)
   paymentType: { type: String, enum: ['auto', 'interest', 'principal', 'manual', 'settlement', ''], default: '' },
   settlement: { type: Boolean, default: false },
   links: { type: [String], default: [] },                      // settlement: the accrual and advance entries it made, reversed with it

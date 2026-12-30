@@ -21,6 +21,7 @@ const finClientSchema = new Schema({
   mergedInto: { type: String, default: '' },     // this record was merged into that client: its loans moved there
   history: [new Schema({ at: String, by: String, reason: String, changes: [change] }, { _id: false })],
   pan: { type: String, default: '' },            // Chit + Finance Ledger: the income-tax PAN
+  tan: { type: String, default: '' },            // the same: their TAN, when they cut TDS from the interest they pay
   createdBy: { type: String, default: '' }
 }, withOptions());
 

@@ -27,6 +27,7 @@ export default function FinReceipt({ ctx }) {
           <tr className="ftotal"><td>{refund ? T('Amount refunded') : T('Amount received')}</td><td><b>{inr(Math.abs(p.amountPaise))}</b></td></tr>
           {!refund && <><tr><td>{T('Towards interest')}</td><td>{inr(p.interestPaise)}</td></tr><tr><td>{T('Towards principal')}</td><td>{inr(p.principalPaise)}</td></tr>
             {p.chargesPaise > 0 && <tr><td>{T('Towards charges')}</td><td>{inr(p.chargesPaise)}</td></tr>}{p.advancePaise > 0 && <tr><td>{T('Kept as advance')}</td><td>{inr(p.advancePaise)}</td></tr>}</>}
+          {p.tdsPaise > 0 && <tr><td>{T('TDS you deducted (also cleared from interest)')}</td><td>{inr(p.tdsPaise)}</td></tr>}
           <tr><td>{T('Paid by')}</td><td>{modeText(p.mode)}{p.reference ? ` · ${p.reference}` : ''}</td></tr>
           {p.settlement && <tr><td colSpan="2"><b>{T('Full settlement: the loan is closed.')}</b></td></tr>}
           {after && <><tr><td>{T('Principal still out after this')}</td><td>{inr(after.principalOutPaise)}</td></tr><tr><td>{T('Interest outstanding after this')}</td><td>{inr(after.interestOutPaise)}</td></tr>

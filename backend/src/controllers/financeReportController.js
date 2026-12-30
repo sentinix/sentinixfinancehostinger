@@ -228,7 +228,7 @@ exports.report = async (req, res) => {
       columns = [D('date', 'Date'), T('what', 'What'), T('ref', 'Ref'), T('loanNo', 'Loan number'), ...CLIENT, M('amountPaise', 'Amount', { total: false }), T('reason', 'Reason'), T('by', 'By')];
       for (const v of vs) {
         const r = recs.get(v.id);
-        for (const p of r.payments.filter(x => x.status === 'reversed' && inRange(x.reversedDate) && x.kind !== 'advance_applied'))
+        for (const p of r.payments.filter(x => x.status === 'reversed' && inRange(x.reversedDate) && !['advance_applied', 'tds'].includes(x.kind)))
           rows.push({ ...base(v), date: p.reversedDate, what: p.kind === 'refund' ? 'Refund reversed' : 'Payment reversed', ref: p.receiptNo, amountPaise: p.amountPaise, reason: p.reverseReason, by: p.reversedBy });
         for (const j of r.adjustments.filter(x => x.kind !== 'interest_recalc')) {
           const amt = j.interestPaise || j.chargesPaise, label = { charge: 'Charge added', waiver_interest: 'Interest waived', waiver_charge: 'Charge waived', interest_correction: 'Interest corrected' }[j.kind];
@@ -260,7 +260,7 @@ exports.report = async (req, res) => {
         const d = v.disbursement || {};
         if (d.date) moves.push({ date: d.date, what: 'Amount given', ref: v.loanNo, ...cl(v.client), acc: account(d.mode), outPaise: v.principalPaise });
         if (d.date && d.reversedDate) moves.push({ date: d.reversedDate, what: 'Amount given: reversed', ref: v.loanNo, ...cl(v.client), acc: account(d.mode), inPaise: v.principalPaise });
-        for (const p of recs.get(v.id).payments.filter(x => x.kind !== 'advance_applied')) {
+        for (const p of recs.get(v.id).payments.filter(x => !['advance_applied', 'tds'].includes(x.kind))) {
           const label = p.kind === 'refund' ? 'Advance refunded' : 'Received';
           moves.push({ date: p.date, what: label, ref: p.receiptNo, ...cl(v.client), acc: account(p.mode), [p.amountPaise >= 0 ? 'inPaise' : 'outPaise']: Math.abs(p.amountPaise) });
           if (p.status === 'reversed') moves.push({ date: p.reversedDate, what: label + ': reversed', ref: p.receiptNo, ...cl(v.client), acc: account(p.mode), [p.amountPaise >= 0 ? 'outPaise' : 'inPaise']: Math.abs(p.amountPaise) });

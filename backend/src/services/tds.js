@@ -80,7 +80,7 @@ function shapeEntry(e, today) {
   const state = off ? 'reversed' : e.side === 'payable' ? (paid ? 'paid' : dueDate < today ? 'late' : 'due') : !seen ? 'unseen' : e.credit.amountPaise === e.tdsPaise ? 'matched' : e.credit.amountPaise === 0 ? 'pending' : 'differs';
   return { id: e.id, side: e.side, business: e.business, kind: e.kind, date: e.date, party: e.party, memberId: e.memberId, clientId: e.clientId, pan: e.pan, tan: e.tan, section: e.section, grossPaise: e.grossPaise, rateBp: e.rateBp,
     tdsPaise: e.tdsPaise, note: e.note, dueDate, state, balancePaise: off ? 0 : e.side === 'payable' ? (paid ? 0 : e.tdsPaise) : Math.max(0, e.tdsPaise - (seen ? e.credit.amountPaise : 0)),
-    challanDate: (e.challan || {}).date || '', challanNo: (e.challan || {}).no || '', challanId: (e.challan || {}).id || '', year: yearOf(e.date), quarter: (e.credit || {}).quarter || quarterOf(e.date), creditNote: (e.credit || {}).note || '', creditDate: (e.credit || {}).date || '', creditPaise: seen ? e.credit.amountPaise : 0, reverseReason: e.reverseReason || '', by: e.by };
+    challanDate: (e.challan || {}).date || '', challanNo: (e.challan || {}).no || '', challanId: (e.challan || {}).id || '', year: yearOf(e.date), quarter: (e.credit || {}).quarter || quarterOf(e.date), creditNote: (e.credit || {}).note || '', creditDate: (e.credit || {}).date || '', creditPaise: seen ? e.credit.amountPaise : 0, reverseReason: e.reverseReason || '', suggested: !!e.sourced, by: e.by };
 }
 
-module.exports = { KINDS, PAN, TAN, code, maskPan, usual, dueDateOf, taxOn, yearOf, readChallan, readEntry, shapeEntry };
+module.exports = { KINDS, PAN, TAN, code, maskPan, usual, dueDateOf, taxOn, yearOf, quarterOf, readChallan, readEntry, shapeEntry };
