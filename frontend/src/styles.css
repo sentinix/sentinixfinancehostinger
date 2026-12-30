@@ -1622,3 +1622,18 @@ body.mpb-open{overflow:hidden}
 .ac .bt-box .wa-pick input{width:100%;max-width:none;flex:none;box-sizing:border-box;height:44px;min-height:44px;font-size:16px;color:var(--ink)}
 @media (max-width:560px){.ac .bt-box .wa-pick{grid-template-columns:1fr 1fr;align-items:end} .ac .bt-box .wa-pick input{padding-inline:10px}}
 .ac .bt-table{width:100%} .ac .bt-table td{font-variant-numeric:tabular-nums} .ac .bt-table .l{white-space:normal} .ac .bt-table .bt-sum td{font-weight:700;background:var(--sunk)}
+/* Finance overview: four figures, the borrowers with their buttons, and the Collect and Give New Loan windows. */
+@media (min-width:1100px){.fin .fstats.fhome{grid-template-columns:repeat(4,1fr)}}
+.fhome .fstat b{font-size:26px} .fin .fhome .fstat>span:first-child{text-transform:none;letter-spacing:0;font-size:13.5px}
+button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{border-color:var(--bad)} .fhome .fstat.late>span:first-child,.fhome .fstat.late::after{color:var(--bad)} .fhome .fstat.late:hover{box-shadow:0 0 0 1px var(--bad)}
+.fin .fhome-bar{justify-content:space-between;align-items:center} .fin .fname{font-weight:700;color:var(--ink);text-decoration:none} .fin .fname:hover{text-decoration:underline}
+.fin .fmorebtn{align-self:flex-start}
+.fq-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px} .fq-head h2{margin:0} .fq-head small{color:var(--muted);font-weight:600}
+.fquick .field span b{color:var(--ink)} .fquick .field small{color:var(--muted)} .fquick .field input{width:100%}
+.fq-line{display:flex;justify-content:space-between;gap:10px} .fq-more{font-size:13.5px;color:var(--muted)}
+.fq-steps{display:flex;gap:6px} .fq-steps i{flex:1;height:4px;border-radius:4px;background:var(--line)} .fq-steps i.on{background:var(--act)}
+.fq-live{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--act);border-radius:10px;background:var(--gold-soft);color:var(--gold-ink);font-weight:600} .fq-live b{font-size:20px}
+.fremind{display:flex;flex-direction:column} .fremind>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)} .fremind>div>span:first-child{flex:1;min-width:0} .fremind small{display:block;color:var(--muted)} .fremind .r{text-align:right} .fremind .neg{color:var(--bad)} .fremind small.pos{color:var(--good)}
+.btn.fquiet.fquiet.fquiet{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--ink);border-color:var(--field-line,var(--line))!important}
+.fquick .field small.neg{color:var(--bad)}
+@media (max-width:760px){.fin .fstats.fhome{grid-template-columns:1fr 1fr;gap:10px} .fhome .fstat{padding:12px} .fhome .fstat b{font-size:20px}}

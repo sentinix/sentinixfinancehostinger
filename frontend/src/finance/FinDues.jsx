@@ -21,12 +21,12 @@ export default function FinDues({ ctx }) {
       {r.followUp && <div className="sub" title={r.followUp.note}>{T('Note:')}{' '}{r.followUp.note.slice(0, 40)}{r.followUp.remindOn ? T(' · call {0}', [dateText(r.followUp.remindOn)]) : ''}</div>}</> },
     { key: 'loanNo', label: T('Finance ID') }, { key: due, label: tab === 'closed' ? T('Closed on') : tab === 'upcoming' ? T('Next due') : tab === 'maturing' || tab === 'overdue_principal' ? T('Maturity') : T('Due date'), type: 'date' },
     ...(tab === 'upcoming' ? [{ key: 'nextDuePaise', label: T('Expected interest'), type: 'money' }] : []),
-    { key: 'interestPendingPaise', label: T('Interest Pending'), type: 'money' }, { key: 'principalOutPaise', label: T('Principal Outstanding'), type: 'money' },
+    { key: 'interestPendingPaise', label: T('Interest Pending'), type: 'money' }, { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money' },
     { key: 'totalPendingPaise', label: T('Total Pending'), type: 'money' }, ...(tab.startsWith('overdue') ? [{ key: 'daysOverdue', label: T('Days Overdue'), type: 'num', render: r => <span className="neg">{r.daysOverdue}</span> }] : []),
     { key: 'lastPaymentDate', label: T('Last Payment'), type: 'date' },
     { key: 'a', label: T('Actions'), nosort: true, render: r => <span className="facts">
       {!collector && <><Link className="btn sm" to={finPath.ledger(r.client.id, r.loanId)}>{T('Ledger')}</Link><Link className="btn sm" to={finPath.loan(r.loanId)}>{T('Details')}</Link></>}
-      {canPay && r.status !== 'closed' && <Link className="btn sm pri collect" to={finPath.collect(r.client.id, r.loanId)}>{T('Record Payment')}</Link>}
+      {canPay && r.status !== 'closed' && <Link className="btn sm pri collect" to={finPath.collect(r.client.id, r.loanId)}>{T('Collect')}</Link>}
       {canNote && r.status !== 'closed' && <button type="button" className="btn sm" onClick={() => ctx.openSheet(<NoteSheet ctx={ctx} r={r} onDone={reload} />)}>{T('Note')}</button>}</span> }
   ];
   return (

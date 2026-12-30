@@ -112,7 +112,7 @@ function allocate(bal, amountPaise, { type = 'auto', order = 'charges_interest_p
     if (left < 0) errors.push('The parts add up to more than the amount received');
   } else if (type === 'principal') {
     got.principal = Math.min(left, room.principal); left -= got.principal;
-    if (left > 0) errors.push('This is more than the principal outstanding. Choose “Interest and principal” or reduce the amount');
+    if (left > 0) errors.push('This is more than the principal still out. Choose “Interest and principal” or reduce the amount');
   } else {
     const steps = (ORDERS[order] || ORDERS.charges_interest_principal).filter(k => type !== 'interest' || k !== 'principal');
     for (const k of steps) { const use = Math.min(left, room[k]); got[k] += use; left -= use; }

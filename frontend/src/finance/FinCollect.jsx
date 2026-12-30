@@ -56,7 +56,7 @@ function CollectFor({ ctx, clientId, loanId, choose, canPay, type: type0, onSave
         <div><b>{c.name}</b> <span className="sub">{T('· Shop {0} · {1} · {2}', [c.shopNo, c.phone, c.clientNo])}</span></div>
         <div className="acts">{!ctx.user.collectorOnly && <Link className="btn sm" to={finPath.client(c.id)}>{T('Client profile')}</Link>}<button type="button" className="btn sm" onClick={() => choose('')}>{T('Change client')}</button></div>
       </div>
-      {act.length === 0 && !loan ? <Empty title={T('{0} has no running finance transaction.', [c.name])} /> : act.length > 1 && <div className="fcards">
+      {act.length === 0 && !loan ? <Empty title={T('{0} has no running loan.', [c.name])} /> : act.length > 1 && <div className="fcards">
         {act.map(l => <button key={l.id} type="button" className={'fcard pick' + (l.id === loanId ? ' on' : '')} onClick={() => choose(clientId, l.id)} aria-pressed={l.id === loanId}>
           <div className="fcard-h"><b>{l.loanNo}</b><Badge status={l.displayStatus} /></div>
           <span className="sub">{inr(l.principalPaise)} · {rateText(l.rate)}</span>
@@ -98,7 +98,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   };
   if (done) return (
     <div className="panel">
-      <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {done.settlement ? T('Full settlement: the finance transaction is closed') : T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
+      <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {done.settlement ? T('Full settlement: the loan is closed') : T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
       <div className="acts"><Link className="btn pri" to={finPath.receipt(done.id)}>{T('Print Receipt')}</Link><button type="button" className="btn" onClick={() => { setDone(null); setF({ ...f, amount: '', reference: '', remarks: '', type: 'auto' }); setReview(false); }}>{T('Record another payment')}</button>{!ctx.user.collectorOnly && <Link className="btn" to={finPath.ledger(loan.clientId, loan.id)}>{T('View Ledger')}</Link>}</div>
     </div>
   );
@@ -108,7 +108,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
     <div className="fgrid">
       <div className="panel">
         <h2>{loan.loanNo} <Badge status={loan.displayStatus} /></h2>
-        <Figures items={[[T('Principal outstanding'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), od.interestOverduePaise ? 'neg' : ''], b.chargesPendingPaise > 0 && [T('Charges pending'), inr(b.chargesPendingPaise)],
+        <Figures items={[[T('Principal still out'), inr(b.principalOutPaise)], [T('Interest pending'), inr(b.interestPendingPaise), od.interestOverduePaise ? 'neg' : ''], b.chargesPendingPaise > 0 && [T('Charges pending'), inr(b.chargesPendingPaise)],
           [T('Overdue'), od.overduePaise ? T('{0} · {1} days', [inr(od.overduePaise), od.daysOverdue]) : T('Nothing'), od.overduePaise ? 'neg' : 'pos'], b.advancePaise > 0 && [T('Advance held'), inr(b.advancePaise), 'pos'],
           [T('Next due'), loan.nextDue ? T('{0} · about {1}', [dateText(loan.nextDue.dueDate), inr(loan.nextDue.estimatePaise)]) : '–'], [T('Last payment'), dateText(b.lastPaymentDate)]]} />
         {canPay && <form className="fform" onSubmit={e => { e.preventDefault(); if (ok) setReview(true); }}>
@@ -137,9 +137,9 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
             <tr className="ftotal"><td>{T('Amount received')}</td><td className="r num">{inr(prev.amountPaise)}</td></tr>
           </tbody></table>
           <h3>{T('After this payment')}</h3>
-          <Figures items={[[T('Principal outstanding'), inr(after.principalOutPaise)], [T('Interest pending'), inr(after.interestPendingPaise)], after.advancePaise > 0 && [T('Advance held'), inr(after.advancePaise), 'pos'], [T('Total pending'), inr(after.totalPendingPaise)]]} />
+          <Figures items={[[T('Principal still out'), inr(after.principalOutPaise)], [T('Interest pending'), inr(after.interestPendingPaise)], after.advancePaise > 0 && [T('Advance held'), inr(after.advancePaise), 'pos'], [T('Total pending'), inr(after.totalPendingPaise)]]} />
           {f.type === 'settlement' && prev.settlement && prev.settlement.earlyInterestPaise > 0 && <p className="sub">{T('Includes interest for the current period up to {0}: {1}.', [dateText(f.date), inr(prev.settlement.earlyInterestPaise)])} ({prev.settlement.early && prev.settlement.early.formula})</p>}
-          {f.type === 'settlement' && <p className="note">{T('Full settlement: the finance transaction will be closed.')}</p>}
+          {f.type === 'settlement' && <p className="note">{T('Full settlement: the loan will be closed.')}</p>}
         </>}
         {review && ok && <div className="fconfirmbox">
           <p><b>{T('Record {0} from {1} by {2} on {3}?', [inr(prev.amountPaise), loan.client ? loan.client.name : '', T(MODES.find(m => m[0] === f.mode)[1]), dateText(f.date)])}</b></p>

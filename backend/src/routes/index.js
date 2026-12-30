@@ -274,6 +274,7 @@ r.get('/property/reports/:key', pRead, prop.report);
 const fRead = can('finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'), fWrite = can('finance');
 const fCollect = can('financecollect'), fApprove = can('financeapprove'), fReverse = can('financereverse'), fReports = can('financereports');
 r.get('/finance/dashboard', fRead, fin.dashboard);
+r.get('/finance/home', fRead, fin.home);
 r.get('/finance/clients', fRead, fin.listClients);
 r.get('/finance/clients/check', fRead, fin.checkPhone);
 r.post('/finance/clients', fWrite, fin.createClient);

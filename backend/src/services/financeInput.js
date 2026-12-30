@@ -58,7 +58,7 @@ function readClient(b = {}) {
 }
 
 // A new loan's form: { clientId, amount (₹), dateGiven, ratePct, ratePeriod, method, interestStartDate?, dueDay?, tenureMonths?, maturityDate?,
-// accrueAfterMaturity?, dayCount?, partialMonth?, rounding?, precision?, graceDays?, remarks? }. Anything not sent comes from the settings.
+// accrueAfterMaturity?, dayCount?, partialMonth?, rounding?, precision?, graceDays?, remarks?, security? }. Anything not sent comes from the settings.
 function readLoan(b = {}, settings = DEFAULTS) {
   const s = settingsOf(settings), errors = [], v = { clientId: text(b.clientId, 40) };
   if (!v.clientId) errors.push('Choose the client');
@@ -96,6 +96,7 @@ function readLoan(b = {}, settings = DEFAULTS) {
   if (v.maturityDate && I.isDate(v.interestStartDate) && v.maturityDate <= v.interestStartDate) errors.push('The maturity date must be after the interest start date');
   v.accrueAfterMaturity = b.accrueAfterMaturity == null ? s.accrueAfterMaturity : !!b.accrueAfterMaturity;
   v.remarks = text(b.remarks, 300);
+  v.security = text(b.security, 200);
   return { value: v, errors };
 }
 

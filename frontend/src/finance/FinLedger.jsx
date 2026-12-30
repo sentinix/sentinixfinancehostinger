@@ -20,13 +20,13 @@ export function LedgerView({ ctx, clientId, loanId: loan0 = '' }) {
   return (
     <>
       <div className="fbar">
-        <label className="field">{T('Finance transaction')}<select value={loanId} onChange={e => setLoanId(e.target.value)}><option value="">{T('All')}</option>{data.loans.map(l => <option key={l.id} value={l.id}>{l.loanNo} · {inr(l.principalPaise)} · {statusText(l.status)}</option>)}</select></label>
+        <label className="field">{T('Loan')}<select value={loanId} onChange={e => setLoanId(e.target.value)}><option value="">{T('All')}</option>{data.loans.map(l => <option key={l.id} value={l.id}>{l.loanNo} · {inr(l.principalPaise)} · {statusText(l.status)}</option>)}</select></label>
         <label className="field">{T('From')}<input type="date" value={from} onChange={e => setFrom(e.target.value)} max={to || undefined} /></label>
         <label className="field">{T('To')}<input type="date" value={to} onChange={e => setTo(e.target.value)} min={from || undefined} /></label>
         {(from || to || loanId) && <button type="button" className="btn sm ghost" onClick={() => { setFrom(''); setTo(''); setLoanId(''); }}>{T('Clear filters')}</button>}
         <ExportBar L={ctx.L} make={() => ledgerTable(rows.map(r => ({ ...r, description: ledgerText(r.description) })), title, sub)} />
       </div>
-      <div className="panel"><Figures items={[[T('Total finance given'), inr(s.givenPaise)], [T('Principal repaid'), inr(s.principalRepaidPaise)], [T('Principal outstanding'), inr(s.principalOutPaise)], [T('Interest accrued'), inr(s.interestAccruedPaise)],
+      <div className="panel"><Figures items={[[T('Total finance given'), inr(s.givenPaise)], [T('Principal repaid'), inr(s.principalRepaidPaise)], [T('Principal still out'), inr(s.principalOutPaise)], [T('Interest accrued'), inr(s.interestAccruedPaise)],
         [T('Interest collected'), inr(s.interestCollectedPaise)], [T('Interest pending'), inr(s.interestPendingPaise)], s.advancePaise > 0 && [T('Advance held'), inr(s.advancePaise), 'pos'], [T('Total pending'), inr(s.totalPendingPaise)],
         [T('Last payment'), dateText(s.lastPaymentDate)], [T('Next due'), dateText(s.nextDueDate)], [T('Status'), statusText(s.status) || '–']]} /></div>
       {loading && <Loading text="Updating…" />}
@@ -35,7 +35,7 @@ export function LedgerView({ ctx, clientId, loanId: loan0 = '' }) {
         { blankZero: true, key: 'givenPaise', label: T('Amount Given'), type: 'money', nosort: true }, { blankZero: true, key: 'interestChargedPaise', label: T('Interest Charged'), type: 'money', nosort: true },
         { blankZero: true, key: 'principalRepaidPaise', label: T('Principal Repaid'), type: 'money', nosort: true }, { blankZero: true, key: 'interestPaidPaise', label: T('Interest Paid'), type: 'money', nosort: true },
         { key: 'chargesPaise', label: T('Charges / Adj.'), type: 'money', nosort: true, render: r => (r.chargesPaise || r.chargesPaidPaise ? inr(r.chargesPaise - (r.chargesPaidPaise || 0)) : '') },
-        { key: 'principalOutPaise', label: T('Principal Outstanding'), type: 'money', nosort: true }, { key: 'interestOutPaise', label: T('Interest Outstanding'), type: 'money', nosort: true },
+        { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money', nosort: true }, { key: 'interestOutPaise', label: T('Interest Outstanding'), type: 'money', nosort: true },
         { key: 'advanceBalPaise', label: T('Advance Balance'), type: 'money', nosort: true }, { key: 'totalPendingPaise', label: T('Total Pending'), type: 'money', nosort: true, render: r => <b>{inr(r.totalPendingPaise)}</b> }]} />}
       <p className="sub">{T('Reversals are shown as their own lines on the day they were made; the original entry stays.')}</p>
     </>

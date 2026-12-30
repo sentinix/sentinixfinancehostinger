@@ -34,7 +34,7 @@ export function ledgerText(d) {
 // Notes and short texts the server writes in English with a date or a name inside: the fixed part is translated, the rest kept.
 const NOTES = [
   [/^As of (\d{4}-\d{2}-\d{2})\.$/, m => T('As of {0}.', [m[1]])],
-  [/^As of (\d{4}-\d{2}-\d{2}), after each finance transaction’s grace days\.$/, m => T('As of {0}, after each finance transaction’s grace days.', [m[1]])],
+  [/^As of (\d{4}-\d{2}-\d{2}), after each loan’s grace days\.$/, m => T('As of {0}, after each loan’s grace days.', [m[1]])],
   [/^(Opening balance \+ money in − money out = closing balance\. Cash is cash only; UPI, bank transfer and other go to the bank\.) (?:Opening balances are as of (\S+) \(Finance settings\)\.|(No opening balances are set in Finance settings\.))$/,
     m => T(m[1]) + ' ' + (m[2] ? T('Opening balances are as of {0} (Finance settings).', [m[2]]) : T(m[3]))],
   [/^(Expense|Expense reversed): (.+)$/, m => T(m[1] + ': {0}', [m[2]])],

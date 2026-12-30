@@ -28,6 +28,7 @@ const finLoanSchema = new Schema({
   accrueAfterMaturity: { type: Boolean, default: true },           // false: no interest after the maturity date
   graceDays: { type: Number, default: 0, min: 0, max: 365 },
   remarks: { type: String, default: '', maxlength: 300 },
+  security: { type: String, default: '', maxlength: 200 },         // what stands behind the loan, as words: a cheque, a document, a guarantor, a chit
   status: { type: String, enum: ['draft', 'pending', 'active', 'closed', 'cancelled'], default: 'draft' },
   submittedBy: { type: String, default: '' },
   disbursement: {

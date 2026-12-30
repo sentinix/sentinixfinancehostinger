@@ -49,10 +49,10 @@ async function withLock(loanId, fn) {
     if (got) {
       try { return await fn(got); } finally { await FinLoan.updateOne({ id: loanId, 'lock.token': token }, { $set: { 'lock.token': '', 'lock.at': 0 } }); }
     }
-    if (!(await FinLoan.exists({ id: loanId }))) fail('No such finance transaction', 404);
+    if (!(await FinLoan.exists({ id: loanId }))) fail('No such loan', 404);
     await new Promise(r => setTimeout(r, 100));
   }
-  fail('Someone else is saving on this finance transaction. Try again in a moment.', 409);
+  fail('Someone else is saving on this loan. Try again in a moment.', 409);
 }
 
 // What posting interest up to asOf would do: new accruals for periods not yet charged, and recalculations for periods already charged.
@@ -135,6 +135,16 @@ function settlementQuote(loan, records, date, today) {
     advancePaise: b.advancePaise, payoffPaise: payoff, balances: b };
 }
 
+// The interest of one full month at the loan's present terms: the first whole period not started yet, on the principal as it stands (less `lessPaise`, a repayment being
+// typed). The flat method charges on the original amount, so a repayment does not lower it. 0 when interest has stopped at the maturity date.
+function monthlyInterest(loan, payments, today, lessPaise = 0) {
+  const t = termsOf(loan);
+  if (loan.status !== 'active' || (t.maturityDate && !t.accrueAfterMaturity && t.maturityDate <= today)) return 0;
+  const events = B.principalEvents(loan, payments);
+  if (lessPaise > 0) events.push({ date: today, deltaPaise: -lessPaise });
+  return I.interestFor({ ...t, maturityDate: '' }, events, Math.max(1, I.periodAt(t, today)) + 1).amountPaise;
+}
+
 // Everything a screen shows about one loan today.
 function loanView(loan, records, today, settings, client) {
   const t = termsOf(loan), events = B.principalEvents(loan, records.payments);
@@ -160,8 +170,8 @@ function loanView(loan, records, today, settings, client) {
   }
   const { lock, termHistory, ...plain } = loan;
   return { ...plain, client: client ? { id: client.id, clientNo: client.clientNo, name: client.name, shopNo: client.shopNo, phone: client.phone, status: client.status } : null,
-    displayStatus: B.displayStatus(loan, od), balances: bal, overdue: od, nextDue: next, interestSoFarPaise: soFar, categories: cats,
+    displayStatus: B.displayStatus(loan, od), balances: bal, overdue: od, nextDue: next, monthlyInterestPaise: monthlyInterest(loan, records.payments, today), interestSoFarPaise: soFar, categories: cats,
     rate: t.rates && t.rates.length ? [...t.rates].sort((a, b) => b.fromPeriod - a.fromPeriod)[0] : null };
 }
 
-module.exports = { financeSettings, nextNo, termsOf, recordsOf, withLock, planSync, syncLocked, syncLoan, syncAll, settlementQuote, loanView, accrualDoc, useAdvance };
+module.exports = { financeSettings, nextNo, termsOf, recordsOf, withLock, planSync, syncLocked, syncLoan, syncAll, settlementQuote, monthlyInterest, loanView, accrualDoc, useAdvance };
