@@ -59,7 +59,7 @@ export default function FinReports({ ctx }) {
         {F.loan.includes(key) && <label className="field">{T('Loan')}<select value={f.loanId} onChange={e => set('loan', e.target.value)}><option value="">{T('All')}</option>{loanOpts.map(l => <option key={l.id} value={l.id}>{l.loanNo} · {l.client ? l.client.name : ''}</option>)}</select></label>}
         {F.status[key] && <label className="field">{T('Status')}<select value={f.status} onChange={e => set('status', e.target.value)}><option value="">{T('All')}</option>{F.status[key].map(s => <option key={s} value={s}>{T(STATUS[s][0])}</option>)}</select></label>}
         {F.mode.includes(key) && <label className="field">{T('Payment method')}<select value={f.mode} onChange={e => set('mode', e.target.value)}><option value="">{T('All')}</option>{MODES.map(([k, txt]) => <option key={k} value={k}>{T(txt)}</option>)}</select></label>}
-        {F.staff.includes(key) && <label className="field">{T('Recorded by')}<input type="text" value={f.staff} onChange={e => set('staff', e.target.value.trim().toLowerCase())} placeholder={T('Username')} /></label>}
+        {F.staff.includes(key) && <label className="field">{T('Collection person')}<input type="text" value={f.staff} onChange={e => set('staff', e.target.value.toLowerCase())} placeholder={T('Name or username')} /></label>}
       </div>
       {key === 'expenses' && <ExpenseBar ctx={ctx} onDone={rep.reload} />}
       <ErrorBox error={rep.error} retry={rep.reload} />

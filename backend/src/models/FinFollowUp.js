@@ -12,6 +12,8 @@ const finFollowUpSchema = new Schema({
   note: { type: String, required: true, maxlength: 300 },
   remindOn: { type: String, default: '' },
   done: { type: Boolean, default: false }, doneBy: { type: String, default: '' }, doneDate: { type: String, default: '' },
+  notPaid: { type: Boolean, default: false },   // written on Collect, when the borrower was asked and did not pay
+  collectedBy: { type: String, default: '' }, collectedKey: { type: String, default: '' },   // the collection person: who took the money, when it may not be the login that entered it (services/collectionPerson.js)
   by: { type: String, default: '' }
 }, withOptions());
 

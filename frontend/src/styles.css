@@ -1699,3 +1699,18 @@ button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{bor
 .cl-sug-sum{text-align:right;font-variant-numeric:tabular-nums} .cl-sug-sum span{display:block;font-size:13.5px;color:var(--muted)} .cl-sug-sum b{font:700 19px/1.3 var(--display)} .cl-sug-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px} .cl-sug-acts .pri{grid-column:1/-1} .cl-sum-line{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
 .fq-tds summary{cursor:pointer;font-weight:600;color:var(--muted)} .fq-tds .field{margin-top:8px}
 @media (max-width:760px){.cl-sug{grid-template-columns:minmax(0,1fr)} .cl-sug-sum{display:flex;justify-content:space-between;align-items:baseline;text-align:left} .cl-sug-acts .btn{width:100%}}
+/* Collection person, Paid / Not paid and remarks (components/CollectionPerson.jsx), the same on Chit and Finance forms */
+.cp,.ac label.cp,.ac .row .cp{display:flex;flex-direction:column;gap:5px;min-width:0;text-align:left;text-transform:none;letter-spacing:0;font-weight:400} .cp input{width:100%}
+.cp-label,.ac label.cp-label{display:block;font-size:13.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin:0}
+.cp-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px} .cp-me{font-size:15px;color:var(--ink);padding:4px 0}
+button.cp-reset:not(.btn):not(#x),button.cp-reset:not(.btn):not(#x):hover:not(:disabled){border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:0!important;font-family:inherit;font-size:14px!important;font-weight:600;line-height:1.4;color:var(--brand)!important;text-decoration:none;cursor:pointer;text-align:left} button.cp-reset:not(.btn):not(#x):hover{text-decoration:underline}
+.cp .ss-list small{color:var(--muted);font-weight:400;font-size:13px} .cp label.cp-save,.ac .cp label.cp-save{display:flex;flex-direction:row;align-items:center;gap:8px;margin:2px 0 0;font-size:14px;font-weight:500;color:var(--ink);text-transform:none;letter-spacing:0} .cp label.cp-save input{width:auto;flex:none}
+.cp-switch{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);margin:6px 0 10px;align-self:flex-start}
+.cp-switch button:not(.btn):not(#x),.cp-switch button:not(.btn):not(#x):hover:not(:disabled){border:0!important;border-radius:9px;background:transparent!important;box-shadow:none!important;color:var(--muted)!important;font-family:inherit;font-size:15px!important;font-weight:600;padding:9px 18px!important;min-height:44px;cursor:pointer}
+.cp-switch button[aria-pressed="true"]:not(.btn):not(#x),.cp-switch button[aria-pressed="true"]:not(.btn):not(#x):hover:not(:disabled){background:var(--act)!important;color:var(--act-ink)!important}
+.cp-why .btn:not(#x){border:1px solid var(--line)!important} .cp-why .btn[aria-pressed="true"]:not(#x){border-color:var(--brand)!important;box-shadow:0 0 0 1px var(--brand)!important;color:var(--brand)!important}
+.ac td .cp input:not([type=checkbox]):not(#x){width:100%;text-align:left}
+.cp-not{display:flex;flex-direction:column;gap:12px} .cp-why{display:flex;flex-wrap:wrap;gap:8px} .cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start} .cp-grid>:first-child{grid-column:1/-1}
+.cp-remark{margin-top:4px;font-size:13.5px;color:var(--ink);white-space:normal} .cp-remark b{color:var(--bad)} .cp-remark span{color:var(--muted)}
+.cp-one{max-width:420px;margin:12px 0 0} .cp-edit{flex-wrap:wrap;gap:8px} .cp-edit input{flex:1 1 150px;min-width:0}
+@media (max-width:760px){.cp-grid{grid-template-columns:minmax(0,1fr)} .cp-switch{display:flex;align-self:stretch} .cp-switch button:not(#x){flex:1 1 auto;padding:9px 12px!important}}

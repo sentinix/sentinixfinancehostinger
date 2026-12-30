@@ -103,6 +103,12 @@ r.put('/settings/delete-password', can('settings'), settings.setDeletePassword);
 r.post('/reset', can('data'), settings.reset);
 r.get('/backup', can('backup'), backup.download);
 
+// ---- Collection Agents: who collects Chit and Finance money without a login (the list is under Options).
+const agents = require('../controllers/collectionAgentController'), agentsWrite = can('auction', 'finance', 'settings');
+r.get('/collection-agents', can('auction', 'chitcollect', 'finance', 'financecollect', 'settings'), agents.list);
+r.post('/collection-agents', agentsWrite, agents.create);
+r.put('/collection-agents/:id', agentsWrite, agents.update);
+
 // ---- Past-date approvals (Chit and Vegetables): an admin asks to work on an earlier day, the Super Admin answers (checked inside).
 r.get('/date-unlocks', dateUnlock.list);
 r.post('/date-unlocks', dateUnlock.create);
@@ -179,6 +185,7 @@ r.get('/chit/payments/:pid/linked', chitWrite, chitBook.paymentLinked);   // wha
 r.get('/chit/payments/:pid/receipt', chitRead, chitBook.receipt);
 r.get('/chit/members/:id/dues', chitRead, chitBook.memberDuesView);
 r.get('/chit/members/:id/passbook', chitRead, chitBook.memberPassbook);   // staff lookup: months, dividends, receipts and auction standing
+r.post('/chit/members/:id/remarks', chitCollect, chitBook.addRemark);   // asked and did not pay: the reason, and who went
 r.post('/chit/members/:id/collect', chitCollect, bodyDate('chit', 'Collections'), chitBook.collectFromMember);
 r.post('/chit/wallet/:wid/reverse', chitWrite, chitBook.reverseWallet);
 r.get('/chit/wallet/:wid/linked', chitWrite, chitBook.walletLinked);

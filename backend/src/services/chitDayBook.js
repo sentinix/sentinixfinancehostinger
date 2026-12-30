@@ -68,7 +68,7 @@ function dayBook({ moves, about = {}, auctions = [], groups = [], from, to, grou
   const sum = k => table.reduce((t, g) => t + g[k], 0);
   return {
     rows: list.map(m => { const x = about[m.key] || {}; return { key: m.key, date: m.date, time: x.time || '', enteredOn: x.enteredOn && x.enteredOn !== m.date ? x.enteredOn : '', source: m.source, dir: m.dir, voucher: m.ref || '', memberName: m.memberName || '',
-      groupId: m.groupId || '', groupName: m.groupName || '', month: x.month || 0, mode: m.mode, by: x.by || '', amountPaise: m.amountPaise }; }),
+      groupId: m.groupId || '', groupName: m.groupName || '', month: x.month || 0, mode: m.mode, by: x.by || '', enteredBy: x.enteredBy || '', amountPaise: m.amountPaise }; }),
     groups: table, totals: { ...closeRow(total), auctions: sum('auctions'), commissionPaise: sum('commissionPaise') }
   };
 }

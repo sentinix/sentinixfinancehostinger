@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api, apiDownload } from '../api/client.js';
+import CollectionAgents from '../components/CollectionAgents.jsx';
 import { Head } from '../components/parts.jsx';
 import { formData } from '../utils/format.js';
 
@@ -39,6 +40,7 @@ export default function Options({ ctx }) {
   return (
     <>
       <Head title={L('Options', 'அமைப்புகள்')} sub="Business rules and data." />
+      {(can('auction') || can('finance') || can('settings')) && <CollectionAgents ctx={ctx} />}
       <div className="panel"><h2>Rules</h2>
         {can('settings') ? <form className="form" style={{ marginTop: 12 }} onSubmit={save} key={s.business + s.lateFee + s.deductionPct + s.prefix}>
           <label className="field">Business name<input type="text" name="business" required defaultValue={s.business} /></label>

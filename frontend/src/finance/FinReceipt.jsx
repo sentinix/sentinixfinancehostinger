@@ -33,7 +33,7 @@ export default function FinReceipt({ ctx }) {
           {after && <><tr><td>{T('Principal still out after this')}</td><td>{inr(after.principalOutPaise)}</td></tr><tr><td>{T('Interest outstanding after this')}</td><td>{inr(after.interestOutPaise)}</td></tr>
             {after.advanceBalPaise > 0 && <tr><td>{T('Advance held after this')}</td><td>{inr(after.advanceBalPaise)}</td></tr>}<tr><td>{T('Total pending after this')}</td><td><b>{inr(after.totalPendingPaise)}</b></td></tr></>}
           {p.remarks && <tr><td>{T('Remarks')}</td><td>{p.remarks}</td></tr>}
-          <tr><td>{T('Recorded by')}</td><td>{p.by}</td></tr>
+          <tr><td>{p.collectedBy ? T('Collected by') : T('Recorded by')}</td><td>{p.collectedBy || p.by}</td></tr>
         </tbody></table>
         <p className="fsign">{T('Signature ____________________')}</p>
       </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import CollectionPerson, { ME, NotPaidForm, PaidSwitch, personBody } from '../components/CollectionPerson.jsx';
 import { api } from '../api/client.js';
 import { inr, dateText, finPath, MODES, toPaise, matches, requestId } from './fin.js';
 import { useLoad, Loading, ErrorBox, Empty } from './ui.jsx';
@@ -27,7 +28,7 @@ export default function QuickCollect({ ctx, rows, loanId: first = '', onSaved })
 
 function CollectForm({ ctx, loanId, onSaved, back }) {
   const { data, error, reload } = useLoad(() => api(`/finance/loans/${loanId}`), [loanId]), t = ctx.data.today;
-  const [f, setF] = useState(null), [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null);
+  const [f, setF] = useState(null), [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false), { L } = ctx;
   const rid = useRef(requestId()), seq = useRef(0), loan = data && data.loan, b = loan && loan.balances;
   // What is owed now; when nothing is, the interest of the next due date less what was already paid ahead for it.
   const ahead = b && b.interestPendingPaise <= 0, next = loan && loan.nextDue;
@@ -46,17 +47,18 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
   }, [f && f.interest, f && f.principal, f && f.charges, f && f.tds]); // eslint-disable-line react-hooks/exhaustive-deps
   if (error && !data) return <div className="fsheet"><ErrorBox error={error} retry={reload} /><div className="acts"><button type="button" className="btn" onClick={ctx.closeSheet}>{T('Close')}</button></div></div>;
   if (!f) return <Loading />;
-  const who = loan.client ? loan.client.name : '', set = k => e => { setErr(''); setF({ ...f, [k]: e.target.value }); };
+  const who0 = loan.client ? loan.client.name : '', set = k => e => { setErr(''); setF({ ...f, [k]: e.target.value }); };
   const save = async e => {
     e.preventDefault();
     if (busy || !total || whole || pErr) return;
     setBusy(true); setErr('');
-    try { const r = await api(`/finance/loans/${loanId}/payments`, 'POST', { ...body(), requestId: rid.current }); setDone(r.payment); onSaved(); } catch (x) { setErr(x.message); }
+    try { const r = await api(`/finance/loans/${loanId}/payments`, 'POST', { ...body(), ...personBody(who), requestId: rid.current }); setDone(r.payment); onSaved(); } catch (x) { setErr(x.message); }
     setBusy(false);
   };
+  const remark = async b => { setBusy(true); setErr(''); try { await api(`/finance/loans/${loanId}/followups`, 'POST', { ...b, notPaid: true }); ctx.toast(L('Remark saved', 'குறிப்பு சேமிக்கப்பட்டது')); onSaved(); ctx.closeSheet(); } catch (x) { setErr(x.message); setBusy(false); } };
   if (done) return (
     <div className="fsheet">
-      <div className="fok" role="status"><b>{T('Saved · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1}', [inr(done.amountPaise), who])} · {[done.interestPaise > 0 && `${T('interest')} ${inr(done.interestPaise)}`, done.principalPaise > 0 && `${T('principal')} ${inr(done.principalPaise)}`,
+      <div className="fok" role="status"><b>{T('Saved · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1}', [inr(done.amountPaise), who0])} · {[done.interestPaise > 0 && `${T('interest')} ${inr(done.interestPaise)}`, done.principalPaise > 0 && `${T('principal')} ${inr(done.principalPaise)}`,
         done.chargesPaise > 0 && `${T('charges')} ${inr(done.chargesPaise)}`, done.advancePaise > 0 && `${T('paid ahead')} ${inr(done.advancePaise)}`].filter(Boolean).join(', ')}</span></div>
       <div className="acts"><button type="button" className="btn pri" autoFocus onClick={ctx.closeSheet}>{T('Done')}</button><Link className="btn" to={finPath.receipt(done.id)} onClick={ctx.closeSheet}>{T('Print Receipt')}</Link></div>
     </div>
@@ -64,9 +66,11 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
   // TDS typed: the interest box becomes the money received, so the two together stay what is owed. It is left alone once changed by hand.
   const setTds = e => { const was = cut, v = e.target.value, now = String(v).trim() === '' ? 0 : toPaise(v); setErr(''); setF({ ...f, tds: v, ...(now !== null && was !== null && i !== null && i + was === b.interestPendingPaise && now <= b.interestPendingPaise ? { interest: rupees(b.interestPendingPaise - now) } : {}) }); };
   const after = prev && prev.after, adv = prev ? prev.allocation.advancePaise : 0, od = loan.overdue, settle = data.settlement;
+  const head = <div className="fq-head"><div><small>{T('Collect')} · {loan.loanNo}</small><h2>{who0}</h2></div>{back && <button type="button" className="btn sm fquiet" onClick={back}>{T('Change borrower')}</button>}</div>, paid = <PaidSwitch L={L} notPaid={notPaid} onChange={setNotPaid} />;
+  if (notPaid) return <div className="fsheet fquick">{head}{paid}{err && <div className="alert" role="alert">{err}</div>}<NotPaidForm L={L} who={who} onWho={setWho} busy={busy} today={t} onSave={remark} onCancel={ctx.closeSheet} /></div>;
   return (
     <form className="fsheet fquick" onSubmit={save}>
-      <div className="fq-head"><div><small>{T('Collect')} · {loan.loanNo}</small><h2>{who}</h2></div>{back && <button type="button" className="btn sm fquiet" onClick={back}>{T('Change borrower')}</button>}</div>
+      {head}{paid}
       <div className="fconfirm fq-line"><span>{T('Principal Still Out')}</span><b className="num">{inr(b.principalOutPaise)}</b></div>
       <label className="field"><span><b>{T('1. Interest received (₹)')}</b></span><input className="big" type="text" inputMode="decimal" value={f.interest} onChange={set('interest')} placeholder="0" />
         <small>{!ahead ? T(od.overduePaise > 0 ? '{0} is owed, {1} days late' : '{0} is owed now', [inr(b.interestPendingPaise), od.daysOverdue]) : b.advancePaise > 0 ? T('Nothing is owed now. {0} is already paid ahead.', [inr(b.advancePaise)]) : next ? T('Nothing is owed yet. This is the interest due on {0}.', [dateText(next.dueDate)]) : T('Nothing is owed now.')}</small></label>
@@ -81,6 +85,7 @@ function CollectForm({ ctx, loanId, onSaved, back }) {
           {adv > 0 && <span>{T('{0} is paid ahead: it is kept for the next interest.', [inr(adv)])}</span>}</div>}
       <fieldset className="fpills"><legend>{T('3. Paid by')}</legend>{MODES.filter(m => m[0] !== 'other').map(([k, txt]) => <label key={k} className={f.mode === k ? 'on' : ''}><input type="radio" name="qmode" checked={f.mode === k} onChange={() => setF({ ...f, mode: k })} />{T(txt)}</label>)}</fieldset>
       {f.mode !== 'cash' && <label className="field">{T('Transaction reference')}<input type="text" value={f.reference} onChange={set('reference')} placeholder={T('UPI / UTR number')} maxLength={80} /></label>}
+      <CollectionPerson L={L} value={who} onChange={setWho} />
       {(err || pErr || bad) && <div className="alert" role="alert">{err || pErr || T('Enter the amounts in rupees.')}</div>}
       <div className="acts"><button className="btn pri collect" disabled={busy || !total || whole || !!pErr}>{busy ? T('Saving…') : T('Save Receipt ({0})', [inr(total)])}</button><button type="button" className="btn fquiet" disabled={busy} onClick={ctx.closeSheet}>{T('Cancel')}</button></div>
       <Link className="fq-more" to={finPath.collect(loan.clientId, loan.id)} onClick={ctx.closeSheet}>{T('Another date or full settlement ›')}</Link>

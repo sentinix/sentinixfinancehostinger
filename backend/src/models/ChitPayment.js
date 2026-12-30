@@ -32,9 +32,10 @@ const chitPaymentSchema = new Schema({
   reverseReason: { type: String, default: '' },
   reversedBy: { type: String, default: '' },
   reversedAt: { type: String, default: '' },
-  edits: [{ _id: false, by: String, at: String, reason: String, fromAmountPaise: Number, fromDate: String, fromMode: String, fromLateFeePaise: Number }],
+  edits: [{ _id: false, by: String, at: String, reason: String, fromAmountPaise: Number, fromDate: String, fromMode: String, fromLateFeePaise: Number, fromCollectedBy: String }],
   // The whole payment re-filed into another month of its group (Move, Bulk move): each time, the month it left and the one it went to, who, when and why.
   refiles: { type: [{ _id: false, from: Number, to: Number, by: String, at: String, reason: String, bulkId: String }], default: undefined },   // each correction of the amount, date or mode: what it was before, who changed it and why
+  collectedBy: { type: String, default: '' }, collectedKey: { type: String, default: '' },   // the collection person: who took the money, when it may not be the login that entered it (services/collectionPerson.js)
   createdBy: { type: String, default: '' }
 }, withOptions());
 

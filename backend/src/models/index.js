@@ -1,6 +1,7 @@
 module.exports = {
   Setting: require('./Setting'),
   Collector: require('./Collector'),
+  CollectionAgent: require('./CollectionAgent'),
   PaymentMode: require('./PaymentMode'),
   Block: require('./Block'),
   Scheme: require('./Scheme'),
@@ -19,6 +20,7 @@ module.exports = {
   ChitAuction: require('./ChitAuction'),
   ChitAdvance: require('./ChitAdvance'),
   ChitPayment: require('./ChitPayment'),
+  ChitRemark: require('./ChitRemark'),
   ChitExit: require('./ChitExit'),
   ChitBadDebt: require('./ChitBadDebt'),
   ChitPayout: require('./ChitPayout'),

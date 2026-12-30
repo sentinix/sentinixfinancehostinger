@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import CollectionPerson, { ME, personBody } from '../components/CollectionPerson.jsx';
 import { api } from '../api/client.js';
 import { inr, dateText, finPath, DUE_TABS, matches } from './fin.js';
 import { useLoad, Loading, ErrorBox, FinHead, DataTable, Tabs, may } from './ui.jsx';
@@ -23,7 +24,7 @@ export default function FinDues({ ctx }) {
   const due = tab === 'upcoming' ? 'nextDueDate' : tab === 'maturing' || tab === 'overdue_principal' ? 'maturityDate' : tab === 'closed' ? 'closedDate' : 'dueDate';
   const cols = [
     { key: 'clientName', label: T('Borrower'), render: r => <>{collector ? <b>{r.clientName}</b> : <Link className="fname" to={finPath.loan(r.loanId)}>{r.clientName}</Link>}<div className="sub">{r.loanNo} · <a href={`tel:${r.phone}`}>{r.phone}</a></div>
-      {r.followUp && <div className="sub" title={r.followUp.note}>{T('Note:')}{' '}{r.followUp.note.slice(0, 40)}{r.followUp.remindOn ? T(' · call {0}', [dateText(r.followUp.remindOn)]) : ''}</div>}</> },
+      {r.followUp && <div className="sub" title={r.followUp.note}>{r.followUp.notPaid ? ctx.L('Not paid:', 'செலுத்தவில்லை:') : T('Note:')}{' '}{r.followUp.note.slice(0, 40)}{r.followUp.remindOn ? T(' · call {0}', [dateText(r.followUp.remindOn)]) : ''}{r.followUp.collectedBy ? ` · ${r.followUp.collectedBy}` : ''}</div>}</> },
     { key: due, label: tab === 'closed' ? T('Closed on') : tab === 'maturing' || tab === 'overdue_principal' ? T('End date') : T('Due date'), type: 'date', render: r => <>{dateText(r[due])}{tab.startsWith('overdue') && <div className="neg">{T(r.daysOverdue === 1 ? '{0} day late' : '{0} days late', [r.daysOverdue])}</div>}</> },
     tab === 'upcoming' ? { key: 'nextDuePaise', label: T('Expected interest'), type: 'money' } : { key: 'interestPendingPaise', label: T('Interest to pay'), type: 'money' },
     { key: 'principalOutPaise', label: T('Principal Still Out'), type: 'money' }, { key: 'lastPaymentDate', label: T('Last Payment'), type: 'date' },
@@ -48,11 +49,12 @@ export default function FinDues({ ctx }) {
 }
 
 function NoteSheet({ ctx, r, onDone }) {
-  const [note, setNote] = useState(''), [on, setOn] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [who, setWho] = useState(ME), [note, setNote] = useState(''), [on, setOn] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async e => { e.preventDefault(); if (note.trim().length < 2) { setErr(T('Write the note.')); return; } setBusy(true);
-    try { await api(`/finance/loans/${r.loanId}/followups`, 'POST', { note, remindOn: on }); ctx.toast(T('Note added')); ctx.closeSheet(); onDone(); } catch (x) { setErr(x.message); setBusy(false); } };
+    try { await api(`/finance/loans/${r.loanId}/followups`, 'POST', { note, remindOn: on, ...personBody(who) }); ctx.toast(T('Note added')); ctx.closeSheet(); onDone(); } catch (x) { setErr(x.message); setBusy(false); } };
   return <form className="fsheet" onSubmit={go}><h2>{T('Follow-up for {0}', [r.clientName])}</h2><p className="sub">{T('{0} · {1} pending', [r.loanNo, inr(r.totalPendingPaise)])}</p>
     <label className="field">{T('Note')}<input type="text" value={note} onChange={e => setNote(e.target.value)} autoFocus placeholder={T('e.g. Promised to pay on Friday')} maxLength={300} /></label>
     <label className="field">{T('Call again on (optional)')}<input type="date" value={on} min={ctx.data.today} onChange={e => setOn(e.target.value)} /></label>
+    <CollectionPerson L={ctx.L} value={who} onChange={setWho} />
     {err && <div className="alert">{err}</div>}<div className="acts"><button className="btn pri" disabled={busy}>{T('Save note')}</button><button type="button" className="btn" onClick={ctx.closeSheet}>{T('Cancel')}</button></div></form>;
 }

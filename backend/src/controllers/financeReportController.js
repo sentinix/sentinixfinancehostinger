@@ -2,7 +2,7 @@
 // money in paise. All are read from the same posted records and the same calculation (services/financeBook.js) as the screens, so a
 // report total always reconciles with the ledger. Filters: from, to (the date range; balances are as of `to`), clientId, loanId,
 // status, mode, staff.
-const { FinClient, FinPayment, FinExpense } = require('../models');
+const { FinClient, FinPayment, FinExpense, User } = require('../models');
 const B = require('../services/financeBook');
 const I = require('../services/financeInterest');
 const S = require('../services/financeStore');
@@ -85,7 +85,7 @@ exports.report = async (req, res) => {
   const base = v => ({ loanId: v.id, loanNo: v.loanNo, ...cl(v.client) });
   // Every payment entry that stands as of `to`, with its loan.
   const entries = vs.flatMap(v => recs.get(v.id).payments.filter(p => B.live(p, to)).map(p => ({ ...p, v })));
-  const receipts = entries.filter(p => p.kind === 'receipt' && inRange(p.date) && (!q.mode || p.mode === q.mode) && (!q.staff || p.by === q.staff));
+  const receipts = entries.filter(p => p.kind === 'receipt' && inRange(p.date) && (!q.mode || p.mode === q.mode) && (!q.staff || p.by === q.staff || String(p.collectedBy || '').toLowerCase().includes(q.staff.toLowerCase())));
   let columns = [], rows = [], note = '';
 
   switch (key) {
@@ -217,11 +217,12 @@ exports.report = async (req, res) => {
     }
     case 'payment-methods':
     case 'staff-collection': {
-      const by = new Map(), k = key === 'payment-methods' ? (p => MODE[p.mode] || p.mode) : (p => p.by || '(unknown)');
+      const names = new Map((await User.find({ username: { $in: [...new Set(receipts.filter(p => !p.collectedBy).map(p => p.by))] } }).select('username name').lean()).map(u => [u.username, u.name]));   // receipts from before the collection person was kept
+      const by = new Map(), k = key === 'payment-methods' ? (p => MODE[p.mode] || p.mode) : (p => p.collectedBy || names.get(p.by) || p.by || '(unknown)');
       for (const p of receipts) { const id = k(p); if (!by.has(id)) by.set(id, { name: id, receipts: 0, totalPaise: 0, principalPaise: 0, interestPaise: 0 }); const r = by.get(id); r.receipts++; r.totalPaise += p.amountPaise; r.principalPaise += p.principalPaise; r.interestPaise += p.interestPaise; }
-      columns = [T('name', key === 'payment-methods' ? 'Paid by' : 'Recorded by'), N('receipts', 'Receipts', { sum: true }), M('totalPaise', 'Total received'), M('principalPaise', 'To principal'), M('interestPaise', 'To interest')];
+      columns = [T('name', key === 'payment-methods' ? 'Paid by' : 'Collection person'), N('receipts', 'Receipts', { sum: true }), M('totalPaise', 'Total received'), M('principalPaise', 'To principal'), M('interestPaise', 'To interest')];
       rows = [...by.values()].sort((a, b) => b.totalPaise - a.totalPaise);
-      if (key === 'staff-collection') note = 'Each payment is counted for the user who recorded it.';
+      if (key === 'staff-collection') note = 'Each payment is counted for the person who collected it. Receipts from before the collection person was kept count for the user who recorded them.';
       break;
     }
     case 'reversals':

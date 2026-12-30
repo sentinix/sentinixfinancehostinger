@@ -247,7 +247,7 @@ const ADJ = { charge: 'Charge', waiver_interest: 'Interest waived', waiver_charg
 
 export function PaymentTable({ ctx, rows, onChanged, showClient = false }) {
   return <DataTable rows={rows.map(p => ({ ...p, _className: p.status === 'reversed' ? 'reversed' : '' }))} empty={T('No payments yet.')} totals={null} columns={[
-    { key: 'date', label: T('Date'), type: 'date' }, { key: 'receiptNo', label: T('Receipt') }, ...(showClient ? [{ key: 'clientName', label: T('Borrower'), render: p => p.client ? <><b>{p.client.name}</b><div className="sub">{T('Shop')}{' '}{p.client.shopNo} · {p.loanNo}</div></> : '' }] : []),
+    { key: 'date', label: T('Date'), type: 'date' }, { key: 'receiptNo', label: T('Receipt'), render: p => <>{p.receiptNo}{p.kind === 'receipt' && <div className="sub">{p.collectedBy || p.by}</div>}</> }, ...(showClient ? [{ key: 'clientName', label: T('Borrower'), render: p => p.client ? <><b>{p.client.name}</b><div className="sub">{T('Shop')}{' '}{p.client.shopNo} · {p.loanNo}</div></> : '' }] : []),
     { key: 'amountPaise', label: T('Amount'), type: 'money' }, { key: 'principalPaise', label: T('Principal'), type: 'money' }, { key: 'interestPaise', label: T('Interest'), type: 'money' },
     { key: 'advancePaise', label: T('Advance'), type: 'money' }, { key: 'mode', label: T('Paid by'), render: p => (p.kind === 'refund' ? 'Refund · ' : '') + modeText(p.mode) + (p.reference ? ` · ${p.reference}` : '') },
     { key: 'status', label: T('Status'), render: p => <span title={p.reverseReason || ''}><Badge status={p.status} />{p.settlement ? ' ' + T('settlement') : ''}</span> },
@@ -265,7 +265,7 @@ function FollowUps({ ctx, l, rows, onChanged }) {
     <div className="panel">
       {canAdd && <form className="frow" onSubmit={add}><label className="field" style={{ flex: 3 }}>{T('Note')}<input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder={T('e.g. Promised to pay on Friday')} maxLength={300} /></label>
         <label className="field">{T('Call again on')}<input type="date" value={on} onChange={e => setOn(e.target.value)} /></label><button className="btn pri" disabled={busy || note.trim().length < 2}>{T('Add note')}</button></form>}
-      {rows.length === 0 ? <p className="sub">{T('No follow-up notes.')}</p> : <ul className="flist">{rows.map(f => <li key={f.id}><b>{dateText(f.date)}</b> {f.note} <span className="sub">{`by ${f.by}`}{f.remindOn ? T(' · call again {0}', [dateText(f.remindOn)]) : ''}{f.done ? T(' · done {0}', [dateText(f.doneDate)]) : ''}</span>
+      {rows.length === 0 ? <p className="sub">{T('No follow-up notes.')}</p> : <ul className="flist">{rows.map(f => <li key={f.id}><b>{dateText(f.date)}</b> {f.notPaid && <b className="neg">{ctx.L('Not paid', 'செலுத்தவில்லை')}: </b>}{f.note} <span className="sub">{`by ${f.collectedBy || f.by}`}{f.remindOn ? T(' · call again {0}', [dateText(f.remindOn)]) : ''}{f.done ? T(' · done {0}', [dateText(f.doneDate)]) : ''}</span>
         {!f.done && canAdd && <button type="button" className="btn sm" onClick={async () => { try { await api(`/finance/followups/${f.id}/done`, 'POST'); onChanged(); } catch (x) { ctx.toast(x.message); } }}>{T('Mark done')}</button>}</li>)}</ul>}
     </div>
   );

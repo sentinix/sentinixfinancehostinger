@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { CollectForm, printSaved, savedReceipt } from '../pages/ChitAuctions.jsx';
-import { collectionPath, localToday, phoneText } from './chitBook.js';
+import { collectionPath, dateText, localToday, phoneText } from './chitBook.js';
+import { RemarkLine } from '../components/CollectionPerson.jsx';
 import { matchMember } from './memberPay.js';
 import { PlanBadge, PlanButtons, PlanLine, PlanTabs } from './PaymentPlan.jsx';
 import { PLANS, planTickets, short, spreads } from './paymentPlan.js';
@@ -28,6 +29,11 @@ export default function CollectMembers({ L, dues, reload, plan, onPlan, canColle
     } catch (e) { setError(e.message); }
     setBusy(false);
   };
+  const notPaid = async (t, b) => {
+    setBusy(true); setError('');
+    try { await api(`/chit/members/${t.member.memberId}/remarks`, 'POST', { ...b, groupId: t.group.id, month: t.plan.month }); setOpen(null); toast?.(L('Remark saved', 'குறிப்பு சேமிக்கப்பட்டது')); await reload(); } catch (e) { setError(e.message); }
+    setBusy(false);
+  };
   return (
     <div className="panel">
       <div className="head"><h2>{L('Every member', 'எல்லா உறுப்பினர்களும்')}</h2>{behind.length > 0 && <span className="sub">{L(`${short(behind.reduce((s, t) => s + t.plan.catchUpPaise, 0))} due up to today from ${behind.length}`, `இன்று வரை ${behind.length} பேரிடம் ${short(behind.reduce((s, t) => s + t.plan.catchUpPaise, 0))}`)}</span>}</div>
@@ -40,11 +46,11 @@ export default function CollectMembers({ L, dues, reload, plan, onPlan, canColle
         : <ul className="pp-list">{shown.map(t => { const p = t.plan, isOpen = open && open.key === t.key;
           return <li key={t.key} className={isOpen ? 'on' : ''}>
             <div className="pp-who"><b>{t.member.name}</b> {spreads(p) && <PlanBadge L={L} plan={p.paymentPlan} />}<div className="sub"><Link to={collectionPath(t.group.id, p.month)}>{t.group.name}</Link> · {L(`month ${p.month}`, `மாதம் ${p.month}`)} · {phoneText(t.member.phone)}</div>
-              <PlanLine L={L} plan={p} />
+              <PlanLine L={L} plan={p} /><RemarkLine L={L} r={t.member.remark} dateText={dateText} />
               {p.previousShortPaise > 0 && <div className="neg pp-early">{L(`Earlier months short ${short(p.previousShortPaise)}`, `முந்தைய மாத குறைவு ${short(p.previousShortPaise)}`)}</div>}</div>
             {canCollect && <div className="pp-do">{spreads(p) ? <PlanButtons L={L} plan={p} open={!!isOpen} onOpen={x => start(t, x)} /> : <button type="button" className={'btn sm' + (p.catchUpPaise > 0 || p.previousShortPaise > 0 ? ' pri collect' : '')} aria-expanded={!!isOpen} onClick={() => start(t, null)}>{L('Collect', 'வசூல் செய்')}</button>}</div>}
             {isOpen && <div className="open-panel pp-form">{!open.row ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
-              : <CollectForm key={open.key + open.paise} L={L} r={open.row} month={p.month} modes={open.modes} busy={busy} startPaise={open.paise} canPickDate={canEdit} defaults={{ mode, date: localToday() }} onCancel={() => setOpen(null)} onSave={b => save(t, b)} />}</div>}
+              : <CollectForm key={open.key + open.paise} L={L} r={open.row} month={p.month} modes={open.modes} busy={busy} startPaise={open.paise} canPickDate={canEdit} defaults={{ mode, date: localToday() }} onCancel={() => setOpen(null)} onSave={b => save(t, b)} onNotPaid={b => notPaid(t, b)} />}</div>}
           </li>; })}</ul>}
       {list.length > shown.length && <button type="button" className="btn sm" onClick={() => setLimit(n => n + MORE)}>{L(`Show more (${list.length - shown.length} left)`, `மேலும் காட்டு (${list.length - shown.length})`)}</button>}
     </div>

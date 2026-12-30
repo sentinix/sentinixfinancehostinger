@@ -44,7 +44,7 @@ export function slipHtml(r, draft, L = en) {
   const list = { columns: [{ label: L('Receipt no.', 'ரசீது எண்'), nowrap: true }, { label: L('Time', 'நேரம்'), nowrap: true }, { label: L('Member', 'உறுப்பினர்') }, { label: L('Chit group', 'சீட்டுக் குழு') }, { label: L('Mode', 'முறை') }, { label: L('Amount', 'தொகை'), ...M }],
     rows: a.receipts.map(x => [x.receiptNo, x.enteredOn ? dateText(x.enteredOn) : x.time, x.memberName, groupsText(x), modeName(x.mode, L), x.amountPaise]), foot: [L('Total', 'மொத்தம்'), '', '', '', '', a.totalPaise] };
   const sign = [`${L('Collection agent', 'வசூல் முகவர்')}: ${a.name}`, L('Office cashier', 'அலுவலக காசாளர்')];
-  return `<h1>${esc(getBusiness())}</h1><h2>${esc(L('Agent cash handover', 'முகவர் ரொக்க ஒப்படைப்பு'))}</h2><div class="sub">${esc(a.name)} (${esc(a.username)}) · ${esc(L('collections of', 'வசூல் தேதி'))} ${esc(dateText(r.date))}</div>
+  return `<h1>${esc(getBusiness())}</h1><h2>${esc(L('Agent cash handover', 'முகவர் ரொக்க ஒப்படைப்பு'))}</h2><div class="sub">${esc(a.name)}${a.noLogin ? '' : ` (${esc(a.username)})`} · ${esc(L('collections of', 'வசூல் தேதி'))} ${esc(dateText(r.date))}</div>
 ${counts.map(x => countHtml(x, r.notes, L)).join('')}<h2 style="margin-top:16px">${esc(L('Receipts', 'ரசீதுகள்'))}</h2>${tableHtml(list, true)}
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:48px;padding-top:64px;break-inside:avoid">${sign.map(s => `<div style="border-top:1px solid #0F172A;padding-top:6px;text-align:center;font-size:13px">${esc(s)}</div>`).join('')}</div>`;
 }

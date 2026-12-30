@@ -22,7 +22,7 @@ ${row('Group', `${esc(r.group.name)} · ${esc(r.group.number)} (${esc(paiseINR(r
 ${row('For', `Month ${r.month}${r.monthDate ? ' · ' + esc(dateText(r.monthDate)) : ''}${r.kind === 'advance' ? ' · advance' : ''}`)}
 ${row('Paid by', esc(MODE_TEXT[r.mode] || r.mode || '—'))}${r.note ? row('Note', esc(r.note)) : ''}
 ${r.owedPaise != null ? row('Owed for the month', esc(paiseINR(r.owedPaise))) + row('Paid for the month', esc(paiseINR(r.paidPaise))) + row('Balance', `<b>${bal}</b>`) : ''}
-${r.by ? row('Received by', esc(r.by)) : ''}</table>
+${r.by ? row('Collected by', esc(r.by)) : ''}</table>
 <div class="sig"><span>Member's signature</span><span>For ${esc(r.business)}</span></div></div>`;
 }
 // A payment collected from a member and split over months of several groups (Collect from member): the amount once, then each group month it paid for.
@@ -40,7 +40,7 @@ ${r.status === 'reversed' ? `<div class="void">REVERSED: ${esc(r.reverseReason)}
 ${r.amountPaise ? row('Paid by', esc(MODE_TEXT[r.mode] || r.mode || '—')) : ''}${r.note ? row('Note', esc(r.note)) : ''}</table>
 ${r.parts.length ? `<table class="parts"><tr><td class="k">Group</td><td class="k">For</td><td class="k r">Amount</td></tr>${r.parts.map(part).join('')}</table>` : ''}
 <table>${r.excessUsedPaise ? row('Old amount used', esc(paiseINR(r.excessUsedPaise))) : ''}${r.keptPaise ? row('Not put in any chit', `<b>${esc(paiseINR(r.keptPaise))}</b>`) : ''}
-${r.heldNowPaise > 0 ? row('Old amount not in any chit now', esc(paiseINR(r.heldNowPaise))) : ''}${r.by ? row('Received by', esc(r.by)) : ''}</table>
+${r.heldNowPaise > 0 ? row('Old amount not in any chit now', esc(paiseINR(r.heldNowPaise))) : ''}${r.by ? row('Collected by', esc(r.by)) : ''}</table>
 <div class="sig"><span>Member's signature</span><span>For ${esc(r.business)}</span></div></div>`;
 }
 // r: what GET /api/chit/payments/:id/receipt answers (or a collection's receipt).

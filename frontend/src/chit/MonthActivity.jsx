@@ -12,9 +12,9 @@ export default function MonthActivity({ L, groupId, month, memberId }) {
   useEffect(() => { api(`/chit/groups/${groupId}/collection/${month}/activity?memberId=${memberId}`).then(setD).catch(e => setErr(e.message)); }, [groupId, month, memberId]);
   if (err) return <p className="neg">{err}</p>;
   if (!d) return <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>;
-  const what = e => entryLabel(e.entry, groupId) + (e.entry.receiptNo ? ` · ${L('Receipt', 'ரசீது')} ${e.entry.receiptNo}` : '') + (e.entry.note ? ` · ${e.entry.note}` : '');
+  const what = e => entryLabel(e.entry, groupId) + (e.entry.receiptNo ? ` · ${L('Receipt', 'ரசீது')} ${e.entry.receiptNo}` : '') + (e.entry.collectedBy ? ` · ${L('collected by', 'வசூலித்தவர்')} ${e.entry.collectedBy}` : '') + (e.entry.note ? ` · ${e.entry.note}` : '');
   const change = e => [e.from.amountPaise !== e.to.amountPaise ? `${amt(e.from.amountPaise)} → ${amt(e.to.amountPaise)}` : '', (e.from.lateFeePaise || 0) !== (e.to.lateFeePaise || 0) ? `${L('late fee', 'தாமதக் கட்டணம்')} ${paiseINR(e.from.lateFeePaise || 0)} → ${paiseINR(e.to.lateFeePaise || 0)}` : '', e.from.date !== e.to.date ? `${dateText(e.from.date)} → ${dateText(e.to.date)}` : '',
-    (e.from.mode || '') !== (e.to.mode || '') ? `${MODE_TEXT[e.from.mode] || e.from.mode || '–'} → ${MODE_TEXT[e.to.mode] || e.to.mode || '–'}` : ''].filter(Boolean).join(' · ');
+    (e.from.mode || '') !== (e.to.mode || '') ? `${MODE_TEXT[e.from.mode] || e.from.mode || '–'} → ${MODE_TEXT[e.to.mode] || e.to.mode || '–'}` : '', e.from.collectedBy && e.from.collectedBy !== e.to.collectedBy ? `${e.from.collectedBy} → ${e.to.collectedBy}` : ''].filter(Boolean).join(' · ');
   // Each entry: how many times it was corrected afterwards, and whether it was deleted (shown on its Added row).
   const fate = {};
   for (const e of d.events) { const f = fate[e.entry.id] = fate[e.entry.id] || { edits: 0, deleted: false, now: e.entry }; if (e.type === 'edited') f.edits += 1; if (e.type === 'deleted') f.deleted = true; f.now = e.entry; }

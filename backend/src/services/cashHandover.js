@@ -27,7 +27,7 @@ function receiptsOf(moves, about, covered) {
   const by = new Map();
   for (const m of moves) {
     const id = `${m.ref || m.key}|${m.mode}|${m.memberName}`, x = about[m.key] || {};
-    const r = by.get(id) || { id, receiptNo: m.ref || '', mode: m.mode, memberName: m.memberName, groups: [], what: m.source === 'chit_bad_debt' ? 'bad_debt' : '', time: x.time || '', enteredOn: x.enteredOn && x.enteredOn !== m.date ? x.enteredOn : '', at: x.enteredAt || '\uffff', amountPaise: 0, waitingPaise: 0, handover: '' };
+    const r = by.get(id) || { id, receiptNo: m.ref || '', mode: m.mode, memberName: m.memberName, groups: [], what: m.source === 'chit_bad_debt' ? 'bad_debt' : '', time: x.time || '', enteredBy: x.enteredBy || '', enteredOn: x.enteredOn && x.enteredOn !== m.date ? x.enteredOn : '', at: x.enteredAt || '\uffff', amountPaise: 0, waitingPaise: 0, handover: '' };
     r.amountPaise += m.amountPaise;
     if (m.groupName && !r.groups.includes(m.groupName)) r.groups.push(m.groupName);
     if (m.counts) { const h = covered.get(m.key); if (h) r.handover = h.no; else r.waitingPaise += m.amountPaise; }
