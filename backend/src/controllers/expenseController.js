@@ -1,5 +1,8 @@
 // Expenses: what the business spends. Every route needs the 'expenses' permission.
-const { Expense, PaymentMode } = require('../models');
+const { Expense, PaymentMode, ChitGroup, Setting } = require('../models');
+const D = require('../services/daybook');
+const OH = require('../services/officeHours');
+const { loadMoves } = require('./cashController');
 const { PUBLIC, findOr404, isActive } = require('../services/dataService');
 const { today, isDate } = require('../utils/dates');
 const { str, fail, need } = require('../utils/http');
@@ -18,7 +21,9 @@ async function fields(b) {
   if (mode && !(await isActive(PaymentMode, mode))) fail('Choose an active payment mode');
   const module = str(b.module) || 'common';
   if (!['chit', 'finance', 'common'].includes(module)) fail('Choose what the expense was for: Common, Chit or Finance');
-  return { date, category, module, amount, mode, payee: str(b.payee).slice(0, 80), note: str(b.note).slice(0, 200) };
+  const code = str(b.code);
+  if (code && !D.EXPENSE_CODES.includes(code)) fail('Choose a ledger head for expenses: ' + D.EXPENSE_CODES.join(', '));
+  return { date, category, module, code, amount, mode, payee: str(b.payee).slice(0, 80), note: str(b.note).slice(0, 200) };
 }
 
 // GET /api/expenses?from&to&category&q: newest first. No dates = every expense (the reports use this and filter in the browser).
@@ -36,7 +41,7 @@ exports.list = async (req, res) => {
   res.json({ expenses: rows.slice(0, LIMIT), truncated: rows.length > LIMIT, categories });
 };
 
-// POST /api/expenses { date, category, module? (chit | finance | common), amount, mode?, payee?, note? }
+// POST /api/expenses { date, category, module? (chit | finance | common), code? (ledger head), amount, mode?, payee?, note? }
 exports.create = async (req, res) => {
   const e = await Expense.create({ ...(await fields(req.body)), by: req.user.username });
   res.locals.audit = { amount: e.amount, category: e.category, module: e.module, date: e.date };
@@ -46,7 +51,7 @@ exports.create = async (req, res) => {
 // PUT /api/expenses/:id: same fields. The old values are in the activity log.
 exports.update = async (req, res) => {
   const e = (await Expense.findOne({ id: String(req.params.id || '') })) || fail('Expense not found', 404);
-  res.locals.audit = { before: { date: e.date, category: e.category, module: e.module, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note } };
+  res.locals.audit = { before: { date: e.date, category: e.category, module: e.module, code: e.code, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note } };
   e.set(await fields(req.body));
   await e.save();
   res.json(e.toJSON());
@@ -58,4 +63,32 @@ exports.remove = async (req, res) => {
   res.locals.audit = { deleted: true, date: e.date, category: e.category, module: e.module, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note };
   await Expense.deleteOne({ id: e.id });
   res.json({ ok: true, id: e.id });
+};
+
+// ---- Varavu (inwards) & Outward report (services/daybook.js): the money of every business under the ledger heads.
+
+// All of it is Cash Management's, so only a login that may see that (now: outside office hours, only when it is open to them) gets all; another sees the expenses alone.
+const CASH = ['cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'];
+const has = (req, ...keys) => keys.some(k => req.user.permissions.includes(k));
+const seesAll = req => has(req, ...CASH) && OH.allowed(req.user.access, 'GET', '/cash/overview').ok;
+
+// GET /api/expenses/daybook?from&to: the lines of the dates, newest first, and the money in and out of each module.
+exports.daybook = async (req, res) => {
+  const { from, to } = req.query;
+  if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates');
+  if (from > to) fail('The from date is after the to date');
+  const all = seesAll(req), [data, setting] = await Promise.all([loadMoves(to), Setting.findOne().select('daybookSecond').lean()]), second = (setting && setting.daybookSecond) || [];
+  const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense')), new Set(second));
+  const may = { expense: has(req, 'expenses'), cash: all && has(req, 'cashentry', 'cashapprove'), correct: all && has(req, 'cashcorrect'), second: all && has(req, 'auction') };
+  res.json({ from, to, today: today(), all, may, lines: list, ...D.summary(list), ...(may.second ? { second, groups: data.groups.map(g => ({ id: g.id, name: g.name, number: g.number })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) } : {}) });
+};
+
+// PUT /api/expenses/daybook/second { groupIds }: the chit groups whose collections go under 02ND Chit instead of V-CHIT. It changes this report only, for every date.
+exports.setSecond = async (req, res) => {
+  if (!seesAll(req)) fail('You do not have permission to do this', 403);
+  const ids = [...new Set((Array.isArray(req.body.groupIds) ? req.body.groupIds : fail('Choose the chit groups')).map(String))];
+  if ((await ChitGroup.countDocuments({ id: { $in: ids } })) !== ids.length) fail('No such chit group', 404);
+  const was = await Setting.findOneAndUpdate({}, { $set: { daybookSecond: ids } }).select('daybookSecond').lean();
+  res.locals.audit = { previous: { groupIds: (was && was.daybookSecond) || [] }, next: { groupIds: ids } };
+  res.json({ second: ids });
 };

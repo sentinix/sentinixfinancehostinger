@@ -43,6 +43,7 @@ const payoutMoneyPaise = p => (p.mode === 'company' ? 0 : p.amountPaise - (p.ded
 const refundMoneyPaise = x => Math.max(0, (x.refundPaise || 0) - (x.keptPaise || 0));
 
 // Every money movement in the existing records, as moves: { key, source, sourceId, date, head, dir, mode, amountPaise, groupId, groupName, memberName, what, ref }.
+// book: what only the Varavu & Outward report reads (services/daybook.js): the ledger head typed in, or what chooses it.
 // key ('<source>:<id>') names the record once, for verification links and drill-down. Lists hold the records as stored (reversed ones are left out here).
 function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], loans = [], finPayments = [], finExpenses = [], propPayments = [], propExpenses = [], borrowings = [], investorPayments = [], groupNames = {}, memberNames = {}, clientNames = {}, loanNos = {}, renterNames = {}, propertyNames = {} }) {
   const out = [], held = list => list.filter(x => x.status === 'held');
@@ -71,19 +72,19 @@ function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = []
     add('chit_company', e.id, { date: e.date, head: e.kind === 'disbursement' ? 'other_out' : 'other_in', mode: e.mode, amountPaise: e.cashPaise, groupId: e.groupId || ((e.allocations || [])[0] || {}).groupId || '', memberName: '',
       what: e.kind === 'disbursement' ? 'Company auction money given out' : 'Company auction money received back', ref: e.ref || '' });
   for (const x of expenses)   // the Expenses menu keeps no status (a wrong one is changed or deleted there); amount in rupees
-    add('expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: Math.round(Number(x.amount || 0) * 100), groupId: '', memberName: x.payee || '', what: `Expense · ${x.category || ''}`.trim(), ref: '' });
+    add('expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: Math.round(Number(x.amount || 0) * 100), groupId: '', memberName: x.payee || '', what: `Expense · ${x.category || ''}`.trim(), ref: '', book: { code: x.code || '', category: x.category || '', note: x.note || '' } });
   // Finance: a reversed entry is left out, as everywhere here. An advance used for interest moves no money (its amount is 0).
   for (const l of loans) { const d = l.disbursement || {}; if (d.date && !d.reversedDate)
     add('fin_loan', l.id, { date: d.date, head: 'other_out', mode: d.mode, amountPaise: l.principalPaise, groupId: '', memberName: clientNames[l.clientId] || '', what: `Loan given · ${l.loanNo}`, ref: d.reference || '' }); }
   for (const p of finPayments) if (p.status === 'posted' && (p.kind === 'receipt' || p.kind === 'refund'))
     add('fin_payment', p.id, { date: p.date, head: p.kind === 'refund' ? 'other_out' : 'other_in', mode: p.mode, amountPaise: Math.abs(p.amountPaise), groupId: '', memberName: clientNames[p.clientId] || '',
-      what: `${p.kind === 'refund' ? 'Loan advance paid back' : 'Loan collection'} · ${loanNos[p.loanId] || ''}`, ref: p.receiptNo || '' });
+      what: `${p.kind === 'refund' ? 'Loan advance paid back' : 'Loan collection'} · ${loanNos[p.loanId] || ''}`, ref: p.receiptNo || '', book: { interestPaise: (p.interestPaise || 0) + (p.chargesPaise || 0), principalPaise: p.principalPaise || 0 } });
   for (const x of finExpenses) if (x.status === 'posted')
-    add('fin_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.payee || '', what: `Finance expense · ${x.category}`, ref: '' });
+    add('fin_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.payee || '', what: `Finance expense · ${x.category}`, ref: '', book: { category: x.category, note: x.note || '' } });
   // Property: a part of the deposit used for dues or damages moves no money.
   for (const p of propPayments) if (p.status === 'posted' && PROP_WHAT[p.kind])
     add('prop_payment', p.id, { date: p.date, head: p.kind === 'refund' || p.kind === 'rentback' ? 'other_out' : 'other_in', mode: p.mode, amountPaise: p.amountPaise, groupId: '', memberName: renterNames[p.renterId] || '',
-      what: `${PROP_WHAT[p.kind]} · ${propertyNames[p.propertyId] || ''}`, ref: p.receiptNo || '' });
+      what: `${PROP_WHAT[p.kind]} · ${propertyNames[p.propertyId] || ''}`, ref: p.receiptNo || '', book: { kind: p.kind } });
   for (const x of propExpenses) if (x.status === 'posted')
     add('prop_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.paidTo || '', what: `Property expense · ${x.category} · ${propertyNames[x.propertyId] || ''}`, ref: x.no || '' });
   // Investor Borrowings: money borrowed comes in; interest goes out as an expense, less the TDS kept back (that is deposited later); principal returned goes out apart.
@@ -146,7 +147,7 @@ function txnMoves(txns = []) {
   return txns.filter(t => t.kind !== 'verify' && t.status !== 'reversed').map(t => ({
     key: `cash_txn:${t.id}`, source: 'cash_txn', sourceId: t.id, date: t.date, head: t.category === 'collection' && t.kind === 'received' ? 'collection' : t.category === 'payout' && t.kind === 'paid' ? 'payout' : TXN_HEAD[t.kind],
     dir: HEADS[TXN_HEAD[t.kind]].dir, mode: isTransfer(t) ? 'cash' : modeOf(t.mode), amountPaise: t.amountPaise, groupId: t.groupId || '', groupName: t.groupName || '', memberName: t.memberName || '',
-    what: (t.category === 'commission' ? 'Commission taken out by the owner' : TXN_WHAT[t.kind]) + (t.note ? ` · ${t.note}` : ''), ref: t.reference || '', pending: t.status !== 'confirmed', time: t.time || '', category: t.category || '', transfer: isTransfer(t) }));
+    book: { code: t.code || '', note: t.note || '' }, what: (t.category === 'commission' ? 'Commission taken out by the owner' : t.code || TXN_WHAT[t.kind]) + (t.note ? ` · ${t.note}` : ''), ref: t.reference || '', pending: t.status !== 'confirmed', time: t.time || '', category: t.category || '', transfer: isTransfer(t) }));
 }
 
 // All moves, each with `counts`: true only when it is confirmed cash. A record of unknown mode takes the mode its verification gives; without one it is "to verify".

@@ -4,6 +4,7 @@ const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt
 const { financeSettings } = require('../services/financeStore');
 const C = require('../services/cashInHand');
 const B = require('../services/chitDayBook');
+const D = require('../services/daybook');
 const { today, isDate, diffDays, dayOf, timeOf } = require('../utils/dates');
 const { fail } = require('../utils/http');
 
@@ -36,13 +37,13 @@ async function load(to) {
     ChitExit.find({ ...held, refundStatus: 'paid', refundDate: upTo }).select('id groupId memberName refundMode refundDate refundPaise keptPaise refundStatus status').lean(),
     ChitExcessPayback.find({ ...held, date: upTo }).select('id groupId memberId mode date amountPaise status').lean(),
     ChitCompanyEntry.find({ ...held, date: upTo }).select('id ref kind mode date cashPaise status allocations.groupId').lean(),
-    Expense.find({ date: upTo }).select('id date category amount mode payee').lean(),
+    Expense.find({ date: upTo }).select('id date category amount mode payee note code').lean(),
     CashTxn.find({ date: upTo }).lean(),
     CashDay.find({ date: upTo }).lean(),
     ChitGroup.find().select('id name number valuePaise months memberIds settledAt startDate').lean(),
     FinLoan.find({ 'disbursement.date': { $gt: '', $lte: to }, 'disbursement.reversedDate': { $in: ['', null] } }).select('id loanNo clientId principalPaise disbursement').lean(),
-    FinPayment.find({ status: 'posted', date: upTo, kind: { $in: ['receipt', 'refund'] } }).select('id receiptNo loanId clientId kind date amountPaise mode status').lean(),
-    FinExpense.find({ status: 'posted', date: upTo }).select('id date category amountPaise mode payee status').lean(),
+    FinPayment.find({ status: 'posted', date: upTo, kind: { $in: ['receipt', 'refund'] } }).select('id receiptNo loanId clientId kind date amountPaise principalPaise interestPaise chargesPaise mode status').lean(),
+    FinExpense.find({ status: 'posted', date: upTo }).select('id date category amountPaise mode payee note status').lean(),
     PropPayment.find({ status: 'posted', date: upTo, kind: { $in: ['rent', 'deposit', 'refund', 'rentback'] } }).select('id receiptNo propertyId renterId kind date amountPaise mode status').lean(),
     PropExpense.find({ status: 'posted', date: upTo }).select('id no propertyId date category amountPaise mode paidTo status').lean(), financeSettings(),
     InvestorBorrowing.find({ status: 'active', startDate: upTo }).select('id no name startDate principalPaise mode reference status').lean(),
@@ -133,7 +134,10 @@ async function readTxn(b) {
   const note = text(b.note), reference = text(b.reference, 100);
   if ((category === 'collection' || category === 'payout') && !reference && !note)
     fail('A collection or payout entered here must say why it is not in Chit (a reference or a remark): one already recorded in Chit is counted from there');
-  return { kind, date, time, amountPaise, mode, category, groupId, groupName, memberId, memberName, reference, note };
+  // code: the ledger head of the Varavu & Outward report ('' : none). A head that comes by itself from its own screen is refused: the money would count twice.
+  const code = text(b.code, 20);
+  if (code && !D.fitsTxn(code, kind)) fail(D.HEADS[code] && D.HEADS[code].entry === 'auto' ? `${code} comes by itself from its own screen; typed here it would count twice` : 'Choose a ledger head that fits this entry');
+  return { kind, code, date, time, amountPaise, mode, category, groupId, groupName, memberId, memberName, reference, note };
 }
 
 // POST /api/cash/transactions { kind, date, time?, amount, mode?, category?, groupId?, memberId?, memberName?, reference?, note? }: a new cash entry. It is counted at
@@ -143,7 +147,7 @@ exports.createTxn = async (req, res) => {
   await assertDayOpen(v.date, 'adding an entry for it');
   const approver = can(req.user, 'cashapprove');
   const t = await CashTxn.create({ ...v, status: approver ? 'confirmed' : 'pending', createdBy: req.user.username, ...(approver ? { approvedBy: req.user.username, approvedAt: nowIso() } : {}) });
-  res.locals.audit = { entityId: t.id, next: { kind: t.kind, date: t.date, amountPaise: t.amountPaise, mode: t.mode, status: t.status } };
+  res.locals.audit = { entityId: t.id, next: { kind: t.kind, ...(t.code ? { code: t.code } : {}), date: t.date, amountPaise: t.amountPaise, mode: t.mode, status: t.status } };
   res.status(201).json(t.toJSON());
 };
 
@@ -198,7 +202,7 @@ exports.correctTxn = async (req, res) => {
   const v = await readTxn({ ...t, amount: (t.amountPaise / 100).toFixed(2), ...req.body });
   await assertDayOpen(t.date, 'correcting an entry of it');
   if (v.date !== t.date) await assertDayOpen(v.date, 'moving an entry to it');
-  const before = { kind: t.kind, date: t.date, time: t.time, amountPaise: t.amountPaise, mode: t.mode, category: t.category, groupId: t.groupId, memberName: t.memberName, reference: t.reference, note: t.note };
+  const before = { kind: t.kind, code: t.code || '', date: t.date, time: t.time, amountPaise: t.amountPaise, mode: t.mode, category: t.category, groupId: t.groupId, memberName: t.memberName, reference: t.reference, note: t.note };
   const done = await CashTxn.findOneAndUpdate({ id: t.id, status: t.status }, { $set: v, $push: { edits: { at: nowIso(), by: req.user.username, reason, before } } }, { new: true }).lean();
   if (!done) fail('This entry was changed meanwhile; open it again', 409);
   res.locals.audit = { previous: before, next: v, reason };

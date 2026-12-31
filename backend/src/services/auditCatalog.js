@@ -15,6 +15,7 @@ const RULES = [
   R('POST /chit/groups/:id/exits', 'chit_member_discontinued', 'chit_group', 'id', { important: true, label: 'Chit member discontinued' }),
   R('POST /chit/auctions/:id/cash-draw', 'chit_cash_in_hand_taken', 'chit_cash_draw', null, { important: true, label: 'Chit payout taken from cash in hand (two or more auctions in a month)' }),
   R('POST /chit/cash-draws/:id/reverse', 'chit_cash_in_hand_reversed', 'chit_cash_draw', 'id', { important: true, label: 'Chit cash in hand entry reversed' }),
+  R('PUT /expenses/daybook/second', 'daybook_second_chit_set', 'setting', null, { label: 'Chit groups under 02ND Chit chosen (Varavu & Outward report)' }),
   R('POST /cash/transactions', 'cash_entry_added', 'cash_txn', null, { important: true, label: 'Cash entry added (Cash Management)' }),
   R('POST /cash/transactions/:id/approve', 'cash_entry_approved', 'cash_txn', 'id', { important: true, label: 'Cash entry approved' }),
   R('PUT /cash/transactions/:id', 'cash_entry_corrected', 'cash_txn', 'id', { important: true, label: 'Cash entry corrected' }),

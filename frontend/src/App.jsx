@@ -38,6 +38,7 @@ const Users = lazyPage(() => import('./pages/Users.jsx'));
 const Roles = lazyPage(() => import('./pages/Roles.jsx'));
 const Activity = lazyPage(() => import('./pages/Activity.jsx'));
 const Expenses = lazyPage(() => import('./pages/Expenses.jsx'));
+const Daybook = lazyPage(() => import('./pages/Daybook.jsx'));
 const Reports = lazyPage(() => import('./pages/Reports.jsx'));
 const Finance = lazyPage(() => import('./pages/Finance.jsx'));
 const Vegetables = lazyPage(() => import('./pages/Vegetables.jsx'));
@@ -110,8 +111,8 @@ const BUSINESSES = [
   { key: 'cash', en: 'Cash Management', ta: 'பண நிர்வாகம்', hint: 'Cash box, bank and every rupee in and out', pages: [
     ['/cash', 'Cash & Bank', 'ரொக்கம் & வங்கி', Cash, CASH_VIEW], ['/cash/transactions', 'Daily Cash Transactions', 'தினசரி ரொக்கப் பரிவர்த்தனைகள்', Cash, CASH_VIEW],
     ['/cash/handover', 'Agent Cash Handover', 'முகவர் ரொக்க ஒப்படைப்பு', AgentHandover, HANDOVER_VIEW], ['/cash/history', 'Cash Reconciliation History', 'ரொக்கச் சரிபார்ப்பு வரலாறு', Cash, CASH_VIEW], ['/cash/dues-report', 'Dues & Advance Report', 'நிலுவை & முன்பண அறிக்கை', Cash, CASH_VIEW]] },
-  { key: 'expenses', en: 'Expenses', ta: 'செலவுகள்', hint: 'What the business spends', pages: [
-    ['/expenses', 'Expenses', 'செலவுகள்', Expenses, ['expenses']]] }
+  { key: 'expenses', en: 'Expenses', ta: 'செலவுகள்', hint: 'Money in and out by ledger head', pages: [
+    ['/expenses', 'Varavu & Outward', 'வரவு & செலவு', Daybook, ['expenses', ...CASH_VIEW]], ['/expenses/list', 'Expenses List', 'செலவுப் பட்டியல்', Expenses, ['expenses']]] }
 ];
 // The menu of each business in sections (menu → sub-menus). A page not listed stays at the top (the dashboard). The section of the page open is always shown;
 // the others open and close with a click, and that is remembered on this device.
@@ -139,7 +140,7 @@ const MENU_GROUPS = {
     ['more', 'Reports & settings', 'அறிக்கைகள் & அமைப்புகள்', ['/finance/reports', '/finance/pl', '/finance/tds', '/finance/settings']]
   ]
 };
-const ROOTS = ['/veg', '/chit', '/finance', '/property', '/cash'];
+const ROOTS = ['/veg', '/chit', '/finance', '/property', '/cash', '/expenses'];
 const inPath = (loc, path) => loc === path || (!ROOTS.includes(path) && loc.startsWith(path + '/'));
 const readOpen = () => { try { return JSON.parse(localStorage.getItem('nf-menu-open') || '{}') || {}; } catch (e) { return {}; } };
 const COMMON = [

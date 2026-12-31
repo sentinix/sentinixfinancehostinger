@@ -73,6 +73,8 @@ const P = {
   '/chit/passbook': 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 17v5H6.5A2.5 2.5 0 0 1 4 19.5M8 7h8M8 11h6',
   '/chit/dues': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
   '/chit/reports': 'M4 20V10M10 20V4M16 20v-7M21 20H3',
+  '/expenses': 'M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4',
+  '/expenses/list': 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   '/client-ledger': 'M4 4h16v16H4zM4 10h16M12 10v10M7 7h2'
 };
 export function NavIcon({ path }) {

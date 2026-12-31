@@ -6,6 +6,7 @@ import { Head } from '../components/parts.jsx';
 import { ConfirmButton } from '../chit/ConfirmButton.jsx';
 import { RangeBar, ReportTable, Tiles, group, presets, rangeText } from '../reports/common.jsx';
 import { money } from '../utils/format.js';
+import { EXPENSE_HEADS } from '../daybook/heads.js';
 
 // Shown in the category list before any has been used; the owner can type any other.
 export const STARTER_CATEGORIES = ['Salary', 'Rent', 'Electricity', 'Transport', 'Tea & food', 'Repairs', 'Phone & internet', 'Stationery', 'Agent commission', 'Bank charges', 'Other'];
@@ -16,7 +17,7 @@ const FOR = { common: ['Common (shared)', 'பொது'], chit: ['Chit', 'ச�
 // What the business spends: add, change and delete expenses, and see them by date, category and search. They also show up in Reports.
 export default function Expenses({ ctx }) {
   const { data, L, toast } = ctx, today = data.today;
-  const blank = () => ({ date: today, category: '', module: 'common', amount: '', mode: data.modes[0] || '', payee: '', note: '' });
+  const blank = () => ({ date: today, category: '', module: 'common', code: '', amount: '', mode: data.modes[0] || '', payee: '', note: '' });
   const [f, setF] = useState(blank), [editing, setEditing] = useState(null), [busy, setBusy] = useState(false);
   const [range, setRange] = useSticky('exp-range', () => { const [, , [from, to]] = presets(today)[0]; return { from, to }; });
   const [q, setQ] = useState(''), [cat, setCat] = useState('');
@@ -37,7 +38,7 @@ export default function Expenses({ ctx }) {
       toast(editing ? 'Expense updated' : 'Expense saved'); setEditing(null); setF(blank()); await load();
     } catch (x) { toast(x.message); } finally { setBusy(false); }
   };
-  const edit = x => { setEditing(x.id); setF({ date: x.date, category: x.category, module: x.module || 'common', amount: String(x.amount), mode: x.mode, payee: x.payee, note: x.note }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const edit = x => { setEditing(x.id); setF({ date: x.date, category: x.category, module: x.module || 'common', code: x.code || '', amount: String(x.amount), mode: x.mode, payee: x.payee, note: x.note }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const remove = async x => {
     try { await api('/expenses/' + x.id, 'DELETE'); toast('Expense deleted'); if (editing === x.id) { setEditing(null); setF(blank()); } await load(); } catch (e) { toast(e.message); }
   };
@@ -55,6 +56,7 @@ export default function Expenses({ ctx }) {
             <label className="field">Category<input type="text" list="expense-categories" value={f.category} maxLength="40" required placeholder="Pick or type a new one" onChange={set('category')} />
               <datalist id="expense-categories">{categories.map(c => <option key={c} value={c} />)}</datalist></label>
             <label className="field">{L('For', 'எதற்காக')}<select value={f.module} onChange={set('module')}>{Object.entries(FOR).map(([k, t]) => <option key={k} value={k}>{L(...t)}</option>)}</select></label>
+            <label className="field">{L('Ledger head', 'கணக்குத் தலைப்பு')}<select value={f.code} onChange={set('code')}><option value="">{L('By category', 'வகையின்படி')}</option>{Object.keys(EXPENSE_HEADS).map(c => <option key={c}>{c}</option>)}</select></label>
             <label className="field">Paid by<select value={f.mode} onChange={set('mode')}><option value="">Not noted</option>{data.modes.map(m => <option key={m}>{m}</option>)}</select></label>
             <label className="field">Paid to<input type="text" value={f.payee} maxLength="80" placeholder="Person or shop (optional)" onChange={set('payee')} /></label>
             <label className="field">Note<input type="text" value={f.note} maxLength="200" placeholder="Optional" onChange={set('note')} /></label>

@@ -10,6 +10,7 @@ const expenseSchema = new Schema({
   category: { type: String, required: true, trim: true, maxlength: 40 },
   amount: { type: Number, required: true, min: 0.01 },
   module: { type: String, enum: ['chit', 'finance', 'common'], default: 'common' },   // the business it was for; common: shared (and every expense from before this was asked)
+  code: { type: String, default: '', maxlength: 20 },   // its ledger head on the Varavu & Outward report; '': by its category (services/daybook.js expenseCode)
   mode: { type: String, default: '', trim: true, maxlength: 40 },
   payee: { type: String, default: '', trim: true, maxlength: 80 },     // who was paid
   note: { type: String, default: '', trim: true, maxlength: 200 },

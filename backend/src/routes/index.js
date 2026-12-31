@@ -571,6 +571,8 @@ r.post('/investors/borrowings/:id/payments', iWrite, inv.pay);
 r.post('/investors/payments/:id/reverse', iWrite, inv.reversePayment);
 
 // ---- Expenses (what the business spends): signed in AND the 'expenses' permission
+r.get('/expenses/daybook', can('expenses', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'), expenses.daybook);   // Varavu & Outward report: all the money only for a login that may see the cash
+r.put('/expenses/daybook/second', can('auction'), expenses.setSecond);
 r.use('/expenses', can('expenses'));
 r.get('/expenses', expenses.list);
 r.post('/expenses', expenses.create);

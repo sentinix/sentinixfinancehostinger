@@ -16,6 +16,7 @@ const cashTxnSchema = new Schema({
   amountPaise: { type: Number, required: true, min: 0 },
   mode: { type: String, enum: ['cash', 'upi', 'bank'], default: 'cash' },
   category: { type: String, enum: ['collection', 'payout', 'expense', 'other', 'transfer', 'commission', ''], default: 'other' },   // what it was for: a collection or payout not entered in Chit, an expense, the owner taking commission out (paid), other
+  code: { type: String, default: '', maxlength: 20 },   // its ledger head on the Varavu & Outward report (services/daybook.js)
   groupId: { type: String, default: '' }, groupName: { type: String, default: '' },
   memberId: { type: String, default: '' }, memberName: { type: String, default: '', maxlength: 100 },
   reference: { type: String, default: '', maxlength: 100 },   // the related collection, payout or expense reference (receipt no., voucher…)
