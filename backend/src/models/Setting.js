@@ -33,6 +33,7 @@ const settingSchema = new Schema({
   vegSeq: { type: Schema.Types.Mixed, default: () => ({}) },     // Vegetables wholesale: the last number of each kind (Patti, batch, invoice…): services/vegStore.nextVegNo
   veg: { type: Schema.Types.Mixed, default: () => ({}) },        // Vegetables wholesale settings: services/vegStore.vegSettings
   finance: { type: Schema.Types.Mixed, default: () => ({}) },   // Finance settings (defaults for new loans, grace days, allocation…): services/financeStore.js
+  daybookSecond: { type: [String], default: [] },       // the chit groups kept under 02ND Chit on the Varavu & Outward report
   deletePwHash: { type: String, default: '' }           // bcrypt hash of the delete password ('' = none set); never sent to the browser
 }, withOptions());
 
