@@ -8,10 +8,17 @@ import { setFinLang } from '../finance/i18n.js';
 import Dates from '../investors/Dates.jsx';
 import { download } from '../utils/format.js';
 import EntryForm from '../daybook/EntryForm.jsx';
-import { MODULES, OUTWARD, VARAVU, gather, modeText, moduleText, particulars } from '../daybook/heads.js';
+import { MODULES, OUTWARD, VARAVU, gather, modeText, moduleText, particulars, split } from '../daybook/heads.js';
 
 const signed = p => (p < 0 ? '−' : p > 0 ? '+' : '') + inr(Math.abs(p));
 const NONE = '-';   // the lines with no ledger head, in the head filter
+
+// The cash and the bank / UPI part of a total, as rows of a table of four columns.
+function SplitRows({ L, by }) {
+  const tone = p => 'r num ' + (p < 0 ? 'neg' : p > 0 ? 'pos' : '');
+  return <>{by.rows.map(r => <tr key={r.key} className="db-part"><td>{L(r.en, r.ta)}</td><td className="r num">{inr(r.inPaise)}</td><td className="r num">{inr(r.outPaise)}</td><td className={tone(r.netPaise)}>{signed(r.netPaise)}</td></tr>)}
+    {by.after && by.after.map(([en, ta, p]) => <tr key={en} className="db-part db-after"><td colSpan={3}>{L(en, ta)}</td><td className={tone(p)}>{signed(p)}</td></tr>)}</>;
+}
 
 // The chit groups whose collections go under 02ND Chit.
 function SecondChit({ ctx, groups, second, onSaved }) {
@@ -32,6 +39,7 @@ export default function Daybook({ ctx }) {
   const { data, error, loading, reload } = useLoad(() => api(`/expenses/daybook?from=${range.from}&to=${range.to}`), [range.from, range.to]), may = data ? data.may : {};
   const match = useMemo(() => (data ? data.lines : []).filter(l => (module === 'all' || l.module === module) && (!code || (code === NONE ? !l.code : l.code === code))), [data, module, code]);
   const rows = useMemo(() => (each ? match : gather(match)).map(l => ({ ...l, inPaise: l.dir === 'in' ? l.amountPaise : null, outPaise: l.dir === 'out' ? l.amountPaise : null })), [match, each]);
+  const filtered = module !== 'all' || !!code, allBy = useMemo(() => split(data ? data.lines : []), [data]), by = useMemo(() => split(match), [match]);
   const add = f => match.filter(f).reduce((t, l) => t + l.amountPaise, 0), totals = { inPaise: add(l => l.counts && l.dir === 'in'), outPaise: add(l => l.counts && l.dir === 'out') };
   const moved = add(l => l.transfer && !l.pending), waiting = add(l => l.pending), chits = match.filter(l => l.auto && ['V-CHIT', '02ND Chit'].includes(l.code)).length > 1;
   const open = (dir, edit, expense) => ctx.openSheet(<EntryForm ctx={ctx} dir={dir} may={may} edit={edit} expense={expense} onSaved={reload} />);
@@ -46,12 +54,17 @@ export default function Daybook({ ctx }) {
   const about = [`${dateText(range.from)} to ${dateText(range.to)}`, module !== 'all' && moduleText(x => x, module), code && (code === NONE ? 'No ledger head' : code)].filter(Boolean).join(' · '), title = 'Varavu (Inwards) & Outward Report', off = rows.some(l => !l.counts);
   const report = () => ({ title, columns: [{ key: 'date', label: 'Date' }, { key: 'code', label: 'Ledger head' }, { key: 'module', label: 'Module' }, { key: 'party', label: 'Party' }, { key: 'details', label: 'Details' }, { key: 'mode', label: 'Mode' }, { key: 'inPaise', label: 'Varavu', type: 'money' }, { key: 'outPaise', label: 'Outward', type: 'money' }, ...(off ? [{ key: 'offPaise', label: 'Not in total', type: 'money' }] : [])],
     totals, rows: rows.map(l => { const en = x => x, [party, details] = particulars(en, l); return { date: dateText(l.date), code: l.code || 'No head', module: moduleText(en, l.module), party, details: [details, l.pending && 'waiting for approval'].filter(Boolean).join(' · '), mode: modeText(en, l.mode), inPaise: l.counts ? l.inPaise : null, outPaise: l.counts ? l.outPaise : null, offPaise: l.counts ? null : l.amountPaise }; }) });
+  const partRows = s => [...s.rows.map(r => [r.en, r.inPaise, r.outPaise, r.netPaise]), ...(s.after || []).map(([en, , p]) => [en, null, null, p])];
+  // The CSV ends with the same split, under the total's own columns.
+  const csv = () => { const r = report(), at = r.columns.findIndex(c => c.key === 'inPaise'), blank = Array(at - 1).fill(''), rs = p => (p == null ? '' : (p / 100).toFixed(2));
+    return [reportCsv(r), ...by.rows.map(x => [x.en, ...blank, rs(x.inPaise), rs(x.outPaise)]), ...(by.after || []).map(([en, , p]) => [en, ...blank, ...(p < 0 ? ['', rs(-p)] : [rs(p), ''])])].map(x => (typeof x === 'string' ? x : x.map(v => `"${v}"`).join(','))).join('\r\n'); };
   const print = () => {
-    const sum = { title: 'By module', columns: [{ label: 'Module' }, { label: 'Varavu', money: true }, { label: 'Outward', money: true }, { label: 'Net', money: true }], rows: data.rows.map(r => [moduleText(x => x, r.module), r.inPaise, r.outPaise, r.netPaise]), foot: ['Total', data.total.inPaise, data.total.outPaise, data.total.netPaise] }, full = module === 'all' && !code;
+    const sum = { title: 'By module', columns: [{ label: 'Module' }, { label: 'Varavu', money: true }, { label: 'Outward', money: true }, { label: 'Net', money: true }], rows: data.rows.map(r => [moduleText(x => x, r.module), r.inPaise, r.outPaise, r.netPaise]), foot: ['Total', data.total.inPaise, data.total.outPaise, data.total.netPaise] };
+    const parts = tableHtml({ ...sum, columns: [{ label: 'Cash and bank' }, ...sum.columns.slice(1)], rows: partRows(by), foot: null }, true);
     // On paper the module is left out: the details name it, and they get its room.
     const r = report(), main = exportTable({ ...r, columns: r.columns.filter(c => c.key !== 'module') }, about, { big: true });
     main.columns[1].nowrap = main.columns[4].nowrap = main.columns[3].wide = true;
-    printPage(title, full && data.all ? tableHtml({ ...sum, title, subtitle: about }) + tableHtml(main, true) : tableHtml(main), { big: true });
+    printPage(title, !filtered && data.all ? tableHtml({ ...sum, title, subtitle: about }) + parts + tableHtml(main, true) : tableHtml(main) + parts, { big: true });
   };
   const heads = (label, list) => <optgroup label={label}>{list.map(([c, en, ta]) => <option key={c} value={c}>{c} — {L(en, ta)}</option>)}</optgroup>;
   const cols = [
@@ -68,22 +81,24 @@ export default function Daybook({ ctx }) {
         {may.cash && <button type="button" className="btn db-in" onClick={() => open('in')}>{L('+ Add Varavu (Inward)', '+ வரவு சேர்')}</button>}
         {(may.cash || may.expense) && <button type="button" className="btn pri" onClick={() => open('out')}>{L('+ Add Outward / Expense', '+ செலவு சேர்')}</button>}</FinHead>
       <div className="iv-filter"><Dates L={L} today={day} range={range} onRange={setRange} first={[L('Today', 'இன்று'), { from: day, to: day }]} />
-        <div className="iv-acts"><button type="button" className="btn fquiet" disabled={!rows.length} onClick={print}>{L('Print', 'அச்சிடு')}</button><button type="button" className="btn fquiet" disabled={!rows.length} onClick={() => download(`varavu-outward-${range.from}-to-${range.to}.csv`, reportCsv(report()), 'text/csv;charset=utf-8')}>{L('Export Excel (.csv)', 'Excel (.csv)')}</button></div></div>
+        <div className="iv-acts"><button type="button" className="btn fquiet" disabled={!rows.length} onClick={print}>{L('Print', 'அச்சிடு')}</button><button type="button" className="btn fquiet" disabled={!rows.length} onClick={() => download(`varavu-outward-${range.from}-to-${range.to}.csv`, csv(), 'text/csv;charset=utf-8')}>{L('Export Excel (.csv)', 'Excel (.csv)')}</button></div></div>
       <ErrorBox error={error} retry={reload} />
       {!data ? loading && <Loading /> : <>
         {data.all ? <div className="panel db-sum"><div className="scroll"><table>
           <thead><tr><th>{L('Module', 'பிரிவு')}</th><th className="r">{L('Total Varavu (in)', 'மொத்த வரவு')}</th><th className="r">{L('Total Outward', 'மொத்த செலவு')}</th><th className="r">{L('Net cash flow', 'நிகரம்')}</th></tr></thead>
           <tbody>{data.rows.map(r => <tr key={r.module}><td><b>{moduleText(L, r.module)}</b></td><td className="r num">{inr(r.inPaise)}</td><td className="r num">{inr(r.outPaise)}</td><td className={'r num ' + (r.netPaise < 0 ? 'neg' : r.netPaise > 0 ? 'pos' : '')}><b>{signed(r.netPaise)}</b></td></tr>)}</tbody>
-          <tfoot><tr><td>{L('Total', 'மொத்தம்')}</td><td className="r num">{inr(data.total.inPaise)}</td><td className="r num">{inr(data.total.outPaise)}</td><td className={'r num ' + (data.total.netPaise < 0 ? 'neg' : 'pos')}>{signed(data.total.netPaise)}</td></tr></tfoot></table></div></div>
+          <tfoot><tr><td>{L('Total', 'மொத்தம்')}</td><td className="r num">{inr(data.total.inPaise)}</td><td className="r num">{inr(data.total.outPaise)}</td><td className={'r num ' + (data.total.netPaise < 0 ? 'neg' : 'pos')}>{signed(data.total.netPaise)}</td></tr><SplitRows L={L} by={allBy} /></tfoot></table></div></div>
           : <p className="sub">{L('Your login shows the expenses only. The rest needs the Cash Management permission.', 'உங்கள் கணக்கில் செலவுகள் மட்டும் தெரியும். மற்றவைக்குப் பண நிர்வாக அனுமதி தேவை.')}</p>}
         <div className="db-bar">
           {data.all && <div className="filters seg" role="group" aria-label={L('Module', 'பிரிவு')}>{[['all', L('All', 'அனைத்தும்')], ...MODULES.filter(m => m[0] || data.lines.some(l => !l.module)).map(m => [m[0], L(m[1], m[2])])].map(([k, t]) => <button key={k} type="button" aria-pressed={module === k} onClick={() => { setModule(k); setCode(''); }}>{t}</button>)}</div>}
-          <div className="iv-filter"><label>{L('Ledger head', 'கணக்குத் தலைப்பு')}<select value={code} onChange={e => { setCode(e.target.value); setModule('all'); }}><option value="">{L('All ledger heads', 'அனைத்துத் தலைப்புகள்')}</option>{data.all && heads(L('Varavu (in)', 'வரவு'), VARAVU)}{heads(L('Outward', 'செலவு'), OUTWARD)}<option value={NONE}>{L('No ledger head', 'தலைப்பு இல்லை')}</option></select></label>
+          <div className="iv-filter"><label>{L('Ledger Code', 'கணக்குக் குறியீடு')}<select value={code} onChange={e => { setCode(e.target.value); setModule('all'); }}><option value="">{L('All ledger codes', 'அனைத்துக் குறியீடுகள்')}</option>{data.all && heads(L('Varavu (in)', 'வரவு'), VARAVU)}{heads(L('Outward', 'செலவு'), OUTWARD)}<option value={NONE}>{L('No ledger head', 'தலைப்பு இல்லை')}</option></select></label>
             {chits && <label className="iv-check db-each"><input type="checkbox" checked={each} onChange={e => setEach(e.target.checked)} />{L('Show every chit receipt', 'ஒவ்வொரு சீட்டு ரசீதும்')}</label>}
             {may.second && <button type="button" className="btn fquiet" onClick={() => ctx.openSheet(<SecondChit ctx={ctx} groups={data.groups} second={data.second} onSaved={reload} />)}>{L('Set 02ND Chit groups', '02ND Chit குழுக்கள்')}</button>}
             {may.expense && <Link className="btn fquiet" to="/expenses/list">{L('Expenses list', 'செலவுப் பட்டியல்')}</Link>}</div>
         </div>
         <DataTable rows={rows} columns={cols} totals={totals} pageSize={50} empty={L('No money in or out on these dates.', 'இந்தத் தேதிகளில் வரவு செலவு இல்லை.')} />
+        {(filtered || !data.all) && rows.length > 0 && <div className="panel db-sum"><div className="scroll"><table><thead><tr><th>{L('Total of this list', 'இந்தப் பட்டியலின் மொத்தம்')}</th><th className="r">{L('Varavu (in)', 'வரவு')}</th><th className="r">{L('Outward', 'செலவு')}</th><th className="r">{L('Net', 'நிகரம்')}</th></tr></thead>
+          <tbody><SplitRows L={L} by={by} /></tbody></table></div></div>}
         {(moved > 0 || waiting > 0) && <p className="sub">{[moved > 0 && L(`Cash ↔ bank transfers of ${inr(moved)} are listed but not added: the money only changed place.`, `ரொக்கம் ↔ வங்கி மாற்றம் ${inr(moved)} மொத்தத்தில் சேராது.`), waiting > 0 && L(`${inr(waiting)} waits for approval in Cash Management.`, `${inr(waiting)} பண நிர்வாகத்தில் ஒப்புதலுக்காக உள்ளது.`)].filter(Boolean).join(' ')}</p>}
       </>}
     </div>
