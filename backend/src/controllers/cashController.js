@@ -1,6 +1,6 @@
 // Cash Management: Actual cash in hand, Daily cash transactions and Cash reconciliation history (services/cashInHand.js). It reads the existing records and keeps
 // its own entries (CashTxn) and day counts (CashDay); it never writes to a Chit record and never reads or changes the Final report.
-const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt, ChitPayout, ChitExit, ChitExcessPayback, ChitCompanyEntry, Expense, CashTxn, CashDay, User, FinLoan, FinPayment, FinExpense, FinClient, PropPayment, PropExpense, PropProperty, PropTenant } = require('../models');
+const { ChitGroup, ChitMember, ChitAuction, ChitPayment, ChitWallet, ChitBadDebt, ChitPayout, ChitExit, ChitExcessPayback, ChitCompanyEntry, Expense, CashTxn, CashDay, User, FinLoan, FinPayment, FinExpense, FinClient, PropPayment, PropExpense, PropProperty, PropTenant, InvestorBorrowing, InvestorPayment } = require('../models');
 const { financeSettings } = require('../services/financeStore');
 const C = require('../services/cashInHand');
 const B = require('../services/chitDayBook');
@@ -28,7 +28,7 @@ function range(q) {
 // Everything the calculation needs, up to `to`: the existing records (read only), Cash Management's own entries and day counts.
 async function load(to) {
   const held = { status: 'held' }, upTo = { $lte: to };
-  const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups, loans, finPayments, finExpenses, propPayments, propExpenses, fin] = await Promise.all([
+  const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups, loans, finPayments, finExpenses, propPayments, propExpenses, fin, borrowings, investorPayments] = await Promise.all([
     ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('id kind mode date amountPaise lateFeePaise status groupId memberId month receiptNo').lean(),
     ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('id kind mode date amountPaise status memberId receiptNo').lean(),
     ChitBadDebt.find({ 'entries.0': { $exists: true } }).select('id name entries').lean(),
@@ -44,14 +44,16 @@ async function load(to) {
     FinPayment.find({ status: 'posted', date: upTo, kind: { $in: ['receipt', 'refund'] } }).select('id receiptNo loanId clientId kind date amountPaise mode status').lean(),
     FinExpense.find({ status: 'posted', date: upTo }).select('id date category amountPaise mode payee status').lean(),
     PropPayment.find({ status: 'posted', date: upTo, kind: { $in: ['rent', 'deposit', 'refund', 'rentback'] } }).select('id receiptNo propertyId renterId kind date amountPaise mode status').lean(),
-    PropExpense.find({ status: 'posted', date: upTo }).select('id no propertyId date category amountPaise mode paidTo status').lean(), financeSettings()]);
+    PropExpense.find({ status: 'posted', date: upTo }).select('id no propertyId date category amountPaise mode paidTo status').lean(), financeSettings(),
+    InvestorBorrowing.find({ status: 'active', startDate: upTo }).select('id no name startDate principalPaise mode reference status').lean(),
+    InvestorPayment.find({ status: 'posted', date: upTo }).select('id voucherNo borrowingId borrowingNo name date interestPaise tdsPaise principalPaise mode status').lean()]);
   const nameMap = async (Model, list, key, field = 'name') => { const ids = [...new Set(list.map(x => x[key]))]; return ids.length ? Object.fromEntries((await Model.find({ id: { $in: ids } }).select('id ' + field).lean()).map(x => [x.id, x[field]])) : {}; };
   const [clientNames, loanNos, renterNames, propertyNames] = await Promise.all([nameMap(FinClient, [...loans, ...finPayments], 'clientId'), nameMap(FinLoan, finPayments, 'loanId', 'loanNo'),
     nameMap(PropTenant, propPayments, 'renterId'), nameMap(PropProperty, [...propPayments, ...propExpenses], 'propertyId')]);
   const memberIds = [...new Set([...payments, ...deposits, ...payouts, ...paybacks].map(x => x.memberId).filter(Boolean))];
   const memberNames = Object.fromEntries((await ChitMember.find({ id: { $in: memberIds } }).select('id name').lean()).map(m => [m.id, m.name]));
   const groupNames = Object.fromEntries(groups.map(g => [g.id, g.name]));
-  const sources = C.sourceMoves({ payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, loans, finPayments, finExpenses, propPayments, propExpenses, groupNames, memberNames, clientNames, loanNos, renterNames, propertyNames });
+  const sources = C.sourceMoves({ payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, loans, finPayments, finExpenses, propPayments, propExpenses, borrowings, investorPayments, groupNames, memberNames, clientNames, loanNos, renterNames, propertyNames });
   const moves = C.settleOldDays(C.allMoves({ sources, txns }), days);
   const startDay = days.find(d => d.start) || (await CashDay.findOne({ start: true }).lean());
   const start = startDay ? { date: startDay.date, openingPaise: startDay.startOpeningPaise, verifiedBy: startDay.startVerifiedBy, by: startDay.startBy, note: startDay.startNote || '' } : null;
@@ -167,8 +169,8 @@ exports.overview = async (req, res) => {
 // When and by whom the day's Finance, Property and Expenses entries and Cash Management's own were saved (aboutEntries has the chit ones).
 async function aboutOthers(date) {
   const pick = 'id by createdBy createdAt collectedBy', at = { date }, about = {};
-  const lists = await Promise.all([['fin_payment', FinPayment], ['fin_expense', FinExpense], ['prop_payment', PropPayment], ['prop_expense', PropExpense], ['expense', Expense], ['cash_txn', CashTxn]]
-    .map(async ([source, Model]) => [source, await Model.find(at).select(pick).lean()]));
+  const lists = await Promise.all([['fin_payment', FinPayment], ['fin_expense', FinExpense], ['prop_payment', PropPayment], ['prop_expense', PropExpense], ['expense', Expense], ['cash_txn', CashTxn], ['inv_interest', InvestorPayment], ['inv_principal', InvestorPayment], ['inv_borrowing', InvestorBorrowing, 'startDate']]
+    .map(async ([source, Model, on]) => [source, await Model.find(on ? { [on]: date } : at).select(pick).lean()]));
   for (const [source, list] of lists) for (const x of list) about[`${source}:${x.id}`] = { by: x.collectedBy || x.by || x.createdBy || '', ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), time: timeOf(x.createdAt) } : {}) };
   // A loan can be written before the money is given: the time it was given is kept with the disbursement.
   for (const l of await FinLoan.find({ 'disbursement.date': date }).select('id disbursement').lean()) { const t = new Date(l.disbursement.at || NaN), ok = !Number.isNaN(+t); about[`fin_loan:${l.id}`] = { by: l.disbursement.by || '', ...(ok ? { enteredAt: t.toISOString(), time: timeOf(t) } : {}) }; }

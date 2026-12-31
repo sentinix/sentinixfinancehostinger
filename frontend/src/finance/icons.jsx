@@ -12,6 +12,7 @@ const P = {
   '/finance/pl': 'M3 3v18h18M7 14l4-4 3 3 5-6',
   '/finance/tds': 'M4 2h16v20l-3-2-3 2-2-2-2 2-3-2-3 2zM8 8h8M8 12h8',
   '/finance/reports': 'M18 20V10M12 20V4M6 20v-6',
+  '/investors': 'M3 21h18M5 21V10M9.5 21V10M14.5 21V10M19 21V10M3 10l9-6 9 6z',
   '/veg': 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',
   '/veg/pattis': 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
   '/veg/arrival-entry': 'M12 5v14M5 12h14',

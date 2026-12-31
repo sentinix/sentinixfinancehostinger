@@ -17,6 +17,8 @@ const settingSchema = new Schema({
   finClientSeq: { type: Number, default: 0, min: 0 },  // Finance: last client number (CL-0001…), finance transaction number (FN-0001…) and receipt number (FR-0001…)
   finLoanSeq: { type: Number, default: 0, min: 0 },
   finReceiptSeq: { type: Number, default: 0, min: 0 },
+  invBorrowSeq: { type: Number, default: 0, min: 0 },   // Investor Borrowings: last borrowing (IB-0001…) and payment voucher (IP-0001…) numbers
+  invPaymentSeq: { type: Number, default: 0, min: 0 },
   chitCompanySeq: { type: Number, default: 0, min: 0 },       // Chit company auctions: last auction reference (CA-0001…) and settlement entry reference (CE-0001…)
   chitCompanyEntrySeq: { type: Number, default: 0, min: 0 },
   propRenterSeq: { type: Number, default: 0, min: 0 },   // Property: last renter (RT-0001…), agreement (AG-0001…), receipt (PR-0001…) and expense (PE-0001…) numbers

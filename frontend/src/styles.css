@@ -21,8 +21,8 @@ body{margin:0}
   /* the side menu: deep slate in light and in dark */
   --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-soft:#CBD5E1; --rail-on:#10B981; --rail-on-ink:#34D399; --rail-on-bg:rgba(16,185,129,.14); --rail-on-line:rgba(16,185,129,.4);
   /* modules: each business has one colour, for its dot, its open menu item, its chosen tab and its buttons (cards, banners and tables stay neutral or emerald) */
-  --mod-chit:#0F5132; --mod-finance:#D97706; --mod-property:#1D4ED8; --mod-cash:#0D9488; --mod-expenses:#E11D48; --mod-vegetables:#4D7C0F;
-  --mod-chit-hover:#0A3622; --mod-finance-hover:#B45309; --mod-property-hover:#1E40AF; --mod-cash-hover:#0F766E; --mod-expenses-hover:#BE123C; --mod-vegetables-hover:#3F6212;
+  --mod-chit:#0F5132; --mod-finance:#D97706; --mod-property:#1D4ED8; --mod-cash:#0D9488; --mod-expenses:#E11D48; --mod-vegetables:#4D7C0F; --mod-investors:#7C3AED;
+  --mod-chit-hover:#0A3622; --mod-finance-hover:#B45309; --mod-property-hover:#1E40AF; --mod-cash-hover:#0F766E; --mod-expenses-hover:#BE123C; --mod-vegetables-hover:#3F6212; --mod-investors-hover:#6D28D9;
   --mod-ink:#FFFFFF;
   /* the sign-in picture: dark in both themes, so its text is always light */
   --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
@@ -49,8 +49,8 @@ body{margin:0}
   --overdue:#F87171; --overdue-bg:rgba(239,68,68,.15); --overdue-strong:rgba(239,68,68,.28); --overdue-ink:#090D16;
   --live:#60A5FA; --live-bg:rgba(59,130,246,.15);
   --head-bg:#111827; --head-ink:#F8FAFC; --head-mute:#94A3B8; --head-edge:#10B981; --thead-bg:#1E293B; --thead-ink:#F8FAFC;
-  --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635;
-  --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-vegetables-hover:#BEF264;
+  --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635; --mod-investors:#A78BFA;
+  --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-vegetables-hover:#BEF264; --mod-investors-hover:#C4B5FD;
   --mod-ink:#090D16;
   --wa-chat:#0B141A; --wa-bubble:#005C4B; --wa-ink:#E9EDEF;
   --next-from:#04231A; --next-to:#111827; --next-edge:rgba(16,185,129,.4);
@@ -265,9 +265,10 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 .biz-property{--dot:var(--mod-property);--rgb:96,165,250} nav[data-in="property"]{--rgb:96,165,250} :is(main,.ov)[data-in="property"],.dash.biz-property,.report-tabs .biz-property{--act:var(--mod-property);--act-hover:var(--mod-property-hover);--act-ink:var(--mod-ink)}
 .biz-cash{--dot:var(--mod-cash);--rgb:45,212,191} nav[data-in="cash"]{--rgb:45,212,191} :is(main,.ov)[data-in="cash"],.dash.biz-cash,.report-tabs .biz-cash{--act:var(--mod-cash);--act-hover:var(--mod-cash-hover);--act-ink:var(--mod-ink)}
 .biz-expenses{--dot:var(--mod-expenses);--rgb:251,113,133} nav[data-in="expenses"]{--rgb:251,113,133} :is(main,.ov)[data-in="expenses"],.dash.biz-expenses,.report-tabs .biz-expenses{--act:var(--mod-expenses);--act-hover:var(--mod-expenses-hover);--act-ink:var(--mod-ink)}
+.biz-investors{--dot:var(--mod-investors);--rgb:167,139,250} nav[data-in="investors"]{--rgb:167,139,250} :is(main,.ov)[data-in="investors"],.dash.biz-investors,.report-tabs .biz-investors{--act:var(--mod-investors);--act-hover:var(--mod-investors-hover);--act-ink:var(--mod-ink)}
 .biz-veg{--dot:var(--mod-vegetables);--rgb:163,230,53} nav[data-in="veg"]{--rgb:163,230,53} :is(main,.ov)[data-in="veg"],.dash.biz-veg,.report-tabs .biz-veg{--act:var(--mod-vegetables);--act-hover:var(--mod-vegetables-hover);--act-ink:var(--mod-ink)}
 /* The side menu is dark in both themes, so it always uses the dark-mode colours: a 15% tint and a 40% edge of the module's own colour. */
-.rail{--mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635;}
+.rail{--mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635; --mod-investors:#A78BFA;}
 .biz-switch button,nav[data-in]{--rail-on:rgb(var(--rgb));--rail-on-ink:rgb(var(--rgb));--rail-on-bg:rgba(var(--rgb),.15);--rail-on-line:rgba(var(--rgb),.4)}
 .rail{overflow-y:auto}
 .rail-label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--rail-mute);font-weight:600;padding:8px 12px 4px}
@@ -1650,7 +1651,7 @@ button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{bor
 .cm-feed-top{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;align-items:flex-end;padding-bottom:12px;border-bottom:1px solid var(--line)} .cm-sums{display:flex;gap:18px;font-variant-numeric:tabular-nums}
 .cm-feed ul,.ch-jobs ul{list-style:none;padding:0;margin:0} .cm-line{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .cm-tag{justify-self:start;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap;color:var(--t,var(--muted));background:color-mix(in srgb,var(--t,var(--muted)) 13%,transparent)}
-.cm-tag.m-chit{--t:var(--mod-chit)} .cm-tag.m-finance{--t:var(--mod-finance-hover)} .cm-tag.m-property{--t:var(--mod-property)} .cm-tag.m-expense{--t:var(--mod-expenses)} .cm-tag:is(.m-transfer,.m-cash){--t:var(--mod-cash-hover)}
+.cm-tag.m-chit{--t:var(--mod-chit)} .cm-tag.m-finance{--t:var(--mod-finance-hover)} .cm-tag.m-property{--t:var(--mod-property)} .cm-tag.m-investor{--t:var(--mod-investors)} .cm-tag.m-expense{--t:var(--mod-expenses)} .cm-tag:is(.m-transfer,.m-cash){--t:var(--mod-cash-hover)}
 .cm-what b{display:block;font-size:14.5px;overflow-wrap:anywhere} .cm-what .sub{font-size:12.5px} .cm-what em{font-style:normal;font-weight:700;color:var(--gold-ink,var(--mod-finance-hover));margin-left:8px}
 .cm-amt{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap} .cm-amt.move{color:var(--mod-cash-hover)} .cm-line.wait .cm-amt{opacity:.6}
 .cm-feed-foot{display:flex;gap:16px;align-items:center;justify-content:space-between;padding-top:12px;flex-wrap:wrap}
@@ -1725,3 +1726,10 @@ button.cp-reset:not(.btn):not(#x),button.cp-reset:not(.btn):not(#x):hover:not(:d
 .hs-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between} .hs-top .collect-switch{flex:1 1 420px} .hs-top .btn.hs-link{border:1px solid var(--line)!important}
 @media (max-width:760px){.ac .hs td:not(.l){text-align:left} .ac .hs .hs-check{grid-column:1/-1} .hs-check .btn{width:100%} .hs-check:empty{display:none} .hs-top .hs-link{width:100%;text-align:center} .ac .ho .ho-pick .filters{flex:1 1 100%}}
 .ac .ho .ho-pick .filters button:not([aria-pressed="true"]):not(.btn):not(#x){background:transparent!important;border-color:transparent!important;color:var(--muted)!important} .hs-check .btn{text-align:center;justify-content:center}
+/* Investor Borrowings: the window that pays an investor. */
+.iv-owed{display:grid;gap:4px;padding:12px 14px;border-radius:10px;background:var(--sunk);font-variant-numeric:tabular-nums} .iv-owed div{display:flex;justify-content:space-between;gap:10px} .iv-owed small{color:var(--muted)}
+.iv-pay{border:1px solid var(--act);border-radius:10px;padding:12px 14px;display:grid;gap:4px;font-variant-numeric:tabular-nums} .iv-pay div{display:flex;justify-content:space-between;gap:10px} .iv-pay .sum{font-weight:700;font-size:18px;border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
+.iv-warn{color:var(--gold-ink)} .iv-check{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer} .iv-check input{width:18px;height:18px;flex:none} .fquick .field .iv-link{align-self:flex-start;padding:2px 0;background:none;border:0;color:var(--act);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
+.fquick .field :is(input,select){width:100%} .iv-off td{opacity:.55} .iv-off td:first-child{text-decoration:line-through}
+.fin button.iv-name.iv-name{background:none!important;border:0;box-shadow:none;padding:0;min-height:0;font:inherit;font-weight:700;color:var(--ink)!important;text-align:left;cursor:pointer} .fin button.iv-name:hover{text-decoration:underline} .iv-date{white-space:nowrap}
+.fsheet table.iv-pays :is(td,th){padding:6px 5px;font-size:13px} .iv-pays .btn.sm{padding:4px 8px;font-size:12.5px}
