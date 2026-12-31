@@ -560,6 +560,8 @@ r.post('/client-ledger/tds/:id/reverse', lWrite, ledger.reverseTds);
 // ---- Investor Borrowings: money borrowed from outside investors, the interest paid to them and the principal returned. Its own permissions, never part of Finance.
 const inv = require('../controllers/investorController'), iRead = can('invborrow', 'invborrowview'), iWrite = can('invborrow');
 r.get('/investors', iRead, inv.list);
+r.get('/investors/transactions', iRead, inv.transactions);
+r.get('/investors/ledger', iRead, inv.ledger);
 r.get('/investors/borrowings/:id', iRead, inv.get);
 r.get('/investors/borrowings/:id/quote', iWrite, inv.quote);
 r.post('/investors/borrowings', iWrite, inv.create);

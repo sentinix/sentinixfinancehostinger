@@ -25,6 +25,9 @@ const strip = ({ _id, tenantId, lock, requestId, createdAt, updatedAt, ...x }) =
 const edits = req => req.user.permissions.includes('invborrow');
 const view = (req, b, pays, t) => ({ ...strip(b), pan: edits(req) ? b.pan : T.maskPan(b.pan), ...V.standing(b, pays, t) });
 
+const personView = p => ({ id: p.id, name: p.name, phone: p.phone, nos: p.list.map(b => b.no), ids: p.list.map(b => b.id) });
+const byName = (a, b) => a.name.localeCompare(b.name);
+
 // GET /investors: the four figures and every borrowing, those with interest late first.
 exports.list = async (req, res) => {
   const t = today(), year = T.yearOf(t), from = `${year.slice(0, 4)}-04-01`;
@@ -34,12 +37,58 @@ exports.list = async (req, res) => {
   const entryIds = inYear.map(p => p.tdsEntryId).filter(Boolean), unpaid = entryIds.length ? await TdsEntry.find({ id: { $in: entryIds }, status: 'posted', 'challan.date': '' }).select('tdsPaise').lean() : [];
   const order = { late: 0, due: 1, settle: 1, ok: 2, closed: 3 };
   rows.sort((a, b) => order[a.state] - order[b.state] || (a.next ? a.next.to : '9').localeCompare(b.next ? b.next.to : '9') || a.name.localeCompare(b.name));
-  res.json({ today: t, year, rows, cards: { principalPaise: sum(running, 'leftPaise'), investors: new Set(running.map(r => keys.get(r.id))).size, borrowings: running.length, monthlyPaise: sum(running, 'fullPaise'), duePaise: sum(rows, 'duePaise'),
+  const people = [...peopleOf(all).values()].map(p => ({ ...personView(p), start: p.list.map(b => b.startDate).sort()[0] })).sort(byName);
+  res.json({ today: t, year, rows, people, cards: { principalPaise: sum(running, 'leftPaise'), investors: new Set(running.map(r => keys.get(r.id))).size, borrowings: running.length, monthlyPaise: sum(running, 'fullPaise'), duePaise: sum(rows, 'duePaise'),
     interestPaidPaise: sum(inYear, 'interestPaise'), tdsPaise: sum(inYear, 'tdsPaise'), tdsToDepositPaise: sum(unpaid, 'tdsPaise') } });
 };
 
 // GET /investors/borrowings/:id: one borrowing with every payment, the reversed ones too.
 exports.get = async (req, res) => { const b = await one(req.params.id), pays = await paysOf(b.id); res.json({ today: today(), borrowing: view(req, b, pays, today()), payments: pays.map(strip).reverse() }); };
+
+const rangeOf = q => { const from = text(q.from, 10), to = text(q.to, 10); if (!isDate(from) || !isDate(to)) fail('Choose both dates'); if (from > to) fail('The From date is after the To date'); return { from, to: to > today() ? today() : to }; };
+// Everyone who lent money, one person once: Map(key -> { id (their first borrowing), name, phone, list }).
+function peopleOf(borrowings) {
+  const keys = V.investorKeys(borrowings), out = new Map();
+  for (const b of borrowings) { const k = keys.get(b.id), p = out.get(k) || { id: b.id, name: b.name, phone: '', pan: '', senior: false, list: [] }; p.list.push(b); p.phone = p.phone || b.phone; p.pan = p.pan || b.pan; p.senior = p.senior || b.senior; out.set(k, p); }
+  return out;
+}
+
+// GET /investors/transactions?from&to: every entry on the dates, newest first. type: borrowed | interest (what the investor got, after TDS) | principal | tds (kept back, so not money out).
+// Money in and out are the same rupees as in Cash Management. The reversed ones are there too, marked; the screen never counts them.
+exports.transactions = async (req, res) => {
+  const { from, to } = rangeOf(req.query), date = { $gte: from, $lte: to }, [all, pays] = await Promise.all([InvestorBorrowing.find({}).sort({ _id: 1 }).lean(), InvestorPayment.find({ date }).sort({ _id: 1 }).lean()]);
+  const people = [...peopleOf(all).values()], who = new Map(people.flatMap(p => p.list.map(b => [b.id, p.id]))), names = new Map(all.map(b => [b.id, b.name]));   // the name as it is now, after a correction
+  const line = (x, bid, o) => ({ id: `${x.id}:${o.type}`, who: who.get(bid), name: names.get(bid) || x.name, reference: '', mode: '', note: x.note, by: x.by, reversed: x.status === 'reversed', reason: x.status === 'reversed' ? x.reverseReason : '', inPaise: 0, outPaise: 0, tdsPaise: 0, grossPaise: 0, ...o });
+  const rows = all.filter(b => b.startDate >= from && b.startDate <= to).map(b => line(b, b.id, { type: 'borrowed', date: b.startDate, ref: b.no, no: b.no, mode: b.mode, reference: b.reference, inPaise: b.principalPaise }));
+  for (const p of pays) {
+    const at = { date: p.date, ref: p.voucherNo, no: p.borrowingNo }, how = { ...at, mode: p.mode, reference: p.reference };
+    if (p.interestPaise > 0) rows.push(line(p, p.borrowingId, { ...how, type: 'interest', outPaise: p.interestPaise - p.tdsPaise, grossPaise: p.interestPaise }));
+    if (p.tdsPaise > 0) rows.push(line(p, p.borrowingId, { ...at, type: 'tds', tdsPaise: p.tdsPaise }));
+    if (p.principalPaise > 0) rows.push(line(p, p.borrowingId, { ...how, type: 'principal', outPaise: p.principalPaise }));
+  }
+  rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  res.json({ from, to, rows, people: people.map(personView).sort(byName) });
+};
+
+// GET /investors/ledger?who&from&to: one investor's account over all their borrowings (who: the id of any of them), from the first day to today unless other dates are given.
+exports.ledger = async (req, res) => {
+  const all = await InvestorBorrowing.find({ status: 'active' }).sort({ _id: 1 }).lean(), people = [...peopleOf(all).values()], p = people.find(x => x.list.some(b => b.id === String(req.query.who))) || fail('No such investor', 404), ids = p.list.map(b => b.id);
+  const { from, to } = rangeOf({ from: req.query.from || p.list.map(b => b.startDate).sort()[0], to: req.query.to || today() });
+  const pays = await InvestorPayment.find({ borrowingId: { $in: ids }, status: 'posted' }).sort({ date: 1, _id: 1 }).lean(), entries = await TdsEntry.find({ id: { $in: pays.map(x => x.tdsEntryId).filter(Boolean) }, status: 'posted', date: { $gte: from, $lte: to } }).sort({ date: 1, _id: 1 }).lean();
+  const lines = p.list.flatMap(b => V.ledgerLines(b, pays.filter(x => x.borrowingId === b.id), to)).sort(V.byDate), open = { principalPaise: 0, interestPaise: 0 }, rows = [];
+  let principal = 0, interest = 0;
+  for (const l of lines) {
+    principal += l.inPaise - l.principalPaise; interest += l.duePaise - l.interestPaise;
+    if (l.date < from) { open.principalPaise = principal; open.interestPaise = interest; } else rows.push({ ...l, paidPaise: l.interestPaise - l.tdsPaise + l.principalPaise, balancePaise: principal, interestOwedPaise: interest });
+  }
+  const total = (l, k) => l.reduce((n, x) => n + x[k], 0), voucher = new Map(pays.map(x => [x.tdsEntryId, x.voucherNo]));
+  res.json({ from, to, today: today(), investor: { ...personView(p), pan: edits(req) ? p.pan : T.maskPan(p.pan), senior: p.senior },
+    borrowings: p.list.filter(b => b.startDate <= to).map(b => { const s = V.standing(b, pays.filter(x => x.borrowingId === b.id && x.date <= to), to); return { id: b.id, no: b.no, principalPaise: b.principalPaise, leftPaise: s.leftPaise, rateBp: b.rateBp, startDate: b.startDate, security: b.security, next: s.next }; }),
+    // The strip on top is from the first day up to the To date; the columns' totals are the dates shown.
+    summary: { borrowedPaise: total(lines, 'inPaise'), returnedPaise: total(lines, 'principalPaise'), heldPaise: principal, interestPaise: total(lines, 'interestPaise'), tdsPaise: total(lines, 'tdsPaise'), owedPaise: interest },
+    open, rows, sums: Object.fromEntries(['inPaise', 'duePaise', 'interestPaise', 'principalPaise', 'paidPaise', 'tdsPaise'].map(k => [k, total(rows, k)])),
+    tds: entries.map(e => ({ date: e.date, ref: voucher.get(e.id), section: e.section, grossPaise: e.grossPaise, rateBp: e.rateBp, tdsPaise: e.tdsPaise, depositedOn: (e.challan && e.challan.date) || '' })) });
+};
 
 const SECURITY = ['none', 'note', 'cheque', 'both'];
 function readPerson(b) {

@@ -53,4 +53,23 @@ function investorKeys(borrowings) {
   return out;
 }
 
-module.exports = { standing, earned, fullCycle, interestToFill, investorKeys, posted };
+// Every line of a borrowing up to the end of `date`, oldest first, as its ledger reads. kind: borrowed | due (a cycle's interest falls due on its last day; when all the principal went
+// back sooner, that day) | interest (paid, with its TDS) | principal (returned). One payment can be two lines. from and to: the cycle, or the cycles an interest payment covers
+// (the oldest unpaid first). The lines add up to `standing`: principal = in − returned, interest = due − paid.
+function ledgerLines(b, pays, date) {
+  if (b.startDate > date) return [];
+  const list = posted(pays).filter(p => p.date <= date), t = termsOf(b), ev = eventsOf(b, list), e = earned(b, list, date), left = b.principalPaise - sum(list, p => p.principalPaise);
+  const base = { borrowingId: b.id, borrowingNo: b.no, ref: '', mode: '', reference: '', note: '', from: '', to: '', inPaise: 0, duePaise: 0, interestPaise: 0, tdsPaise: 0, principalPaise: 0 };
+  const closed = left > 0 ? '' : list.filter(p => p.principalPaise > 0).map(p => p.date).sort().pop(), now = I.interestFor(t, ev, Math.max(1, I.periodAt(t, date)));
+  const cycles = [...e.done, { ...now, amountPaise: closed ? e.runningPaise : now.amountPaise, running: !closed }].filter(c => c.amountPaise > 0).map(c => ({ ...c, to: closed && closed < c.to ? closed : c.to }));
+  let k = 0, used = 0;
+  const covered = paise => { const hit = []; let n = paise; while (n > 0 && k < cycles.length) { const take = Math.min(n, cycles[k].amountPaise - used); if (take > 0) hit.push(cycles[k]); n -= take; used += take; if (used >= cycles[k].amountPaise) { k++; used = 0; } } return hit.length ? { from: hit[0].showFrom, to: hit[hit.length - 1].to } : {}; };
+  const paid = [...list].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)).flatMap(p => { const at = { ...base, date: p.date, ref: p.voucherNo, mode: p.mode, reference: p.reference, note: p.note };
+    return [p.interestPaise > 0 && { ...at, kind: 'interest', interestPaise: p.interestPaise, tdsPaise: p.tdsPaise, ...covered(p.interestPaise) }, p.principalPaise > 0 && { ...at, kind: 'principal', principalPaise: p.principalPaise }].filter(Boolean); });
+  return [{ ...base, kind: 'borrowed', date: b.startDate, ref: b.no, inPaise: b.principalPaise, mode: b.mode, reference: b.reference, note: b.note },
+    ...cycles.filter(c => !c.running).map(c => ({ ...base, kind: 'due', date: c.to, from: c.showFrom, to: c.to, duePaise: c.amountPaise })), ...paid].sort(byDate);
+}
+const ORDER = { borrowed: 0, due: 1 };
+const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (ORDER[a.kind] ?? 2) - (ORDER[b.kind] ?? 2));
+
+module.exports = { ledgerLines, byDate, standing, earned, fullCycle, interestToFill, investorKeys, posted };
