@@ -28,8 +28,9 @@ const num = v => Number(String(v).replace(/,/g, '')) || 0;
 const taxText = f => (num(f.gross) && num(f.rate) ? String(Math.round(num(f.gross) * num(f.rate) / 100)) : '');
 
 // The TDS register: what we deducted and must deposit, and what was deducted from us and must show in Form 26AS / Form 168. A record only: it moves no money.
-export default function Tds({ L, f, d, today, toast }) {
-  const [range, setRange] = useState(() => thisYear(today)), [side, setSide] = useState('payable'), [r, setR] = useState(null), [error, setError] = useState(''), [form, setForm] = useState(null), [act, setAct] = useState(null), [at, setAt] = useState(null), [co, setCo] = useState(null), [busy, setBusy] = useState(false), [turn, setTurn] = useState(0);
+// challan: a month ('2026-12') to open the challan box for, with its unpaid entries ticked (from the Today page).
+export default function Tds({ L, f, d, today, toast, challan = '' }) {
+  const [range, setRange] = useState(() => thisYear(today)), [side, setSide] = useState('payable'), [r, setR] = useState(null), [error, setError] = useState(''), [form, setForm] = useState(null), [act, setAct] = useState(null), [at, setAt] = useState(() => (challan ? { mode: 'challan', month: challan } : null)), [co, setCo] = useState(null), [busy, setBusy] = useState(false), [turn, setTurn] = useState(0);
   const load = useCallback(() => api(`/client-ledger/tds?from=${range.from}&to=${range.to}`).then(x => { setR(x); setTurn(n => n + 1); setError(''); }).catch(e => setError(e.message)), [range]);
   useEffect(() => { if (range.from <= range.to) load(); }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
   const edits = d.edits, can = b => edits[b], canAdd = ['chit', 'finance', 'common'].filter(b => on(f, b) && can(b)), pay = side === 'payable';

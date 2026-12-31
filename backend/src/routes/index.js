@@ -61,6 +61,7 @@ r.post('/auth/password', auth.changePassword);
 r.post('/auth/logout-all', auth.logoutAll);
 
 r.get('/state', state.getState);
+r.get('/today', require('../controllers/todayController').today);   // the Today page: money, the day's in and out, and what needs attention; each part by the login's own rights (checked inside)
 r.get('/chits/:id/ledger', chits.ledger);
 
 r.post('/schemes', can('schemes'), schemes.createScheme);

@@ -8,8 +8,11 @@ import { auctionsInMonth, auctionPath, calMonthText, dateText } from '../chit/ch
 import { memberCollectPath } from '../chit/memberPay.js';
 import { FIN_VIEW } from '../finance/fin.js';
 import { VEG_VIEW } from '../veg/veg.js';
+import { CASH_VIEW } from '../cash/cashView.js';
+import CommandCenter from '../today/CommandCenter.jsx';
 
-// Today: the dashboard. The Chit section shows today's collection, cash held, what members still owe, what is still to pay to winners and this month's auctions;
+// Today: the owner's page (today/CommandCenter.jsx: the money now, today's in and out, and what needs attention), then each business's own figures, folded away for whoever sees the money.
+// The Chit section shows today's collection, cash held, what members still owe, what is still to pay to winners and this month's auctions;
 // the Expenses section what was spent today and this month. Each shows only to users who can see that business.
 
 const rupees = p => money((p || 0) / 100);
@@ -142,11 +145,13 @@ function PastDateWaiting({ L }) {
 }
 
 export default function Today({ ctx }) {
-  const { data, L, can, navigate } = ctx;
+  const { data, L, can, navigate } = ctx, fold = CASH_VIEW.some(can), [open, setOpen] = useState(false);
   return (
     <>
       {ctx.user && ctx.user.isAdmin && <PastDateWaiting L={L} />}
-      <Head title={L('Today', 'இன்று')} sub={toDate(data.today).toLocaleDateString('en-IN', { weekday: 'long' }) + ', ' + fmtDate(data.today) + ' · ' + L('every business at a glance', 'அனைத்து வணிகமும் ஒரே பார்வையில்')} />
+      <CommandCenter ctx={ctx} head={<Head title={L('Today', 'இன்று')} sub={toDate(data.today).toLocaleDateString('en-IN', { weekday: 'long' }) + ', ' + fmtDate(data.today) + ' · ' + L('every business at a glance', 'அனைத்து வணிகமும் ஒரே பார்வையில்')} />} />
+      {fold && <button type="button" className="tc-more no-print" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? L('Hide the figures of each business', 'ஒவ்வொரு தொழிலின் விவரத்தை மறை') : L('Show the figures of each business', 'ஒவ்வொரு தொழிலின் விவரத்தைக் காட்டு')}</button>}
+      {(!fold || open) && <>
       {FIN_VIEW.some(can) && <Section collect k="finance" title={L('Finance', 'நிதி')} open={L('Record Payment', 'வசூல் பதிவு')} onOpen={() => navigate('/finance/collect')}><FinanceToday L={L} /></Section>}
       {VEG_VIEW.some(can) && <Section k="veg" title={L('Vegetables', 'காய்கறிகள்')} open={L('Open Vegetables', 'காய்கறிகளைத் திற')} onOpen={() => navigate('/veg')}><VegToday L={L} /></Section>}
       {!VEG_VIEW.some(can) && (can('vegcounter') || can('vegdesk')) && <Section k="veg" title={L('Vegetables', 'காய்கறிகள்')} open={L('Enter an arrival', 'வரவு பதிவு')} onOpen={() => navigate('/veg/arrival-entry')}><p className="sub">{L('Enter the arrivals at the counter; the Arrival register shows the ones you entered.', 'கவுண்டரில் வரவுகளைப் பதியவும்; நீங்கள் பதிந்தவை வரவு பதிவேட்டில் தெரியும்.')}</p></Section>}
@@ -154,6 +159,7 @@ export default function Today({ ctx }) {
       {can('auctionview') && <Section k="chit" title={L('Chit', 'சீட்டு')} open={L('Collect from member', 'உறுப்பினரிடம் வசூல்')} onOpen={() => navigate('/chit/collect')}><ChitToday today={data.today} L={L} /></Section>}
       {can('expenses') && <Section k="expenses" title={L('Expenses', 'செலவுகள்')} open={L('Open Expenses', 'செலவுகளைத் திற')} onOpen={() => navigate('/expenses')}><ExpensesToday today={data.today} L={L} /></Section>}
       {!can('auctionview') && !can('expenses') && !FIN_VIEW.some(can) && !VEG_VIEW.some(can) && !can('vegcounter') && !can('vegdesk') && <p className="note">{L('Nothing to show here for your role.', 'உங்கள் பங்குக்கு இங்கு காட்ட எதுவும் இல்லை.')}</p>}
+      </>}
     </>
   );
 }

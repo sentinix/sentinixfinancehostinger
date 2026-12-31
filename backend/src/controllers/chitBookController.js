@@ -1110,6 +1110,7 @@ async function groupsOf(m) {
   return groups;
 }
 const duesOf = async m => memberDues({ groups: await groupsOf(m), member: m, today: today() });
+exports.duesOf = duesOf;   // the same dues, for the Today page
 // The auctions the member has taken (standing ones), each with its group, month, date, amounts and how much of the payout is paid.
 async function auctionsTakenBy(memberId) {
   const auctions = await ChitAuction.find({ winnerId: memberId, status: 'held' }).sort({ date: 1, month: 1 }).lean();
@@ -2089,14 +2090,18 @@ exports.dailySummary = async (req, res) => {
 exports.toPay = async (req, res) => {
   const date = String(req.query.date || '').trim() || today();
   if (!isDate(date)) fail('Choose a valid date');
+  res.json({ date, toPay: (await winnersToPay(date)).map(({ date: on, company, ...x }) => x) });
+};
+// date: the auction's; company: it was the company's own auction, so no person waits for the money.
+async function winnersToPay(date) {
   const groups = (await ChitGroup.find({ startDate: { $lte: date } }).select('id name memberIds settledAt').lean()).filter(g => g.memberIds.length && !(g.settledAt && date >= g.settledAt));
   const names = new Map(groups.map(g => [g.id, g.name])), upTo = { status: 'held', date: { $lte: date } };
-  const auctions = await ChitAuction.find({ ...upTo, groupId: { $in: [...names.keys()] } }).select('id groupId month winnerName netPayablePaise').lean();
+  const auctions = await ChitAuction.find({ ...upTo, groupId: { $in: [...names.keys()] } }).select('id groupId month date winnerName netPayablePaise companyWin heldByCompany').lean();
   const paid = new Map();
   for (const p of await ChitPayout.find({ ...upTo, auctionId: { $in: auctions.map(a => a.id) } }).select('auctionId amountPaise').lean()) paid.set(p.auctionId, (paid.get(p.auctionId) || 0) + p.amountPaise);
-  const toPay = auctions.map(a => ({ auctionId: a.id, groupId: a.groupId, groupName: names.get(a.groupId), month: a.month, winnerName: a.winnerName, toPayPaise: a.netPayablePaise - (paid.get(a.id) || 0) })).filter(x => x.toPayPaise > 0);
-  res.json({ date, toPay });
-};
+  return auctions.map(a => ({ auctionId: a.id, groupId: a.groupId, groupName: names.get(a.groupId), month: a.month, winnerName: a.winnerName, toPayPaise: a.netPayablePaise - (paid.get(a.id) || 0), date: a.date, company: !!(a.companyWin || a.heldByCompany) })).filter(x => x.toPayPaise > 0);
+}
+exports.winnersToPay = winnersToPay;
 
 // ---- Excess members paid back, and settling a finished group.
 const paybackRow = p => ({ id: p.id, groupId: p.groupId, memberId: p.memberId, memberName: p.memberName, amountPaise: p.amountPaise, mode: p.mode, date: p.date, note: p.note || '', status: p.status,

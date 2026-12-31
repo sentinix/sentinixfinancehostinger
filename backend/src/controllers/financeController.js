@@ -618,12 +618,9 @@ exports.dues = async (req, res) => {
   res.json({ today: today(), counts: Object.fromEntries(DUE_CATS.map(c => [c, rows.filter(r => r.categories.includes(c)).length])), rows });
 };
 
-// GET /finance/home: the first Finance screen. Four figures as of today, and every running loan with what the borrower has to pay now, the most overdue first.
-exports.home = async (req, res) => {
-  const { t, views } = await portfolio({ status: 'active' });
-  const [receipts, pending, drafts] = await Promise.all([FinPayment.find({ kind: 'receipt', status: 'posted', date: t }).select('amountPaise mode').lean(),
-    FinLoan.countDocuments({ status: 'pending' }), FinLoan.countDocuments({ status: 'draft' })]);
-  const rows = views.map(v => {
+// What each running loan's borrower has to pay now, as the Finance overview, its WhatsApp reminder and the Today page read it.
+function homeRows(views, t) {
+  return views.map(v => {
     const b = v.balances, od = v.overdue, ended = !!v.maturityDate && v.maturityDate <= t && b.principalOutPaise > 0;   // the end date has come: the principal is to be returned
     const duePaise = Math.max(0, b.interestPendingPaise + b.chargesPendingPaise + (ended ? b.principalOutPaise : 0) - b.advancePaise);
     const state = od.overduePaise > 0 ? 'overdue' : duePaise > 0 ? 'due' : 'on_track';
@@ -634,6 +631,14 @@ exports.home = async (req, res) => {
       principalDuePaise: ended ? b.principalOutPaise : 0, maturityDate: v.maturityDate || '', nextDuePaise: v.nextDue ? v.nextDue.estimatePaise : 0,
       interestOverduePaise: od.interestOverduePaise + od.chargesOverduePaise, principalOverduePaise: od.principalOverduePaise };
   });
+}
+exports.homeRows = homeRows;
+// GET /finance/home: the first Finance screen. Four figures as of today, and every running loan with what the borrower has to pay now, the most overdue first.
+exports.home = async (req, res) => {
+  const { t, views } = await portfolio({ status: 'active' });
+  const [receipts, pending, drafts] = await Promise.all([FinPayment.find({ kind: 'receipt', status: 'posted', date: t }).select('amountPaise mode').lean(),
+    FinLoan.countDocuments({ status: 'pending' }), FinLoan.countDocuments({ status: 'draft' })]);
+  const rows = homeRows(views, t);
   const order = { overdue: 0, due: 1, on_track: 2 };
   rows.sort((a, b) => order[a.state] - order[b.state] || b.daysOverdue - a.daysOverdue || (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
   const sum = (list, k) => list.reduce((s, x) => s + x[k], 0), people = list => new Set(list.map(x => x.client ? x.client.id : x.loanId)).size, late = rows.filter(r => r.state === 'overdue');
