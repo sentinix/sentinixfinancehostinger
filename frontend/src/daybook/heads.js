@@ -39,3 +39,13 @@ export function particulars(L, l) {
   const what = l.source === 'cash_txn' && l.code && l.what.startsWith(l.code) ? l.note : l.what;
   return [l.party || l.groupName || what, [l.party && l.groupName, l.party || l.groupName ? what : '', l.source === 'expense' ? l.note : '', l.ref].filter(Boolean).join(' · ')];
 }
+
+// The totals by how the money moved: [key, English, Tamil, in, out], cash and bank / UPI always, money with no mode noted only when there is some. They add up to the total of the lines. A
+// cash ↔ bank transfer is in neither, so `after` gives what the cash drawer and the account really changed by; null when there was no transfer.
+export function split(lines) {
+  const add = f => lines.filter(f).reduce((t, l) => t + l.amountPaise, 0), at = m => (m === 'cash' ? 'cash' : m === 'upi' || m === 'bank' ? 'bank' : 'none');
+  const rows = [['cash', 'Cash', 'ரொக்கம்'], ['bank', 'Bank / UPI', 'வங்கி / UPI'], ['none', 'Mode not noted', 'முறை குறிக்கவில்லை']].map(([k, en, ta]) => { const inPaise = add(l => l.counts && at(l.mode) === k && l.dir === 'in'), outPaise = add(l => l.counts && at(l.mode) === k && l.dir === 'out'); return { key: k, en, ta, inPaise, outPaise, netPaise: inPaise - outPaise }; })
+    .filter(r => r.key !== 'none' || r.inPaise || r.outPaise);
+  const moved = l => l.transfer && !l.pending, toCash = add(l => moved(l) && l.dir === 'in') - add(l => moved(l) && l.dir === 'out');
+  return { rows, after: lines.some(moved) ? [['Cash drawer change, with transfers', 'ரொக்கப் பெட்டி மாற்றம், வங்கி மாற்றம் சேர்த்து', rows[0].netPaise + toCash], ['Bank / UPI change, with transfers', 'வங்கி / UPI மாற்றம், ரொக்க மாற்றம் சேர்த்து', rows[1].netPaise - toCash]] : null };
+}
