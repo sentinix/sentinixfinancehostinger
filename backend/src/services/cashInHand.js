@@ -9,6 +9,7 @@
 //     members who left, excess paid back to excess members, company auction money given out and recovered, and the business expenses (the Expenses menu);
 //   - Finance (amounts given, money received, advances paid back, its own expenses) and Property (rent and deposits received, deposits and rent paid back, repairs): the office
 //     keeps one cash box for all of them. A day approved before they were counted here keeps the figures it was approved with (see settleOldDays);
+//   - Investor Borrowings: money borrowed, interest paid (less TDS) and principal returned;
 //   - Cash Management's own entries (CashTxn): other cash received, cash paid, cash expenses, and cash taken to or brought from the bank.
 // Each counts only when it was in CASH. UPI and bank are listed apart and never change the physical cash. A record whose mode is not known is not counted: it is
 // listed "to verify" until someone says how it was paid (a verification entry, CashTxn kind 'verify', linked to it by sourceKey; one per record, so it is never counted twice).
@@ -43,7 +44,7 @@ const refundMoneyPaise = x => Math.max(0, (x.refundPaise || 0) - (x.keptPaise ||
 
 // Every money movement in the existing records, as moves: { key, source, sourceId, date, head, dir, mode, amountPaise, groupId, groupName, memberName, what, ref }.
 // key ('<source>:<id>') names the record once, for verification links and drill-down. Lists hold the records as stored (reversed ones are left out here).
-function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], loans = [], finPayments = [], finExpenses = [], propPayments = [], propExpenses = [], groupNames = {}, memberNames = {}, clientNames = {}, loanNos = {}, renterNames = {}, propertyNames = {} }) {
+function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], loans = [], finPayments = [], finExpenses = [], propPayments = [], propExpenses = [], borrowings = [], investorPayments = [], groupNames = {}, memberNames = {}, clientNames = {}, loanNos = {}, renterNames = {}, propertyNames = {} }) {
   const out = [], held = list => list.filter(x => x.status === 'held');
   const add = (source, id, x) => { if (x.amountPaise > 0 && x.date) out.push({ key: `${source}:${id}`, source, sourceId: id, dir: HEADS[x.head].dir, groupName: groupNames[x.groupId] || '', ...x, mode: x.mode === 'none' ? 'none' : modeOf(x.mode) }); };
   for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') {
@@ -85,13 +86,21 @@ function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = []
       what: `${PROP_WHAT[p.kind]} · ${propertyNames[p.propertyId] || ''}`, ref: p.receiptNo || '' });
   for (const x of propExpenses) if (x.status === 'posted')
     add('prop_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.paidTo || '', what: `Property expense · ${x.category} · ${propertyNames[x.propertyId] || ''}`, ref: x.no || '' });
+  // Investor Borrowings: money borrowed comes in; interest goes out as an expense, less the TDS kept back (that is deposited later); principal returned goes out apart.
+  for (const b of borrowings) if (b.status !== 'reversed')
+    add('inv_borrowing', b.id, { date: b.startDate, head: 'other_in', mode: b.mode, amountPaise: b.principalPaise, groupId: '', memberName: b.name, what: `Borrowed from investor · ${b.no}`, ref: b.reference || '' });
+  for (const p of investorPayments) if (p.status === 'posted') {
+    const x = { date: p.date, mode: p.mode, groupId: '', memberName: p.name, ref: p.voucherNo };
+    add('inv_interest', p.id, { ...x, head: 'expense', amountPaise: p.interestPaise - p.tdsPaise, what: `Interest paid to investor · ${p.borrowingNo}${p.tdsPaise ? ' (after TDS)' : ''}` });
+    add('inv_principal', p.id, { ...x, head: 'other_out', amountPaise: p.principalPaise, what: `Principal returned to investor · ${p.borrowingNo}` });
+  }
   return out;
 }
 const PROP_WHAT = { rent: 'Rent received', deposit: 'Deposit received', refund: 'Deposit paid back', rentback: 'Rent paid back' };
 
-// The business a move belongs to, for the tag on the screen: 'chit' | 'finance' | 'property' | 'expense' | 'transfer' (cash ↔ bank) | 'cash' (another Cash Management entry).
-const isFinance = m => m.source.startsWith('fin_'), isProperty = m => m.source.startsWith('prop_');
-const moduleOf = m => (isFinance(m) ? 'finance' : isProperty(m) ? 'property' : m.transfer ? 'transfer' : m.source.startsWith('chit_') || m.groupId || m.category === 'commission' ? 'chit' : m.head === 'expense' ? 'expense' : 'cash');
+// The business a move belongs to, for the tag on the screen: 'chit' | 'finance' | 'property' | 'investor' | 'expense' | 'transfer' (cash ↔ bank) | 'cash' (another Cash Management entry).
+const isFinance = m => m.source.startsWith('fin_'), isProperty = m => m.source.startsWith('prop_'), isInvestor = m => m.source.startsWith('inv_');
+const moduleOf = m => (isFinance(m) ? 'finance' : isProperty(m) ? 'property' : isInvestor(m) ? 'investor' : m.transfer ? 'transfer' : m.source.startsWith('chit_') || m.groupId || m.category === 'commission' ? 'chit' : m.head === 'expense' ? 'expense' : 'cash');
 
 // Days approved before Finance and Property were counted (their snapshot has no `allBusinesses`): the count approved then already settled the cash box, so their cash entries
 // of those days are listed but change nothing, until the day is reopened.
@@ -264,6 +273,9 @@ const SOURCES = {
   fin_expense: 'Finance expenses',
   prop_payment: 'Property: rent and deposits',
   prop_expense: 'Property: repairs and expenses',
+  inv_borrowing: 'Investors: money borrowed',
+  inv_interest: 'Investors: interest paid (after TDS)',
+  inv_principal: 'Investors: principal returned',
   expense: 'Expenses (Expenses menu)',
   cash_txn: 'Cash Management entries (other receipts, payments, bank transfers)'
 };

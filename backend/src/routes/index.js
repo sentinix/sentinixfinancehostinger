@@ -557,6 +557,17 @@ r.post('/client-ledger/tds/:id/challan-undo', lWrite, ledger.undoChallan);
 r.post('/client-ledger/tds/:id/credit', lWrite, ledger.setCredit);
 r.post('/client-ledger/tds/:id/reverse', lWrite, ledger.reverseTds);
 
+// ---- Investor Borrowings: money borrowed from outside investors, the interest paid to them and the principal returned. Its own permissions, never part of Finance.
+const inv = require('../controllers/investorController'), iRead = can('invborrow', 'invborrowview'), iWrite = can('invborrow');
+r.get('/investors', iRead, inv.list);
+r.get('/investors/borrowings/:id', iRead, inv.get);
+r.get('/investors/borrowings/:id/quote', iWrite, inv.quote);
+r.post('/investors/borrowings', iWrite, inv.create);
+r.put('/investors/borrowings/:id', iWrite, inv.update);
+r.post('/investors/borrowings/:id/reverse', iWrite, inv.reverse);
+r.post('/investors/borrowings/:id/payments', iWrite, inv.pay);
+r.post('/investors/payments/:id/reverse', iWrite, inv.reversePayment);
+
 // ---- Expenses (what the business spends): signed in AND the 'expenses' permission
 r.use('/expenses', can('expenses'));
 r.get('/expenses', expenses.list);

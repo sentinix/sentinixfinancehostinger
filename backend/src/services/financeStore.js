@@ -41,19 +41,19 @@ async function recordsOf(loanIds) {
 
 // One change at a time on a loan: payments, interest posting, adjustments and reversals all hold this while they work, so two people
 // recording at once can never both use the same interest or principal. A lock older than 30 seconds (a crashed request) is taken over.
-async function withLock(loanId, fn) {
+async function withLock(loanId, fn, Model = FinLoan, missing = 'No such loan') {
   const token = crypto.randomBytes(8).toString('hex');
   for (let i = 0; i < 60; i++) {
     const now = Date.now();
-    const got = await FinLoan.findOneAndUpdate({ id: loanId, $or: [{ 'lock.token': '' }, { 'lock.token': { $exists: false } }, { 'lock.at': { $lt: now - 30000 } }] },
+    const got = await Model.findOneAndUpdate({ id: loanId, $or: [{ 'lock.token': '' }, { 'lock.token': { $exists: false } }, { 'lock.at': { $lt: now - 30000 } }] },
       { $set: { 'lock.token': token, 'lock.at': now } }, { new: true }).lean();
     if (got) {
-      try { return await fn(got); } finally { await FinLoan.updateOne({ id: loanId, 'lock.token': token }, { $set: { 'lock.token': '', 'lock.at': 0 } }); }
+      try { return await fn(got); } finally { await Model.updateOne({ id: loanId, 'lock.token': token }, { $set: { 'lock.token': '', 'lock.at': 0 } }); }
     }
-    if (!(await FinLoan.exists({ id: loanId }))) fail('No such loan', 404);
+    if (!(await Model.exists({ id: loanId }))) fail(missing, 404);
     await new Promise(r => setTimeout(r, 100));
   }
-  fail('Someone else is saving on this loan. Try again in a moment.', 409);
+  fail('Someone else is saving on this record. Try again in a moment.', 409);
 }
 
 // What posting interest up to asOf would do: new accruals for periods not yet charged, and recalculations for periods already charged.

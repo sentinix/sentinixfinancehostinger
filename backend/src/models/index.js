@@ -44,6 +44,8 @@ module.exports = {
   FinPayment: require('./FinPayment'),
   FinExpense: require('./FinExpense'),
   FinFollowUp: require('./FinFollowUp'),
+  InvestorBorrowing: require('./InvestorBorrowing'),
+  InvestorPayment: require('./InvestorPayment'),
   LedgerLink: require('./LedgerLink'),
   TdsEntry: require('./TdsEntry'),
   TdsChallan: require('./TdsChallan'),

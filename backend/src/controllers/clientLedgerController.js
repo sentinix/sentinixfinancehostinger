@@ -1,7 +1,7 @@
 // The Chit + Finance Ledger: a client's Chit account and Finance account read as one, everyone's dues over both, the profit and loss of both, and the TDS register.
 // The figures are the Chit's and Finance's own (chitBookController, financeController): nothing is worked out a second way. A user sees only the business their role opens.
 'use strict';
-const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, Setting, LedgerLink, TdsEntry, TdsChallan, TdsDismissal, FinPayment, FinLoan, FinAccrual, ChitAuction, ChitPayment } = require('../models');
+const { ChitMember, ChitGroup, ChitWallet, ChitBadDebt, ChitCompanyEntry, FinClient, FinExpense, Expense, CashTxn, Setting, LedgerLink, TdsEntry, TdsChallan, TdsDismissal, FinPayment, FinLoan, FinAccrual, ChitAuction, ChitPayment, InvestorPayment } = require('../models');
 const chitBook = require('./chitBookController');
 const { portfolio } = require('./financeController');
 const companyStore = require('../services/chitCompanyStore');
@@ -10,6 +10,7 @@ const B = require('../services/financeBook');
 const { guarantorOf } = require('../services/chitGuarantor');
 const T = require('../services/tds');
 const G = require('../services/tdsSuggest');
+const { investorTxns } = require('../services/investorStore');
 const { nameKey, people, financeFigures, chitRows, financeRows, inOrder, loanSchedule } = require('../services/clientLedger');
 const { toPaise } = require('../services/money');
 const { DATE } = require('../models/options');
@@ -111,12 +112,13 @@ exports.setPan = async (req, res) => {
 };
 
 const range = req => { const from = id(req.query.from), to = id(req.query.to); if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates'); if (from > to) fail('The from date is after the to date'); return { from, to }; };
+const INVESTOR_INTEREST = 'Interest paid to investors';
 // Where an expense goes on the profit and loss, by the words of its category.
-const headOf = c => (/bad ?debt|write|written/i.test(c) ? 'badDebt' : /salar|wage|payroll|staff|சம்பள/i.test(c) ? 'salary' : /bank|cheque|upi charge/i.test(c) ? 'bank' : /commission|incentive/i.test(c) ? 'agent' : 'other');
+const headOf = c => (c === INVESTOR_INTEREST ? 'investor' : /bad ?debt|write|written/i.test(c) ? 'badDebt' : /salar|wage|payroll|staff|சம்பள/i.test(c) ? 'salary' : /bank|cheque|upi charge/i.test(c) ? 'bank' : /commission|incentive/i.test(c) ? 'agent' : 'other');
 const byCategory = list => { const m = new Map(); for (const x of list) m.set(x.category, (m.get(x.category) || 0) + x.amountPaise); return [...m].map(([category, amountPaise]) => ({ category, head: headOf(category), amountPaise })).sort((a, b) => a.category.localeCompare(b.category)); };
 
 // GET /client-ledger/pl?from&to: the profit and loss of the Chit (as on Profit & Company Fund), of Finance (as on its Profit and loss report, both earned and received), and the
-// common expenses (Expenses menu entries marked Common, and Cash Management), which only the two together can carry. An Expenses menu entry marked Chit or Finance is on that side.
+// common expenses (Expenses menu entries marked Common, Cash Management, and the interest paid to investors), which only the two together can carry. An Expenses menu entry marked Chit or Finance is on that side.
 exports.profitLoss = async (req, res) => {
   const { from, to } = range(req), sees = { chit: seesOf(req).chit, finance: has(req, 'financereports'), shared: has(req, 'expenses') }, inDates = d => !!d && d >= from && d <= to, date = { $gte: from, $lte: to };
   let chit = null, finance = null, shared = null;
@@ -137,9 +139,10 @@ exports.profitLoss = async (req, res) => {
     finance = { ...f, expenses: byCategory(await FinExpense.find({ status: 'posted', date }).lean()) };
   }
   if (sees.shared) {
-    const [own, cash] = await Promise.all([Expense.find({ date }).lean(), has(req, 'cashview') ? CashTxn.find({ kind: 'expense', status: 'confirmed', date }).lean() : []]);
+    const [own, investors, cash] = await Promise.all([Expense.find({ date }).lean(), InvestorPayment.find({ status: 'posted', date, interestPaise: { $gt: 0 } }).select('interestPaise').lean(), has(req, 'cashview') ? CashTxn.find({ kind: 'expense', status: 'confirmed', date }).lean() : []]);
     const of = m => own.filter(x => (x.module || 'common') === m).map(x => ({ category: x.category, amountPaise: Math.round(x.amount * 100) }));
-    shared = { expenses: byCategory([...of('common'), ...cash.map(x => ({ category: 'Cash Management expenses', amountPaise: x.amountPaise }))]), cashShown: has(req, 'cashview') };
+    // Interest paid to investors (Investor Borrowings) is the whole interest, before TDS: the TDS is the investor's tax, paid for them. The principal is never an expense.
+    shared = { expenses: byCategory([...of('common'), ...investors.map(x => ({ category: INVESTOR_INTEREST, amountPaise: x.interestPaise })), ...cash.map(x => ({ category: 'Cash Management expenses', amountPaise: x.amountPaise }))]), cashShown: has(req, 'cashview') };
     if (chit) chit.expenses = byCategory(of('chit'));
     if (finance) finance.expenses = byCategory([...finance.expenses, ...of('finance')]);
   }
@@ -152,7 +155,7 @@ exports.records = async (req, res) => {
   const { from, to } = range(req), sees = seesOf(req), d = '$_d', iso = { $and: [{ $eq: [{ $type: d }, 'string'] }, { $regexMatch: { input: { $cond: [{ $eq: [{ $type: d }, 'string'] }, d, ''] }, regex: DATE } }] };
   const list = [...(sees.chit ? [['auctions', ChitAuction, { status: 'held' }], ['collections', ChitPayment, { status: 'held', kind: { $in: ['payment', 'advance'] } }]] : []),
     ...(sees.finance ? [['loans', FinLoan, { status: { $in: ['active', 'closed'] } }, '$dateGiven'], ['interest', FinAccrual, { status: 'posted' }], ['receipts', FinPayment, { status: 'posted', kind: 'receipt' }], ['financeExpenses', FinExpense, { status: 'posted' }]] : []),
-    ...(has(req, 'expenses') ? [['expenses', Expense, {}], ...(has(req, 'cashview') ? [['cashExpenses', CashTxn, { kind: 'expense', status: 'confirmed' }]] : [])] : [])];
+    ...(has(req, 'expenses') ? [['expenses', Expense, {}], ['investorInterest', InvestorPayment, { status: 'posted', interestPaise: { $gt: 0 } }], ...(has(req, 'cashview') ? [['cashExpenses', CashTxn, { kind: 'expense', status: 'confirmed' }]] : [])] : [])];
   res.json({ from, to, list: await Promise.all(list.map(async ([key, Model, where, field = '$date']) => {
     const [r] = await Model.aggregate([{ $match: where }, { $project: { _d: field } }, { $project: { _d: 1, ok: iso } },
       { $group: { _id: null, count: { $sum: 1 }, unread: { $sum: { $cond: ['$ok', 0, 1] } }, first: { $min: { $cond: ['$ok', d, null] } }, last: { $max: { $cond: ['$ok', d, null] } }, within: { $sum: { $cond: [{ $and: ['$ok', { $gte: [d, from] }, { $lte: [d, to] }] }, 1, 0] } } } }]);
@@ -216,8 +219,8 @@ const post = async (req, doc) => { try { return await TdsEntry.create({ ...doc, 
 // may save themselves, and those about expenses only with the Expenses permission.
 async function suggestions(req, { from, to }) {
   const date = { $gte: G.yearStart(from), $lte: G.yearEnd(to) }, inDates = x => x.date >= from && x.date <= to, posted = { status: 'posted', date };
-  const [own, fin, paid, clients, entries, known, off] = await Promise.all([Expense.find({ date }).lean(), FinExpense.find(posted).lean(), FinPayment.find({ ...posted, kind: { $in: ['receipt', 'advance_applied'] }, interestPaise: { $gt: 0 } }).lean(), FinClient.find().select('id name pan tan mergedInto').lean(),
-    TdsEntry.find(posted).lean(), TdsEntry.find({ status: 'posted', $or: [{ pan: { $gt: '' } }, { tan: { $gt: '' } }] }).sort({ date: 1, _id: 1 }).select('side party clientId pan tan').lean(), TdsDismissal.find({ year: { $gte: T.yearOf(from), $lte: T.yearOf(to) } }).sort({ _id: -1 }).lean()]);
+  const [own, fin, paid, clients, entries, known, off, investor] = await Promise.all([Expense.find({ date }).lean(), FinExpense.find(posted).lean(), FinPayment.find({ ...posted, kind: { $in: ['receipt', 'advance_applied'] }, interestPaise: { $gt: 0 } }).lean(), FinClient.find().select('id name pan tan mergedInto').lean(),
+    TdsEntry.find(posted).lean(), TdsEntry.find({ status: 'posted', $or: [{ pan: { $gt: '' } }, { tan: { $gt: '' } }] }).sort({ date: 1, _id: 1 }).select('side party clientId pan tan').lean(), TdsDismissal.find({ year: { $gte: T.yearOf(from), $lte: T.yearOf(to) } }).sort({ _id: -1 }).lean(), investorTxns(date)]);
   const pans = new Map(), tans = new Map(), byId = new Map(clients.map(c => [c.id, c])), txns = [], unnamed = { count: 0, amountPaise: 0 };
   for (const e of known) { if (e.pan) pans.set(e.side + (e.clientId || nameKey(e.party)), e.pan); if (e.tan && e.clientId) tans.set(e.clientId, e.tan); }
   const spent = (key, x, business, amountPaise) => {
@@ -228,12 +231,13 @@ async function suggestions(req, { from, to }) {
   };
   for (const x of own) spent('expense:' + x.id, x, x.module || 'common', Math.round(x.amount * 100));
   for (const x of fin) spent('finexpense:' + x.id, x, 'finance', x.amountPaise);
+  for (const x of investor) txns.push({ ...x, pan: x.pan || pans.get('payable' + x.who) || '' });
   for (const p of paid) {
     const c = byId.get(p.clientId);
     if (c) txns.push({ key: 'finpayment:' + p.id, side: 'receivable', kind: 'interest', business: 'finance', date: p.date, party: c.name, who: c.id, clientId: c.id, amountPaise: p.interestPaise + (p.tdsPaise || 0), tdsPaise: p.tdsPaise || 0, ref: p.receiptNo, pan: c.pan || pans.get('receivable' + c.id) || '', tan: c.tan || tans.get(c.id) || '' });
   }
   // Entries whose payment was later deleted or reversed: the register still has them, so they are named.
-  const there = new Set([...own.map(x => 'expense:' + x.id), ...fin.map(x => 'finexpense:' + x.id), ...paid.map(x => 'finpayment:' + x.id)]);
+  const there = new Set([...own.map(x => 'expense:' + x.id), ...fin.map(x => 'finexpense:' + x.id), ...paid.map(x => 'finpayment:' + x.id), ...investor.map(x => x.key)]);
   const may = maySuggest(req);
   return { list: G.suggest({ txns: txns.filter(x => x.date <= to), entries, dismissed: new Set(off.flatMap(d => d.sources)) }).filter(s => inDates(s) && may(s)), dismissed: off.filter(d => inDates(d) && may(d)), unnamed, scanned: txns.filter(inDates).length + unnamed.count, gone: entries.filter(e => (e.sources || []).some(k => !there.has(k)) && inDates(e) && may(e)) };
 }
@@ -334,6 +338,8 @@ exports.reverseTds = async (req, res) => {
   const e = await entry404(req), reason = id((req.body || {}).reason).replace(/[<>]/g, '').slice(0, 200);
   if (e.challan.id) fail('A challan settled this entry. Undo the challan first', 409);
   if (reason.length < 5) fail('Give a reason (at least 5 letters)');
+  // TDS deducted when an investor was paid belongs to that payment, which kept the money back: the two are reversed together.
+  if ((e.sources || []).length && await InvestorPayment.exists({ tdsEntryId: e.id, status: 'posted' })) fail('This TDS was deducted when the investor was paid. Reverse that payment in Investor Borrowings', 409);
   const set = { status: 'reversed', reverseReason: reason, reversedBy: req.user.username, reversedDate: today() };
   await TdsEntry.updateOne({ id: e.id }, { $set: set });
   res.locals.audit = { reason, previous: { status: 'posted', tdsPaise: e.tdsPaise }, next: { status: 'reversed' } };

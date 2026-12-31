@@ -130,6 +130,17 @@ The **Dashboard** has four figures (Principal Still Out, Monthly Interest Expect
 
 Finance roles: **Finance Manager** (everything in Finance), **Collection Staff** (records payments and receipts), **Read-only Auditor** (sees everything, changes nothing). Accountant and Viewer can read Finance and its reports.
 
+## Investor Borrowings
+
+Choose **Investor Borrowings**, just below Finance, for money your business borrowed from outside investors.
+
+1. **+ Record Investor Borrowing (Money In).** Name, phone, PAN, amount, rate for 30 days, start date, cash or bank, and the note or cheque you gave. The money is added to Cash Management.
+2. **Pay Interest / Return Principal** on the investor's row. The interest due and the TDS are filled in; change them if needed. Type an amount under **Principal returned** to give back part of the money, or tap **Return all**.
+3. The interest goes to Profit & Loss and the TDS to TDS Payable by themselves. Do not enter the same interest in Expenses.
+4. Tap a name to see every payment. A wrong one is **reversed** with a reason, never deleted.
+
+Only the Super Admin sees this menu until you give the permission to a role on the Roles screen.
+
 ## Chit + Finance Ledger
 
 Menu → Common to all → **Chit + Finance Ledger**. The buttons at the top (**All, Chit only, Finance only**) apply to every tab and to what is printed.

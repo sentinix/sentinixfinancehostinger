@@ -3,8 +3,8 @@ import { api } from '../api/client.js';
 import { on } from './ledger.js';
 import { dateText } from './text.js';
 
-const NAMES = L => ({ auctions: L('Chit auctions', 'சீட்டு ஏலங்கள்'), collections: L('Chit collections', 'சீட்டு வசூல்'), loans: L('Finance loans', 'நிதிக் கடன்கள்'), interest: L('Loan interest charged', 'விதித்த கடன் வட்டி'), receipts: L('Finance receipts', 'நிதி ரசீதுகள்'), financeExpenses: L('Finance expenses', 'நிதிச் செலவுகள்'), expenses: L('Expenses menu', 'செலவுகள் பட்டியல்'), cashExpenses: L('Cash Management expenses', 'பண மேலாண்மைச் செலவுகள்') });
-const SIDE = { auctions: 'chit', collections: 'chit', loans: 'finance', interest: 'finance', receipts: 'finance', financeExpenses: 'finance', expenses: 'common', cashExpenses: 'common' };
+const NAMES = L => ({ auctions: L('Chit auctions', 'சீட்டு ஏலங்கள்'), collections: L('Chit collections', 'சீட்டு வசூல்'), loans: L('Finance loans', 'நிதிக் கடன்கள்'), interest: L('Loan interest charged', 'விதித்த கடன் வட்டி'), receipts: L('Finance receipts', 'நிதி ரசீதுகள்'), financeExpenses: L('Finance expenses', 'நிதிச் செலவுகள்'), investorInterest: L('Interest paid to investors', 'முதலீட்டாளர் வட்டி'), expenses: L('Expenses menu', 'செலவுகள் பட்டியல்'), cashExpenses: L('Cash Management expenses', 'பண மேலாண்மைச் செலவுகள்') });
+const SIDE = { auctions: 'chit', collections: 'chit', loans: 'finance', interest: 'finance', receipts: 'finance', financeExpenses: 'finance', expenses: 'common', investorInterest: 'common', cashExpenses: 'common' };
 
 // What is stored at all, from the first date to the last, so that a ₹0 above explains itself: nothing entered, or entered on other dates. turn: changes when the page loaded again.
 export default function Records({ L, f, range, turn }) {

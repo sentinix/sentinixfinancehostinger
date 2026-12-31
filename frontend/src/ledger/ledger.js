@@ -72,7 +72,7 @@ export function plOf(d, f, basis) {
   const more = [line('company', { chit: c && c.companyInterestPaise }), line('excess', { chit: c && c.excessPaise }), line('other', { chit: c && c.otherPaise })];
   const cost = head => ({ chit: spent('chit', head) + (head === 'badDebt' && c ? c.writtenOffPaise : 0), finance: spent('finance', head), shared: spent('shared', head) });
   const cats = [...new Set(cols.flatMap(k => d[k].expenses.filter(x => x.head === 'other').map(x => x.category)))].sort();
-  const costs = [line('agent', cost('agent')), line('salary', cost('salary')), line('operating', cost('other'), cats), line('bank', cost('bank')), line('badDebt', cost('badDebt'))];
+  const costs = [line('agent', cost('agent')), line('salary', cost('salary')), line('operating', cost('other'), cats), ...(cols.some(k => cost('investor')[k]) ? [line('investor', cost('investor'))] : []), line('bank', cost('bank')), line('badDebt', cost('badDebt'))];
   const all = r => add(cols, k => r[k]), shown = rows => rows.filter(r => cols.includes(CORE[r.key]) || cols.some(k => r[k])).map(r => ({ ...r, all: all(r) })), total = rows => { const t = Object.fromEntries(cols.map(k => [k, add(rows, r => r[k])])); return { ...t, all: add(cols, k => t[k]) }; };
   const ti = total(main), tm = total(more), tc = total(costs), net = Object.fromEntries([...cols, 'all'].map(k => [k, ti[k] + tm[k] - tc[k]]));
   return { cols, income: shown(main), more: shown(more), costs: costs.map(r => ({ ...r, all: all(r) })), totalIncome: ti, totalMore: tm, totalCosts: tc, net, commonPaise: f !== 'all' && d.shared ? add(d.shared.expenses, x => x.amountPaise) : 0 };

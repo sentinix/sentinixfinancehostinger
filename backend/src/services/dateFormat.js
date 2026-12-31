@@ -6,7 +6,7 @@ const M = require('../models');
 const { DATE } = require('../models/options');
 const { dayOf, isDate } = require('../utils/dates');
 
-const MODELS = ['ChitGroup', 'ChitAuction', 'ChitPayment', 'ChitPayout', 'ChitCompanyEntry', 'ChitExit', 'ChitBadDebt', 'ChitWallet', 'FinLoan', 'FinAccrual', 'FinPayment', 'FinAdjustment', 'FinExpense', 'Expense', 'CashTxn', 'TdsEntry'];
+const MODELS = ['ChitGroup', 'ChitAuction', 'ChitPayment', 'ChitPayout', 'ChitCompanyEntry', 'ChitExit', 'ChitBadDebt', 'ChitWallet', 'FinLoan', 'FinAccrual', 'FinPayment', 'FinAdjustment', 'FinExpense', 'Expense', 'CashTxn', 'TdsEntry', 'InvestorPayment'];
 const MORE = { FinLoan: ['maturityDate', 'closedDate', 'disbursement.date'] };   // dates that may be blank, so the schema does not check them
 const pathsOf = name => { const paths = [...(MORE[name] || [])]; M[name].schema.eachPath((p, t) => { if (String(t.options.match) === String(DATE)) paths.push(p); }); return paths; };
 

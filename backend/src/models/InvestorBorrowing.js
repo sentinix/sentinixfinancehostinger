@@ -1,0 +1,33 @@
+const { Schema, model } = require('mongoose');
+const { tenantPlugin } = require('../services/tenancy');
+const { withOptions, DATE } = require('./options');
+const { newId } = require('../utils/ids');
+
+// Investor Borrowings: money the business borrowed from an outside investor (never a loan given: those are FinLoan). Interest runs on the principal still held, at a rate for every
+// 30 days, by the same 30-day cycle as the loans (services/investorBook.js). What is owed is worked out from the payments (InvestorPayment), never stored.
+// A wrong entry is reversed with a reason, never deleted. The collection is not called 'investors' or 'investments': an old start-up step drops those names.
+const investorBorrowingSchema = new Schema({
+  id: { type: String, required: true, unique: true, default: () => newId('ib') },
+  no: { type: String, required: true },                         // IB-0001…
+  name: { type: String, required: true, maxlength: 80 },
+  phone: { type: String, default: '', maxlength: 16 },
+  pan: { type: String, default: '' },
+  senior: { type: Boolean, default: false },
+  principalPaise: { type: Number, required: true, min: 1 },     // borrowed
+  rateBp: { type: Number, required: true, min: 1 },             // % for 30 days, in hundredths (1.5% = 150)
+  startDate: { type: String, required: true, match: DATE },
+  mode: { type: String, enum: ['cash', 'bank'], required: true },   // how it was received; bank: bank or UPI
+  reference: { type: String, default: '', maxlength: 80 },
+  security: { kind: { type: String, enum: ['none', 'note', 'cheque', 'both'], default: 'none' }, details: { type: String, default: '', maxlength: 200 } },   // promissory note, cheque or both given to the investor
+  note: { type: String, default: '', maxlength: 200 },
+  requestId: { type: String, default: '' },
+  status: { type: String, enum: ['active', 'reversed'], default: 'active' },
+  reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' }, reversedDate: { type: String, default: '' },
+  lock: { token: { type: String, default: '' }, at: { type: Number, default: 0 } },
+  by: { type: String, default: '' }
+}, withOptions());
+
+investorBorrowingSchema.index({ tenantId: 1, no: 1 }, { unique: true });
+investorBorrowingSchema.index({ tenantId: 1, requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $gt: '' } } });
+investorBorrowingSchema.plugin(tenantPlugin);
+module.exports = model('InvestorBorrowing', investorBorrowingSchema, 'investorborrowings');

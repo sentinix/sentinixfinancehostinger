@@ -42,6 +42,8 @@ const Reports = lazyPage(() => import('./pages/Reports.jsx'));
 const Finance = lazyPage(() => import('./pages/Finance.jsx'));
 const Vegetables = lazyPage(() => import('./pages/Vegetables.jsx'));
 const Property = lazyPage(() => import('./pages/Property.jsx'));   // property management: rent, deposits, repairs
+const InvestorBorrowings = lazyPage(() => import('./pages/InvestorBorrowings.jsx'));   // money borrowed from outside investors, apart from Finance (money lent out)
+const INVESTOR_VIEW = ['invborrow', 'invborrowview'];
 const PROP_VIEW = ['property', 'propertyview'];
 const PastDates = lazyPage(() => import('./pages/PastDates.jsx'));
 const Cash = lazyPage(() => import('./pages/Cash.jsx'));   // Cash Management: actual physical cash in hand, separate from the Final report
@@ -75,6 +77,8 @@ const BUSINESSES = [
     ['/finance', 'Dashboard', 'முகப்பு', Finance, FIN_VIEW], ['/finance/clients', 'Borrowers', 'வாடிக்கையாளர்கள்', Finance, FIN_VIEW], ['/finance/loans', 'Loans', 'கடன்கள்', Finance, FIN_VIEW],
     ['/finance/collect', 'Collections', 'வசூல்', Finance, FIN_VIEW], ['/finance/dues', 'Pending Dues', 'நிலுவைகள்', Finance, FIN_VIEW], ['/finance/ledger', 'Borrower Ledger', 'வாடிக்கையாளர் லெட்ஜர்', Finance, FIN_VIEW],
     ['/finance/reports', 'Reports', 'அறிக்கைகள்', Finance, ['financereports']], ['/finance/pl', 'Total Income & P&L', 'வருமானம் & லாபம்', Finance, ['financereports']], ['/finance/tds', 'TDS (26AS)', 'TDS (26AS)', Finance, FIN_VIEW], ['/finance/settings', 'Settings', 'அமைப்புகள்', Finance, FIN_VIEW]] },
+  // Investor Borrowings: money borrowed from outside investors, right below Finance and never mixed with it.
+  { key: 'investors', en: 'Investor Borrowings', ta: 'முதலீட்டாளர் கடன்கள்', hint: 'Money borrowed from outside investors', pages: [['/investors', 'Investor Borrowings', 'முதலீட்டாளர் கடன்கள்', InvestorBorrowings, INVESTOR_VIEW]] },
   // Vegetables wholesale: Patti from vendors, transport, quality, batches, distribution, invoices, trays, returns, wastage, money and reports. Kept apart from Finance: its own permissions, admin and manager.
   { key: 'veg', en: 'Vegetables', ta: 'காய்கறிகள்', hint: 'Wholesale: Patti, stock, distribution and billing', pages: [
     ['/veg', 'Dashboard', 'முகப்பு', Vegetables, VEG_VIEW], ['/veg/load-invoices', 'Load invoice', 'சரக்கு பில்', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/load-stock', 'Load stock', 'சரக்கு இருப்பு', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/arrival-entry', 'Arrival entry', 'வரவு பதிவு', Vegetables, ['veg', 'vegpurchase', 'vegcounter', 'vegdesk']], ['/veg/arrival-register', 'Arrival register', 'வரவு பதிவேடு', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/load-invoice-report', 'Load invoice report', 'சரக்கு பில் அறிக்கை', Vegetables, [...VEG_REPORTS, 'vegdesk']], ['/veg/arrival-report', 'Arrival report', 'வரவு அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/recent-arrivals', 'Recent arrivals', 'சமீபத்திய வரவுகள்', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/arrival-billing', 'Billing', 'பில்லிங்', Vegetables, ['veg', 'vegsell', 'vegapprove']], ['/veg/change-requests', 'Edit & delete requests', 'திருத்த / நீக்க கோரிக்கைகள்', Vegetables, ['veg', 'vegsell', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegapprove']], ['/veg/pattis', 'Purchase & Patti', 'கொள்முதல் & பட்டி', Vegetables, VEG_VIEW],
@@ -156,7 +160,7 @@ function areaOfPage(path) {
   if (path.startsWith('/veg/')) return /pattis|farmer-patti|rate-fixing/.test(path) ? 'veg.patti' : /stock|dayend|leftover|tray|wastage/.test(path) ? 'veg.stock' : 'veg.arrivals';
   if (path === '/reports' || path.startsWith('/chit') || path === '/cash' || path.startsWith('/cash/')) return 'chit';   // Cash Management: the Chit company's cash, the same office-hours area as on the server
   if (path === '/client-ledger') return 'ledger';
-  for (const k of ['finance', 'property', 'expenses']) if (path === '/' + k || path.startsWith('/' + k + '/')) return k;
+  for (const k of ['finance', 'investors', 'property', 'expenses']) if (path === '/' + k || path.startsWith('/' + k + '/')) return k;
   return 'admin';
 }
 // A page closed now: outside the employee's office hours and not enabled for home access.

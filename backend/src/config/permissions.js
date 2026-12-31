@@ -24,6 +24,8 @@ const PERMISSIONS = [
   { key: 'financereverse', label: 'Finance: reverse', hint: 'Reverse a payment or an adjustment entered wrongly. Always needs a reason' },
   { key: 'financereports', label: 'Finance: reports and exports', hint: 'Finance reports, Excel/CSV and PDF downloads' },
   { key: 'financesettings', label: 'Finance: settings', hint: 'Finance defaults for new transactions (rates, grace days, numbering). Does not touch the other businesses' },
+  { key: 'invborrow', label: 'Investor Borrowings: all operations', hint: 'Record money borrowed from investors, pay their interest (with TDS), return principal, and reverse a wrong entry with a reason' },
+  { key: 'invborrowview', label: 'Investor Borrowings: view only', hint: 'See the investors, what is owed to each and what was paid, but change nothing' },
   { key: 'veg', label: 'Vegetables: all operations', hint: 'Everything day to day: purchases and Pattis, distribution and invoices, payments, trays, returns, wastage, transfers, day-end, expenses' },
   { key: 'vegpurchase', label: 'Vegetables: purchase', hint: 'Vendors, transport, Pattis and quality inspection, vendor returns, paying vendors and transport' },
   { key: 'vegsell', label: 'Vegetables: selling', hint: 'Customers, distribution, invoices, customer returns, the day\'s rates, taking payments' },
@@ -60,7 +62,8 @@ const BUSINESS_KEYS = {
   finance: ['finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'],
   veg: ['veg', 'vegview', 'vegapprove', 'vegarrivalapprove', 'vegpastedit', 'vegsuperedit', 'vegdayedit', 'vegnopatti', 'vegreports', 'vegcollect', 'vegpurchase', 'vegsell', 'vegcounter', 'vegdesk', 'vegcounterparty'],
   chit: ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'],
-  property: ['property', 'propertyview']
+  property: ['property', 'propertyview'],
+  investors: ['invborrow', 'invborrowview']   // money borrowed from outside investors: its own menu, never part of Finance
 };
 const ADMIN_ROLE_ID = 'admin';
 // Field collectors: a separate login that only takes payments and sees dues, for the businesses chosen on the user (User.collectFor). Their permissions come
@@ -70,7 +73,7 @@ const COLLECT_FOR = { chit: 'chitcollect', finance: 'financecollect', veg: 'vegc
 
 // The Vegetable Head holds everything the Super Admin does except Chit: the Chit permissions, and the two that reach Chit data (full backup, clear data); and not the Pattis restriction.
 const CHIT_KEYS = ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'];   // Cash Management is the Chit company's cash
-const VEG_HEAD_NOT = [...CHIT_KEYS, ...BUSINESS_KEYS.finance, ...BUSINESS_KEYS.property, 'backup', 'data', 'vegnopatti'];   // no Chit, Finance or Property
+const VEG_HEAD_NOT = [...CHIT_KEYS, ...BUSINESS_KEYS.finance, ...BUSINESS_KEYS.property, ...BUSINESS_KEYS.investors, 'backup', 'data', 'vegnopatti'];   // no Chit, Finance, Property or Investor Borrowings
 // The Vegetable Collector: every Vegetables menu but Pattis (vegnopatti), with the day's entries editable and deletable (vegdayedit).
 const VEG_COLLECTOR_KEYS = ['vegdesk', 'vegsell', 'vegcollect', 'vegcounter', 'vegcounterparty', 'vegpurchase', 'vegview', 'vegreports', 'vegdayedit', 'vegnopatti'];
 
