@@ -1,15 +1,20 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { inr, dateText, pct, matches } from '../finance/fin.js';
 import { useLoad, Loading, ErrorBox, FinHead, Stat, Tabs, DataTable, Figures, Empty, confirm, may } from '../finance/ui.jsx';
 import { setFinLang } from '../finance/i18n.js';
 import BorrowForm from '../investors/BorrowForm.jsx';
 import PayInvestor from '../investors/PayInvestor.jsx';
+import PickPay from '../investors/PickPay.jsx';
+import Transactions from '../investors/Transactions.jsx';
+import Ledger from '../investors/Ledger.jsx';
+import { setBusiness } from '../chit/exportTable.js';
 import { modeText, securityText, stateOf } from '../investors/text.js';
 
 // Investor Borrowings (/investors): money borrowed from outside investors, the interest paid to them and the principal returned. Every figure is the server's (GET /investors).
 
-function Details({ ctx, id, onSaved, onPay }) {
+function Details({ ctx, id, onSaved, onPay, onLedger }) {
   const { L } = ctx, { data, error, reload } = useLoad(() => api(`/investors/borrowings/${id}`), [id]), can = may(ctx, 'invborrow');
   if (!data) return <div className="fsheet"><ErrorBox error={error} retry={reload} />{!error && <Loading />}</div>;
   const b = data.borrowing, live = data.payments.some(p => p.status === 'posted'), [tone, state] = stateOf(L, b);
@@ -27,6 +32,7 @@ function Details({ ctx, id, onSaved, onPay }) {
         <tbody>{data.payments.map(p => <tr key={p.id} className={p.status === 'reversed' ? 'iv-off' : ''}><td><span className="iv-date">{dateText(p.date)}</span><div className="sub">{p.voucherNo} · {modeText(L, p.mode)}{p.status === 'reversed' && ` · ${L('Reversed', 'ரத்து')}: ${p.reverseReason}`}</div></td><td className="r num">{inr(p.interestPaise)}</td><td className="r num">{p.tdsPaise ? inr(p.tdsPaise) : '–'}</td><td className="r num">{p.principalPaise ? inr(p.principalPaise) : '–'}</td><td className="r num"><b>{inr(p.interestPaise - p.tdsPaise + p.principalPaise)}</b></td>
           <td>{can && p.status === 'posted' && <button type="button" className="btn sm fquiet" onClick={() => undo(p)}>{L('Reverse', 'ரத்து')}</button>}</td></tr>)}</tbody></table></div>}
       <div className="acts">{can && b.state !== 'closed' && <button type="button" className="btn pri" onClick={() => onPay(b)}>{L('Pay Interest / Return Principal', 'வட்டி / அசல் கொடு')}</button>}
+        <button type="button" className="btn fquiet" onClick={() => onLedger(b.id)}>{L('Ledger', 'லெட்ஜர்')}</button>
         {can && <button type="button" className="btn fquiet" onClick={() => ctx.openSheet(<BorrowForm ctx={ctx} edit={b} onSaved={onSaved} />)}>{L('Edit details', 'விவரம் திருத்து')}</button>}
         {can && !live && <button type="button" className="btn fquiet" onClick={drop}>{L('Reverse borrowing', 'கடனை ரத்து செய்')}</button>}
         <button type="button" className="btn fquiet" onClick={ctx.closeSheet}>{L('Close', 'மூடு')}</button></div>
@@ -34,26 +40,32 @@ function Details({ ctx, id, onSaved, onPay }) {
   );
 }
 
+const TABS = ['running', 'due', 'closed', 'transactions', 'ledger'], LISTS = TABS.slice(0, 3);
 export default function InvestorBorrowings({ ctx }) {
   setFinLang(ctx.lang);
+  setBusiness(ctx.data.settings.business);
   const { L } = ctx, { data, error, loading, reload } = useLoad(() => api('/investors'), []), can = may(ctx, 'invborrow');
-  const [tab, setTab] = useState('running'), [q, setQ] = useState(''), rows = data ? data.rows : [], c = data && data.cards;
+  const [params] = useSearchParams(), navigate = useNavigate(), tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'running', who = params.get('who') || '', [version, setVersion] = useState(0), [q, setQ] = useState(''), rows = data ? data.rows : [], c = data && data.cards;
   const closed = r => r.state === 'closed', dueNow = r => ['late', 'due', 'settle'].includes(r.state), inTab = (r, k) => (k === 'closed' ? closed(r) : k === 'due' ? dueNow(r) : !closed(r)), count = k => rows.filter(r => inTab(r, k)).length;
   const shown = useMemo(() => rows.filter(r => inTab(r, tab) && matches(r, q, ['name', 'phone', 'no'])), [rows, tab, q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const borrow = () => ctx.openSheet(<BorrowForm ctx={ctx} onSaved={reload} />), pay = b => ctx.openSheet(<PayInvestor ctx={ctx} b={b} onSaved={reload} />), open = b => ctx.openSheet(<Details ctx={ctx} id={b.id} onSaved={reload} onPay={pay} />);
+  const go = (t, w) => navigate('/investors' + (t === 'running' ? '' : `?tab=${t}${w ? `&who=${encodeURIComponent(w)}` : ''}`)), ledger = id => { ctx.closeSheet(); go('ledger', id); };
+  const saved = () => { reload(); setVersion(n => n + 1); };   // the tab on the screen loads again too
+  const payOne = ids => { const list = rows.filter(r => !closed(r) && (!ids || ids.includes(r.id))); if (ids && list.length === 1) pay(list[0]); else ctx.openSheet(<PickPay L={L} rows={list} onPick={pay} onBorrow={borrow} onClose={ctx.closeSheet} />); };
+  const borrow = () => ctx.openSheet(<BorrowForm ctx={ctx} onSaved={saved} />), pay = b => ctx.openSheet(<PayInvestor ctx={ctx} b={b} onSaved={saved} />), open = b => ctx.openSheet(<Details ctx={ctx} id={b.id} onSaved={saved} onPay={pay} onLedger={ledger} />);
   const cols = [
     { key: 'name', label: L('Investor', 'முதலீட்டாளர்'), render: r => <><button type="button" className="fname iv-name" onClick={() => open(r)}>{r.name}</button><div className="sub">{r.no}{r.phone && ` · ${r.phone}`}</div></> },
     { key: 'leftPaise', label: L('Principal held', 'மீதமுள்ள அசல்'), type: 'money', render: r => <><b>{inr(r.leftPaise)}</b><div className="sub">{L(`${pct(r.rateBp)} for 30 days`, `30 நாளுக்கு ${pct(r.rateBp)}`)}</div></> },
     { key: 'fullPaise', label: L('30-day interest', '30 நாள் வட்டி'), type: 'money' },
-    { key: 'cycle', label: L('Current cycle', 'நடப்பு சுழற்சி'), nosort: true, render: r => (r.next ? <span className="iv-date">{dateText(r.next.from)}<div className="sub">{L('to', 'முதல்')} {dateText(r.next.to)}</div></span> : '–') },
+    { key: 'cycle', label: L('Current cycle', 'நடப்பு சுழற்சி'), nosort: true, render: r => (r.next ? <span className="iv-date">{dateText(r.next.from)}<div className="sub">{L(`to ${dateText(r.next.to)}`, `முதல் ${dateText(r.next.to)} வரை`)}</div></span> : '–') },
     { key: 'duePaise', label: L('To pay now', 'இப்போது தர வேண்டியது'), type: 'money', render: r => (r.duePaise > 0 ? <b className={r.state === 'late' ? 'neg' : ''}>{inr(r.duePaise)}</b> : r.aheadPaise > 0 ? <span className="sub">{L(`${inr(r.aheadPaise)} paid ahead`, `${inr(r.aheadPaise)} முன்பணம்`)}</span> : '–') },
     { key: 'security', label: L('Security given', 'கொடுத்த பிணை'), nosort: true, render: r => securityText(L, r.security) },
     { key: 'state', label: L('Status', 'நிலை'), nosort: true, render: r => { const [tone, t] = stateOf(L, r); return <span className={'fbadge ' + tone}>{t}</span>; } },
-    ...(can ? [{ key: 'a', label: L('Action', 'செயல்'), nosort: true, render: r => (closed(r) ? <button type="button" className="btn sm fquiet" onClick={() => open(r)}>{L('View', 'பார்')}</button> : <button type="button" className="btn sm pri" onClick={() => pay(r)}>{L('Pay Interest / Return Principal', 'வட்டி / அசல் கொடு')}</button>) }] : [])
+    { key: 'a', label: L('Action', 'செயல்'), nosort: true, render: r => <span className="iv-row">{can && !closed(r) && <button type="button" className="btn sm pri" onClick={() => pay(r)}>{L('Pay Interest / Return Principal', 'வட்டி / அசல் கொடு')}</button>}<button type="button" className="btn sm fquiet" onClick={() => ledger(r.id)}>{L('Ledger', 'லெட்ஜர்')}</button></span> }
   ];
   return (
     <div className="fin">
       <FinHead title={L('Investor Borrowings', 'முதலீட்டாளர் கடன்கள்')} sub={L('Money you borrowed from outside investors, and what you pay them. Loans you give are in Finance.', 'வெளி முதலீட்டாளர்களிடம் வாங்கிய பணமும் அவர்களுக்குத் தருவதும். நீங்கள் தரும் கடன்கள் நிதிப் பகுதியில்.')}>
+        {can && data && <button type="button" className="btn iv-out" onClick={() => payOne()}>{L('Pay Interest / Return Principal', 'வட்டி / அசல் கொடு')}</button>}
         {can && <button type="button" className="btn pri" onClick={borrow}>{L('+ Record Investor Borrowing (Money In)', '+ முதலீட்டாளர் பணம் பதிவு (வரவு)')}</button>}</FinHead>
       <ErrorBox error={error} retry={reload} />
       {loading && !data ? <Loading /> : data && <>
@@ -63,10 +75,11 @@ export default function InvestorBorrowings({ ctx }) {
           <Stat label={L(`Interest Paid (FY ${data.year.replace('-', '–')})`, `செலுத்திய வட்டி (${data.year})`)} value={inr(c.interestPaidPaise)} hint={L('An expense in Profit & Loss, before TDS', 'லாப நஷ்டத்தில் செலவு, TDS-க்கு முன்')} />
           <Stat label={L('TDS Deducted on Investor Interest', 'முதலீட்டாளர் வட்டியில் பிடித்த TDS')} value={inr(c.tdsPaise)} hint={c.tdsToDepositPaise > 0 ? L(`This year. ${inr(c.tdsToDepositPaise)} still to deposit, in TDS Payable`, `${inr(c.tdsToDepositPaise)} இன்னும் செலுத்த வேண்டும்`) : L('This year, in TDS Payable', 'இந்த ஆண்டு, TDS பதிவேட்டில்')} />
         </div>
-        {!rows.length ? <div className="panel fstart"><h2>{L('No investor borrowings yet', 'இன்னும் பதிவு இல்லை')}</h2><p>{L('When someone lends money to your business, record it here. Each investor will show with the interest due every 30 days.', 'யாராவது உங்கள் தொழிலுக்குப் பணம் தந்தால் இங்கே பதியவும். 30 நாளுக்கு ஒருமுறை தர வேண்டிய வட்டி இங்கே தெரியும்.')}</p>{can && <button type="button" className="btn pri" onClick={borrow}>{L('+ Record Investor Borrowing', '+ பதிவு செய்')}</button>}</div> : <>
-          <div className="fbar fhome-bar"><Tabs label={L('Investors', 'முதலீட்டாளர்கள்')} value={tab} onChange={setTab} tabs={[['running', L('Active', 'நடப்பு'), count('running')], ['due', L('Interest to pay now', 'வட்டி தர வேண்டியவை'), count('due')], ['closed', L('Closed', 'முடிந்தவை'), count('closed')]]} />
-            <input type="search" className="fsearch" value={q} onChange={e => setQ(e.target.value)} placeholder={L('Search name, phone or number', 'பெயர், தொலைபேசி, எண்')} aria-label={L('Search name, phone or number', 'பெயர், தொலைபேசி, எண்')} /></div>
-          <DataTable rows={shown} columns={cols} empty={q ? L('No investor matches.', 'யாரும் பொருந்தவில்லை.') : L('Nothing here right now.', 'இப்போது எதுவும் இல்லை.')} /></>}
+          <div className="fbar fhome-bar"><Tabs label={L('Investors', 'முதலீட்டாளர்கள்')} value={tab} onChange={go} tabs={[['running', L('Active', 'நடப்பு'), count('running')], ['due', L('Interest to pay now', 'வட்டி தர வேண்டியவை'), count('due')], ['closed', L('Closed', 'முடிந்தவை'), count('closed')], ['transactions', L('Transactions', 'பரிவர்த்தனைகள்')], ['ledger', L('Investor Ledger', 'முதலீட்டாளர் லெட்ஜர்')]]} />
+            {LISTS.includes(tab) && rows.length > 0 && <input type="search" className="fsearch" value={q} onChange={e => setQ(e.target.value)} placeholder={L('Search name, phone or number', 'பெயர், தொலைபேசி, எண்')} aria-label={L('Search name, phone or number', 'பெயர், தொலைபேசி, எண்')} />}</div>
+          {tab === 'transactions' ? <Transactions L={L} today={data.today} version={version} onLedger={ledger} /> : tab === 'ledger' ? <Ledger ctx={ctx} people={data.people} who={who} onWho={id => go('ledger', id)} today={data.today} version={version} canPay={p => can && rows.some(r => p.ids.includes(r.id) && !closed(r))} onPay={p => payOne(p.ids)} />
+            : !rows.length ? <div className="panel fstart"><h2>{L('No investor borrowings yet', 'இன்னும் பதிவு இல்லை')}</h2><p>{L('When someone lends money to your business, record it here. Each investor will show with the interest due every 30 days.', 'யாராவது உங்கள் தொழிலுக்குப் பணம் தந்தால் இங்கே பதியவும். 30 நாளுக்கு ஒருமுறை தர வேண்டிய வட்டி இங்கே தெரியும்.')}</p>{can && <button type="button" className="btn pri" onClick={borrow}>{L('+ Record Investor Borrowing', '+ பதிவு செய்')}</button>}</div>
+            : <DataTable rows={shown} columns={cols} empty={q ? L('No investor matches.', 'யாரும் பொருந்தவில்லை.') : L('Nothing here right now.', 'இப்போது எதுவும் இல்லை.')} />}
       </>}
     </div>
   );
