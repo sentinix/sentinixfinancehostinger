@@ -5,7 +5,7 @@ const { HttpError } = require('../utils/http');
 
 const ID = '[A-Za-z0-9_-]+';
 const list = {
-  GET: ['/auth/me', '/state', '/collection-agents',
+  GET: ['/auth/me', '/state', '/date-unlocks', '/collection-agents',
     '/chit/groups', '/chit/groups/:id', '/chit/groups/:id/auctions', '/chit/members', '/chit/dues', '/chit/groups-dues', '/chit/groups/:id/collection/:id', '/chit/groups/:id/collection/:id/activity', '/chit/members/:id/dues', '/chit/members/:id/passbook',
     '/chit/payments/:id/receipt', '/chit/wallet/:id/receipt', '/chit/collections/:id/receipt', '/chit/bad-debts',
     '/finance/home', '/finance/dues', '/finance/clients', '/finance/clients/:id', '/finance/clients/:id/ledger', '/finance/loans', '/finance/loans/:id', '/finance/loans/:id/ledger', '/finance/payments', '/finance/payments/:id/receipt', '/finance/followups', '/finance/settings',

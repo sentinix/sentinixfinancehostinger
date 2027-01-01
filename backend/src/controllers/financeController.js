@@ -1,7 +1,7 @@
 // Finance: clients, finance transactions (loans), interest, collections, dues, the dashboard, follow-ups, expenses and settings.
 // Every figure is worked out on the server from the posted records (services/financeBook.js); the browser only shows it.
 // Reading needs any Finance permission; each change names the permission it needs in routes/index.js.
-const { FinClient, FinLoan, FinAccrual, FinAdjustment, FinPayment, FinExpense, FinFollowUp, Setting } = require('../models');
+const { FinClient, FinLoan, FinAccrual, FinAdjustment, FinPayment, FinExpense, FinFollowUp, DateUnlock, Setting } = require('../models');
 const I = require('../services/financeInterest');
 const B = require('../services/financeBook');
 const S = require('../services/financeStore');
@@ -10,6 +10,7 @@ const { collectionPerson, rememberPerson, readRemark } = require('../services/co
 const { toPaise, formatINR } = require('../services/money');
 const { normalizePhone } = require('../services/phone');
 const { today } = require('../utils/dates');
+const { dateAllowed, assertDate, canSend } = require('../services/pastDate');
 const { fail } = require('../utils/http');
 
 const has = (req, k) => req.user.permissions.includes(k);
@@ -380,12 +381,24 @@ function shareOut(loan, records, settings, amountPaise, plan, date, t, tdsPaise 
     for (const k of ['interest', 'charges', 'principal']) { const use = Math.min(adv, q[k + 'Paise']); fromAdv[k] = use; adv -= use; }
     return { quote: q, fromAdv, allocation: { principalPaise: q.principalPaise - fromAdv.principal, interestPaise: q.interestPaise - fromAdv.interest, chargesPaise: q.chargesPaise - fromAdv.charges, advancePaise: 0, errors: [] } };
   }
-  const owed = B.balances(loan, records), bal = { ...owed, interestPendingPaise: owed.interestPendingPaise - tdsPaise };
+  const was = B.balances(loan, records), opts = { type: plan.type, order: settings.allocationOrder, advanceTreatment: settings.advanceTreatment };
+  // Principal returned on an earlier date lowers interest charged since, so the interest owed depends on the principal and, for an automatic split, the other way
+  // round: worked out again until the two agree (the loan's interest is a small part of the principal, so this settles at once).
+  let owed = was, a = null, effect = null, bal = null;
+  for (let i = 0; i < 12; i++) {
+    bal = { ...owed, interestPendingPaise: owed.interestPendingPaise - tdsPaise };
+    // Interest typed by hand that is no longer owed once the principal counts from its date stays with the borrower as an advance.
+    const manual = owed.interestPendingPaise < was.interestPendingPaise ? { ...plan.manual, interestPaise: Math.min(plan.manual.interestPaise || 0, Math.max(0, bal.interestPendingPaise)) } : plan.manual;
+    a = B.allocate(bal, amountPaise, { ...opts, manual });
+    effect = S.returnEffect(loan, records, Math.min(a.principalPaise, was.principalOutPaise), date, t);
+    const next = was.interestPendingPaise + effect.recalcPaise;
+    if (next === owed.interestPendingPaise) break;
+    owed = { ...owed, interestPendingPaise: next };
+  }
   if (tdsPaise > owed.interestPendingPaise) checkTds(tdsPaise, owed.interestPendingPaise, tdsPaise);
-  const a = B.allocate(bal, amountPaise, { type: plan.type, manual: plan.manual, order: settings.allocationOrder, advanceTreatment: settings.advanceTreatment });
   if (a.errors.length) fail(a.errors[0], 400, { errors: a.errors });
   checkTds(tdsPaise, owed.interestPendingPaise, a.interestPaise);
-  return { allocation: a };
+  return { allocation: a, bal, effect, owedPaise: owed.interestPendingPaise };
 }
 const after = (bal, a) => ({ principalOutPaise: bal.principalOutPaise - a.principalPaise, interestPendingPaise: bal.interestPendingPaise - a.interestPaise,
   chargesPendingPaise: bal.chargesPendingPaise - a.chargesPaise, advancePaise: bal.advancePaise + a.advancePaise,
@@ -405,55 +418,109 @@ exports.allocatePreview = async (req, res) => {
   }
   const amount = amountOf(req.body.amount, 'the amount received');
   const r = shareOut(loan, records, settings, amount, plan, date, t, tds, closing);
-  const b0 = B.balances(loan, records), bal = { ...b0, interestPendingPaise: b0.interestPendingPaise - tds };
+  const b0 = B.balances(loan, records), bal = r.bal || { ...b0, interestPendingPaise: b0.interestPendingPaise - tds }, e = r.effect;
+  // returned: what the principal does to the interest from its date on, and the interest to fill in with it (what is owed, or else the next due date's less what is paid ahead).
+  const returned = e && { ...e, owedPaise: r.owedPaise, fillPaise: r.owedPaise > 0 ? r.owedPaise : Math.max(0, (e.next ? e.next.estimatePaise : 0) + r.owedPaise - b0.advancePaise) };
   const a = r.allocation, left = r.quote ? { principalOutPaise: 0, interestPendingPaise: 0, chargesPendingPaise: 0, advancePaise: 0, totalPendingPaise: 0 } : after(bal, a);   // a settlement leaves nothing
-  res.json({ loan: view, amountPaise: amount, tdsPaise: tds, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...left, monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, settlement: quote });
+  res.json({ loan: view, amountPaise: amount, tdsPaise: tds, allocation: { ...a, fromAdvance: r.fromAdv || null }, before: bal, after: { ...left, monthlyInterestPaise: S.monthlyInterest(loan, records.payments, t, a.principalPaise) }, returned, settlement: quote });
 };
 
-// POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId, collectedBy?, saveCollector? }
-exports.recordPayment = async (req, res) => {
-  const b = req.body, requestId = text(b.requestId, 64);
-  if (requestId) {
-    const seen = await FinPayment.findOne({ requestId }).lean();
-    if (seen) return res.json({ duplicate: true, payment: strip(seen), loan: (await oneLoan(seen.loanId)).view });
+// ---- A past date. The Owner saves it at once (and so do the older roles, as before); the Manager too on a day the Owner opened. Otherwise a Manager's or Cashier's receipt or
+// Not paid remark waits in Approvals (Past dates) as typed, and is made when the Owner approves it. Answers true when it was sent there.
+async function sentToOwner(req, res, { action, loan, date, previous, next, who }) {
+  if (await dateAllowed(req.user, 'finance', date)) return false;
+  const u = req.user, b = req.body, reason = text(b.pastReason, 200), { pastReason, ...body } = b;
+  if (!canSend(u, 'finance')) await assertDate(u, 'finance', date, 'Receipts');
+  if (reason.length < 3) fail(`${date.split('-').reverse().join('-')} is a past date, so the Owner must approve this entry. Give a reason and send it.`, 403, { code: 'ask_owner', date });
+  // The same press twice asks once.
+  const same = body.requestId ? { 'change.body.requestId': String(body.requestId) } : { 'change.body.note': String(body.note || '') };
+  if (!(await DateUnlock.exists({ business: 'finance', date, requestedBy: u.username, status: 'pending', 'change.action': action, 'change.id': loan.id, ...same }))) {
+    const c = await FinClient.findOne({ id: loan.clientId }).select('name').lean();
+    const x = await DateUnlock.create({ business: 'finance', date, reason, requestedBy: u.username, requestedName: u.name || u.username, requestedOn: today(),
+      change: { action, id: loan.id, ref: loan.loanNo, name: c ? c.name : '', previous, next, body, who } });
+    res.locals.audit = { as: 'POST /date-unlocks', entityId: x.id, reason, previous, next };
   }
-  const t = today(), meta = readPaymentMeta(b, t);
+  res.status(202).json({ asked: true, date });
+  return true;
+}
+// Who an entry is recorded under. asked: it was approved later, and stays the work of the one who asked.
+const byOf = (req, asked) => (asked ? { by: asked.username, byId: asked.id || '', byName: asked.name || '', approvedBy: req.user.username } : { by: req.user.username });
+
+// A receipt's request, read and checked against the loan: everything but the writing. loan, records: with the interest posted up to today.
+function readReceipt(req, settings) {
+  const b = req.body, t = today(), meta = readPaymentMeta(b, t), plan = paymentPlan(b);
   if (meta.errors.length) fail(meta.errors[0]);
-  const amount = amountOf(b.amount, 'the amount received'), plan = paymentPlan(b), tds = readTds(b), settings = await S.financeSettings(), closing = closingTerms(req, settings, plan), who = await collectionPerson(req);
-  let saved;
-  try {
-    saved = await S.withLock(String(req.params.id), async loan => {
-      if (loan.status !== 'active') fail(loan.status === 'closed' ? 'This loan is closed' : 'Payments are taken only after the money is given');
-      if (meta.value.date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a payment cannot be earlier`);
-      if (requestId && await FinPayment.exists({ requestId })) throw Object.assign(new Error('Recorded already'), { code: 11000 });   // the same submission, a moment before: nothing is written twice
-      await S.syncLocked(loan, t);
-      const records = await S.recordsOf(loan.id), r = shareOut(loan, records, settings, amount, plan, meta.value.date, t, tds, closing), links = [];
-      if (r.quote) {
-        if (r.quote.early && r.quote.earlyInterestPaise > 0)
-          links.push((await FinAccrual.create(S.accrualDoc(loan, r.quote.early, { date: meta.value.date, early: true, ...(loan.method === 'cycle30' ? { to: meta.value.date } : {}) }))).id);
-        if (r.quote.rebatePaise > 0)
-          links.push((await FinAdjustment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'waiver_interest', date: meta.value.date, interestPaise: -r.quote.rebatePaise, reason: 'Rebate at early closing', by: req.user.username })).id);
-        const used = r.fromAdv.interest + r.fromAdv.charges + r.fromAdv.principal;
-        if (used > 0) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'advance_applied', date: meta.value.date, amountPaise: 0, interestPaise: r.fromAdv.interest,
-          chargesPaise: r.fromAdv.charges, principalPaise: r.fromAdv.principal, advancePaise: -used, by: req.user.username, remarks: 'Advance used at full settlement' })).id);
-      }
-      if (tds) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'tds', date: meta.value.date, amountPaise: 0, interestPaise: tds, by: req.user.username, remarks: 'TDS cut by the borrower' })).id);
-      const a = r.allocation;
-      const p = await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'receipt', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.value.date,
-        amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise, tdsPaise: tds,
-        paymentType: plan.type, settlement: !!r.quote, links, ...(r.quote ? { closing: closingOf(r.quote, tds) } : {}), mode: meta.value.mode, reference: meta.value.reference, remarks: meta.value.remarks, requestId, ...who, by: req.user.username });
-      if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.value.date, closedBy: req.user.username, closeKind: r.quote.foreclosed ? 'foreclosed' : '', closeNote: `Full settlement, receipt ${p.receiptNo}` } });
-      else await S.syncLocked(await loan404(loan.id), t);   // a backdated repayment: periods already charged are worked out again
-      return p.toObject();
-    });
-  } catch (e) {
-    if (e.code === 11000 && requestId) { const seen = await FinPayment.findOne({ requestId }).lean(); if (seen) return res.json({ duplicate: true, payment: strip(seen), loan: (await oneLoan(seen.loanId)).view }); }
-    throw e;
+  return { t, meta: meta.value, amount: amountOf(b.amount, 'the amount received'), plan, tds: readTds(b), closing: closingTerms(req, settings, plan) };
+}
+function checkReceipt(q, loan, records, settings) {
+  if (loan.status !== 'active') fail(loan.status === 'closed' ? 'This loan is closed' : 'Payments are taken only after the money is given');
+  if (q.meta.date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a payment cannot be earlier`);
+  return shareOut(loan, records, settings, q.amount, q.plan, q.meta.date, q.t, q.tds, q.closing);
+}
+const partsOf = (q, a) => ({ amountPaise: q.amount, interestPaise: a.interestPaise, principalPaise: a.principalPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise, tdsPaise: q.tds });
+
+// Writes the receipt and everything that comes with it. asked, expect: an entry the Owner has just approved, and how it was shared out when it was asked.
+async function writeReceipt(req, q, settings, who, { asked = null, expect = null } = {}) {
+  const { t, meta, plan, tds, amount } = q, requestId = text(req.body.requestId, 64), mark = byOf(req, asked), by = mark.by;
+  return S.withLock(String(req.params.id), async loan => {
+    if (requestId && await FinPayment.exists({ requestId })) throw Object.assign(new Error('Recorded already'), { code: 11000 });   // the same submission, a moment before: nothing is written twice
+    if (loan.status === 'active') await S.syncLocked(loan, t);
+    const records = await S.recordsOf(loan.id), r = checkReceipt(q, loan, records, settings), a = r.allocation, links = [];
+    if (expect && Object.entries(partsOf(q, a)).some(([k, v]) => v !== expect[k])) fail('This loan changed after the request was sent, so the money would be shared out another way. Reject it, and ask for the entry again', 409);
+    if (r.quote) {
+      if (r.quote.early && r.quote.earlyInterestPaise > 0)
+        links.push((await FinAccrual.create(S.accrualDoc(loan, r.quote.early, { date: meta.date, early: true, ...(loan.method === 'cycle30' ? { to: meta.date } : {}) }))).id);
+      if (r.quote.rebatePaise > 0)
+        links.push((await FinAdjustment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'waiver_interest', date: meta.date, interestPaise: -r.quote.rebatePaise, reason: 'Rebate at early closing', by })).id);
+      const used = r.fromAdv.interest + r.fromAdv.charges + r.fromAdv.principal;
+      if (used > 0) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'advance_applied', date: meta.date, amountPaise: 0, interestPaise: r.fromAdv.interest,
+        chargesPaise: r.fromAdv.charges, principalPaise: r.fromAdv.principal, advancePaise: -used, ...mark, remarks: 'Advance used at full settlement' })).id);
+    }
+    if (tds) links.push((await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'tds', date: meta.date, amountPaise: 0, interestPaise: tds, ...mark, remarks: 'TDS cut by the borrower' })).id);
+    const sameDay = !r.quote && a.principalPaise > 0 && a.principalPaise < r.bal.principalOutPaise;   // all of it back: that day still counts, as in a closing
+    const p = await FinPayment.create({ loanId: loan.id, clientId: loan.clientId, kind: 'receipt', receiptNo: await S.nextNo('finReceiptSeq', settings.receiptPrefix), date: meta.date,
+      amountPaise: amount, principalPaise: a.principalPaise, interestPaise: a.interestPaise, chargesPaise: a.chargesPaise, advancePaise: a.advancePaise, tdsPaise: tds, sameDay,
+      paymentType: plan.type, settlement: !!r.quote, links, ...(r.quote ? { closing: closingOf(r.quote, tds) } : {}), mode: meta.mode, reference: meta.reference, remarks: meta.remarks, requestId, ...who, ...mark });
+    if (r.quote) await FinLoan.updateOne({ id: loan.id }, { $set: { status: 'closed', closedDate: meta.date, closedBy: by, closeKind: r.quote.foreclosed ? 'foreclosed' : '', closeNote: `Full settlement, receipt ${p.receiptNo}` } });
+    else await S.syncLocked(await loan404(loan.id), t);   // a backdated repayment: periods already charged are worked out again
+    return p.toObject();
+  });
+}
+const receiptAudit = p => ({ entityId: p.id, next: { receiptNo: p.receiptNo, loanId: p.loanId, date: p.date, collectedBy: p.collectedBy, amountPaise: p.amountPaise, principalPaise: p.principalPaise, interestPaise: p.interestPaise,
+  chargesPaise: p.chargesPaise, advancePaise: p.advancePaise, tdsPaise: p.tdsPaise, mode: p.mode, settlement: p.settlement, ...(p.closing && p.closing.rebatePaise ? { rebatePaise: p.closing.rebatePaise } : {}) } });
+
+// POST /finance/loans/:id/payments { amount, type, principal?, interest?, charges?, date, mode, reference, remarks, requestId, collectedBy?, saveCollector?, pastReason? }
+// date: the day the money was collected. 202 { asked: true }: a past date, sent to the Owner.
+exports.recordPayment = async (req, res) => {
+  const requestId = text(req.body.requestId, 64), again = async () => { const seen = requestId && await FinPayment.findOne({ requestId }).lean(); if (!seen) return false; res.json({ duplicate: true, payment: strip(seen), loan: (await oneLoan(seen.loanId)).view }); return true; };
+  if (await again()) return;
+  const settings = await S.financeSettings(), q = readReceipt(req, settings), who = await collectionPerson(req);
+  if (!(await dateAllowed(req.user, 'finance', q.meta.date))) {
+    const { loan, records } = await oneLoan(req.params.id), r = checkReceipt(q, loan, records, settings), b0 = B.balances(loan, records), left = r.quote ? { principalOutPaise: 0, interestPendingPaise: 0 } : after(r.bal, r.allocation);
+    const sent = await sentToOwner(req, res, { action: 'finance_receipt', loan, date: q.meta.date, who, previous: { principalOutPaise: b0.principalOutPaise, interestPendingPaise: b0.interestPendingPaise },
+      next: { date: q.meta.date, ...partsOf(q, r.allocation), mode: q.meta.mode, reference: q.meta.reference, settlement: !!r.quote, collectedBy: who.collectedBy, principalOutPaise: left.principalOutPaise, interestPendingPaise: left.interestPendingPaise } });
+    if (sent) return;
   }
+  let saved;
+  try { saved = await writeReceipt(req, q, settings, who); }
+  catch (e) { if (e.code === 11000 && await again()) return; throw e; }
   await rememberPerson(req, who);
-  res.locals.audit = { entityId: saved.id, next: { receiptNo: saved.receiptNo, loanId: saved.loanId, collectedBy: saved.collectedBy, amountPaise: saved.amountPaise, principalPaise: saved.principalPaise, interestPaise: saved.interestPaise,
-    chargesPaise: saved.chargesPaise, advancePaise: saved.advancePaise, tdsPaise: saved.tdsPaise, mode: saved.mode, settlement: saved.settlement, ...(saved.closing && saved.closing.rebatePaise ? { rebatePaise: saved.closing.rebatePaise } : {}) } };
+  res.locals.audit = receiptAudit(saved);
   res.status(201).json({ payment: strip(saved), loan: (await oneLoan(saved.loanId)).view });
+};
+
+// The Owner approved a receipt or remark of a past date (controllers/dateUnlockController.js): made now, from what was typed. Answers what the activity log keeps.
+exports.applyChange = async (c, askedBy, req) => {
+  const rq = { params: { id: c.id }, body: c.body, user: req.user }, approval = { by: req.user.username, requestedBy: askedBy.username };
+  let out;
+  if (c.action === 'finance_remark') out = { as: 'POST /finance/loans/:id/followups', ...remarkAudit(await writeRemark(rq, await loan404(c.id), c.who, askedBy)) };
+  else {
+    const settings = await S.financeSettings();
+    try { out = { as: 'POST /finance/loans/:id/payments', previous: c.previous, ...receiptAudit(await writeReceipt(rq, readReceipt(rq, settings), settings, c.who, { asked: askedBy, expect: c.next })) }; }
+    catch (e) { if (e.code === 11000) fail('This receipt is already recorded. Reject this request.', 409); throw e; }
+  }
+  await rememberPerson(rq, c.who);
+  return { ...out, approval };
 };
 
 // POST /finance/payments/:id/reverse { reason }: a wrong payment stays on record, marked reversed with who, when and why, and stops counting.
@@ -691,14 +758,27 @@ exports.listFollowUps = async (req, res) => {
   if (req.query.open === '1') f.done = false;
   res.json({ followUps: (await FinFollowUp.find(f).sort({ date: -1, _id: -1 }).limit(500).lean()).map(strip) });
 };
-// POST /finance/loans/:id/followups { note, remindOn?, notPaid?, collectedBy?, saveCollector? }: notPaid marks a visit that brought no money.
-exports.addFollowUp = async (req, res) => {
-  const loan = await loan404(req.params.id), { note, remindOn } = readRemark(req.body, I.isDate), notPaid = req.body.notPaid === true, who = await collectionPerson(req);
+// POST /finance/loans/:id/followups { note, date?, remindOn?, notPaid?, collectedBy?, saveCollector?, pastReason? }: notPaid marks a visit that brought no money; date is the day of the visit.
+function readVisit(b, loan) {
+  const date = text(b.date, 10) || today(), notPaid = b.notPaid === true;
+  if (!I.isDate(date) || date > today()) fail('Choose a date up to today');
   if (notPaid && loan.status !== 'active') fail('This loan is not running');
-  const f = await FinFollowUp.create({ loanId: loan.id, clientId: loan.clientId, date: today(), note, remindOn, notPaid, ...who, by: req.user.username });
+  if (notPaid && date < loan.disbursement.date) fail(`The amount was given on ${loan.disbursement.date}; a visit cannot be earlier`);
+  return { date, notPaid };
+}
+// A remark that waited for the Owner may ask to come again on a day now past: it is kept as it was written.
+const writeRemark = async (req, loan, who, asked = null) => {
+  const v = readVisit(req.body, loan), { note, remindOn } = asked ? { note: readRemark({ note: req.body.note }, I.isDate).note, remindOn: text(req.body.remindOn, 10) } : readRemark(req.body, I.isDate);
+  return (await FinFollowUp.create({ loanId: loan.id, clientId: loan.clientId, ...v, note, remindOn, ...who, ...byOf(req, asked) })).toObject();
+};
+const remarkAudit = f => ({ entityId: f.id, next: { loanId: f.loanId, date: f.date, note: f.note, remindOn: f.remindOn, notPaid: f.notPaid, collectedBy: f.collectedBy } });
+exports.addFollowUp = async (req, res) => {
+  const loan = await loan404(req.params.id), { note, remindOn } = readRemark(req.body, I.isDate), { date, notPaid } = readVisit(req.body, loan), who = await collectionPerson(req);
+  if (await sentToOwner(req, res, { action: 'finance_remark', loan, date, who, previous: {}, next: { date, note, remindOn, notPaid, collectedBy: who.collectedBy } })) return;
+  const f = await writeRemark(req, loan, who);
   await rememberPerson(req, who);
-  res.locals.audit = { entityId: f.id, next: { loanId: loan.id, note, remindOn, notPaid, collectedBy: who.collectedBy } };
-  res.status(201).json(strip(f.toObject()));
+  res.locals.audit = remarkAudit(f);
+  res.status(201).json(strip(f));
 };
 exports.doneFollowUp = async (req, res) => {
   const r = await FinFollowUp.findOneAndUpdate({ id: String(req.params.id), done: false }, { $set: { done: true, doneBy: req.user.username, doneDate: today() } }, { new: true }).lean();

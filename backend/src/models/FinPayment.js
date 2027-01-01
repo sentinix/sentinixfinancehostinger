@@ -26,6 +26,7 @@ const finPaymentSchema = new Schema({
   tdsPaise: { type: Number, default: 0, min: 0 },              // receipt: the TDS the borrower cut, held by its 'tds' entry (not in amountPaise)
   paymentType: { type: String, enum: ['auto', 'interest', 'principal', 'manual', 'settlement', ''], default: '' },
   settlement: { type: Boolean, default: false },
+  sameDay: { type: Boolean, default: false },                  // a part of the principal: a 30-day cycle charges what is left from this date on. Receipts from before this rule keep theirs (from the next day)
   links: { type: [String], default: [] },                      // settlement: the accrual, advance and rebate entries it made, reversed with it
   closing: { type: Schema.Types.Mixed, default: undefined },   // settlement: how the closing amount was worked out, for its receipt (closingOf in financeController.js)
   accrualId: { type: String, default: '' },                    // advance_applied: the interest it paid
@@ -37,6 +38,7 @@ const finPaymentSchema = new Schema({
   reversedDate: { type: String, default: '' }, reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' },
   collectedBy: { type: String, default: '' }, collectedKey: { type: String, default: '' },   // the collection person: who took the money, when it may not be the login that entered it (services/collectionPerson.js)
   by: { type: String, default: '' },
+  approvedBy: { type: String, default: '' },                   // a past date: the Owner who approved it
   seq: { type: Number, default: () => Date.now() }
 }, withOptions());
 

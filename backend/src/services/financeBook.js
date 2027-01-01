@@ -24,7 +24,7 @@ function principalEvents(loan, payments, asOf = FOREVER) {
   const on = disbursedOn(loan, asOf);
   if (!on) return [];
   return [{ date: on, deltaPaise: loan.principalPaise },
-    ...payments.filter(p => live(p, asOf) && p.principalPaise).map(p => ({ date: p.date, deltaPaise: -p.principalPaise }))];
+    ...payments.filter(p => live(p, asOf) && p.principalPaise).map(p => ({ date: p.date, deltaPaise: -p.principalPaise, ...(p.sameDay ? { sameDay: true } : {}) }))];
 }
 
 // { accruals, adjustments, payments } of one loan → its figures as of a date.

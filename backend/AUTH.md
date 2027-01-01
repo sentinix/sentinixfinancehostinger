@@ -20,7 +20,7 @@ Every user has one role. Three are fixed (`MAIN_ROLES` in `config/permissions.js
 - Other roles (Accountant, Finance Manager, Field Collector, roles you made…) still work as before; `user.role` is then empty.
 - **Cashier** is checked against a list of allowed routes (`middleware/cashierGate.js`; the screens are in `frontend/src/utils/cashier.js`). A new route is closed to a Cashier until it is added there.
 - A Cashier's Varavu entry waits until someone who approves cash approves it. Partner, investor and share capital heads are refused.
-- **Past dates:** a Manager's entry, edit or deletion on an earlier date is refused until the Owner approves that date under Approvals (one date, one business, until the end of that day). A Cashier works on today only and cannot ask.
+- **Past dates:** a Manager's entry, edit or deletion on an earlier date is refused until the Owner approves that date under Approvals (one date, one business, until the end of that day). A Cashier works on today only and cannot ask for a date. **Finance receipts and Not paid remarks** with a past collection date are different: the Manager's or Cashier's entry itself goes to Approvals with a reason, and approving it saves that one entry under its date, recorded as theirs with the Owner as approver; the date stays closed.
 - On upgrade (once, migration `main-roles`): Super Admin is renamed Owner; the Manager role gets its fixed permissions (the earlier ones are kept in the migration record); a role of your own already called Owner, Manager or Cashier is renamed "… (older)". Nobody's login is removed.
 
 ## Signing in
