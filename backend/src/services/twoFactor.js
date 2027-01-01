@@ -5,11 +5,14 @@ const bcrypt = require('bcryptjs');
 const QRCode = require('qrcode');
 const { authenticator } = require('otplib');
 
-const ISSUER = 'Nellai Fruits Finance', STEP = 30, CODES = 8;
+const ISSUER = 'Sentinix Finance', STEP = 30, CODES = 8;
 authenticator.options = { window: 1, step: STEP };   // one step early or late: a phone clock up to 30 seconds off still works
 
 const newSecret = () => authenticator.generateSecret(20);
-const qrImage = (account, secret) => QRCode.toDataURL(authenticator.keyuri(account, ISSUER, secret), { margin: 1, width: 240 });
+// What the phone shows above the code: the business name from Settings (ISSUER only when that is blank) and whose login it is. A colon separates the two in the address, so neither may hold one.
+const label = v => String(v == null ? '' : v).replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
+const names = (business, user) => ({ issuer: label(business) || ISSUER, accountName: label(user.name) || label(user.identifier) || user.username });
+const qrImage = ({ issuer, accountName }, secret) => QRCode.toDataURL(authenticator.keyuri(accountName, issuer, secret), { margin: 1, width: 240 });
 const digits = v => String(v == null ? '' : v).replace(/\s/g, '');
 
 // The time step a 6-digit code belongs to, or 0 when it is wrong. The caller keeps the step, so the same code is never taken twice.
@@ -42,4 +45,4 @@ const blocked = id => { const e = entry(id); return !!e && e.n >= MAX; };
 const failed = id => { const e = entry(id); if (e) e.n++; else wrong.set(id, { n: 1, at: Date.now() }); };
 const passed = id => wrong.delete(id);
 
-module.exports = { ISSUER, newSecret, qrImage, stepOf, newBackupCodes, matchBackup, blocked, failed, passed };
+module.exports = { ISSUER, newSecret, names, qrImage, stepOf, newBackupCodes, matchBackup, blocked, failed, passed };

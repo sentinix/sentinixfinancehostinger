@@ -40,6 +40,7 @@ export default function TwoFactor({ ctx }) {
         <p>{L('1. In Google Authenticator tap + and scan this QR code.', '1. Google Authenticator-இல் + அழுத்தி இந்த QR-ஐ ஸ்கேன் செய்யவும்.')}</p>
         <img className="tfa-qr" src={setup.qrImageUrl} width="220" height="220" alt={L('QR code for the authenticator app', 'அங்கீகாரச் செயலிக்கான QR குறியீடு')} />
         <p className="sub">{L('Cannot scan? Choose “Enter a setup key” and type this key:', 'ஸ்கேன் செய்ய முடியவில்லையா? “Enter a setup key” தேர்ந்து இதை உள்ளிடவும்:')}<br /><code className="tfa-key">{setup.manualSecret.match(/.{1,4}/g).join(' ')}</code> <button type="button" className="btn sm quiet" onClick={() => copy(setup.manualSecret)}>{L('Copy key', 'நகலெடு')}</button></p>
+        <p className="sub">{L('On your phone it shows as', 'போனில் இப்படித் தெரியும்')}: <b>{setup.issuer} ({setup.accountName})</b></p>
         <p>{L('2. Type the code the app shows.', '2. செயலி காட்டும் குறியீட்டை உள்ளிடவும்.')}</p>
         <CodeInput L={L} value={code} onChange={setCode} />
         <div className="acts"><button className="btn pri" disabled={busy || code.length < 6}>{L('Turn on', 'இயக்கு')}</button><button type="button" className="btn" onClick={() => setSetup(null)}>{L('Cancel', 'ரத்து')}</button></div>

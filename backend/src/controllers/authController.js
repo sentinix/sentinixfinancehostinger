@@ -1,4 +1,4 @@
-const { Role, User } = require('../models');
+const { Role, User, Setting } = require('../models');
 const { checkPassword, DUMMY_HASH, hashPassword, validatePassword, signTempToken, verifyTempToken, setSession, clearSession, publicUser } = require('../services/authService');
 const T = require('../services/twoFactor');
 const { findLogin } = require('../services/loginId');
@@ -71,14 +71,14 @@ exports.verifyLogin = async (req, res) => {
 const mine = req => User.findOne({ id: req.user.id }).select(SECRETS).lean();
 exports.ownerOnly = (req, res, next) => { if (!req.user.isAdmin) fail('Only the Owner can use an authenticator app', 403); next(); };
 
-// POST /api/auth/2fa/setup: a new secret, as a QR code and as text. Nothing changes at sign-in until a code from the app is given to /enable.
+// POST /api/auth/2fa/setup: a new secret, as a QR code and as text, under the business name of Settings and the Owner's own name. Nothing changes at sign-in until a code from the app is given to /enable.
 exports.setup2fa = async (req, res) => {
   const u = await mine(req);
   if (u.twoFactorEnabled) fail('The authenticator app is already on. Turn it off first to set up another phone.', 409);
-  const secret = T.newSecret();
+  const setting = await Setting.findOne().select('business').lean(), names = T.names(setting && setting.business, u), secret = T.newSecret();
   const r = await User.updateOne({ id: u.id, twoFactorEnabled: { $ne: true } }, { $set: { twoFactorSecret: secret, twoFactorStep: 0 } });
   if (!r.matchedCount) fail('The authenticator app is already on', 409);
-  res.set('Cache-Control', 'no-store').json({ qrImageUrl: await T.qrImage(u.identifier || u.username, secret), manualSecret: secret });
+  res.set('Cache-Control', 'no-store').json({ qrImageUrl: await T.qrImage(names, secret), manualSecret: secret, ...names });
 };
 
 // POST /api/auth/2fa/enable { code }: turns it on and gives the 8 recovery codes, this once. Every other device is signed out.
