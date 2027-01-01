@@ -4,7 +4,7 @@ const { withOptions, DATE } = require('./options');
 const { newId } = require('../utils/ids');
 
 // Investor Borrowings: money paid to an investor. interestPaise is the whole interest; tdsPaise is the part of it kept back for the government (its TdsEntry is tdsEntryId), so the
-// investor gets interest − TDS + principal. Reversed with a reason, never deleted, and its TDS entry with it.
+// investor gets interest − TDS + principal. Can be corrected (the activity log keeps what it was) or reversed with a reason, never deleted; its TDS entry follows.
 const investorPaymentSchema = new Schema({
   id: { type: String, required: true, unique: true, default: () => newId('ip') },
   voucherNo: { type: String, required: true },                  // IP-0001…
@@ -20,6 +20,7 @@ const investorPaymentSchema = new Schema({
   requestId: { type: String, default: '' },
   status: { type: String, enum: ['posted', 'reversed'], default: 'posted' },
   reverseReason: { type: String, default: '' }, reversedBy: { type: String, default: '' }, reversedDate: { type: String, default: '' },
+  editedBy: { type: String, default: '' }, editedDate: { type: String, default: '' },
   by: { type: String, default: '' }
 }, withOptions());
 

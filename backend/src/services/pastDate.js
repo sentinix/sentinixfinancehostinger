@@ -1,6 +1,6 @@
 // Past dates: only the Owner keys in or changes entries of an earlier day freely. Anyone else works on today; an earlier day needs the Owner's approval for that date
 // (models/DateUnlock.js), usable by the one who asked on the day it was approved. A Cashier and collection staff cannot ask, so for them it is always today.
-// Chit: everyone but the Owner. Finance, Investor Borrowings, and Cash & Expenses: the Manager and the Cashier (older roles work there as before). Dates are 'YYYY-MM-DD' in India time.
+// Chit and Investor Borrowings: everyone but the Owner. Finance, and Cash & Expenses: the Manager and the Cashier (older roles work there as before). Dates are 'YYYY-MM-DD' in India time.
 const { DateUnlock } = require('../models');
 const { today } = require('../utils/dates');
 const { fail } = require('../utils/http');
@@ -8,7 +8,7 @@ const { fail } = require('../utils/http');
 const NAME = { chit: 'Chit', finance: 'Finance', investors: 'Investor Borrowings', cash: 'Cash & Expenses' };
 // Who may ask for an approval, business by business.
 const ASKERS = { chit: ['auction'], finance: ['finance', 'financeapprove'], investors: ['invborrow'], cash: ['cashentry', 'expenses'] };
-const held = (user, business) => !user.isAdmin && (business === 'chit' || ['MANAGER', 'CASHIER'].includes(user.role));
+const held = (user, business) => !user.isAdmin && (['chit', 'investors'].includes(business) || ['MANAGER', 'CASHIER'].includes(user.role));
 const canAsk = (user, business) => held(user, business) && user.role !== 'CASHIER' && ASKERS[business].some(k => user.permissions.includes(k));
 const dmy = d => d.split('-').reverse().join('-');
 

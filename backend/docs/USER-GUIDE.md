@@ -121,7 +121,9 @@ Choose **Investor Borrowings**, just below Finance, for money your business borr
 3. The interest goes to Profit & Loss and the TDS to TDS Payable by themselves. Do not enter the same interest in Expenses.
 4. **Transactions** lists every rupee in and out with the investors. Choose the investor, type, mode or dates, then **Print** or **Export Excel (.csv)**.
 5. **Investor Ledger** (or **Ledger** on a row) is one investor's passbook: interest due and paid for each 30 days, principal returned, TDS. **Print A4 Statement** prints it or saves a PDF; **Send Statement (WhatsApp)** shows the message first, and you press send in WhatsApp.
-6. Tap a name to see every payment. A wrong one is **reversed** with a reason, never deleted.
+6. **Edit** and **Delete** are on every row of Transactions and the Ledger. Edit opens the payment as it was entered; the balances, cash or bank, TDS and Varavu & Outward follow. Delete asks for a reason and keeps the entry under **Show reversed**.
+7. **Edit Details** changes the name, PAN, phone, amount, rate, schedule or security. For a new rate, choose the day it counts from.
+8. The Owner's changes are made at once. For an earlier date, anyone else gives a reason and the change waits in **Approvals (Past dates) → Investor Borrowings**.
 
 Only the Owner sees this menu until you give the permission to a role on the Roles screen.
 

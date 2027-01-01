@@ -6,17 +6,19 @@ import { DataTable, ErrorBox, Loading, useLoad } from '../finance/ui.jsx';
 import { download } from '../utils/format.js';
 import { thisYear } from '../ledger/Period.jsx';
 import Dates from './Dates.jsx';
+import { RowActions } from './entries.jsx';
 import { MODES, TYPES, modeText, typeText } from './text.js';
 
 const add = (l, k) => l.reduce((n, r) => n + r[k], 0);
 // Every rupee moved with the investors, newest first (GET /investors/transactions). Interest is shown as paid, after TDS, so the money in and out agree with Cash Management; the TDS is
 // its own line and column, because it is kept back and not paid out. Reversed entries are hidden until asked for, and never counted.
-export default function Transactions({ L, today, version, onLedger }) {
+export default function Transactions({ ctx, can, onSaved, today, version, onLedger }) {
+  const { L } = ctx;
   const [range, setRange] = useState(() => thisYear(today)), [who, setWho] = useState(''), [type, setType] = useState(''), [mode, setMode] = useState(''), [old, setOld] = useState(false);
   const { data, error, loading, reload } = useLoad(() => api(`/investors/transactions?from=${range.from}&to=${range.to}`), [range.from, range.to, version]);
   const all = data ? data.rows : [], match = useMemo(() => all.filter(r => (!who || r.who === who) && (!type || r.type === type) && (!mode || r.mode === mode)), [all, who, type, mode]), rows = match.filter(r => old || !r.reversed).map(r => (r.reversed ? { ...r, _className: 'iv-off' } : r)), live = match.filter(r => !r.reversed), gone = match.length - live.length;
   const totals = { inPaise: add(live, 'inPaise'), outPaise: add(live, 'outPaise'), tdsPaise: add(live, 'tdsPaise') };
-  const remarks = r => [r.grossPaise > 0 && r.grossPaise !== r.outPaise && L(`Interest ${inr(r.grossPaise)} before TDS`, `TDS-க்கு முன் வட்டி ${inr(r.grossPaise)}`), r.type === 'tds' && L('Kept back to deposit', 'அரசுக்குச் செலுத்த வைத்தது'), r.reference, r.note, r.reversed && `${L('Reversed', 'ரத்து')}: ${r.reason}`].filter(Boolean).join(' · ');
+  const remarks = r => [r.grossPaise > 0 && r.grossPaise !== r.outPaise && L(`Interest ${inr(r.grossPaise)} before TDS`, `TDS-க்கு முன் வட்டி ${inr(r.grossPaise)}`), r.type === 'tds' && L('Kept back to deposit', 'அரசுக்குச் செலுத்த வைத்தது'), r.reference, r.note, r.edited && !r.reversed && L(`Corrected by ${r.edited}`, `திருத்தியவர் ${r.edited}`), r.reversed && `${L('Reversed', 'ரத்து')}: ${r.reason}`].filter(Boolean).join(' · ');
   const name = data && who ? data.people.find(p => p.id === who) : null;
   const report = () => { const en = x => x, plain = r => ({ ...r, date: dateText(r.date), type: typeText(en, r.type), mode: r.mode ? modeText(en, r.mode) : '', remarks: remarks(r) });
     return { title: 'Investor transactions', columns: [{ key: 'date', label: 'Date' }, { key: 'ref', label: 'Voucher' }, { key: 'name', label: 'Investor' }, { key: 'type', label: 'Type' }, { key: 'inPaise', label: 'Money in', type: 'money' }, { key: 'outPaise', label: 'Money out', type: 'money' }, { key: 'tdsPaise', label: 'TDS', type: 'money' }, { key: 'mode', label: 'Mode' }, { key: 'by', label: 'Entered by' }, { key: 'remarks', label: 'Remarks' }], rows: rows.map(plain), totals }; };
@@ -27,7 +29,8 @@ export default function Transactions({ L, today, version, onLedger }) {
     { key: 'name', label: L('Investor', 'முதலீட்டாளர்'), render: r => <>{r.reversed ? r.name : <button type="button" className="fname iv-name" onClick={() => onLedger(r.who)}>{r.name}</button>}<div className="sub">{r.no}</div></> },
     { key: 'type', label: L('Type', 'வகை'), render: r => typeText(L, r.type) },
     { key: 'inPaise', label: L('Money in', 'வரவு'), type: 'money', render: r => (r.inPaise ? <b className="pos">{inr(r.inPaise)}</b> : '–') }, { key: 'outPaise', label: L('Money out', 'செலவு'), type: 'money', render: r => (r.outPaise ? <b>{inr(r.outPaise)}</b> : '–') }, { key: 'tdsPaise', label: 'TDS', type: 'money', render: r => (r.tdsPaise ? inr(r.tdsPaise) : '–') },
-    { key: 'mode', label: L('Mode', 'முறை'), render: r => (r.mode ? modeText(L, r.mode) : '–') }, { key: 'by', label: L('Entered by', 'பதிந்தவர்') }, { key: 'remarks', label: L('Remarks', 'குறிப்பு'), nosort: true, render: r => remarks(r) || '–' }];
+    { key: 'mode', label: L('Mode', 'முறை'), render: r => (r.mode ? modeText(L, r.mode) : '–') }, { key: 'by', label: L('Entered by', 'பதிந்தவர்') }, { key: 'remarks', label: L('Remarks', 'குறிப்பு'), nosort: true, render: r => remarks(r) || '–' },
+    can && { key: 'a', label: L('Action', 'செயல்'), nosort: true, render: r => (r.reversed ? '–' : <RowActions ctx={ctx} r={r} onSaved={onSaved} />) }].filter(Boolean);
   const pick = (label, value, set, options) => <label>{label}<select value={value} onChange={e => set(e.target.value)}><option value="">{L('All', 'அனைத்தும்')}</option>{options.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>;
   return <>
     <div className="iv-filter">

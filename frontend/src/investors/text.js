@@ -24,3 +24,13 @@ export const ledgerText = (L, r) => ({ open: L('Balance brought forward', 'ம�
 export const maskPan = p => (p ? 'XXXXXX' + p.slice(-4) : '');
 // The ledger's rows as shown and printed: the balance brought forward first, when the dates start after the first day.
 export const ledgerRows = d => [...(d.open.principalPaise || d.open.interestPaise ? [{ id: 'open', kind: 'open', date: d.from, ref: '', borrowingNo: '', inPaise: 0, duePaise: 0, paidPaise: 0, tdsPaise: 0, balancePaise: d.open.principalPaise }] : []), ...d.rows.map((r, i) => ({ ...r, id: i }))];
+
+// A change asked for in Approvals, in words: [what, before, after] for every figure or detail that differs.
+const ENTRY = L => ({ status: L('Entry', 'பதிவு'), name: L('Name', 'பெயர்'), phone: L('Phone', 'தொலைபேசி'), pan: 'PAN', senior: L('Senior citizen', 'மூத்த குடிமகன்'), principalPaise: L('Principal', 'அசல்'), startDate: L('Start date', 'தொடக்க தேதி'), date: L('Date', 'தேதி'), interestPaise: L('Gross interest', 'மொத்த வட்டி'), tdsPaise: 'TDS', mode: L('Cash / bank', 'ரொக்கம் / வங்கி'), reference: L('Reference', 'குறிப்பு எண்'),
+  rateBp: L('Interest rate', 'வட்டி விகிதம்'), payoutFrequency: L('Payout schedule', 'வட்டி தரும் முறை'), termsFrom: L('Rate counts from', 'வட்டி எந்த நாளிலிருந்து'), security: L('Security', 'பிணை'), note: L('Remarks', 'குறிப்பு') });
+export function changeLines(L, c) {
+  const show = (k, x) => { const v = x[k]; return k === 'rateBp' ? rateText(L, x) : v === undefined || v === '' ? '–' : k.endsWith('Paise') ? inr(v) : /date$/i.test(k) || k === 'termsFrom' ? dateText(v) : k === 'mode' ? modeText(L, v) : k === 'security' ? securityText(L, v) : k === 'payoutFrequency' ? scheduleText(L, x) : k === 'senior' ? (v ? L('Yes', 'ஆம்') : L('No', 'இல்லை')) : k === 'status' ? (v === 'reversed' ? L('Deleted', 'நீக்கம்') : L('Recorded', 'பதிவு')) : String(v); };
+  if (c.action.endsWith('_delete')) return Object.keys(ENTRY(L)).filter(k => c.previous[k] !== undefined && c.previous[k] !== '' && c.previous[k] !== 0 && !['name', 'status'].includes(k)).map(k => [ENTRY(L)[k], show(k, c.previous), L('Deleted', 'நீக்கம்')]);
+  return Object.entries(ENTRY(L)).map(([k, t]) => [t, show(k, c.previous), show(k, c.next)]).filter(x => x[1] !== x[2] || (x[0] === 'PAN' && c.panChanged));
+}
+export const changeTitle = (L, c) => `${c.name} · ${c.ref} · ${c.action.endsWith('_delete') ? L('Delete', 'நீக்கம்') : L('Edit', 'திருத்தம்')}`;

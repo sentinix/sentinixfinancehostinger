@@ -16,6 +16,8 @@ const schema = new Schema({
   requestedName: { type: String, default: '' },
   requestedOn: { type: String, default: '' },                     // the day it was asked
   answeredBy: { type: String, default: '' }, answeredOn: { type: String, default: '' }, answer: { type: String, default: '', maxlength: 200 },
+  // Asked for one change only (Investor Borrowings): what it is, before and after. Approving it makes the change; the date itself is not opened. body: what was typed, never sent to the screen.
+  change: { type: Schema.Types.Mixed, default: undefined },       // { action, id, ref, name, previous, next, body }
   validOn: { type: String, default: '' }                          // approved: the one day it can be used (the day of approval)
 }, withOptions());
 schema.index({ tenantId: 1, requestedBy: 1, business: 1, date: 1, status: 1 });

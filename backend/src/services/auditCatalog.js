@@ -95,6 +95,7 @@ const RULES = [
   R('PUT /investors/borrowings/:id', 'investor_borrowing_changed', 'investor_borrowing', 'id', { important: true, label: 'Investor details changed' }),
   R('POST /investors/borrowings/:id/reverse', 'investor_borrowing_reversed', 'investor_borrowing', 'id', { important: true, label: 'Investor borrowing reversed' }),
   R('POST /investors/borrowings/:id/payments', 'investor_paid', 'investor_borrowing', 'id', { important: true, label: 'Interest or principal paid to an investor' }),
+  R('PUT /investors/payments/:id', 'investor_payment_changed', 'investor_payment', 'id', { important: true, label: 'Payment to an investor corrected' }),
   R('POST /investors/payments/:id/reverse', 'investor_payment_reversed', 'investor_payment', 'id', { important: true, label: 'Payment to an investor reversed' }),
   R('POST /client-ledger/links', 'ledger_link_changed', 'finance_client', null, { important: true, label: 'Finance client linked to / kept apart from a Chit member' }),
   R('POST /client-ledger/pan', 'ledger_pan_changed', 'client', null, { important: true, label: 'Client PAN changed' }),
@@ -152,11 +153,11 @@ const firstSegment = route => (String(route || '').split('/').filter(Boolean)[0]
 
 // The facts about a request that the audit record needs. `locals` is res.locals.audit (what a controller chose to add).
 function describe({ method, route, params = {}, body = {}, user = {}, locals = null }) {
-  const rule = BY_KEY.get(`${method} ${route}`);
   const l = locals && typeof locals === 'object' ? locals : {};
+  const rule = BY_KEY.get(l.as || `${method} ${route}`);   // as: the change a request turned out to be, when that is not its own route's (an approval that makes the change)
   const action = rule ? rule.action : fallbackAction(method, route);
   const entityType = rule ? rule.entityType : firstSegment(route);
-  let entityId = (rule && rule.param && params[rule.param]) || l.entityId || null;
+  let entityId = (rule && rule.param && !l.as && params[rule.param]) || l.entityId || null;
   if (!entityId && l.auctionEvent) entityId = l.auctionEvent;
   const reason = String(l.reason || (body && (body.reason || body.exceptionReason)) || '').slice(0, 300);
   let approval = null;
