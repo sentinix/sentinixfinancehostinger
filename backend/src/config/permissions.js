@@ -26,21 +26,6 @@ const PERMISSIONS = [
   { key: 'financesettings', label: 'Finance: settings', hint: 'Finance defaults for new transactions (rates, grace days, numbering). Does not touch the other businesses' },
   { key: 'invborrow', label: 'Investor Borrowings: all operations', hint: 'Record money borrowed from investors, pay their interest (with TDS), return principal, and reverse a wrong entry with a reason' },
   { key: 'invborrowview', label: 'Investor Borrowings: view only', hint: 'See the investors, what is owed to each and what was paid, but change nothing' },
-  { key: 'veg', label: 'Vegetables: all operations', hint: 'Everything day to day: purchases and Pattis, distribution and invoices, payments, trays, returns, wastage, transfers, day-end, expenses' },
-  { key: 'vegpurchase', label: 'Vegetables: purchase', hint: 'Vendors, transport, Pattis and quality inspection, vendor returns, paying vendors and transport' },
-  { key: 'vegsell', label: 'Vegetables: selling', hint: 'Customers, distribution, invoices, customer returns, the day\'s rates, taking payments' },
-  { key: 'vegcollect', label: 'Vegetables: receive payments', hint: 'Record money received from customers against what they owe and print receipts (collectors). Nothing else' },
-  { key: 'vegview', label: 'Vegetables: view only', hint: 'See Pattis, stock, deliveries, invoices, customers, vendors, trays and dues, but change nothing' },
-  { key: 'vegapprove', label: 'Vegetables: approve', hint: 'Cancel confirmed Pattis and any invoice or payment, correct Patti rates, let rejected produce into stock, opening stock and balances, stock below zero (if allowed), change closed days, settings' },
-  { key: 'vegarrivalapprove', label: 'Vegetables: check & approve arrivals', hint: 'Check a submitted arrival (prices, kg and any correction before approval) and approve it, which makes its stock. Everyone who could approve before this was split out keeps it' },
-  { key: 'vegpastedit', label: 'Vegetables: change bills of earlier days', hint: 'No longer used for bills: every bill can be changed on its own day and the next day; after that only the Super Admin, or with a Past-date approval for that date' },
-  { key: 'vegsuperedit', label: 'Vegetables: change like the Super Admin', hint: 'For the head of Vegetables only: change bills and load invoices of any earlier day (prices and the bill date too) without asking, and approve or reject the Vegetables past-date requests of the other admins and staff. Only the Super Admin can give it' },
-  { key: 'vegcounter', label: 'Vegetables: counter (arrival entry)', hint: 'Enter arrivals at the counter: save drafts and submit them. Sees only their own arrivals, and the vegetables, farmers and customers (no balances). Nothing else' },
-  { key: 'vegdesk', label: 'Vegetables: counter & collection desk', hint: 'The front desk, and nothing else: enter arrivals (drafts and submit; only their own are listed), make retail sales, issue and take back trays (customers and farmers) and collect money from customers, invoice by invoice' },
-  { key: 'vegcounterparty', label: 'Vegetables: counter adds farmers and customers', hint: 'With the counter permission: add a new farmer or customer from the arrival entry (name, code or shop no., phone, place; no opening balance or trays)' },
-  { key: 'vegdayedit', label: 'Vegetables: edit and delete the day\'s entries', hint: 'Edit and delete any entry dated today in every Vegetables module (bills, load invoices, payments, expenses, arrivals), made by anyone. Earlier days stay with the admin' },
-  { key: 'vegnopatti', label: 'Vegetables: no Pattis (restriction)', hint: 'Takes Pattis away: hides the Patti menus and reports and blocks the Patti screens, rate fixing and farmer payouts, whatever else this role holds' },
-  { key: 'vegreports', label: 'Vegetables: reports', hint: 'Purchase, stock, sales, tray, wastage, margin and profit reports, with Print / PDF / Excel' },
   { key: 'property', label: 'Property: all operations', hint: 'Properties, renters, agreements (daily or monthly rent and maintenance), rent and deposit collection, move-out settlement, repair expenses and reports' },
   { key: 'propertyview', label: 'Property: view only', hint: 'See properties, renters, agreements, what is pending and the reports, but change nothing' },
   { key: 'expenses', label: 'Expenses', hint: 'Record what the business spends (rent, salaries, electricity…) and see it in reports' },
@@ -55,12 +40,10 @@ const PERMISSIONS = [
   { key: 'audit', label: 'Activity log', hint: 'See who changed what, and when' }
 ];
 const KEYS = PERMISSIONS.map(p => p.key);
-// The businesses, each seen only through its own permissions. They form two separate modules, run by separate people: Finance and Chit
-// (one admin, collectors…) and Vegetables (its own admin, collectors…). Common permissions (users, roles, activity log) work inside what
-// the user already holds, so the Finance & Chit Admin manages only Finance and Chit staff, and the Vegetable Admin only vegetable staff.
+// The businesses, each seen only through its own permissions. Common permissions (users, roles, activity log) work inside what the user already
+// holds, so the Finance & Chit Admin manages only the staff whose permissions they hold.
 const BUSINESS_KEYS = {
   finance: ['finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'],
-  veg: ['veg', 'vegview', 'vegapprove', 'vegarrivalapprove', 'vegpastedit', 'vegsuperedit', 'vegdayedit', 'vegnopatti', 'vegreports', 'vegcollect', 'vegpurchase', 'vegsell', 'vegcounter', 'vegdesk', 'vegcounterparty'],
   chit: ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'],
   property: ['property', 'propertyview'],
   investors: ['invborrow', 'invborrowview']   // money borrowed from outside investors: its own menu, never part of Finance
@@ -69,13 +52,7 @@ const ADMIN_ROLE_ID = 'admin';
 // Field collectors: a separate login that only takes payments and sees dues, for the businesses chosen on the user (User.collectFor). Their permissions come
 // from that choice, not from the role, and they reach nothing but the collection screens (middleware/collectorGate.js).
 const FIELD_COLLECTOR_ROLE_ID = 'fieldcollector';
-const COLLECT_FOR = { chit: 'chitcollect', finance: 'financecollect', veg: 'vegcollect' };
-
-// The Vegetable Head holds everything the Super Admin does except Chit: the Chit permissions, and the two that reach Chit data (full backup, clear data); and not the Pattis restriction.
-const CHIT_KEYS = ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'];   // Cash Management is the Chit company's cash
-const VEG_HEAD_NOT = [...CHIT_KEYS, ...BUSINESS_KEYS.finance, ...BUSINESS_KEYS.property, ...BUSINESS_KEYS.investors, 'backup', 'data', 'vegnopatti'];   // no Chit, Finance, Property or Investor Borrowings
-// The Vegetable Collector: every Vegetables menu but Pattis (vegnopatti), with the day's entries editable and deletable (vegdayedit).
-const VEG_COLLECTOR_KEYS = ['vegdesk', 'vegsell', 'vegcollect', 'vegcounter', 'vegcounterparty', 'vegpurchase', 'vegview', 'vegreports', 'vegdayedit', 'vegnopatti'];
+const COLLECT_FOR = { chit: 'chitcollect', finance: 'financecollect' };
 
 // Roles created on first start. The Administrator role is locked and always holds every permission.
 const DEFAULT_ROLES = [
@@ -94,32 +71,14 @@ const DEFAULT_ROLES = [
     permissions: ['financeview', 'financecollect'], system: false },
   { id: 'auditor', name: 'Read-only Auditor', description: 'Sees every Finance record, report and the activity log; changes nothing',
     permissions: ['financeview', 'financereports', 'audit'], system: false },
-  // Two separate modules, each with its own admin and collectors; neither holds anything of the other.
   // Finance and Chit together:
   { id: 'finadmin', name: 'Finance & Chit Admin', description: 'Everything in Finance and Chit, their settings and expenses, and their staff (users and roles)',
     permissions: [...BUSINESS_KEYS.finance, ...BUSINESS_KEYS.chit, ...BUSINESS_KEYS.property, 'expenses', 'reports', 'users', 'roles', 'audit'], system: false },
   { id: 'fccollector', name: 'Finance & Chit Collector', description: 'Records Finance and Chit collections and prints receipts',
     permissions: ['financeview', 'financecollect', 'auctioncollect', 'chitcollect'], system: false },
-  // Vegetables:
-  { id: 'vegadmin', name: 'Vegetable Admin', description: 'Everything in Vegetables, approvals, and the vegetable staff (users and roles)',
-    permissions: [...BUSINESS_KEYS.veg.filter(k => !['vegsuperedit', 'vegnopatti'].includes(k)), 'users', 'roles', 'audit'], system: false },   // change like the Super Admin: given by the Super Admin to one person
-  { id: 'veghead', name: 'Vegetable Head', description: 'Everything the Super Admin can do except Chit (and the full backup and clear-data, which reach Chit): all Vegetables, Finance, Property, expenses, masters, settings, reports, users, roles and the activity log; changes earlier days and answers past-date requests',
-    permissions: KEYS.filter(k => !VEG_HEAD_NOT.includes(k)), system: false },
-  { id: 'vegmanager', name: 'Vegetable Manager', description: 'Every Vegetables right, approving and billing arrivals too; changes bills of the same day only (no users or roles)',
-    permissions: ['veg', 'vegview', 'vegapprove', 'vegarrivalapprove', 'vegreports', 'vegcollect', 'vegpurchase', 'vegsell', 'vegcounter', 'vegdesk', 'vegcounterparty'], system: false },
-  { id: 'vegpurchaser', name: 'Vegetable Purchase Staff', description: 'Vendors, transport, Pattis and quality inspection',
-    permissions: ['vegview', 'vegpurchase'], system: false },
-  { id: 'vegsales', name: 'Vegetable Sales Staff', description: 'Customers, distribution, invoices and collections',
-    permissions: ['vegview', 'vegsell', 'vegcollect'], system: false },
-  { id: 'vegcounter', name: 'Vegetable Counter', description: 'Enters arrivals at the counter (drafts and submit); sees only their own arrivals',
-    permissions: ['vegcounter'], system: false },
-  { id: 'vegdesk', name: 'Vegetable Counter & Collection', description: 'Front desk: arrival entry (own), retail sales, tray issue and return, collecting money. Nothing else',
-    permissions: ['vegdesk'], system: false },
-  { id: 'vegcollector', name: 'Vegetable Collector', description: 'Every Vegetables menu except Pattis; edits and deletes the day\'s entries in every module (today only); earlier days are the admin\'s',
-    permissions: [...VEG_COLLECTOR_KEYS], system: false },
   { id: 'collector', name: 'Collector', description: 'Collects payments in the market', permissions: ['collect'], system: false },
-  { id: FIELD_COLLECTOR_ROLE_ID, name: 'Field Collector', description: 'Separate login: only takes payments and sees dues, for the businesses chosen on the user (Chit, Finance, Vegetables)',
+  { id: FIELD_COLLECTOR_ROLE_ID, name: 'Field Collector', description: 'Separate login: only takes payments and sees dues, for the businesses chosen on the user (Chit, Finance)',
     permissions: Object.values(COLLECT_FOR), system: false }
 ];
 
-module.exports = { CHIT_KEYS, VEG_HEAD_NOT, VEG_COLLECTOR_KEYS, PERMISSIONS, KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, BUSINESS_KEYS, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR };
+module.exports = { PERMISSIONS, KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, BUSINESS_KEYS, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR };

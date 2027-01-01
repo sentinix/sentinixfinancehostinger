@@ -49,30 +49,5 @@ module.exports = {
   LedgerLink: require('./LedgerLink'),
   TdsEntry: require('./TdsEntry'),
   TdsChallan: require('./TdsChallan'),
-  TdsDismissal: require('./TdsDismissal'),
-  VegParty: require('./VegParty'),
-  VegLot: require('./VegLot'),      // legacy, migration only
-  VegSale: require('./VegSale'),    // legacy, migration only
-  VegPayment: require('./VegPayment'),
-  VegItem: require('./VegItem'),
-  VegItemImage: require('./VegItemImage'),
-  VegTransport: require('./VegTransport'),
-  VegArrival: require('./VegArrival'),
-  VegOversell: require('./VegOversell'),
-  VegLoadInvoice: require('./VegLoadInvoice'),
-  VegPatti: require('./VegPatti'),
-  VegBatch: require('./VegBatch'),
-  VegMove: require('./VegMove'),
-  VegTrayMove: require('./VegTrayMove'),
-  VegDistribution: require('./VegDistribution'),
-  VegInvoice: require('./VegInvoice'),
-  VegDaySale: require('./VegDaySale'),
-  VegChangeRequest: require('./VegChangeRequest'),
-  VegReturn: require('./VegReturn'),
-  VegWastage: require('./VegWastage'),
-  VegDayClose: require('./VegDayClose'),
-  VegRate: require('./VegRate'),
-  VegRateLink: require('./VegRateLink'),
-  VegRateFix: require('./VegRateFix'),
-  VegExpense: require('./VegExpense')
+  TdsDismissal: require('./TdsDismissal')
 };

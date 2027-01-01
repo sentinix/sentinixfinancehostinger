@@ -1,6 +1,6 @@
 // Printing a screen (window.print on a list, the day sheet, stock, a report page): the page is fitted to the paper so nothing is cut at the left, right or top.
 // Before printing, the screen's content is measured at the paper's width: upright when it fits, sideways when it is wider, and shrunk only when it is wider
-// still. Margins are at least 10 mm all round. A bill or Patti screen (it sets its own page: usePrintPage) is left exactly as it is.
+// still. Margins are at least 10 mm all round. A paper that sets its own page (chit/usePrintSheet.js) is left exactly as it is.
 const MM = 96 / 25.4, UPRIGHT = 182, SIDEWAYS = 265;   // A4/Letter printable width, less 10-12 mm margins and 8 mm spare
 let style = null, zoomed = null;
 
@@ -15,9 +15,9 @@ function widestAt(main, px) {
 
 export function fitForPrint(doc = document) {
   undoFit(doc);
-  if (doc.querySelector('style[data-print-page]')) return null;   // a bill or Patti: its own page and place on the paper
+  if (doc.querySelector('style[data-print-page]')) return null;   // a paper with its own page
   const main = doc.querySelector('main');
-  if (!main || main.querySelector('.vinvoice, .vpatti, .vi-bulk, .vp-bulk')) return null;   // bills and Pattis print on the small paper's place, as set for them
+  if (!main) return null;
   const up = UPRIGHT * MM, side = SIDEWAYS * MM, w = widestAt(main, up);
   const sideways = w > up + 1, zoom = w > side + 1 ? side / w : 1;
   style = doc.createElement('style');

@@ -17,7 +17,7 @@ function assertCanGrant(actor, role) {
 const asGranted = (role, collectFor) => (role && role.id === FIELD_COLLECTOR_ROLE_ID ? { ...role, permissions: permissionsOf(role, { collectFor }) } : role);
 function readCollectFor(list) {
   const v = Object.keys(COLLECT_FOR).filter(b => (Array.isArray(list) ? list : []).includes(b));
-  if (!v.length) fail('Choose what this collector collects for: Chit, Finance or Vegetables');
+  if (!v.length) fail('Choose what this collector collects for: Chit or Finance');
   return v;
 }
 async function roleOr400(roleId) {
@@ -44,7 +44,7 @@ async function targetFor(actor, id) {
 }
 
 // Whether the actor could hand out this role (and so manage the people who hold it). Only the Super Admin sees everyone; a Finance Admin
-// sees the Finance staff and a Vegetable Admin the vegetable staff, so the two businesses' people are never mixed on one screen.
+// sees only the staff whose permissions they hold themselves.
 const canGrant = (actor, role) => { try { assertCanGrant(actor, role); return true; } catch (e) { return false; } };
 
 // GET /api/users: the users the signed-in user may manage.
@@ -55,7 +55,7 @@ exports.list = async (req, res) => {
   const mine = users.filter(u => u.id === req.user.id || canGrant(req.user, asGranted(byId.get(u.roleId), u.collectFor) || { id: '', permissions: [] }));
   const OH = require('../services/officeHours');
   res.json({ users: mine.map(u => ({ ...u.toJSON(), roleName: (byId.get(u.roleId) || {}).name || 'No role', locked: !!(u.lockUntil && u.lockUntil > now),
-    accessNow: OH.accessNow(u, { isAdmin: u.roleId === ADMIN_ROLE_ID }, now) })), areas: OH.AREAS.map(([key, label]) => ({ key, label, subs: OH.SUBMENUS.filter(x => x.area === key).map(x => ({ key: x.key, label: x.label, page: x.page })) })), accessDefaults: OH.DEFAULTS });
+    accessNow: OH.accessNow(u, { isAdmin: u.roleId === ADMIN_ROLE_ID }, now) })), areas: OH.AREAS.map(([key, label]) => ({ key, label })), accessDefaults: OH.DEFAULTS });
 };
 
 // ---------------- Employee access control: office hours and home access (services/officeHours). The rules are kept on the user and checked on the server
@@ -88,7 +88,7 @@ exports.accessException = async (req, res) => {
   res.json({ ok: true, access: fresh.access, accessNow: OH.accessNow(fresh, { isAdmin: fresh.roleId === ADMIN_ROLE_ID }) });
 };
 
-// POST /api/users  { name, username, password, roleId, collector, collectFor (a Field Collector: ['chit', 'finance', 'veg']) }
+// POST /api/users  { name, username, password, roleId, collector, collectFor (a Field Collector: ['chit', 'finance']) }
 exports.create = async (req, res) => {
   const b = req.body;
   const username = String(b.username || '').trim().toLowerCase();

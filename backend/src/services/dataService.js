@@ -5,6 +5,7 @@ const { startingData } = require('./defaults');
 const { ensureTenancy, dropLegacyIndexes, SCOPED } = require('./tenancyMigration');
 const { DEFAULT_TENANT_ID, runWithTenant, withoutTenant, currentTenantId } = require('./tenancy');
 const { ensureAuthSetup } = require('./authService');
+const { FIELD_COLLECTOR_ROLE_ID, DEFAULT_ROLES } = require('../config/permissions');
 
 const PUBLIC = '-_id -createdAt -updatedAt -tenantId'; // fields never sent to the browser
 const ALL_MODELS = [Setting, Collector, PaymentMode, Block, Scheme, Member, Chit, Payment, DayClose];
@@ -129,69 +130,29 @@ async function companyWinsOnce() {
   await ChitAuction.createIndexes();
 }
 
-// Vegetables: a farmer's Patti paid the load leftover still unsold and, until now, took it out of Load stock (counted as sold on the line). It now stays
-// in Load stock to be sold. Once, on upgrade, in every organization: the leftover already paid is put back in stock (its sold counts lowered by what was kept).
-async function vegKeptBackInStockOnce() {
-  if (await Migration.exists({ _id: 'veg-kept-back-in-stock' })) return;
-  const col = require('../models').VegLoadInvoice.collection, KEEP = [['keptBoxes', 'soldBoxes'], ['keptBags', 'soldBags'], ['keptMilli', 'soldMilli'], ['keptLooseMilli', 'soldLooseMilli']];
-  const docs = await col.find({ lines: { $elemMatch: { $or: KEEP.map(([k]) => ({ [k]: { $gt: 0 } })) } } }, { projection: { _id: 1, lines: 1 } }).toArray();
-  let n = 0;
-  for (const d of docs) for (const l of d.lines || []) {
-    if (!KEEP.some(([k]) => (l[k] || 0) > 0)) continue;
-    const set = Object.fromEntries(KEEP.map(([k, sold]) => [`lines.$[l].${sold}`, Math.max(0, (l[sold] || 0) - (l[k] || 0))]));
-    await col.updateOne({ _id: d._id }, { $set: set }, { arrayFilters: [{ 'l.lineId': l.lineId }] }); n++;
-  }
-  await Migration.create({ _id: 'veg-kept-back-in-stock' });
-  if (n) console.log(`Put back in Load stock the leftover paid on Pattis: ${n} load line${n === 1 ? '' : 's'}`);
-}
-
-// Vegetables: boxes of a load line whose leftover a farmer's Patti paid (kept stock) and that were sold after it, before sales of kept stock were marked:
-// their sale would be paid to the farmer again on a later Patti. Once, on upgrade, in every organization: each such Retail bill line and arrival line sold
-// after the Patti paid the leftover (the Patti made, or the leftover added to it later) is marked with that Patti. A sale already in a Patti is left as it is.
-async function vegMarkKeptSalesOnce() {
-  if (await Migration.exists({ _id: 'veg-mark-kept-sales' })) return;
-  const M = require('../models'), loads = M.VegLoadInvoice.collection, pattis = M.VegPatti.collection, days = M.VegDaySale.collection, arrs = M.VegArrival.collection, invs = M.VegInvoice.collection;
-  const docs = await loads.find({ 'lines.leftPattiId': { $nin: ['', null] } }, { projection: { id: 1, no: 1, tenantId: 1, lines: 1 } }).toArray(), cache = new Map();
-  let marked = 0, inPatti = 0;
-  for (const ld of docs) for (const l of ld.lines || []) {
-    if (!l.leftPattiId) continue;
-    const k = ld.tenantId + '|' + l.leftPattiId;
-    if (!cache.has(k)) cache.set(k, await pattis.findOne({ tenantId: ld.tenantId, id: l.leftPattiId }, { projection: { status: 1, createdAt: 1, history: 1 } }));
-    const p = cache.get(k);
-    if (!p || p.status !== 'confirmed') continue;
-    const added = (p.history || []).filter(h => String(h.reason || '').startsWith('Added load leftover') && String(h.reason).includes(`(${ld.no})`)).map(h => h.at).filter(Boolean).sort().pop();
-    const since = added ? new Date(added) : p.createdAt;
-    if (!since || isNaN(new Date(since))) continue;
-    const t = { tenantId: ld.tenantId };
-    for (const d of await days.find({ ...t, loadId: ld.id, loadLineId: l.lineId, status: 'open', createdAt: { $gt: new Date(since) }, keptPattiId: { $in: ['', null] } }).toArray()) {
-      if (d.pattiId) { inPatti++; continue; }
-      await days.updateOne({ _id: d._id }, { $set: { keptPattiId: l.leftPattiId } }); marked++;
-    }
-    for (const a of await arrs.find({ ...t, status: { $ne: 'cancelled' }, createdAt: { $gt: new Date(since) }, lines: { $elemMatch: { loadId: ld.id, loadLineId: l.lineId } } }).toArray())
-      for (const al of (a.lines || []).filter(x => x.loadId === ld.id && x.loadLineId === l.lineId && !x.keptPattiId)) {
-        const bids = [al.batchId, al.rejectedBatchId].filter(Boolean);
-        if (al.paidPattiId || (bids.length && await invs.findOne({ ...t, status: 'posted', lines: { $elemMatch: { parts: { $elemMatch: { batchId: { $in: bids }, pattiId: { $nin: ['', null] } } } } } }))) { inPatti++; continue; }
-        await arrs.updateOne({ _id: a._id }, { $set: { 'lines.$[l].keptPattiId': l.leftPattiId } }, { arrayFilters: [{ 'l.lineId': al.lineId }] }); marked++;
-      }
-  }
-  await Migration.create({ _id: 'veg-mark-kept-sales' });
-  if (marked || inPatti) console.log(`Kept stock sold after its Patti: ${marked} sale line(s) marked${inPatti ? `; ${inPatti} already in a Patti, left as they are` : ''}`);
-}
-
-// Vegetables: a Farmer Patti closes by itself once paid in full; Pattis paid before that (or paid in full by a change since) were left open. Once, on upgrade, in every
-// organization: each open Patti with money paid on it and nothing left to pay is closed, as a payment would close it now.
-async function vegClosePaidPattisOnce() {
-  if (await Migration.exists({ _id: 'veg-close-paid-pattis' })) return;
-  const M = require('../models'), A = require('./vegAccounts'), pattis = await M.VegPatti.collection.find({ status: 'confirmed', phase: 'open' }).toArray();
-  let n = 0;
-  for (const p of pattis) {
-    const pays = await M.VegPayment.collection.find({ tenantId: p.tenantId, pattiId: p.id, status: 'posted' }).toArray(), s = A.pattiSettlement(p, pays);
-    if (!(s.paidPaise > 0) || s.balancePaise > 0) continue;
-    const at = new Date().toISOString();
-    await M.VegPatti.collection.updateOne({ _id: p._id, phase: 'open' }, { $set: { phase: 'closed', closedBy: 'system', closedAt: at }, $push: { history: { at, by: 'system', reason: 'Closed automatically: paid in full', changes: [] } } }); n++;
-  }
-  await Migration.create({ _id: 'veg-close-paid-pattis' });
-  if (n) console.log(`Closed ${n} Farmer Patti(s) already paid in full`);
+// The Vegetables business was removed from the app. Once, on upgrade, in every organization: its roles go, and every other role, Field Collector and
+// home-access setting loses only its Vegetables part. Nobody's login is deleted: a person whose only role was a Vegetables one keeps the login with
+// 'No role' (it opens nothing) until the Super Admin gives another role on Users. The Vegetables records (veg… collections) are NOT deleted: they stay in
+// the database and in the full backup. What was taken away is kept in the 'removedvegetables' collection, so it can be put back by hand.
+const VEG_ROLE_IDS = ['vegadmin', 'veghead', 'vegmanager', 'vegpurchaser', 'vegsales', 'vegcounter', 'vegdesk', 'vegcollector'];
+async function removeVegetablesOnce() {
+  if (await Migration.exists({ _id: 'remove-vegetables' })) return;
+  const roles = Role.collection, users = User.collection, at = new Date();   // through the driver: every organization, and values the schemas no longer allow
+  const isVeg = /^veg/, vegArea = /^(veg\.|page:\/veg)/;
+  // A role the owner made for Vegetables alone goes as well; one with other permissions too keeps those.
+  const touched = await roles.find({ system: { $ne: true }, $or: [{ id: { $in: VEG_ROLE_IDS } }, { permissions: isVeg }] }).toArray();
+  const gone = touched.filter(r => VEG_ROLE_IDS.includes(r.id) || (r.id !== FIELD_COLLECTOR_ROLE_ID && r.permissions.every(k => isVeg.test(k))));
+  const people = await users.find({ $or: [...gone.map(r => ({ tenantId: r.tenantId, roleId: r.id })), { collectFor: 'veg' }, { 'access.homeAreas': vegArea }] })
+    .project({ id: 1, tenantId: 1, username: 1, roleId: 1, collectFor: 1, 'access.homeAreas': 1 }).toArray();
+  if (touched.length || people.length) await Setting.db.db.collection('removedvegetables').insertOne({ at, roles: touched, users: people });
+  if (gone.length) await roles.deleteMany({ _id: { $in: gone.map(r => r._id) } });
+  await roles.updateMany({ permissions: isVeg }, { $pull: { permissions: isVeg } });
+  await roles.updateMany({ id: FIELD_COLLECTOR_ROLE_ID, description: /Chit, Finance, Vegetables/ }, { $set: { description: DEFAULT_ROLES.find(r => r.id === FIELD_COLLECTOR_ROLE_ID).description } });
+  await users.updateMany({ collectFor: 'veg' }, { $pull: { collectFor: 'veg' } });
+  await users.updateMany({ 'access.homeAreas': vegArea }, { $pull: { 'access.homeAreas': vegArea } });
+  await Migration.create({ _id: 'remove-vegetables' });
+  const left = people.filter(u => gone.some(r => r.tenantId === u.tenantId && r.id === u.roleId)).map(u => u.username);
+  if (gone.length) console.log(`Removed the Vegetables roles: ${gone.map(r => r.name).join(', ')}` + (left.length ? `. Logins now without a role: ${left.join(', ')}` : ''));
 }
 
 async function prepareDatabase() {
@@ -212,14 +173,11 @@ async function prepareDatabase() {
   await runWithTenant(DEFAULT_TENANT_ID, removeSampleDataOnce); // the sample data of earlier versions was only ever in the first organization
   await withoutTenant(recountPaidDaysOnce);                     // every chit's total, whichever organization it is in
   await removeAuctionChitOnce();                                // the old Auction chit's records, every organization's
+  await removeVegetablesOnce();                                 // the Vegetables roles and permissions, every organization's (its records are kept)
   await removeInterestInvestorsOutsideOnce();                   // the Interest ledger's, Investors' and Outside investment's records, every organization's
-  await require('./vegMigration').migrateLegacyVegOnce();      // the first Vegetables screens' lots and bills, carried over to Pattis and invoices
   await require('./chitAfterAuction').undoAfterAuctionMovesOnce();
-  await vegKeptBackInStockOnce();
-  await vegMarkKeptSalesOnce();
-  await vegClosePaidPattisOnce();                               // Pattis paid in full before they closed by themselves: closed now                                 // kept stock sold before such sales were marked: not paid to the farmer again                               // load leftover paid on a Patti: back in Load stock, to be sold
   await require('./chitBulkMove').refileMovesOnce();           // whole Chit payments moved to another month of their group: the payment itself put in that month  // the one-time after-auction move of Chit payments, undone everywhere (it never runs again)
   await require('./chitEarlyBack').undoEarlyBackOnce();         // the one-time 'early payments' fix undone (it moved payments the wrong way for how months are collected); it no longer runs
 }
 
-module.exports = { vegClosePaidPattisOnce, vegMarkKeptSalesOnce, vegKeptBackInStockOnce, companyWinsOnce, AUCTION_CHIT_COLLECTIONS, INTEREST_INVESTORS_OUTSIDE_COLLECTIONS, PUBLIC, getSettings, collectorNames, modeNames, isActive, findOr404, importData, clearData, prepareDatabase };
+module.exports = { removeVegetablesOnce, VEG_ROLE_IDS, companyWinsOnce, AUCTION_CHIT_COLLECTIONS, INTEREST_INVESTORS_OUTSIDE_COLLECTIONS, PUBLIC, getSettings, collectorNames, modeNames, isActive, findOr404, importData, clearData, prepareDatabase };

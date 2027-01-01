@@ -15,10 +15,7 @@ const SCOPED = [
   // Finance
   M_.FinClient, M_.FinLoan, M_.FinAccrual, M_.FinAdjustment, M_.FinPayment, M_.FinExpense, M_.FinFollowUp,
   // Investor Borrowings
-  M_.InvestorBorrowing, M_.InvestorPayment,
-  // Vegetables
-  M_.VegParty, M_.VegLot, M_.VegSale, M_.VegPayment, M_.VegItem, M_.VegTransport, M_.VegArrival, M_.VegPatti, M_.VegBatch, M_.VegMove, M_.VegTrayMove,
-  M_.VegDistribution, M_.VegInvoice, M_.VegReturn, M_.VegWastage, M_.VegDayClose, M_.VegRate, M_.VegExpense
+  M_.InvestorBorrowing, M_.InvestorPayment
 ];
 
 // These were unique across the whole database; now they are unique within an organization (the schemas declare the new indexes).

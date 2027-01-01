@@ -27,7 +27,7 @@ export function difference(p, L = en) {
   return p === 0 ? { key: 'ok', label: L('Exact', 'சரியாக உள்ளது') } : p < 0 ? { key: 'short', label: L('Shortage', 'பற்றாக்குறை') } : { key: 'extra', label: L('Extra', 'அதிகம்') };
 }
 export const signed = p => (p > 0 ? '+' : '') + rupees(p);
-export const bizName = (b, L = en) => ({ chit: L('Chit', 'சீட்டு'), finance: L('Finance', 'நிதி'), veg: L('Vegetables', 'காய்கறி'), property: L('Property', 'சொத்து') })[b] || b;
+export const bizName = (b, L = en) => ({ chit: L('Chit', 'சீட்டு'), finance: L('Finance', 'நிதி'), property: L('Property', 'சொத்து') })[b] || b;
 export const groupsText = r => (r.what === 'bad_debt' ? '' : r.groups.join(', '));
 export const stamp = iso => (iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 

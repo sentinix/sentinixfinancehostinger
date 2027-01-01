@@ -4,8 +4,8 @@ body{margin:0}
 /* Layout: dark banana-leaf rail on the left, working ledger on the right; on phones the rail becomes a bottom tab strip for one-hand use in the market lanes. */
 /* ==== Design tokens: the one place colours are set, for light and dark, computer and phone. Use the names below in a rule, never a colour of its own.
    Light is the default. Dark is html.dark (utils/theme.js puts it there) and is on screen only, so everything prints in the light colours.
-   The papers (bill, Patti, receipt) are listed with :root so they stay white with dark text in dark mode too, on screen and in the PDF that is shared. */
-:root,.freceipt,.vinvoice,.panel.vpatti,.vfix-paper,.vretail-print,.mpb-sheet{
+   The papers (receipts, printed sheets) are listed with :root so they stay white with dark text in dark mode too, on screen and in the PDF that is shared. */
+:root,.freceipt,.mpb-sheet{
   /* surfaces, borders and text */
   --bg-canvas:#F8FAFC; --bg-surface:#FFFFFF; --bg-elevated:#FFFFFF; --border-subtle:#E2E8F0; --text-primary:#0F172A; --text-secondary:#64748B;
   /* brand (emerald) and accent (gold); the -ink of a colour is the text that sits on it */
@@ -21,8 +21,8 @@ body{margin:0}
   /* the side menu: deep slate in light and in dark */
   --rail:#0F172A; --rail-ink:#F8FAFC; --rail-mute:#94A3B8; --rail-line:rgba(148,163,184,.22); --rail-hover:rgba(148,163,184,.12); --rail-soft:#CBD5E1; --rail-on:#10B981; --rail-on-ink:#34D399; --rail-on-bg:rgba(16,185,129,.14); --rail-on-line:rgba(16,185,129,.4);
   /* modules: each business has one colour, for its dot, its open menu item, its chosen tab and its buttons (cards, banners and tables stay neutral or emerald) */
-  --mod-chit:#0F5132; --mod-finance:#D97706; --mod-property:#1D4ED8; --mod-cash:#0D9488; --mod-expenses:#E11D48; --mod-vegetables:#4D7C0F; --mod-investors:#7C3AED;
-  --mod-chit-hover:#0A3622; --mod-finance-hover:#B45309; --mod-property-hover:#1E40AF; --mod-cash-hover:#0F766E; --mod-expenses-hover:#BE123C; --mod-vegetables-hover:#3F6212; --mod-investors-hover:#6D28D9;
+  --mod-chit:#0F5132; --mod-finance:#D97706; --mod-property:#1D4ED8; --mod-cash:#0D9488; --mod-expenses:#E11D48; --mod-investors:#7C3AED;
+  --mod-chit-hover:#0A3622; --mod-finance-hover:#B45309; --mod-property-hover:#1E40AF; --mod-cash-hover:#0F766E; --mod-expenses-hover:#BE123C; --mod-investors-hover:#6D28D9;
   --mod-ink:#FFFFFF;
   /* the sign-in picture: dark in both themes, so its text is always light */
   --pic-base:#17382C; --pic-ink:#F8FAFC; --pic-mute:#D1E7DD; --pic-shade:rgba(3,28,19,.62); --pic-clear:rgba(3,28,19,0);
@@ -49,8 +49,8 @@ body{margin:0}
   --overdue:#F87171; --overdue-bg:rgba(239,68,68,.15); --overdue-strong:rgba(239,68,68,.28); --overdue-ink:#090D16;
   --live:#60A5FA; --live-bg:rgba(59,130,246,.15);
   --head-bg:#111827; --head-ink:#F8FAFC; --head-mute:#94A3B8; --head-edge:#10B981; --thead-bg:#1E293B; --thead-ink:#F8FAFC;
-  --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635; --mod-investors:#A78BFA;
-  --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-vegetables-hover:#BEF264; --mod-investors-hover:#C4B5FD;
+  --mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-investors:#A78BFA;
+  --mod-chit-hover:#34D399; --mod-finance-hover:#FBBF24; --mod-property-hover:#93C5FD; --mod-cash-hover:#5EEAD4; --mod-expenses-hover:#FDA4AF; --mod-investors-hover:#C4B5FD;
   --mod-ink:#090D16;
   --wa-chat:#0B141A; --wa-bubble:#005C4B; --wa-ink:#E9EDEF;
   --next-from:#04231A; --next-to:#111827; --next-edge:rgba(16,185,129,.4);
@@ -59,8 +59,8 @@ body{margin:0}
 }}
 /* Inside a pop-up the lines have to show on the lighter slate; inside a tinted box the fields take the card's colour. */
 @media screen{:root.dark :is(.sheet,.modal,.ac-modal,.ss-list){--line:#334155;--field-line:#334155}}
-.entry-card,.vinline,.daybar{--field:var(--bg-surface)}
-.freceipt,.vinvoice,.panel.vpatti,.vfix-paper,.vretail-print{color:var(--ink);color-scheme:light}
+.entry-card,.daybar{--field:var(--bg-surface)}
+.freceipt{color:var(--ink);color-scheme:light}
 /* Figures line up under each other everywhere. */
 table,input,.num,.stat b,.fstat b,.tile b,.hero .big,.kv{font-variant-numeric:tabular-nums}
 *{box-sizing:border-box}
@@ -220,7 +220,7 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 .ac button.ghost{background:transparent;color:var(--brand)}
 .ac .overlay{position:fixed;inset:0;background:rgba(9,13,22,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
 .ac .modal{background:var(--bg-elevated);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(460px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px}
-.ac .modal:has(.bid-form){width:min(640px,100%)} .sheet:has(.vpatti-edit){width:min(960px,100%)}   /* Edit Patti: the rows table (kg, rate, bags, boxes, value) fits */ .ac .modal:has(.member-profile){width:min(920px,100%)}
+.ac .modal:has(.bid-form){width:min(640px,100%)} .ac .modal:has(.member-profile){width:min(920px,100%)}
 .ac .bid-form{display:flex;flex-direction:column;gap:14px}
 .ac .bid-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ac .bid-grid label{display:flex;flex-direction:column;gap:3px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
@@ -266,9 +266,8 @@ td .acts{flex-wrap:nowrap;white-space:nowrap}
 .biz-cash{--dot:var(--mod-cash);--rgb:45,212,191} nav[data-in="cash"]{--rgb:45,212,191} :is(main,.ov)[data-in="cash"],.dash.biz-cash,.report-tabs .biz-cash{--act:var(--mod-cash);--act-hover:var(--mod-cash-hover);--act-ink:var(--mod-ink)}
 .biz-expenses{--dot:var(--mod-expenses);--rgb:251,113,133} nav[data-in="expenses"]{--rgb:251,113,133} :is(main,.ov)[data-in="expenses"],.dash.biz-expenses,.report-tabs .biz-expenses{--act:var(--mod-expenses);--act-hover:var(--mod-expenses-hover);--act-ink:var(--mod-ink)}
 .biz-investors{--dot:var(--mod-investors);--rgb:167,139,250} nav[data-in="investors"]{--rgb:167,139,250} :is(main,.ov)[data-in="investors"],.dash.biz-investors,.report-tabs .biz-investors{--act:var(--mod-investors);--act-hover:var(--mod-investors-hover);--act-ink:var(--mod-ink)}
-.biz-veg{--dot:var(--mod-vegetables);--rgb:163,230,53} nav[data-in="veg"]{--rgb:163,230,53} :is(main,.ov)[data-in="veg"],.dash.biz-veg,.report-tabs .biz-veg{--act:var(--mod-vegetables);--act-hover:var(--mod-vegetables-hover);--act-ink:var(--mod-ink)}
 /* The side menu is dark in both themes, so it always uses the dark-mode colours: a 15% tint and a 40% edge of the module's own colour. */
-.rail{--mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-vegetables:#A3E635; --mod-investors:#A78BFA;}
+.rail{--mod-chit:#10B981; --mod-finance:#F59E0B; --mod-property:#60A5FA; --mod-cash:#2DD4BF; --mod-expenses:#FB7185; --mod-investors:#A78BFA;}
 .biz-switch button,nav[data-in]{--rail-on:rgb(var(--rgb));--rail-on-ink:rgb(var(--rgb));--rail-on-bg:rgba(var(--rgb),.15);--rail-on-line:rgba(var(--rgb),.4)}
 .rail{overflow-y:auto}
 .rail-label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--rail-mute);font-weight:600;padding:8px 12px 4px}
@@ -571,11 +570,6 @@ main .panel>h2:first-child{margin-bottom:4px}
 .ss-list li{padding:8px 10px;border-radius:7px;cursor:pointer;white-space:normal}
 .ss-list li.on{background:var(--sunk)} .ss-list li.cur{font-weight:700;color:var(--brand)}
 .ss-list li.none{color:var(--muted);cursor:default}
-.vthumb{width:40px;height:40px;object-fit:cover;border-radius:8px;display:block;background:var(--sunk)}
-.vthumb.none{display:grid;place-items:center;color:var(--muted);font-size:18px}
-.vpic{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.vpic img{width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--sunk)}
-.vpic .vpic-empty{width:120px;height:120px;border-radius:12px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:6px}
-.vpic-big{max-width:100%;max-height:70vh;border-radius:12px;display:block;margin:0 auto}
 td .ss{min-width:170px}
 .filters .ss{min-width:200px}
 .ss input[type=text]{text-align:left!important}
@@ -723,207 +717,17 @@ nav a{display:flex;align-items:center;gap:9px}
 .ac .sheet-grid tr.sheet-extra td{font-style:italic;background:var(--sunk)}
 .ac .sheet-grid tfoot th{border-top:2px solid var(--line);text-align:right} .ac .sheet-grid tfoot th:first-child{text-align:left}
 .ac .sheet-grid tfoot th,.ac .sheet-grid td{white-space:nowrap}
-/* Vegetables: its own dot. */
 .fsheet input.big{font-size:18px;padding:12px 14px}
-/* Vegetables wholesale screens: entry rows (Patti, invoice, delivery), charges, inline "+ Add Customer", the printable invoice. Inputs are
-   big enough to use with a thumb, and Enter moves along a row. */
-.veg input,.veg select{font-size:15.5px}
-.veg .vrows{display:flex;flex-direction:column;gap:8px}
-.veg .vrow{display:grid;grid-template-columns:minmax(150px,3fr) minmax(64px,.8fr) repeat(3,minmax(80px,1fr)) minmax(130px,1.6fr) minmax(90px,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
-.veg .vsell .vrow{grid-template-columns:minmax(150px,2.4fr) minmax(150px,2.2fr) repeat(3,minmax(80px,1fr)) minmax(100px,1.1fr) auto}
-.veg .vsell .vrow.vplain{grid-template-columns:minmax(150px,2.4fr) minmax(150px,2.2fr) minmax(90px,1fr) minmax(70px,.8fr) auto}
-.veg .vrow.vhead{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0;border:0}
-.veg .vrow>*{min-width:0}
-.veg .vins{display:flex;flex-direction:column;gap:6px}
-.veg .vamt{display:flex;flex-direction:column;align-items:flex-end;padding-top:8px} .veg .vamt b{font-size:16px} .veg .vamt small{color:var(--muted);font-size:12px;text-align:right}
-.veg .vstick{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 -4px 16px rgba(0,0,0,.06)} .veg .vstick .acts{margin:0}
-.veg .vcharge{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(90px,1fr) auto;gap:8px;align-items:end}
-.veg .vcharge.vcharge2{grid-template-columns:minmax(0,3fr) minmax(90px,1fr) auto}
-.veg .vcharge.vdeliver{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
-.vparty{display:flex;flex-direction:column;gap:6px;min-width:0} .vparty .vadd{align-self:flex-start}
-.vinline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;padding:10px;border:1px dashed var(--line);border-radius:10px;background:var(--sunk)}
-.vinline .acts{display:flex;gap:6px}
-.veg .vrates{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.veg .vcount{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.vinspect{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
-.veg .vtodo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px} .veg .vtodo li{padding:6px 0;border-bottom:1px dashed var(--line)}
-.veg .vinvoice{max-width:820px}
-.veg .vinv-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap} .veg .vinv-top .r{text-align:right} .veg .vinv-top h2{margin:0}
-.veg .vinvoice tfoot td{font-weight:500;border-top:0;padding:6px 10px} .veg .vinvoice tfoot th{text-align:left;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink);border-top:2px solid var(--line);padding:9px 10px} .veg .vinvoice tfoot th.r{text-align:right}
-.veg .vfoot{text-align:center;border-top:1px dashed var(--line);padding-top:8px}
-.veg .strike{text-decoration:line-through;color:var(--muted)}
-@media (max-width:760px){
-  .veg .vrow,.veg .vsell .vrow,.veg .vsell .vrow.vplain{grid-template-columns:1fr 1fr;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-  .veg .vrow>:first-child,.veg .vsell .vrow>:nth-child(2){grid-column:1 / -1}
-  .veg .vrow.vhead{display:none}
-  .veg .vstick{bottom:calc(92px + env(safe-area-inset-bottom,0px));padding:8px 10px} .veg .vstick .acts{width:100%} .veg .vstick .acts .btn{flex:1}
-  .veg .vamt{align-items:flex-start}
-  .veg .vcharge,.veg .vcharge.vcharge2{grid-template-columns:1fr 1fr} .veg .vcharge>:first-child{grid-column:1 / -1}
-  .veg .vcharge.vdeliver{grid-template-columns:1fr 1fr} .veg .vcharge.vdeliver>:first-child{grid-column:1 / -1}
-  .vinline{grid-template-columns:1fr 1fr} .vinline>:first-child,.vinline .acts{grid-column:1 / -1}
-}
 @media print{
-  .rail,.biz-tag,.veg .fhead .acts,.veg .fback,.veg .no-print,.veg .ftabs{display:none!important}
-  .veg .vinvoice{border:0;max-width:none;padding:0;background:#fff;color:#111}
+  .rail,.biz-tag{display:none!important}
 }
-.veg .vlines{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
-.veg .vline{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;padding-bottom:10px;border-bottom:1px solid var(--line)}
-.veg .vline .field b{font-size:17px;padding:8px 0}
-.veg .linkish{background:none;border:0;padding:0;font:inherit;color:var(--brand);text-decoration:underline;cursor:pointer}
-@media (max-width:720px){ .veg .vline{grid-template-columns:1fr 1fr} .veg .vline .vlot{grid-column:1 / -1} }
-@media print{ .veg .no-print{display:none!important} }
 /* Big amounts shrink to fit their tile instead of breaking across two lines (₹8,66,16,200.00). */
 .ac .tile{container-type:inline-size} @supports (font-size:1cqi){.ac .tile b{font-size:clamp(14px,10.5cqi,22px);overflow-wrap:normal;white-space:nowrap}}
 
-/* The Patti printed for the farmer: heading, party and number, the vegetable table, deductions, amount, paid and balance. */
-.veg .panel.vpatti{background:#fff;color:#111;border:2px solid #111;padding:14px;max-width:760px;margin:0 auto}
-.veg .vpatti .vp-head{text-align:center;border-bottom:2px solid #111;padding-bottom:8px}.veg .vpatti .vp-head h2{margin:0 0 4px;font-size:22px}.veg .vpatti .vp-head p{margin:2px 0}
-.veg .vpatti .vp-meta{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:2px solid #111}
-.veg .vpatti .vp-table{width:100%;border-collapse:collapse}.veg .vpatti .vp-table th,.veg .vpatti .vp-table td{border:1px solid #111;padding:5px 8px;text-align:left}.veg .vpatti .vp-table .r{text-align:right}
-.veg .vpatti .vp-fill td{height:180px;border-top:0}.veg .vpatti .vp-table tfoot td{border-top:2px solid #111;font-size:16px}
-.veg .vpatti .vp-sum{display:grid;grid-template-columns:1fr 1fr;border:1px solid #111;border-top:0}.veg .vpatti .vp-sum>div{padding:8px}.veg .vpatti .vp-sum>div>div{display:flex;justify-content:space-between;padding:3px 0}
-.veg .vpatti .vp-ded{border-right:1px solid #111}.veg .vpatti .vp-tot{border-top:2px solid #111;margin-top:6px;font-weight:700}.veg .vpatti .vp-for{text-align:right;margin:10px 0 0}
-@media print{.veg .panel.vpatti{border:2px solid #000;max-width:none}.veg .vp-bulk>.vp-holder{margin-bottom:0}.veg .vp-bulk>.vp-holder:not(:last-child){break-after:page;page-break-after:always}.veg .vi-bulk>.vi-holder{page:bill;margin:0;padding:0;transform:none}.veg .vi-bulk>.vi-holder:not(:last-child){break-after:page;page-break-after:always}.veg .vi-holder>.panel.vinvoice{margin-bottom:0}}
-@media screen{.veg .vp-bulk>.vp-holder{margin-bottom:18px}.veg .vi-bulk>.vi-holder{margin-bottom:18px}}
-/* An invoice prints nothing outside the bill: the page behind it is white (the app's green would be printed past the end of the small bill paper). The Patti is not changed. */
-@media print{html:has(.veg .panel.vinvoice),body:has(.veg .panel.vinvoice),main:has(.veg .panel.vinvoice){background:#fff!important}}
-/* The Patti form has no inspection column: vegetable, quality, vendor kg, received kg, rate, amount. */
-.veg .vrow.vp2{grid-template-columns:minmax(150px,3fr) minmax(64px,.8fr) repeat(3,minmax(80px,1fr)) minmax(90px,1fr) auto}
 /* Receive load and Sales entry rows. */
-.veg .vrow.vload{grid-template-columns:minmax(170px,3fr) minmax(64px,.8fr) repeat(3,minmax(80px,1fr)) auto}
-.veg .vrow.vsale{grid-template-columns:minmax(150px,2.4fr) minmax(200px,3fr) minmax(70px,.8fr) minmax(80px,.9fr) minmax(80px,.9fr) minmax(60px,.7fr) minmax(90px,1fr) auto}
-@media (max-width:760px){
-  .veg .vrow.vp2,.veg .vrow.vload,.veg .vrow.vsale{grid-template-columns:1fr 1fr}
-  .veg .vrow.vsale>:nth-child(2){grid-column:1 / -1}
-  .veg .vrow.vhead{display:none}
-}
-/* The farmer's Patti made from sales: the deduction boxes in a row of their own. */
-.veg .vpsum .vded{max-width:220px}
-.vhist{list-style:none;margin:0;padding:0}.vhist>li{padding:8px 0;border-top:1px solid var(--line)}.vhist>li:first-child{border-top:0}.vhist ul{margin:4px 0 0;padding-left:18px;font-size:13.5px}
-.varrival input:disabled,.varrival select:disabled{background:var(--sunk);color:var(--ink);opacity:1;cursor:default}
-.vbill td{vertical-align:top}.vbill tr.off td{opacity:.5}.vbill input[type=checkbox]{width:18px;height:18px;accent-color:var(--brand)}
 
-/* The printed bill, like the shop's paper bill. */
-.veg .panel.vinvoice{background:#fff;color:#111;border:2px solid #111;padding:0;max-width:640px;margin:0 auto}
-.veg .vbill{font-size:15px}
-.veg .vb-head{display:grid;grid-template-columns:200px 1fr;gap:12px;padding:10px;border-bottom:2px solid #111;align-items:center}
-.veg .vb-logo{width:200px;height:170px;object-fit:contain}
-.veg .vb-name{text-align:center;line-height:1.35}
-.veg .vb-bless{font-size:13px;color:#4a2a7a}.veg .vb-title{font-size:26px;font-weight:700;color:#6a1b5a}.veg .vb-sub{font-weight:600;color:#6a1b5a}
-.veg .vb-tag{font-weight:600;color:#2e7d32;font-size:17px}.veg .vb-line{font-weight:500}
-.veg .vb-prop{margin-top:4px}.veg .vb-prop span{background:#ffe600;padding:0 6px;font-weight:700;color:#c2410c}.veg .vb-prop b{background:#ffe600;padding:0 8px;color:#6a1b5a;font-size:18px}
-.veg .vb-meta{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:2px solid #111}
-.veg .vb-buyer{font-weight:700;font-size:17px}
-.veg .vb-no div{display:flex;gap:18px;justify-content:space-between;font-size:16px}.veg .vb-no span{font-weight:600}
-.veg .vb-table{width:100%;border-collapse:collapse}
-.veg .vb-table th{border-bottom:2px solid #111;border-left:1px solid #111;padding:6px 10px;text-align:left;font-size:18px;text-transform:none;letter-spacing:0;color:#111;background:#fff}
-.veg .vb-table td{border-left:1px solid #111;padding:4px 10px;height:30px;border-bottom:0}.veg .vb-table th:first-child,.veg .vb-table td:first-child{border-left:0}
-.veg .vb-table .r{text-align:right}.veg .vb-table th.r{text-align:right}
-.veg .vb-table tbody tr:last-child td{border-bottom:2px solid #111}
-.veg .vb-foot{display:grid;grid-template-columns:1fr 1.5fr;border-bottom:2px solid #111}
-.veg .vb-less{padding:10px 12px;display:flex;flex-direction:column;gap:6px;justify-content:center}.veg .vb-less span{font-weight:700;font-size:17px}
-.veg .vb-sums{border-left:1px solid #111}
-.veg .vb-row{display:grid;grid-template-columns:70px 1fr 120px;gap:6px;padding:4px 10px;align-items:baseline}.veg .vb-row span:nth-child(2){font-weight:700;font-size:17px}.veg .vb-row>:last-child{text-align:right}
-.veg .vb-net>:last-child{font-size:20px;border-top:2px solid #111}
-.veg .vb-note{padding:4px 12px;margin:0;font-size:13px}
-@media (max-width:560px){ .veg .vb-head{grid-template-columns:110px 1fr}.veg .vb-logo{width:110px;height:100px}.veg .vb-title{font-size:20px} }
-/* The invoice with the KK logo at the top right too (as the Farmer Patti): shop logo left, the words in the middle, KK right. */
-.veg .vinvoice .vb-head.vb-two{grid-template-columns:104px 1fr 104px;gap:8px;padding:8px}.veg .vinvoice .vb-two .vb-logo{width:104px;height:120px}
-.veg .vinvoice .vb-two .vb-name{line-height:1.25}.veg .vinvoice .vb-two .vb-title{font-size:22px;white-space:nowrap}.veg .vinvoice .vb-two .vb-tag{font-size:14px}.veg .vinvoice .vb-two .vb-line,.veg .vinvoice .vb-two .vb-sub{font-size:12px}.veg .vinvoice .vb-two .vb-bless{font-size:12px}.veg .vinvoice .vb-two .vb-prop b{font-size:15px}
-@media (max-width:560px){ .veg .vinvoice .vb-head.vb-two{grid-template-columns:64px 1fr 64px;gap:4px}.veg .vinvoice .vb-two .vb-logo{width:64px;height:76px}.veg .vinvoice .vb-two .vb-title{font-size:16px;white-space:normal} }
-@media print{ .veg .panel.vinvoice{border:2px solid #111;max-width:none;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact} }
 
-/* Print sizes: the invoice bill is 4.2 in wide and 6 in high; the Patti paper is 147.5 mm wide and 210 mm high (5.81 × 8.27 in; the Patti prints portrait or landscape on it). */
-/* The printer feeds every page as A4, with the small paper in its tray at the top centre (guides set to it). So the page is A4 with no margin, and the bill or Patti is
-   drawn at the top centre of it, exactly where the small paper sits. A page of the small paper's own size is enlarged by the printer to A4 (about 1.4 times), so only
-   its top-centre part lands on the paper. No margin: Chrome has no room for its own title and date at the top. */
-@page bill{size:A4 portrait;margin:0}
-@page patti{size:A4 portrait;margin:0}
-@media print{
-  .veg .panel.vinvoice{page:bill;width:3.96in;margin:0 auto;transform:translateY(.12in);box-sizing:border-box;break-inside:avoid}
-  .veg .vbill{font-size:9.5px;line-height:1.25}
-  .veg .vb-head{grid-template-columns:100px 1fr;gap:6px;padding:5px}
-  .veg .vb-logo{width:100px;height:90px}
-  .veg .vinvoice .vb-head.vb-two{grid-template-columns:58px 1fr 58px;gap:3px;padding:4px}.veg .vinvoice .vb-two .vb-logo{width:58px;height:70px}
-  .veg .vinvoice .vb-two .vb-title{font-size:13px}.veg .vinvoice .vb-two .vb-tag{font-size:8.5px}.veg .vinvoice .vb-two .vb-line,.veg .vinvoice .vb-two .vb-sub{font-size:7.5px}.veg .vinvoice .vb-two .vb-bless{font-size:7.5px}.veg .vinvoice .vb-two .vb-prop b{font-size:10px}.veg .vinvoice .vb-two .vb-prop span{font-size:8px}
-  .veg .vb-bless{font-size:8px}.veg .vb-title{font-size:15px}.veg .vb-sub{font-size:9px}.veg .vb-tag{font-size:10px}.veg .vb-prop b{font-size:11px}
-  .veg .vb-meta{padding:4px 6px}.veg .vb-buyer{font-size:10.5px}.veg .vb-no div{font-size:10px;gap:10px}
-  .veg .vb-table th{font-size:10.5px;padding:3px 5px}.veg .vb-table td{padding:1px 5px;height:17px;font-size:10px}
-  .veg .vb-less{padding:5px 6px}.veg .vb-less span{font-size:10px}
-  .veg .vb-row{grid-template-columns:34px 1fr 62px;padding:2px 5px}.veg .vb-row span:nth-child(2){font-size:10px}.veg .vb-net>:last-child{font-size:12px}
-  .veg .vb-note{padding:2px 6px;font-size:8px}
-  /* The Patti prints portrait or landscape (chosen on the Patti, next to Print) on its paper, 147.5 × 210 mm, at the top centre of the A4 page (x 1.23–7.04 in,
-     y 0–8.27 in). The sheet keeps its screen size (5.57 × 8.03 in, its letters set to fit) and sits 0.12 in in from the paper's edges: portrait as it is, landscape
-     turned a quarter left onto the paper (read it with the paper turned clockwise). */
-  .veg .vp-holder{page:patti;height:auto!important;overflow:visible!important;padding:0!important;margin:0!important;transform:none!important}
-  .veg .vp-view.port{margin:0 auto!important;transform:translateY(.12in)!important}
-  .veg .vp-view.land{margin:0!important;transform-origin:top left;transform:translate(1.35in,8.15in) rotate(-90deg)!important}
-  .veg .panel.vpatti.paper{margin:0;box-shadow:none}
-}
-.veg .vb-table,.veg .vpatti .vp-table{min-width:0;width:100%;border-collapse:collapse;border-spacing:0}
-.print-only{display:none}@media print{.print-only{display:block}}
-/* Arrival entry: one compact row per vegetable (line 1: vegetable, kg, price, value, buyer, quality; line 2: trays, returns, rejected, remarks); the empty row at the end is lighter. */
-.varrival .varows{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:0;container-type:inline-size}
-.varrival .varow{min-width:0}
-.varrival .varow{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:0 10px;padding:10px 0;border-top:1px solid var(--line)}
-.varrival .varow:first-child{border-top:0}
-.varrival .vedit-hit{position:absolute;inset:0;z-index:1;background:transparent;border:0;padding:0;cursor:pointer}
-.varrival .vedit-hit:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
-.varrival .varows a{position:relative;z-index:2}
-.varrival .varow .vno{grid-row:span 2;font-weight:700;display:grid;gap:4px;justify-items:start;align-content:start;padding-top:24px}
-.varrival .varow .vdel{grid-row:span 2;padding-top:20px}
-.varrival .vno .vno-tags{display:none}.varrival .va-b .vtags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;align-self:center}
-.varrival .va-a,.varrival .va-b{display:grid;gap:6px 10px;align-items:end;grid-column:2}
-.varrival .va-a{grid-template-columns:minmax(150px,2fr) minmax(140px,2fr) minmax(52px,.5fr) minmax(52px,.5fr) minmax(64px,.6fr) minmax(70px,.7fr) minmax(70px,.7fr) minmax(104px,1fr)}
-.varrival .varow.noprice .va-a{grid-template-columns:minmax(150px,2fr) minmax(140px,2fr) minmax(52px,.5fr) minmax(52px,.5fr) minmax(64px,.6fr) minmax(104px,1fr)}
-.varrival .va-b{grid-template-columns:minmax(64px,.6fr) minmax(64px,.6fr) minmax(80px,.7fr) minmax(150px,1.4fr) minmax(0,3fr);margin-top:6px}
-.varrival .varow .field{font-size:12.5px;margin:0}
-.varrival .vpick{display:flex;gap:4px;align-items:stretch}
-.varrival .vpick>:first-child{flex:1 1 auto;min-width:0}
-.varrival .vplus{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);color:var(--brand);font-weight:700;font-size:16px;line-height:1;border-radius:8px;padding:0 9px;cursor:pointer}
-.varrival .vplus:hover{background:var(--sunk)}
-.varrival .varow .field input,.varrival .varow .field select{padding:7px 9px}
-.varrival .varow.vnext{opacity:.72}
-.varrival .varow.vnext:focus-within{opacity:1}
-/* Fast billing on a wide screen: one line per vegetable, like a billing grid (vegetable, kg, price, value, buyer, quality, trays, returns, rejected, remarks), the
-   labels only above the first row. Enter moves to the next box in this order and on to the next row. Phones keep the stacked layout below. */
-@container (min-width:800px) and (max-width:1229px){
-  .varrival .varow.vmulti .va-a{grid-template-columns:minmax(120px,1.5fr) minmax(120px,1.6fr) minmax(46px,.45fr) minmax(46px,.45fr) minmax(54px,.6fr) minmax(60px,.7fr) minmax(120px,1.5fr) minmax(64px,.7fr) minmax(90px,1fr)}
-}
-@container (max-width:799px){.varrival .va-a,.varrival .varow.noprice .va-a,.varrival .varow.vmulti .va-a{grid-template-columns:1fr 1fr}.varrival .va-a .vitem,.varrival .va-a .vbuyer{grid-column:span 2}.varrival .va-b{grid-template-columns:1fr 1fr 1fr}.varrival .va-b .vremark{grid-column:span 3}}
-@container (min-width:1230px){
-  .varrival .varow{grid-template-columns:34px minmax(150px,1.8fr) minmax(170px,2.2fr) minmax(50px,.5fr) minmax(50px,.5fr) minmax(60px,.6fr) minmax(66px,.7fr) minmax(80px,.8fr) minmax(104px,1fr) minmax(56px,.5fr) minmax(56px,.5fr) minmax(66px,.6fr) minmax(150px,1.3fr) 30px;gap:0 8px;align-items:end;padding:5px 0}
-  .varrival .varow.vmulti{grid-template-columns:34px minmax(130px,1.6fr) minmax(150px,2fr) minmax(48px,.5fr) minmax(48px,.5fr) minmax(58px,.6fr) minmax(62px,.7fr) minmax(140px,1.6fr) minmax(72px,.8fr) minmax(100px,1fr) minmax(56px,.5fr) minmax(56px,.5fr) minmax(62px,.6fr) minmax(150px,1.3fr) 30px}
-  .varrival .va-a,.varrival .va-b{display:contents}
-  .varrival .va-b .vtags{grid-column:2 / -1;justify-self:start;padding-top:2px}   /* the bill and Patti of a line: a small line under it */
-  .varrival .varow .vno,.varrival .varow .vdel{grid-row:auto;padding-top:0;align-self:center;align-content:center}
-  .varrival .varow .field{align-self:end}
-  .varrival .varow:not(:first-child) .field{font-size:0;line-height:0}
-  .varrival .varow:not(:first-child) .field *{font-size:14px;line-height:1.3}
-  .varrival .varow .vbuyer{position:relative}
-}
-@media (max-width:760px){.varrival .va-a,.varrival .varow.noprice .va-a{grid-template-columns:1fr 1fr}.varrival .va-a .vitem,.varrival .va-a .vbuyer{grid-column:span 2}.varrival .va-b{grid-template-columns:1fr 1fr 1fr}.varrival .va-b .vremark{grid-column:span 3}}
 
-.vbill .vb-farmer{font-size:.78em;font-weight:400;opacity:.75;white-space:nowrap}
-
-/* Patti rate fixing, printed exactly as the list on screen: the shop heading, then the same table (every row and column: Sold whole, Loose kg, Unsold,
-   Returned and Load stock rows, Patti weight / rate 1 and 2, amount, value, the total) and the By vegetable table. The boxes print as plain figures: what was
-   typed, else what the box shows (the kg sold, the average rate). */
-@media print{
-  .vfix .vfix-head{text-align:center;margin:0 0 6px}.vfix .vfix-name{font-size:20px;font-weight:800}
-  .vfix .vfix-title{font-size:14px;margin:6px 0}
-  .veg:has(.vfix) .fhead,.veg:has(.vfix) .fbar{display:none!important} .vfix{border:0!important;background:none!important;padding:0!important}
-  .vfix .scroll{overflow:visible!important;border:0!important}
-  .vfix table{border-collapse:collapse;width:100%;table-layout:auto}
-  .vfix :is(th,td){border:1px solid #111;padding:3px 4px;font-size:10.5px!important;line-height:1.25;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .vfix thead th{white-space:normal}
-  .vfix tr{break-inside:avoid} .vfix thead{display:table-header-group}
-  .vfix input:is(.vfx-in,#_vfx){width:100%!important;min-width:0;min-height:0;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;font:inherit!important;font-size:10.5px!important;color:#111!important}
-  .vfix input:is(.vfx-in,#_vfx)::placeholder{color:#111!important;opacity:1}
-  .vfix :is(td,th) :is(small,.sub){font-size:9.5px!important}
-  .vfix .fbadge{font-size:9px;padding:0 4px}
-  .vfix .vfix-ls .vls{margin-right:10px}
-}
 /* A table on screen that looks like its print: plain rows, light lines, a shaded heading and a ruled TOTAL row. */
 .ac table.asprint td,.ac table.asprint th{font-weight:400;border-bottom:1px solid var(--line)}
 .ac table.asprint thead th{background:var(--sunk);font-weight:700;color:var(--ink)}
@@ -946,14 +750,14 @@ nav a{display:flex;align-items:center;gap:9px}
 .head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:rgba(255,255,255,.55)!important}
 @media screen{:root.dark .head:not(.panel .head):not(details .head) .btn:not(.fdanger){border-color:var(--btn,var(--act))!important}}
 /* Table headings: emerald with bold white text in light, dark slate in dark (not invoices/receipts/print-only tables, nor the highlighted "won" column). */
-main table:not(.asprint):not(.vb-table):not(.vp-table):not(.fmini):not(.vfix-ptable) thead th:not(.won):not(.gms-hi){background:var(--thead-bg)!important;color:var(--thead-ink)!important;border-bottom-color:var(--thead-bg);font-weight:700!important}
-@media print{main table:not(.vfix-ptable) thead th:not(.won){background:var(--sunk)!important;color:var(--ink)!important}}
+main table:not(.asprint):not(.asprint):not(.asprint):not(.asprint):not(.fmini) thead th:not(.won):not(.gms-hi){background:var(--thead-bg)!important;color:var(--thead-ink)!important;border-bottom-color:var(--thead-bg);font-weight:700!important}
+@media print{main table thead th:not(.won):not(.won){background:var(--sunk)!important;color:var(--ink)!important}}
 /* Input boxes (read-only/disabled keep their own look, invalid keeps its red border). */
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([readonly]):not(:disabled),select:not(:disabled),textarea:not(:disabled){background:var(--field)!important}
 input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([aria-invalid="true"]),select,textarea{border-color:var(--field-line)!important}
 @media print{input,select,textarea{background:transparent!important;border-color:var(--line)!important}}
 /* Cards (invoices/receipts stay white paper). */
-.panel:not(.vpatti):not(.vinvoice):not(.freceipt),.group-card,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.veg .vstick,.veg .vrow,.ac .sheet-grid td:first-child{background:var(--card)!important}
+.panel:not(.freceipt):not(.freceipt):not(.freceipt),.group-card,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard,.fin .ftable tbody tr,.ac .sheet-grid td:first-child{background:var(--card)!important}
 @media print{.panel,.group-card,.ac details.help,.ac details.fold,.range-bar,.fstat,.ftable,.fempty,.fcard{background:#fff!important}}
 /* The quiet boxes (tiles, day bars, tab strips) are the canvas colour with a fine line, so they show on a white card and on the canvas. */
 .ac .tile,.reports .stat,.dash .stat,.ac .daybar,.ac form.entry-card,.ac .filters,.reports .filters.seg,.filters.seg,.filters[role=tablist],.ftabs,.fconfirm,.fmore{border:1px solid var(--line)}
@@ -962,7 +766,7 @@ nav a:not([aria-current]),.biz-switch button,.home-link{color:var(--rail-soft);f
 nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="true"]{color:var(--rail-on-ink);font-weight:700}
 /* Page headings: bigger (page title in the top bar, and section headings inside cards). */
 .head h1,.ac .head h1,.fin .fhead h1{font-size:clamp(30px,3.8vw,42px)}
-.panel h2:not(.freceipt h2):not(.vinvoice h2):not(.vpatti h2){font-size:21px}
+.panel h2:not(.freceipt h2):not(.freceipt h2):not(.freceipt h2){font-size:21px}   /* a :not() repeated, here and below, only keeps the rule's weight over the others */
 /* Buttons: bigger. */
 .btn,.ac button:not(.btn):not([role=tab]):not(.wa):not(.filters button):not(.ftabs button):not(.fpicklist button):not(.pw button):not(.step button):not(.chit-nav-item){font-size:16.5px!important;padding:11px 20px!important}
 .btn.sm{font-size:14.5px!important;padding:8px 14px!important}
@@ -987,7 +791,7 @@ nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="tr
 }
 /* Chit screen chips: quiet until chosen, the screen open is emerald. */
 
-/* Approvals: a highlighted box at the top of the menu, under Today: one link per business (Chit, Vegetables), each with the number waiting. */
+/* Approvals: a highlighted box at the top of the menu, under Today: the link to the requests, with the number waiting. */
 .appr-box{display:flex;flex-direction:column;gap:4px;margin:8px 0 4px;padding:8px;border-radius:0 8px 8px 0;background:rgba(245,158,11,.10);border-left:4px solid #F59E0B}
 .appr-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:0 4px;font-weight:800;color:#FBBF24} .appr-title small{color:var(--rail-mute);font-weight:600;font-size:12px}
 .appr-link{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;text-decoration:none;font-weight:700;color:#E2E8F0;background:rgba(15,23,42,.8);border:1px solid rgba(51,65,85,.6)}
@@ -999,28 +803,7 @@ nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="tr
 .appr-tab[aria-selected="true"]{background:var(--gold);color:var(--accent-ink)}
 @media (max-width:760px){ .appr-box{display:none} nav a.nav-appr{background:#F59E0B;color:#0F172A !important;border-radius:8px;margin-top:4px} }
 
-/* Vegetables → Retail bill (the old FrmRetail screen): lines on the left, the figures on the right, the bill amount in yellow. */
-.vretail-top{display:grid;grid-template-columns:10em 12em 1fr;gap:12px;align-items:end;margin-bottom:10px}
-.vretail-body{display:grid;grid-template-columns:1fr 17em;gap:14px;align-items:start}
-.vretail-grid td .ss{min-width:140px;width:100%} .vretail-grid td{padding:4px 3px} .vretail-grid input{padding:6px 6px} .vretail-grid th{padding-left:3px;padding-right:3px}
-.vretail-side{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--sunk)}
-.vretail-fig{display:flex;justify-content:space-between;gap:8px} .vretail-fig span{color:var(--muted);font-size:13px}
-.vretail-bill{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--gold);color:var(--accent-ink);font-size:18px} .vretail-bill b{font-size:22px}
-.vretail-print{display:none}
-@media print{ .vretail-print{display:block} }
-@media (max-width:900px){ .vretail-top,.vretail-body{grid-template-columns:1fr} }
 
-/* Patti rate fixing print, like the paper: Tamil headings, plain amounts, the total sales amount under the table. */
-.vfix-paper table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-top:6px;display:table}
-.vfix-paper th{background:none!important;color:#000!important;text-transform:none;letter-spacing:0;font-size:12px}
-.vfix-paper td,.vfix-paper th{overflow-wrap:anywhere;padding:3px 4px}
-@media print{ .veg:has(.vfix-paper) .fhead,.veg:has(.vfix-paper) .fbar{display:none!important} .vfix{border:0!important;background:none!important;padding:0!important} }
-.vfix-paper th,.vfix-paper td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
-.vfix-paper th{font-weight:700} .vfix-paper td.n{text-align:right;white-space:nowrap}
-.vfix-paper td:not(.n){overflow-wrap:break-word;word-break:normal}   /* farmer and vegetable names wrap between words, never cut mid-word */
-.vfix-total{display:flex;gap:40px;margin:8px 0 0 160px;font-size:14px} .vfix-total b{font-size:15px}
-.vfix-paper th,.vfix-paper td{display:table-cell!important}   /* every column prints (the Vegetables print hides a table's last, action, column) */
-.fin.veg .vfix-paper table thead th,.veg .vfix-paper th{background:#fff!important;color:#000!important;border:1px solid #000!important}
 
 /* Sidebar sections (MENU_GROUPS in App.jsx): a header that opens and closes its sub-menus; the section of the page open stays open. */
 .menu-group{margin-top:6px}
@@ -1038,91 +821,13 @@ nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="tr
 .btn.choice.choice[aria-pressed="true"]:not(.fdanger):not(.me .btn){background:var(--act)!important;color:var(--act-ink)!important;border-color:var(--act)!important;font-weight:800!important}
 .btn.choice[aria-pressed="true"]::before{content:"✓ "}
 
-.veg .vb-less .vb-tot{font-weight:600;font-size:14px}@media print{.veg .vb-less .vb-tot{font-size:9px}}
-.veg .vpatti .vp-ta{font-size:.92em;font-weight:600}
 
-.veg .vb-traysno{font-weight:800}.veg .vb-traysno span,.veg .vb-traysno b{font-weight:800}.veg .vb-traysno b{font-size:1.15em}
-
-.veg .vpatti .vp-area{color:#1b7f3b;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-/* The farmer's name in bold and a size larger; the advance under it; the Remaining Balance highlighted (a tinted band with a border, kept in print). */
-.veg .vpatti .vp-party{font-weight:800;font-size:1.15em}
-.veg .vpatti .vp-advline{margin-top:.2em}
-.veg .vpatti .vp-sum .vp-net>div.vp-rem{background:#fff3b0;border:1.5px solid #111;padding:.2em .4em;margin:.25em -.4em;font-size:1.12em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.veg .vpatti .vp-sum .vp-net>div.vp-rem b{font-weight:800}
-
-/* Arrival register: an arrival's vegetables kept short (a total by vegetable, the first lines, Show all for a small table). */
-.valines{display:grid;gap:3px;min-width:320px;max-width:640px}
-.valines .valine{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.valines .valine small{margin-left:2px}
-.valines>button{justify-self:start;margin-top:2px}
-.valines-t{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.valines-t table{width:100%;border-collapse:collapse;font-size:13px}
-.valines-t th,.valines-t td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-.valines-t th{position:sticky;top:0;background:var(--sunk);font-size:12px}
-.valines-t .r{text-align:right}
-@media (max-width:760px){.valines{min-width:0}.valines .valine{white-space:normal}}
-
-/* The printed Patti sheet (Purchase · Patti and Farmer Patti). On screen it is shown at its size on the 14.75 × 21 cm paper with no margin (portrait 5.57 × 8.03 in,
-   landscape turned); in print it fills the page's printed area (see the print rules). The holder (.vp-view) is a size container and the sheet's letter size is a share of
-   it (--fh of its height, --fw of its width, set by fitPatti to the largest that keeps everything on the one sheet), so every size inside, all in em, follows the room. */
-.veg .vp-view{container-type:size;position:relative;margin:0 auto}
-.veg .vp-view.port{width:5.57in;height:8.03in}
-.veg .vp-view.land{width:8.03in;height:5.57in}
-.veg .panel.vpatti.paper{box-sizing:border-box;max-width:none;padding:6px;margin:0;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;line-height:1.3;background:#fff;color:#111;border:2px solid #111;
-  font-size:min(calc(var(--fh,1.37) * 1cqh),calc(var(--fw,1.97) * 1cqw))}
-.veg .panel.vpatti.paper.land{line-height:1.25}
-.veg .vpatti.paper .vb-head{grid-template-columns:11.6em 1fr;gap:.7em;padding:.5em;align-items:center}
-.veg .vpatti.paper .vb-logo{width:11.6em;height:10.2em}
-.veg .vpatti.paper.land .vb-head{grid-template-columns:10.6em 1fr}.veg .vpatti.paper.land .vb-logo{width:10.6em;height:9.1em}
-.veg .vpatti.paper .vb-bless{font-size:.9em}.veg .vpatti.paper .vb-title{font-size:1.8em}.veg .vpatti.paper .vb-sub{font-size:1em}.veg .vpatti.paper .vb-tag{font-size:1.1em}
-.veg .vpatti.paper .vb-line{font-size:1em}.veg .vpatti.paper .vb-prop{margin-top:.3em}.veg .vpatti.paper .vb-prop b{font-size:1.2em}
-/* Farmer Patti with the KK logo at the top right: three columns, the same height (the logos no taller than before), the words in the middle smaller */
-.veg .vpatti.paper .vb-head.vb-two{grid-template-columns:9.6em 1fr 9.6em;gap:.5em}
-.veg .vpatti.paper .vb-two .vb-logo{width:9.6em;height:9.6em}
-.veg .vpatti.paper.land .vb-head.vb-two{grid-template-columns:8.8em 1fr 8.8em}.veg .vpatti.paper.land .vb-two .vb-logo{width:8.8em;height:8.8em}
-.veg .vpatti.paper .vb-two .vb-name{line-height:1.25}
-.veg .vpatti.paper .vb-two .vb-bless{font-size:.8em}.veg .vpatti.paper .vb-two .vb-title{font-size:1.5em}.veg .vpatti.paper .vb-two .vb-sub{font-size:.9em}.veg .vpatti.paper .vb-two .vb-tag{font-size:.95em}
-.veg .vpatti.paper .vb-two .vb-line{font-size:.85em}.veg .vpatti.paper .vb-two .vb-prop b{font-size:1.05em}.veg .vpatti.paper .vb-two .vb-prop span{font-size:.9em}
-.veg .vpatti.paper .vp-meta{padding:.5em 0;gap:1em}
-.veg .vpatti.paper .vp-tw{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-.veg .vpatti.paper .vp-tw>.vp-table{flex:1 1 auto}
-.veg .vpatti.paper .vp-table th,.veg .vpatti.paper .vp-table td{padding:.3em .55em;font-size:1em}
-.veg .vpatti.paper .vp-table th{text-transform:uppercase;font-size:.9em}
-.veg .vpatti.paper .vp-table .vp-fill{height:100%}.veg .vpatti.paper .vp-table .vp-fill td{height:auto;padding:0;border-top:0}
-.veg .vpatti.paper .vp-table tfoot td{font-size:1.25em}
-.veg .vpatti.paper .vp-sum,.veg .vpatti.paper .vp-for{flex:0 0 auto}
-.veg .vpatti.paper .vp-sum>div{padding:.5em .75em}.veg .vpatti.paper .vp-sum>div>div{padding:.15em 0}
-.veg .vpatti.paper .vp-tot{margin-top:.4em}.veg .vpatti.paper .vp-for{margin:.6em 0 0}
-.veg .vpatti.paper.vp-inline .vp-ta{display:inline;margin-left:.5em}
 /* While the letter size is being worked out: the sheet at its natural height. */
-.veg .vpatti.paper.vp-measure{height:auto!important}
-.veg .vpatti.paper.vp-measure .vp-tw,.veg .vpatti.paper.vp-measure .vp-tw>.vp-table{flex:none}
-.veg .vpatti.paper.vp-measure .vp-table .vp-fill{height:0}
 /* On screen the sheet sits in a holder that scrolls sideways on a phone and shows it larger on a wide screen. */
-@media screen{
-  .veg .vp-holder{overflow-x:auto;padding:4px 0}
-}
-@media screen and (min-width:1100px){
-  .veg .vp-holder.port{height:calc(8.03in * 1.3 + 8px);overflow:visible}
-  .veg .vp-holder.port>.vp-view{transform:scale(1.3);transform-origin:top center}
-}
 
-/* The printed bill: the vegetable's Tamil name after its name, on the same line (the row keeps its height). */
-.veg .vbill .vb-ta{font-weight:400}
 
-/* Every Vegetables page (lists and reports): the small table text is 14px on screen (was 12–12.5px): the column headings and sort buttons, the details under
-   a line, the badges. The rows themselves stay 15px. */
-@media screen{
-  .veg.varr-big table th,.veg.varr-big table th .fsort,.veg.varr-big table .fsort{font-size:14px}
-  .veg.varr-big table .sub,.veg.varr-big table small,.veg.varr-big table .fbadge,.veg.varr-big table .sub b{font-size:14px}
-}
-/* A day's total line in a day-by-day report (Farmer-wise vegetable arrivals). */
-.ftable tr.vday-total td { font-weight: 700; background: var(--sunk); border-top: 2px solid var(--line); }
 
 /* Load stock of an earlier day still unsold: sell it first */
-.ftable tr.vold td{background:var(--gold-soft)}
-.varrival .varow .field input.over,.vretail-grid input.over{box-shadow:inset 0 0 0 999px var(--bad-soft);outline:2px solid var(--bad);outline-offset:-1px;color:var(--bad)}
-.ftable tr.vdue td{background:var(--bad-soft)}
 /* An option to notice (e.g. yesterday's load stock): red, below today's */
 .ss-list li.old{color:var(--bad);background:var(--bad-soft);margin-top:2px} .ss-list li.old.on{background:var(--overdue-strong)}
 
@@ -1130,55 +835,19 @@ nav a[aria-current],.home-link[aria-current],.biz-switch button[aria-pressed="tr
 .ftable tr.vrow-high td{background:var(--bad-soft);color:inherit}
 .ftable tr.vrow-high td:first-child{box-shadow:inset 4px 0 0 var(--bad);font-weight:700}
 
-/* Sent to the printer: the Patti and the bills print dark — black text a little bolder, black lines, the colours and the yellow kept (not washed out by the printer's "save ink"). */
-@media print{
-  .veg .panel.vpatti,.veg .panel.vinvoice,.veg .panel.vpatti *,.veg .panel.vinvoice *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .veg .panel.vpatti,.veg .panel.vinvoice{color:#000!important;font-weight:600}
-  .veg .vpatti th,.veg .vpatti td,.veg .vinvoice th,.veg .vinvoice td{color:#000!important;border-color:#000!important}
-  .veg .vpatti th,.veg .vinvoice th{font-weight:800}
-  .veg .vpatti b,.veg .vinvoice b{font-weight:800}
-  .veg .vpatti .vp-meta,.veg .vpatti .vp-sum,.veg .vpatti .vp-ded,.veg .vpatti .vp-tot,.veg .vpatti .vb-head,.veg .vinvoice .vb-head{border-color:#000!important}
-  .veg .vb-title,.veg .vb-sub{color:#4a0d3f!important}.veg .vb-bless{color:#2e1556!important}.veg .vb-tag,.veg .vpatti .vp-area{color:#145a2a!important}
-  .veg .vb-logo{filter:contrast(1.15) saturate(1.2)}
-}
 
-/* Farmer Patti: the picture on the left (Murugar) back to its full size, as tall as the heading was before the KK logo; the KK logo on the right stays smaller. */
-.veg .vpatti.paper .vb-head.vb-two{grid-template-columns:11.6em 1fr 9.6em}
-.veg .vpatti.paper .vb-two .vb-logo:not(.vb-logo-r){width:11.6em;height:10.2em}
-.veg .vpatti.paper.land .vb-head.vb-two{grid-template-columns:10.6em 1fr 8.8em}
-.veg .vpatti.paper.land .vb-two .vb-logo:not(.vb-logo-r){width:10.6em;height:9.1em}
 
-/* Farmer Patti: the Murugar picture (a tall picture) fills the whole width of its box, the same height: it is not stretched; a little of its top and bottom is left out. */
-.veg .vpatti.paper .vb-two .vb-logo:not(.vb-logo-r){object-fit:cover;object-position:50% 45%}
 
-/* Farmer Patti: the shop's Tamil name in a bold lettering (Mukta Malar) with a soft gold shadow; the proprietor's name (Saravanan) highlighted:
-   bold (Baloo Thambi 2), deep red on bright yellow, in a rounded box with a red border. */
-.veg .vpatti.paper .vb-title{font-family:'Mukta Malar','Noto Sans Tamil',sans-serif;font-weight:800;letter-spacing:.02em;line-height:1.3;margin-bottom:.1em;text-shadow:1px 1px 0 #f5c542,2px 2px 0 rgba(0,0,0,.18)}
-.veg .vpatti.paper .vb-prop{margin-top:.35em}
-.veg .vpatti.paper .vb-prop b,.veg .vpatti.paper .vb-two .vb-prop b{font-family:'Baloo Thambi 2','Noto Sans Tamil',sans-serif;font-weight:800;font-size:1.35em;color:#fff7d6;background:linear-gradient(180deg,#a3001b,#5c0012);
-  border:2px solid #d4a017;border-radius:999px;padding:0 .8em;box-shadow:0 0 0 1.5px #fff,0 0 0 3px #d4a017;text-shadow:0 1px 0 #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@media print{.veg .vpatti.paper .vb-prop b{color:#fff7d6!important}}   /* the maroon badge with a gold double border (style A) */
 
-/* Farmer Patti: the shop's name (Tamil and English) in green, on screen and in print. */
-.veg .vpatti.paper .vb-title,.veg .vpatti.paper .vb-sub{color:#1b6b2a}
-@media print{.veg .vpatti.paper .vb-title,.veg .vpatti.paper .vb-sub{color:#14561f!important}}
 
-/* Farmer Patti: the proprietor's badge takes its own room (inline-block) so it never covers the mobile number line above it. */
-.veg .vpatti.paper .vb-prop{margin-top:.45em;line-height:1.2}
-.veg .vpatti.paper .vb-prop b,.veg .vpatti.paper .vb-two .vb-prop b{display:inline-block;vertical-align:middle;line-height:1.25;font-size:1.15em;padding:.05em .8em}
-.veg .vpatti.paper .vb-prop span{vertical-align:middle}
 
 .fin td.fwide-cell{min-width:260px}   /* a long text column (a reason, "Why"): room so the rows stay short */
 
 /* Double bills (same customer, same date) in the invoice list */
-tr.dup-bill td{background:var(--gold-soft)} tr.dup-bill.click:hover td{background:var(--pending-strong)} .dup-note{background:var(--gold-soft);border-radius:var(--r);padding:8px 12px;gap:10px;align-items:center}
 
-/* Every printed page's tables are set in 13 px (the bill, the Patti, the invoice and the receipt keep their own fixed designs). */
-@media print{ main :is(td,th):not(:is(.vinvoice,.vpatti,.vi-holder,.vp-holder,.vfix-paper,.vfix,.vretail-print,.paper,.freceipt,.vbill-sheet) *):not(.vb-table *) { font-size: 13px !important; } }
+/* Every printed page's tables are set in 13 px (the receipt keeps its own fixed design). */
+@media print{ main :is(td,th):not(:is(.paper,.freceipt) *):not(.freceipt *) { font-size: 13px !important; } }
 
-/* Patti rate fixing: the farmers' stock left (not sold) in red, on the screen and on the paper (the printer prints the colour). */
-.veg td.vfix-left,.veg .vfix-paper td.vfix-left{color:var(--bad)!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.veg .vfix-paper th.vfix-left,.fin.veg .vfix-paper table thead th.vfix-left,.fin.veg .vfix-paper table td.vfix-left{color:#c62828!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
 /* Side menu sections: a fine line on the left and the title; the section of the open page in emerald. */
 .rail nav a .nav-ic{color:var(--rail-mute);opacity:1;stroke-width:2.2} .rail nav a[aria-current] .nav-ic{color:var(--rail-on)}
@@ -1187,8 +856,6 @@ tr.dup-bill td{background:var(--gold-soft)} tr.dup-bill.click:hover td{backgroun
 .rail .menu-group.here{border-left-color:var(--rail-on)}
 .rail .menu-items a{padding-left:14px}
 
-/* Patti rate fixing: the weight / rate boxes. Blank: the kg sold / average shown in dark grey. Typed: bold, green edge. The owner's (from the link): gold.
-   :is(#_vfx) lifts these over the theme's field colours above (input:not(…)…{background:var(--field)!important}). */
 input:is(.vfx-in,#_vfx){background:var(--field)!important;border:1.5px solid var(--muted)!important;color:var(--ink)!important;font-size:15px}
 input:is(.vfx-in,#_vfx)::placeholder{color:var(--muted)!important;opacity:1}
 input:is(.vfx-set,#_vfx){border:2px solid var(--good)!important;font-weight:800;background:var(--good-soft)!important}
@@ -1197,49 +864,12 @@ input:is(.vfx-in,#_vfx):focus{outline:3px solid var(--paid-strong);outline-offse
 input:is(.vfx-in,#_vfx):disabled{background:var(--sunk)!important;border-color:var(--line)!important}
 
 /* Daily summary: the figures at a glance (tiles, each in its section's colour) and the sections below with their totals on a coloured band. */
-.vds-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 14px}
-.vds-tile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid color-mix(in srgb,var(--vc) 30%,transparent);border-top:5px solid var(--vc);color:var(--ink);text-decoration:none;box-shadow:var(--shadow)}
-.vds-tile:hover{box-shadow:0 4px 14px color-mix(in srgb,var(--vc) 30%,transparent)}
-.vds-tile-l{font-size:13px;font-weight:700;color:var(--vc);text-transform:uppercase;letter-spacing:.04em}
-.vds-tile-v{font-size:26px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
-.vds-tile-s{font-size:12.5px;color:var(--muted)}
-.vds-alert{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--gold-soft);border:1px solid var(--gold);border-left:5px solid var(--gold);border-radius:10px;padding:10px 14px;margin:0 0 14px;color:var(--gold-ink)}
-.vds-card{border-top:5px solid var(--vc)!important;background:var(--surface)!important}
-.vds-card h2{color:var(--vc)}
-.vds-card .vds-total{background:color-mix(in srgb,var(--vc) 10%,transparent);border-radius:8px}
-@media print{.vds-tile,.vds-card{box-shadow:none;background:#fff!important}.vds-tiles{grid-template-columns:repeat(4,1fr)}}
 
 /* Daily summary statement: one table, line by line. Section headings in their colour, deductions ("Less:") in red brackets, results in the right column. */
-.vds-st{padding:6px 18px 14px;max-width:980px}
-.vds-st table{width:100%;border-collapse:collapse;font-size:15.5px}
-.vds-st thead th{text-align:right;padding:10px 8px}.vds-st thead th.l{text-align:left}
-.vds-st td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.vds-st td.num{text-align:right;white-space:nowrap;width:150px;font-variant-numeric:tabular-nums}
-.vds-st td.num:last-child{font-weight:700}
-.vds-st .vds-sec td{padding:18px 8px 6px;border-bottom:2px solid var(--vc);color:var(--vc);font-weight:800;font-size:17px}
-.vds-st .vds-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--vc);color:var(--surface);font-size:13px;margin-right:8px}
-.vds-st .vds-less td{color:var(--bad)}.vds-st .vds-less td.l{padding-left:26px}.vds-st .vds-lesslbl{font-weight:700}
-.vds-st .vds-memo td{font-size:13.5px;color:var(--muted);font-style:italic;padding-top:3px;padding-bottom:3px}.vds-st .vds-memo td.l{padding-left:40px}
-.vds-st .vds-band td{background:var(--live-bg);font-weight:800;border-bottom:2px solid var(--line)}
-.vds-st .vds-big td{font-size:18.5px}
-@media (max-width:600px){.vds-st{padding:4px 8px}.vds-st td.num{width:auto}.vds-st table{font-size:14px}}
 
-/* Patti rate fixing: the load stock line under a farmer's vegetable (sold whole, opened, pending whole, opened pending). */
-.vfix-ls td{background:var(--live-bg);border-bottom:2px solid var(--line)}
-.vfix-ls .vls{display:inline-block;margin:2px 14px 2px 0;white-space:nowrap}
-/* Farmer Patti: the farmer's load leftover (unsold and written off) stands out in red — the whole panel: red edge, light red ground, red heading and table header. */
-main .veg .panel.vleftover.vleftover,.veg .panel.vleftover.vleftover.vleftover{border:2px solid var(--bad)!important;background:var(--bad-soft)!important}
-.veg .panel.vleftover h3{color:var(--bad)}
-.veg .panel.vleftover .sub{color:var(--bad)}
-main .veg .panel.vleftover.vleftover.vleftover table.vbill thead th:not(.won){background:var(--bad)!important;color:var(--overdue-ink)!important;border-color:var(--bad)!important}
-.veg .panel.vleftover table td{color:var(--bad);border-color:var(--overdue-strong)}
-.veg .panel.vleftover tr.off{opacity:.85}
-.veg .panel.vleftover input{background:var(--field)!important;border-color:var(--bad)!important}
 
 /* Cash Management: its own dot in the business switch and the menu. */
 
-/* Patti rate fixing: the sold kg and sale value marked in red on yellow, the figure only (not the whole cell). */
-.veg .vfix-sold{color:var(--bad);background:var(--gold-soft);font-weight:800;padding:1px 6px;border-radius:5px;white-space:nowrap}
 
 /* ---- Chit: the eight modules (chit/menu.js) in one short row, the screens of a module as tabs under it, work lists with one button a line, and the screens of one group side by side */
 .chit-quick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}

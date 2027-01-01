@@ -19,10 +19,10 @@ table{border-collapse:collapse;width:100%;margin-top:12px;font-size:13px;border:
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}tbody tr.vrow-high td{background:#FEE2E2;color:#B91C1C}tbody tr.vrow-high td:first-child{font-weight:700;color:#B91C1C;box-shadow:inset 4px 0 0 #B91C1C}`;
 // A row to act on now (rowClass 'vrow-high', e.g. a HIGH alert): red on the page and on paper.
 // Every printed report table: the rows at 14px, the headings and the date line at 12px ("12/14").
-// A wide report printed big (opts.big, the Vegetables arrival reports): A4 sideways, tighter cells, the rows at 14px and the headings and date line at 12px, so
+// A wide report printed big (opts.big): A4 sideways, tighter cells, the rows at 14px and the headings and date line at 12px, so
 // many columns fit the paper without Chrome shrinking the letters.
 // Sideways on the paper the printer has (not forced to A4): on narrower paper (Letter) an A4 page was centred and both sides were cut off.
-// A report printed upright (opts.portrait, e.g. a customer's or farmer's statement): portrait on the printer's paper, the cells a little tighter so the columns fit.
+// A report printed upright (opts.portrait, e.g. a member's statement): portrait on the printer's paper, the cells a little tighter so the columns fit.
 const PORTRAIT = '@page{size:portrait;margin:12mm 10mm}th,td{padding:4px 5px}td,th,.sub{font-size:13px}';   // every printed report is set in 13 px
 // Every printed report is portrait: a sideways page printed on both sides came out head down on its back (the printer turns it on the long edge). A wide report (big) is set tighter and, if still wider, shrunk to fit.
 const BIGP = '@page{size:portrait;margin:12mm 10mm}th,td{padding:3px 4px}td,th,.sub{font-size:13px}';

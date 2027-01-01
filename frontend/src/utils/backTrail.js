@@ -1,4 +1,4 @@
-// Where each page was opened from, so a page's own Back link returns there (the list page, the farmer, the filters it was on) instead of
+// Where each page was opened from, so a page's own Back link returns there (the list page, the member, the filters it was on) instead of
 // a fixed list. Kept per history entry (React Router's location.key) in the tab's session storage: a refresh keeps it, the browser's Back
 // and Forward find the same entry again. Pure functions here (tested); the hook and the link are in components/BackLink.jsx.
 export const TRAIL_KEY = 'gk:backTrail';

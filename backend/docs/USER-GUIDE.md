@@ -12,14 +12,8 @@ For the owner and staff. Screens are under **Chit** in the side menu: Groups, Mo
 * **Finance & Chit Admin:** everything in Finance and Chit, their settings and expenses, and their staff's users and roles.
 * **Finance Manager:** runs Finance day to day.
 * **Finance & Chit Collector:** records Finance and Chit collections and prints receipts; corrections go to the admin.
-* **Vegetable Admin:** everything in Vegetables, approvals, and the vegetable staff's users and roles.
-* **Vegetable Manager:** runs the vegetable business day to day: purchases, stock, selling, money and reports.
-* **Vegetable Purchase Staff / Sales Staff:** the purchase half (Patti, transport, quality) or the selling half (deliveries, invoices, collections).
-* **Vegetable Collector:** takes payments from customers against what they owe and prints receipts.
 
-There are two separate modules: **Finance and Chit** together, and **Vegetables**. A Finance or Chit user never sees a vegetable screen,
-record, user or activity, and a vegetable user never sees Finance or Chit. Only the Super Admin sees both. Each module's admin sees, adds
-and changes only the people and roles of their own module.
+Each admin sees, adds and changes only the people and roles whose permissions they hold themselves.
 
 Super Admin can adjust any role under **Roles** and give people accounts under **Users**.
 
@@ -27,7 +21,7 @@ Super Admin can adjust any role under **Roles** and give people accounts under *
 
 The round moon / sun button beside the business name changes between light and dark on that phone or computer. **My account → Colours** (also on the sign-in page) has **Auto / Light / Dark**. Auto keeps a phone light from 6 am to 6 pm so it can be read in bright sun; at other times, and on a computer, it follows the device's own setting. Printing, PDFs and receipts always use the light colours.
 
-Each business has its own colour for its dot, its open menu item, its chosen tab and its buttons: **Chit** emerald, **Finance** gold, **Property** blue, **Cash Management** teal, **Expenses** rose, **Vegetables** olive. In the Chit screens the buttons that take money are gold.
+Each business has its own colour for its dot, its open menu item, its chosen tab and its buttons: **Chit** emerald, **Finance** gold, **Property** blue, **Cash Management** teal, **Expenses** rose. In the Chit screens the buttons that take money are gold.
 
 ## Everyday chit work
 
@@ -52,34 +46,6 @@ No group has to be opened first. The row at the top of every Chit screen (the bo
 ## The life of a chit group
 
 1. **Create the group.** Groups → **+ New group**: name, number, chit value, starting date, number of months and the auction day of the month. The auction dates and the ending date are worked out.
-   **Arrival entry (counter).** Vegetables → **Arrival entry**: choose the vendor (farmer, or + Add Farmer); for each vegetable enter the kg,
-   price per kg (the value shows itself), the buyer (shop no. or name, or + Add Customer; the shop no. fills in), trays, returns count, quality
-   (Good / Average / Poor / Rejected), the rejected or returned vegetable kg (kept apart from tray returns) and a remark; + Another vegetable for more.
-   **Save as draft** to finish later, or **Submit arrival** for approval: after Submit the counter cannot change it. A draft or submitted arrival is
-   not stock yet: it becomes stock when an admin approves it. **Arrival register** lists every arrival, one row per vegetable, by status, date,
-   vendor, vegetable, shop and quality, with Edit / Submit / Discard on a draft. Adding a farmer or customer whose mobile number is already used
-   asks first.
-   **Approving (admin).** Open a submitted arrival (register → it): **Approve** makes its stock (the kg less the rejected kg). **Correct…** changes
-   it, with a reason (every change is listed under History). **Undo approval** (with a reason) takes the stock back while none of it is billed or
-   moved. The tab **Correction asked** lists what the counter asked to fix; answer by correcting it or **Answer without a change**. An approved
-   arrival's stock is not on the Sales entry: it is billed from the arrival (Billing).
-   **Billing.** Vegetables → **Billing** (or **Bill** on an approved arrival) lists every approved line not billed yet, by buyer, all ticked. Choose
-   Credit or Cash per buyer and press **Bill**: one bill per buyer, at the arrival's price, nothing typed again; open a bill to print it. An approver may
-   change a price, bill the rejected kg at its own price, or mark a line all rejected as not billed, and gives the reason. A line is billed once only;
-   cancelling the bill (Invoices → the bill → Cancel) frees its lines to be billed again.
-   **Patti and payment.** After billing, **Make Patti** on the arrival (or Vegetables → **Farmer Patti**) shows what was sold: change the Patti kg or
-   rate only where the farmer's differs from the sale, then the commission and deductions (freight, cooly, koni, postage, others). If the farmer was
-   paid an advance, **Advance collected** is filled in (change it if only part is recovered now); the **Balance payable** is the Patti amount less it.
-   Open the Patti and **Pay vendor** as many times as needed (part payments); it shows each payment, the balance and Pending / Part paid / Paid, and
-   the printed Farmer's Patti shows the advance collected, the amount paid and the balance. A wrong payment is reversed (Payments) with a reason.
-   **Dashboard and reports.** Vegetables → **Dashboard** starts with *Arrivals from the counter*: today's arrivals, waiting for approval / billing /
-   a Patti, the vegetable value, payments and what is owed to vendors, for the dates, vendor, vegetable, shop and status chosen; press a figure to open
-   the records. Vegetables → Reports → *Arrivals (counter)* and *Settlement* hold the arrival, shop, tray and returns, vendor bill, Patti settlement and
-   vendor outstanding reports (daily billing and payment collection are under Sales); each has filters, a search box, Print, PDF, Excel and CSV.
-   The counter cannot change a submitted arrival: they press **Ask for correction** and say what is wrong.
-   **Counter staff:** give them the **Vegetable Counter** role. They see only Arrival entry and Arrival register, and only the arrivals they
-   entered; no balances, Patti, bills or money. To let them add a new farmer or customer at the counter, also give **counter adds farmers and
-   customers** (Users → Roles).
 2. **Members.** Add people by name and phone, or import them from Excel (duplicates by phone are caught). One person can be in several groups. The company is a member too.
 3. **Monthly auction.** Each month choose the type:
    * **Auction:** the winner and the auction amount; commission, dividend, net payable and each member's share are worked out.
@@ -159,56 +125,6 @@ Menu → Common to all → **Chit + Finance Ledger**. The buttons at the top (**
    - To mark a borrower as one who cuts TDS, add their TAN with **PAN and TAN** on Client Details & Print.
    - **Record challan**: tick everything one bank deposit paid, type the BSR code, serial number and date, add any late interest or fee, and save. All ticked entries become Paid. **Undo challan** takes the whole deposit back.
    - **Check Form 26AS / 168**: choose who deducted, type their TAN and what the form shows (0 if it is not there yet). The app shows Matched, Mismatch or Pending filing, with the difference.
-
-## Vegetables wholesale
-
-Choose **Vegetables** in the side menu. The screens follow the day: **Dashboard, Purchase (Patti), Transport, Quality, Stock, Distribution,
-Invoices, Customers, Vendors, Trays, Returns, Wastage, Day-end, Payments, Expenses, Reports, Vegetables (master), Settings**.
-
-1. **Set up once.** Add the vegetables (name, variety and, if you use one, a product code: letters, numbers and -, one per vegetable, found when you search). Edit a vegetable any time; delete one only if it was never bought or sold (one with history is made inactive instead, so it leaves the lists but its records stay). Many at once: **Upload Excel** (Code, Name, Variety, Local name; download the blank sheet to start). Every row is checked first; one already in the list or repeated in the sheet is skipped, and a row with a mistake stops the upload until it is corrected. Add farmers (**Farmers**: name, farmer code and area; the code is unique among farmers and you can type it to find the farmer on a Patti or Buy & deliver; Edit, Make inactive and Delete on each row, delete only for someone with no entries; **Upload Excel** adds many farmers, or customers, at once: Code / Shop no, Name, Area / Place, Phone, checked row by row first); an approver also has **Opening trays** on each customer's or farmer's page, and **Upload opening trays** (Code / Shop no, Name, Trays) on the lists, where someone who already has opening trays is skipped so a sheet never counts twice, transport companies (**Transport companies**: transport number, name, phone, place and details such as route or contact, and its vehicles, one row each (number and brand) with + Add vehicle; the company's page has a **Vehicles** tab, each vehicle tracked on its own with its trips, kg brought and freight, and a **Trips** tab, every load with its vehicle, farmer and Patti; Upload Excel too) and customers (shop number,
-   phone, address, delivery details, opening balance and opening trays). **+ Add Customer** is on the customer list, the distribution
-   screen and the invoice screen, so nobody has to leave what they are doing. Enter opening stock (an approver) if there is stock on day one.
-2. **Goods arrive.** Record the transport consignment (company, LR number, vehicle, dates, freight). Make the **Patti**: the vendor, the
-   consignment, and a row per vegetable: vendor's weight, weight received, grade, **today's purchase rate** (never assumed). Add charges
-   and say who bears each: *our expense* (adds to our cost), *vendor's expense* (taken off what the vendor is paid) or *commission*.
-   The Patti number, shortage, amounts, net payable and landed cost are worked out as you type. A draft can be changed freely.
-3. **Quality.** Inspect each row: passed, partly rejected (how much, and why) or rejected. Rejected produce never becomes stock unless
-   an approver lets it in later.
-4. **Confirm the Patti.** The accepted weight of each row becomes a batch of stock at its share of the landed cost; the vendor is owed
-   the net payable; the trays are entered. A confirmed Patti is not edited: an approver can correct a rate with a reason (kept in its
-   history) or cancel it while none of its stock has moved.
-   **Buy & deliver** (Purchase → Buy & deliver): when the load is taken from the farmer and delivered there and then, one form does both.
-   Choose the farmer, and for each vegetable the farmer's weight, the weight received (blank = the farmer's), the rate, and under it the
-   customers and how many kg each got (with trays). Saving makes the Patti (every row passed, confirmed into stock) and one delivery per
-   customer, already delivered in full. Whatever is not delivered stays in stock. Choose the transport company that brought the load (and its freight and vehicle number) on the same form: the freight is owed to the transport company and added to the stock's cost. **Upload Excel** on Buy & deliver takes a day's loads from one sheet, one row per delivery: Date, Farmer, Vegetable, Farmer kg, Received kg, Rate, Customer, Kg, Trays, Transport, Vehicle, Freight (farmer, customer and transport by code or name, vegetable by product code or name). Rows of the same farmer and date are one load (one Patti); rows of the same vegetable and rate are one vegetable, delivered to each row's customer. Farmer kg is given once per vegetable (blank = what was delivered); transport, vehicle and freight once per load. Every load is checked first; nothing is saved while any row has a problem. Bill the deliveries later from **Distribution** as usual.
-   **Patti status** (menu: **Farmer Patti status**, **Vyapari status**, **All Pattis**; also under Reports → Patti, with Print / PDF / Excel):
-   *Farmer Patti status* is one line per farmer for the dates: loads received, kg received / sold / unsold / written off, Pattis made, Patti amount,
-   paid, Patti balance, what is sold but has no Patti yet, the total to pay (all time) and the last load; tap a farmer for each of their Pattis.
-   *Vyapari status* is one line per trader: bills, kg bought, billed, received, outstanding, unpaid bills with the oldest and its days, trays with them
-   and the last bill; tap a trader for each bill. Each Patti and bill reads **Unpaid**, **Part paid** or **Paid** (filter by it): money paid against
-   it goes to it, any other payment pays the opening balance and then the oldest first, so the balances add up to the party's statement.
-   *All Pattis* lists every Patti with goods, commission, freight, cooly, koni, postage, other deductions, net payable, paid, balance and status.
-5. **Sell.** Either deliver first (**Distribution**: the customer, a row per vegetable, trays) and bill after delivery, or bill straight away
-   (**Invoice**). Stock comes out of the oldest batches first unless you choose one. The rate is this customer's rate today (the day's rate
-   board and the customer's last rate fill it in). Discounts, charges, tax (if switched on) and round-off are worked out; take cash, UPI,
-   bank or leave it on credit. A delivery is billed once, for what the customer received; whatever came back waits for inspection and
-   whatever went missing on the way is written off.
-6. **Returns and wastage.** A customer return is credited at the billed rate and inspected: saleable goes back into stock, damaged is written
-   off. A vendor return leaves stock and comes off what we owe. Write off spoiled or damaged stock with a reason; its cost shows in the
-   profit reports.
-7. **Trays.** Every tray in or out is a line in the tray ledger: from vendors, to and from customers, back to vendors, between customers,
-   damaged or missing. Each customer's tray balance is worked out from it.
-8. **Day-end.** Count what is left: a shortfall is written off, an excess needs an approver. What is left carries to tomorrow in its own
-   batch at its own cost. A closed day can only be changed by an approver.
-9. **Money.** Take collections against an invoice or what the customer owes; pay vendors and transport. Never more than is owed (an
-   approver can record an advance). Expenses go under Expenses.
-10. **Reports**: daily purchase and Patti, vendor-wise, transport, quality, stock by batch, valuation, carryover, wastage and returns,
-    distribution, invoices, collections, customer outstanding, trays, gross margin by vegetable and daily profit and loss, with Print,
-    PDF and Excel.
-
-Mistakes are never deleted: invoices, Pattis, payments, returns, wastage and tray entries are cancelled or reversed with a reason, and the
-activity log keeps who did what. Roles: **Vegetable Admin** (everything, approvals, settings, the vegetable staff), **Vegetable Manager**
-(day to day), **Vegetable Purchase Staff**, **Vegetable Sales Staff** and **Vegetable Collector**.
 
 ## Audit trail
 

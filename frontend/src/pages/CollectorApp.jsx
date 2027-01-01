@@ -7,17 +7,13 @@ import { passbookPath } from '../chit/passbook.js';
 import FinCollect from '../finance/FinCollect.jsx';
 import FinDues from '../finance/FinDues.jsx';
 import FinReceipt from '../finance/FinReceipt.jsx';
-import { Dues as VegDues, Payments as VegPayments } from '../veg/VegMoney.jsx';
-import { LoadInvoices, LoadInvoiceDetail } from '../veg/VegLoadInvoice.jsx';
-import { VehicleRent } from '../veg/VegVehicleRent.jsx';
-import { VegReports } from '../veg/VegReports.jsx';
 import AgentHandover from './AgentHandover.jsx';
 import Account from './Account.jsx';
 import { setFinLang } from '../finance/i18n.js';
 import { ThemeButton } from '../components/ThemeSwitch.jsx';
 import { COLLECTOR_PAGES, collectorBusinesses } from '../utils/collector.js';
 
-// A Field Collector's own login: nothing but taking payments and seeing dues (and, for Vegetables, writing Load invoices and their reports), for the businesses chosen on their user (Chit, Finance, Vegetables).
+// A Field Collector's own login: nothing but taking payments and seeing dues, for the businesses chosen on their user (Chit, Finance).
 // The server allows only these screens' calls for such a login (middleware/collectorGate.js); this shell simply shows nothing else.
 function ChitCollect({ ctx, passbook = false }) {
   const [members, setMembers] = useState(null), [error, setError] = useState(''), [sp] = useSearchParams();
@@ -60,7 +56,7 @@ export default function CollectorApp({ data, ctx }) {
         </div>
       </aside>
       <main data-in={here || undefined}>
-        {!mine.length && <div className="panel"><p className="note">{L('No business is chosen for this collector yet. Ask the office to choose Chit, Finance or Vegetables on your user.', 'இந்த வசூலிப்பவருக்கு இன்னும் தொழில் தேர்வு செய்யப்படவில்லை.')}</p></div>}
+        {!mine.length && <div className="panel"><p className="note">{L('No business is chosen for this collector yet. Ask the office to choose Chit or Finance on your user.', 'இந்த வசூலிப்பவருக்கு இன்னும் தொழில் தேர்வு செய்யப்படவில்லை.')}</p></div>}
         <Routes>
           {mine.includes('chit') && <>
             <Route path="/chit/collect" element={<div className="ac chit-ui"><ChitCollect ctx={c} /></div>} />
@@ -73,14 +69,6 @@ export default function CollectorApp({ data, ctx }) {
             <Route path="/finance/handover" element={<AgentHandover ctx={c} />} />
             <Route path="/finance/dues" element={<div className="fin"><FinDues ctx={c} /></div>} />
             <Route path="/finance/receipt/:id" element={<div className="fin"><FinReceipt ctx={c} /></div>} />
-          </>}
-          {mine.includes('veg') && <>
-            <Route path="/veg/dues" element={<div className="fin veg"><VegDues ctx={c} /></div>} />
-            <Route path="/veg/payments" element={<div className="fin veg"><VegPayments ctx={c} /></div>} />
-            <Route path="/veg/load-invoices" element={<div className="fin veg"><LoadInvoices ctx={c} /></div>} />
-            <Route path="/veg/vehicle-rent" element={<div className="fin veg"><VehicleRent ctx={c} /></div>} />
-            <Route path="/veg/load-invoices/:id" element={<div className="fin veg"><LoadInvoiceDetail ctx={c} /></div>} />
-            <Route path="/veg/load-invoice-report" element={<div className="fin veg"><VegReports key="li" ctx={c} fixed="loadinvoices" /></div>} />
           </>}
           <Route path="/account" element={<Account ctx={c} />} />
           <Route path="*" element={<Navigate to={first} replace />} />

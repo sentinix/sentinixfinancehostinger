@@ -127,14 +127,9 @@ function AccessSheet({ ctx, user, meta, onDone }) {
         <label className="field">{L('Time zone', 'நேர மண்டலம்')}<input value={f.tz} onChange={e => setF(x => ({ ...x, tz: e.target.value }))} placeholder="Asia/Kolkata" /></label></div>
       <p className="note">{L('The opening minute is in, the closing minute is out. A closing time before the opening time is a night shift, counted on the day it starts.', 'திறப்பு நேரம் உள்ளே, மூடல் நேரம் வெளியே. இரவு பணி தொடங்கும் நாளில் கணக்கு.')}</p>
       <div className="field">{L('Open outside office hours (home access)', 'அலுவலக நேரத்திற்கு வெளியே திறந்தவை')}
-        <p className="note">{L('Tick a whole menu, or open it and tick only the sub-menus wanted.', 'முழு பகுதி, அல்லது தேவையான துணை பகுதிகள் மட்டும்.')}</p>
-        {meta.areas.map(a => { const whole = f.homeAreas.includes(a.key), subs = a.subs || [], some = subs.filter(x => f.homeAreas.includes(x.key)).length;
-          return <div key={a.key} style={{ borderBottom: '1px solid var(--line)', padding: '4px 0' }}>
-            <label className="row" style={{ gap: 6, alignItems: 'center' }}><input type="checkbox" checked={whole} onChange={() => setF(x => ({ ...x, homeAreas: whole ? x.homeAreas.filter(k => k !== a.key) : [...x.homeAreas.filter(k => !subs.some(y => y.key === k)), a.key] }))} />
-              <b>{a.label}</b>{!whole && some ? <span className="chip gold" style={{ marginLeft: 6 }}>{some} {L('sub-menu(s)', 'துணை')}</span> : null}</label>
-            {subs.length > 0 && !whole && <details style={{ marginLeft: 24 }}><summary className="sub">{L('Only some sub-menus', 'சில துணை பகுதிகள் மட்டும்')}</summary>
-              <div className="grid g2">{subs.map(x => <label key={x.key} className="row" style={{ gap: 6, alignItems: 'center', fontWeight: 400 }}><input type="checkbox" checked={f.homeAreas.includes(x.key)} onChange={() => flip('homeAreas', x.key)} />{x.label}</label>)}</div></details>}
-          </div>; })}</div>
+        <p className="note">{L('Tick each menu wanted.', 'தேவையான பகுதிகளைத் தேர்ந்தெடுக்கவும்.')}</p>
+        {meta.areas.map(a => <div key={a.key} style={{ borderBottom: '1px solid var(--line)', padding: '4px 0' }}>
+          <label className="row" style={{ gap: 6, alignItems: 'center' }}><input type="checkbox" checked={f.homeAreas.includes(a.key)} onChange={() => flip('homeAreas', a.key)} /><b>{a.label}</b></label></div>)}</div>
     </fieldset>
     {err && <div className="alert" role="alert">{err}</div>}
     <div className="acts"><button className="btn pri" disabled={busy}>{L('Save', 'சேமி')}</button><button type="button" className="btn" onClick={closeSheet}>{L('Close', 'மூடு')}</button></div>
