@@ -114,7 +114,7 @@ Finance roles: **Finance Manager** (everything in Finance), **Collection Staff**
 
 Choose **Investor Borrowings**, just below Finance, for money your business borrowed from outside investors.
 
-1. **+ Record Investor Borrowing (Money In).** Name, phone, PAN, amount, rate for 30 days, start date, cash or bank, and the note or cheque you gave. The money is added to Cash Management.
+1. **+ Record Investor Borrowing (Money In).** Name, phone, PAN, payout schedule (**Monthly (Every 30 Days)** or **Daily**), amount, rate, start date, cash or bank, and the note or cheque you gave. The money is added to Cash Management.
 2. **Pay Interest / Return Principal** on the investor's row. The interest due and the TDS are filled in; change them if needed. Type an amount under **Principal returned** to give back part of the money, or tap **Return all**.
 3. The interest goes to Profit & Loss and the TDS to TDS Payable by themselves. Do not enter the same interest in Expenses.
 4. **Transactions** lists every rupee in and out with the investors. Choose the investor, type, mode or dates, then **Print** or **Export Excel (.csv)**.
