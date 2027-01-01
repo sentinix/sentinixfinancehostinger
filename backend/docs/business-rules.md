@@ -379,6 +379,15 @@ One client over both businesses, at `/client-ledger` under Common. Nothing is wo
 - A count that differs needs a reason. The expected cash is worked out again on the server; if it changed since the screen was opened, nothing is saved.
 - If a covered receipt is corrected or reversed later, the handover shows by how much it no longer agrees.
 
+## Today, the owner's page (`services/todayBoard.js`, `controllers/todayController.js`, `GET /today`)
+
+- Nothing is worked out a second way: the balances are Cash Management's, the four boxes are today's lines of the Varavu & Outward report (so together they equal its day total; cash ↔ bank transfers and entries waiting for approval are in neither).
+- Money with no cash, UPI or bank marked is in the boxes and not in the balances; the page says how much.
+- Broken promise: the latest dated Not paid remark or follow-up whose day has come, with no receipt entered after it (a receipt for a day before the remark does not count), while something is still owed. Chit: only members who took a chit; the others are only counted.
+- Unverified cash: today's, and the earlier days the handover screen still asks for. Red from 7:00 PM India time, and always for an earlier day. Nobody verifies their own.
+- Deadlines: investor interest due within 3 days or late; every winner payout still to make (it has no last day, so the auction date is shown); TDS recorded and not deposited, by the 7th of the next month (30 April for March).
+- Each part needs the permission of its own screen and, outside office hours, that screen's area.
+
 ## Field Collector logins (`config/permissions.js` FIELD_COLLECTOR_ROLE_ID, `middleware/collectorGate.js`)
 
 - A **Field Collector** is a user with the fixed role *Field Collector* and a choice of businesses (`User.collectFor`: Chit, Finance, Vegetables; at least one). Users → **Add collector** creates one with their own username and temporary password.

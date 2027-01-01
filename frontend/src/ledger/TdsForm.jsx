@@ -12,7 +12,7 @@ const together = (a, b) => a.year === b.year && (a.date >= '2026-04-01' || a.sec
 // One box, two jobs: a challan for many payable entries at once, and the check of a receivable entry against Form 26AS / 168. `at` is { mode, id? }: where it opens.
 export default function TdsForm({ L, at, payable, receivable, today, busy, onSave, onClose }) {
   const [mode, setMode] = useState(at.mode), box = useRef(null), kinds = TDS_KIND(L);
-  const [ids, setIds] = useState(at.mode === 'challan' && at.id ? [at.id] : []), [c, setC] = useState({ date: today, bsr: '', serial: '', bank: '', interest: '', fee: '' });
+  const [ids, setIds] = useState(() => { const l = at.mode !== 'challan' ? [] : at.month ? payable.filter(e => e.date.startsWith(at.month)) : payable.filter(e => e.id === at.id); return l.filter(e => together(l[0], e)).map(e => e.id); }), [c, setC] = useState({ date: today, bsr: '', serial: '', bank: '', interest: '', fee: '' });
   const startCheck = id => { const e = receivable.find(x => x.id === id); return e ? { id, date: today, tan: e.tan, quarter: e.quarter, book: String(e.tdsPaise / 100), amount: e.creditDate ? String(e.creditPaise / 100) : '', note: e.creditNote } : { id: '' }; };
   const [k, setK] = useState(() => startCheck(at.mode === 'check' && at.id ? at.id : (receivable.find(e => e.state !== 'matched') || receivable[0] || {}).id));
   useEffect(() => { const key = e => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [onClose]);

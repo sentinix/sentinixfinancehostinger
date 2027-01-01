@@ -164,12 +164,18 @@ exports.transferInfo = async (req, res) => {
 // GET /api/cash/overview: the first screen of Cash Management, for today: the cash box, the bank / UPI balance and the two together, over Chit, Finance, Property and Expenses, and
 // today's money in and out, the newest first. row and status: today's count, when there is one. waiting: entries not approved yet (any day); verify: records whose mode is not known.
 exports.overview = async (req, res) => {
-  const date = today(), data = await load(date), rows = rowsOf(data, date, date), row = rows[0] || null, todays = data.moves.filter(m => m.date === date), about = { ...(await aboutEntries(date, date)), ...(await aboutOthers(date)) };
-  const count = f => { const l = data.moves.filter(f); return { records: l.length, amountPaise: l.reduce((t, m) => t + m.amountPaise, 0) }; }, lines = C.feed(todays, about);
+  const date = today(), data = await load(date), row = rowsOf(data, date, date)[0] || null, todays = data.moves.filter(m => m.date === date), about = { ...(await aboutEntries(date, date)), ...(await aboutOthers(date)) };
+  lines = C.feed(todays, about);
   const total = dir => lines.filter(l => l.dir === dir && !l.transfer && !l.pending && !l.toVerify).reduce((t, l) => t + l.amountPaise, 0);
-  res.json({ date, start: data.start, ...C.moneyNow({ moves: data.moves, rows, opening: data.opening }), status: row ? row.status : '', countedPaise: row ? row.countedPaise : null, differencePaise: row ? row.differencePaise : null,
-    waiting: count(m => m.pending), verify: count(m => m.toVerify), inPaise: total('in'), outPaise: total('out'), lines: lines.map(({ at, id, ...l }) => ({ key: id, ...l })) });
+  res.json({ date, ...balances(data, date), status: row ? row.status : '', countedPaise: row ? row.countedPaise : null, differencePaise: row ? row.differencePaise : null,
+    inPaise: total('in'), outPaise: total('out'), lines: lines.map(({ at, id, ...l }) => ({ key: id, ...l })) });
 };
+// The cash box, the bank / UPI balance and the two together at the end of `date` (data: load(date)), with what is not in them yet. Also on the Today page.
+function balances(data, date) {
+  const count = f => { const l = data.moves.filter(f); return { records: l.length, amountPaise: l.reduce((t, m) => t + m.amountPaise, 0) }; };
+  return { start: data.start, ...C.moneyNow({ moves: data.moves, rows: rowsOf(data, date, date), opening: data.opening }), waiting: count(m => m.pending), verify: count(m => m.toVerify) };
+}
+exports.balances = balances;
 // When and by whom the day's Finance, Property and Expenses entries and Cash Management's own were saved (aboutEntries has the chit ones).
 async function aboutOthers(date) {
   const pick = 'id by createdBy createdAt collectedBy', at = { date }, about = {};

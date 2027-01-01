@@ -18,7 +18,7 @@ const AREAS = [
 const AREA_KEYS = AREAS.map(a => a[0]);
 
 // What every signed-in screen needs whatever the time: signing in and out, the app's start-up data and the lists other screens look things up in (read only).
-const COMMON = [/^\/auth\//, /^\/state$/, /^\/health$/, /^\/brand$/, /^\/public\//, /^\/date-unlocks(\/|$)/];   // /public/: the owner's rate link (no sign-in, before office hours apply)
+const COMMON = [/^\/auth\//, /^\/state$/, /^\/health$/, /^\/brand$/, /^\/today$/, /^\/public\//, /^\/date-unlocks(\/|$)/];   // /today: each of its parts checks its own screen's area itself (controllers/todayController.js). /public/: the owner's rate link (no sign-in, before office hours apply)
 const COMMON_GET = [/^\/veg\/items(\/|$)/, /^\/veg\/parties(\/|$)/, /^\/veg\/settings$/, /^\/settings$/, /^\/modes$/, /^\/collectors$/, /^\/collection-agents$/, /^\/veg\/stopped-customers$/];
 // Each API path's area (the first that matches). A path in none of them is refused outside office hours (closed by default).
 const RULES = [

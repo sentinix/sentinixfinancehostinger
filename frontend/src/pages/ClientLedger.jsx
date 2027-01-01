@@ -36,7 +36,7 @@ export default function ClientLedger({ ctx }) {
       <div role="navigation" className="rp-tabs cl-tabs" aria-label={L('Parts of the ledger', 'லெட்ஜர் பகுதிகள்')}>{tabs.map(([k, text]) => <Link key={k} to={link(place, { tab: k })} aria-current={tab === k ? 'page' : undefined}>{text}</Link>)}</div>
       {error && <p className="alert" role="alert">{error} <button type="button" className="btn sm" onClick={load}>{L('Try again', 'மீண்டும் முயற்சி')}</button></p>}
       {tab === 'pl' ? <ProfitLoss L={L} f={f} today={data.today} /> : !d ? !error && <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>
-        : tab === 'client' ? <ClientView key={key} {...shared} who={key} business={data.settings.business} onPick={k => go({ key: k }, true)} /> : tab === 'clients' ? <Directory {...shared} /> : tab === 'dues' ? <Dues {...shared} /> : <Tds {...shared} today={data.today} />}
+        : tab === 'client' ? <ClientView key={key} {...shared} who={key} business={data.settings.business} onPick={k => go({ key: k }, true)} /> : tab === 'clients' ? <Directory {...shared} /> : tab === 'dues' ? <Dues {...shared} /> : <Tds {...shared} today={data.today} challan={params.get('challan') || ''} />}
     </div>
   );
 }

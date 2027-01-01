@@ -21,8 +21,8 @@ const dateOf = v => { const d = text(v, 10) || today(); if (!isDate(d)) fail('Ch
 const loginOf = v => { const u = text(v, 90).toLowerCase(); if (u && !isNameKey(u) && !/^[a-z0-9._-]{3,32}$/.test(u)) fail('Choose the agent'); return u; };
 
 // The collections dated from..to, person by person, and which of their cash is already in an approved handover.
-async function collections(from, to) {
-  const [data, about] = await Promise.all([loadMoves(today()), aboutEntries(from, to)]);
+async function collections(from, to, loaded = null) {
+  const [data, about] = await Promise.all([loaded || loadMoves(today()), aboutEntries(from, to)]);
   const moves = data.moves.filter(m => m.date >= from && m.date <= to && H.isCollection(m)), userOf = m => (about[m.key] || {}).user || '';
   const done = await CashHandover.find({ status: 'approved', 'lines.key': { $in: moves.filter(m => m.counts).map(m => m.key) } }).lean(), covered = new Map();
   for (const h of done) for (const l of h.lines) covered.set(l.key, h);
@@ -80,19 +80,33 @@ const isOwn = (user, agent) => agent === user.username || agent === 'name:' + na
 // GET /api/cash/handover?date=&agent=: everyone who collected chit or Finance money on the day (someone without a Cash Management permission: only themselves), and one
 // person's receipts, handovers and the earlier days they still hold cash of.
 exports.day = async (req, res) => { res.json(await dayView(req.user, dateOf(req.query.date), loginOf(req.query.agent))); };
+// The first day whose cash is still asked for: days before handovers were first used are not chased.
+async function chasedFrom(date) {
+  const first = await CashHandover.findOne({ status: { $ne: 'reversed' } }).sort({ date: 1 }).select('date').lean(), oldest = addDays(date, -EARLIER_DAYS);
+  return first && first.date < date ? (first.date > oldest ? first.date : oldest) : date;
+}
+// Finance cash joined the handover later than chit cash: its days before the first handover that counted it are not chased either.
+const financeFrom = async () => ((await CashHandover.findOne({ status: 'approved', 'lines.key': /^fin_payment:/ }).sort({ date: 1 }).select('date').lean()) || {}).date || '';
+// The days before `date` a person still holds cash of: [{ date, waitingPaise }], oldest first.
+function earlierDays(c, agent, date, finFrom) {
+  const chased = m => H.moduleOf(m) !== 'finance' || (!!finFrom && m.date >= finFrom), days = [...new Set(c.moves.filter(m => m.date < date && c.userOf(m) === agent).map(m => m.date))].sort();
+  return days.map(day => ({ date: day, waitingPaise: c.person(agent, day, chased).waitingPaise })).filter(x => x.waitingPaise > 0);
+}
+// Everyone whose cash is not verified yet, for the Today page: what they hold of `date` and of the earlier days. loaded: loadMoves(date), when the caller has it.
+exports.unverified = async (viewer, date, loaded) => {
+  const [c, finFrom, records] = await Promise.all([chasedFrom(date).then(from => collections(from, date, loaded)), financeFrom(), CashHandover.find({ date }).sort({ createdAt: 1 }).lean()]);
+  const people = await peopleOf(viewer, date, [...new Set(c.moves.filter(m => m.counts).map(c.userOf))].filter(Boolean), c, records);
+  return people.map(p => ({ agent: p.username, name: p.name, own: isOwn(viewer, p.username), sent: p.sent, todayPaise: p.waitingPaise, earlier: earlierDays(c, p.username, date, finFrom) })).filter(p => p.todayPaise > 0 || p.earlier.length);
+};
 async function dayView(viewer, date, asked) {
-  const all = seesAll(viewer), first = await CashHandover.findOne({ status: { $ne: 'reversed' } }).sort({ date: 1 }).select('date').lean();
-  const oldest = addDays(date, -EARLIER_DAYS), from = first && first.date < date ? (first.date > oldest ? first.date : oldest) : date;   // days before handovers were first used are not chased
+  const all = seesAll(viewer), from = await chasedFrom(date);
   const [c, records] = await Promise.all([collections(from, date), CashHandover.find({ date }).sort({ createdAt: 1 }).lean()]);
   const logins = all ? [...new Set([...c.moves.filter(m => m.date === date).map(c.userOf), ...records.map(h => h.agent), asked])].filter(Boolean) : [viewer.username];
   const agents = await peopleOf(viewer, date, logins, c, records);
   const agent = all ? (logins.includes(asked) ? asked : (agents[0] || {}).username || '') : viewer.username;
   let detail = null;
   if (agent) {
-    const mine = records.filter(h => h.agent === agent), { waiting, ...d } = c.person(agent, date), earlier = [];
-    // Finance cash joined the handover later than chit cash: its days before the first handover that counted it are not chased either.
-    const fin = await CashHandover.findOne({ status: 'approved', 'lines.key': /^fin_payment:/ }).sort({ date: 1 }).select('date').lean(), chased = m => H.moduleOf(m) !== 'finance' || (!!fin && m.date >= fin.date);
-    for (const day of [...new Set(c.moves.filter(m => m.date < date && c.userOf(m) === agent).map(m => m.date))].sort()) { const p = c.person(agent, day, chased).waitingPaise; if (p) earlier.push({ date: day, waitingPaise: p }); }
+    const mine = records.filter(h => h.agent === agent), { waiting, ...d } = c.person(agent, date), earlier = earlierDays(c, agent, date, await financeFrom());
     detail = { ...agents.find(a => a.username === agent), ...d, own: agent === viewer.username, earlier, otherCash: await otherCash(viewer, agent, date), handovers: mine.map(h => publicHandover(h, c.moveByKey)) };
   }
   const noName = c.moves.filter(m => m.date === date && m.counts && !c.userOf(m)).reduce((t, m) => t + m.amountPaise, 0);
