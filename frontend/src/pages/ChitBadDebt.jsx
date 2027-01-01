@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { isSuperAdmin } from '../utils/superAdmin.js';
+import { canCorrect } from '../utils/superAdmin.js';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
 import { paiseINR } from '../chit/shared.js';
 import { dateText, localToday } from '../chit/chitBook.js';
@@ -56,8 +56,8 @@ export default function ChitBadDebt({ L, canEdit, canCollect, toast }) {
               <label>{L('Remarks (optional)', 'குறிப்பு (விருப்பம்)')}<input value={act.note} maxLength={200} placeholder={L('Anything to note about this collection', 'இந்த வசூல் பற்றிய குறிப்பு')} onChange={e => setAct(a => ({ ...a, note: e.target.value }))} /></label>
               <div><button type="button" className="btn pri collect" disabled={busy || !act.amount} onClick={() => run(`/chit/bad-debts/${x.id}/collect`, { amount: act.amount, date: act.date, mode: act.mode, note: act.note.trim() }, L('Collected', 'வசூலானது'), () => setAct(null))}>{L('Save collection', 'வசூலைச் சேமி')}</button></div></>}
               {x.entries.length > 0 && <div className="sub">{x.entries.map(e => <div key={e.id} style={e.status === 'reversed' ? { textDecoration: 'line-through' } : null}>{dateText(e.date)} · {paiseINR(e.amountPaise)} · {e.mode} · {e.receiptNo}{e.note ? <> · <i>{e.note}</i></> : null}
-                {canEdit && isSuperAdmin() && e.status === 'held' && <> <button type="button" className="btn" disabled={busy || act.reason.trim().length < 3} title={L('Type a reason below first', 'முதலில் காரணம் எழுதவும்')} onClick={() => run(`/chit/bad-debts/${x.id}/entries/${e.id}/reverse`, { reason: act.reason.trim() }, L('Collection reversed', 'வசூல் ரத்தானது'))}>{L('Reverse', 'ரத்து')}</button></>}</div>)}
-                {canEdit && isSuperAdmin() && <input aria-label={L('Reason', 'காரணம்')} placeholder={L('Reason (to reverse)', 'காரணம் (ரத்து செய்ய)')} value={act.reason} onChange={e => setAct(a => ({ ...a, reason: e.target.value }))} />}</div>}
+                {canEdit && canCorrect() && e.status === 'held' && <> <button type="button" className="btn" disabled={busy || act.reason.trim().length < 3} title={L('Type a reason below first', 'முதலில் காரணம் எழுதவும்')} onClick={() => run(`/chit/bad-debts/${x.id}/entries/${e.id}/reverse`, { reason: act.reason.trim() }, L('Collection reversed', 'வசூல் ரத்தானது'))}>{L('Reverse', 'ரத்து')}</button></>}</div>)}
+                {canEdit && canCorrect() && <input aria-label={L('Reason', 'காரணம்')} placeholder={L('Reason (to reverse)', 'காரணம் (ரத்து செய்ய)')} value={act.reason} onChange={e => setAct(a => ({ ...a, reason: e.target.value }))} />}</div>}
             </div></td></tr>}</React.Fragment>)}</tbody></table></div>}
       </div>
     </div>

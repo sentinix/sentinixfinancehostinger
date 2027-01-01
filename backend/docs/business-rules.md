@@ -282,7 +282,7 @@ A separate menu that tells the physical cash in the office. It does **not** read
 
 ### Late fee in the Chit menu (`services/chitLateFee.js`)
 
-- **Off for every group** (`enableLateFee`, default false) until the Super Admin turns it on in Group settings: `cutoffDaysAfterAuction` (5), `groupGraceDays` (0), `lateFeeType` flat or percent, `lateFeeValue`. Off again, no new fee is charged; the settings and the fees already taken stay.
+- **Off for every group** (`enableLateFee`, default false) until the Owner turns it on in Group settings: `cutoffDaysAfterAuction` (5), `groupGraceDays` (0), `lateFeeType` flat or percent, `lateFeeValue`. Off again, no new fee is charged; the settings and the fees already taken stay.
 - **Extra days for one member** (`extraGraceDays`, `graceNote`; `PUT /chit/groups/:id/grace/:mid`): given by office staff who may enter the Chit, for every month of that group until changed. The next round of the group starts without them.
 - **Last day** = auction date + cutoff + group grace + the member's extra days. A receipt dated on the last day has no fee; one dated after it has. If the auction was held later than its schedule, the later date counts. A month whose auction is not recorded has none.
 - **Once for each late month** and member, never again for that month. Flat: the amount. Percent: of what is still unpaid of the month before that receipt. A part payment made late takes the month's whole fee. Months already late when the group's switch is turned on count.
@@ -348,7 +348,7 @@ Money the business **borrowed** from outside investors, at `/investors`. Finance
 - **TDS** is suggested at 10% once the interest paid to one person in the tax year is over ₹10,000, counted over all their borrowings and the Expenses menu; the payment that crosses the limit also carries the tax on the earlier ones. Section 393(1) Sl. 5(iii), which has no higher limit for senior citizens (that is for banks, co-operative banks and post offices). The amount can be changed; with no PAN, 20% is offered. The TDS register entry is saved and reversed with its payment, and is locked once its challan is recorded.
 - **Transactions** (`GET /investors/transactions`): borrowing received, interest paid, principal returned and TDS deducted, each its own line. Interest is what the investor got, after TDS, so the money in and out equal Cash Management's; TDS has its own column, as it is not paid out. Reversed entries can be shown but are never in the totals. The CSV has the lines on the screen.
 - **Investor ledger** (`GET /investors/ledger?who`, `investorBook.ledgerLines`): one person over all their borrowings, cycle by cycle: interest due on the last day of the cycle (or the day all the principal went back), then what was paid. Its lines add up to the balance and the interest owed on the list. An interest payment shows the cycles it covers, the oldest unpaid first. The A4 statement prints the PAN's last four only, and says that it is not the TDS certificate; the WhatsApp message has no PAN and is sent by the person, not by the app.
-- **Permissions**: `invborrow` (record, pay, reverse) and `invborrowview` (read, PAN masked). No role has them at first except Super Admin.
+- **Permissions**: `invborrow` (record, pay, reverse) and `invborrowview` (read, PAN masked). No role has them at first except Owner.
 
 ## Chit + Finance Ledger (`services/clientLedger.js`, `services/tds.js`, `controllers/clientLedgerController.js`, `LedgerLink`, `TdsEntry`)
 One client over both businesses, at `/client-ledger` under Common. Nothing is worked out a second way: chit figures come from `chitDues` / the member passbook, finance figures from `financeBook`.
@@ -375,7 +375,7 @@ One client over both businesses, at `/client-ledger` under Common. Nothing is wo
 - A handover records who gave which cash to whom. It is **not** a cash movement: `cashInHand.js` counts a receipt when it is saved, so posting the handover too would count it twice.
 - It covers chit collections in cash only (payments, old held deposits, bad debt). Property cash of the same person is mentioned and kept out.
 - Each cash entry can be in one approved handover (unique index on `lines.key`). A receipt entered after a handover waits for the next one of that day.
-- `cashcount` or `cashapprove` approves, with the approver's own password, and never for their own receipts (the Super Admin included). `cashcorrect` reverses, with a reason.
+- `cashcount` or `cashapprove` approves, with the approver's own password, and never for their own receipts (the Owner included). `cashcorrect` reverses, with a reason.
 - A count that differs needs a reason. The expected cash is worked out again on the server; if it changed since the screen was opened, nothing is saved.
 - If a covered receipt is corrected or reversed later, the handover shows by how much it no longer agrees.
 
@@ -391,7 +391,7 @@ One client over both businesses, at `/client-ledger` under Common. Nothing is wo
 ## Field Collector logins (`config/permissions.js` FIELD_COLLECTOR_ROLE_ID, `middleware/collectorGate.js`)
 
 - A **Field Collector** is a user with the fixed role *Field Collector* and a choice of businesses (`User.collectFor`: Chit, Finance; at least one). Users → **Add collector** creates one with their own username and temporary password.
-- Their permissions are only the collect permission of each business chosen (`chitcollect`, `financecollect`); the role's own list is not used, and the role cannot be edited. An admin can give only the businesses they collect for themselves (the Finance & Chit Admin: Chit and Finance; the Super Admin: all), and sees only those collectors.
+- Their permissions are only the collect permission of each business chosen (`chitcollect`, `financecollect`); the role's own list is not used, and the role cannot be edited. An admin can give only the businesses they collect for themselves (the Finance & Chit Admin: Chit and Finance; the Owner: all), and sees only those collectors.
 - The login reaches nothing but these, whatever else the permissions would open (everything else answers 403):
   - **Chit:** find the member, every member's dues, one member's dues group by group, one member's passbook (`GET /chit/members/:id/passbook`: months, dividends, receipts, auction taken or not; read only), take the payment (`POST /chit/members/:id/collect`), print its receipt.
   - **Finance:** the client list and one client's running finance, Pending Dues, how a payment would be shared out, record the payment, print its receipt.

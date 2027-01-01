@@ -117,7 +117,7 @@ exports.getAgreement = async (req, res) => {
     periods: acc.periods.slice().reverse(), payments: pays.map(strip).reverse() });
 };
 // PUT /property/agreements/:id { deposit?, opening?, openingDate?, note?, rent?, maintenance?, startDate?, cycle?, reason? }: the deposit agreed, the opening balance and the
-// note; and, by the Super Admin only with a reason, a correction of terms typed wrongly (rent, maintenance, start date, daily/monthly). Every due is worked out again from
+// note; and, by the Owner only with a reason, a correction of terms typed wrongly (rent, maintenance, start date, daily/monthly). Every due is worked out again from
 // the corrected terms; receipts stay as they are. (A real change of rent from a later date is a new agreement.)
 const TERMS = ['rentPaise', 'maintenancePaise', 'startDate', 'cycle'];
 exports.updateAgreement = async (req, res) => {
@@ -135,7 +135,7 @@ exports.updateAgreement = async (req, res) => {
   const terms = TERMS.filter(k => k in set);
   let reason = '';
   if (terms.length) {
-    if (!req.user.isAdmin) fail('Only the Super Admin can correct the rent, maintenance, start date or daily/monthly', 403, { code: 'super_admin' });
+    if (!req.user.isAdmin) fail('Only the Owner can correct the rent, maintenance, start date or daily/monthly', 403, { code: 'super_admin' });
     reason = reasonOf(b.reason);
     if (set.startDate) {
       set.dueDay = Number(set.startDate.slice(8));

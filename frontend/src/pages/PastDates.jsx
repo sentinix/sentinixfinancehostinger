@@ -2,15 +2,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { dateText, localToday } from '../chit/chitBook.js';
+import { approvalBusinesses, approvalName } from '../utils/approvals.js';
 
-const BIZ = { chit: ['Chit', 'சீட்டு'] };
 const STATE = { pending: ['Waiting', 'காத்திருக்கிறது', ''], approved: ['Approved · usable today', 'அனுமதி · இன்று பயன்படுத்தலாம்', 'pos'], expired: ['Approved · expired', 'அனுமதி · காலாவதி', 'sub'], rejected: ['Rejected', 'நிராகரிப்பு', 'neg'] };
 const yesterday = () => { const d = new Date(localToday() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
-// Approvals (the highlighted box at the top of the menu): past-date requests of Chit (/approvals/chit). Only the Super Admin keys in or changes an earlier day freely. The business admin asks here for one date with a reason; the
-// Super Admin approves or rejects it on this same screen. An approval works for the one who asked, for that date, until the end of the day it was approved
+// Approvals (the highlighted box at the top of the menu): past-date requests, business by business (/approvals/chit, /approvals/finance…). Only the Owner keys in or changes an earlier day freely. The business admin asks here for one date with a reason; the
+// Owner approves or rejects it on this same screen. An approval works for the one who asked, for that date, until the end of the day it was approved
 // (GET /date-unlocks, POST /date-unlocks, POST /date-unlocks/:id/approve | reject).
-export const approvalBusinesses = user => (user.isAdmin || (user.permissions || []).includes('auction') ? ['chit'] : []);
 
 // only: one business, inside another page (the Chit Reports page), without the tabs.
 export default function PastDates({ ctx, waiting = {}, only = '' }) {
@@ -20,7 +19,7 @@ export default function PastDates({ ctx, waiting = {}, only = '' }) {
   const r = all && { ...all, rows: all.rows.filter(x => x.business === business) };
   useEffect(() => { load(); }, [load]);
   const run = async (path, body, done) => { setBusy(true); setError(''); try { await api(path, 'POST', body); toast?.(done); await load(); window.dispatchEvent(new Event('approvals-changed')); return true; } catch (e) { setError(e.message); return false; } finally { setBusy(false); } };
-  const ask = async e => { e.preventDefault(); if (await run('/date-unlocks', { ...f, business }, L('Asked: waiting for the Super Admin', 'கோரப்பட்டது: சூப்பர் அட்மின் அனுமதிக்குக் காத்திருக்கிறது'))) setF({ date: yesterday(), reason: '' }); };
+  const ask = async e => { e.preventDefault(); if (await run('/date-unlocks', { ...f, business }, L('Asked: waiting for the Owner', 'கோரப்பட்டது: உரிமையாளர் அனுமதிக்குக் காத்திருக்கிறது'))) setF({ date: yesterday(), reason: '' }); };
   const bad = !f.date || f.date >= localToday() ? L('Choose a past date', 'பழைய தேதியைத் தேர்ந்தெடுக்கவும்') : f.reason.trim().length < 3 ? L('Give a reason', 'காரணம் தரவும்') : '';
   const pending = r ? r.rows.filter(x => x.state === 'pending') : [], rest = r ? r.rows.filter(x => x.state !== 'pending') : [];
   const row = (x, answer) => <tr key={x.id}>
@@ -36,16 +35,16 @@ export default function PastDates({ ctx, waiting = {}, only = '' }) {
   const head = <thead><tr><th className="l">{L('Date asked for', 'கோரிய தேதி')}</th>{r && r.canApprove && <th className="l">{L('Asked by', 'கோரியவர்')}</th>}<th className="l">{L('Reason', 'காரணம்')}</th><th className="l">{L('Asked on', 'கோரிய நாள்')}</th><th className="l">{L('Status', 'நிலை')}</th></tr></thead>;
   return (
     <div className="grid" style={{ gap: 14 }}>
-      {tabs.length > 1 && <div className="appr-tabs" role="tablist">{tabs.map(b => <NavLink key={b} to={'/approvals/' + b} role="tab" aria-selected={b === business} className={'appr-tab biz-' + b}>{L(BIZ[b][0], BIZ[b][1])}{waiting[b] > 0 && <span className="appr-count">{waiting[b]}</span>}</NavLink>)}</div>}
-      <div className="panel"><div className="head"><h2>{only ? L('Past-date approvals', 'பழைய தேதி அனுமதி') : L(`Approvals · ${BIZ[business][0]}`, `அனுமதிகள் · ${BIZ[business][1]}`)}</h2>{only && approvalBusinesses(ctx.user).filter(b => b !== only).map(b => <Link key={b} to={'/approvals/' + b}>{L(`${BIZ[b][0]} requests`, `${BIZ[b][1]} கோரிக்கைகள்`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''} →</Link>)}</div>
-        <p className="note">{L('Collections and changes are for today. To key in or correct an earlier day, ask the Super Admin for that date. Once approved you can work on that date until the end of today. Collection staff work on today only.',
-          'வசூலும் திருத்தங்களும் இன்றைய தேதிக்கு மட்டும். முந்தைய நாளுக்குப் பதிவு செய்ய அல்லது திருத்த, அந்தத் தேதிக்கு சூப்பர் அட்மினிடம் அனுமதி கேளுங்கள். அனுமதி கிடைத்ததும் இன்று முழுவதும் அந்தத் தேதியில் பணியாற்றலாம்.')}</p>
+      {tabs.length > 1 && <div className="appr-tabs" role="tablist">{tabs.map(b => <NavLink key={b} to={'/approvals/' + b} role="tab" aria-selected={b === business} className={'appr-tab biz-' + b}>{approvalName(L, b)}{waiting[b] > 0 && <span className="appr-count">{waiting[b]}</span>}</NavLink>)}</div>}
+      <div className="panel"><div className="head"><h2>{only ? L('Past-date approvals', 'பழைய தேதி அனுமதி') : `${L('Approvals', 'அனுமதிகள்')} · ${approvalName(L, business)}`}</h2>{only && approvalBusinesses(ctx.user).filter(b => b !== only).map(b => <Link key={b} to={'/approvals/' + b}>{`${approvalName(L, b)}: ${L('requests', 'கோரிக்கைகள்')}`}{waiting[b] > 0 ? ` (${waiting[b]})` : ''} →</Link>)}</div>
+        <p className="note">{L('Collections and changes are for today. To key in or correct an earlier day, ask the Owner for that date. Once approved you can work on that date until the end of today. Collection staff work on today only.',
+          'வசூலும் திருத்தங்களும் இன்றைய தேதிக்கு மட்டும். முந்தைய நாளுக்குப் பதிவு செய்ய அல்லது திருத்த, அந்தத் தேதிக்கு உரிமையாளரிடம் அனுமதி கேளுங்கள். அனுமதி கிடைத்ததும் இன்று முழுவதும் அந்தத் தேதியில் பணியாற்றலாம்.')}</p>
         {r && !r.canApprove && r.canAsk.includes(business) && <form className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={ask}>
           <label>{L('Date', 'தேதி')}<input type="date" value={f.date} max={yesterday()} onChange={e => setF(v => ({ ...v, date: e.target.value }))} /></label>
           <label style={{ flex: 1, minWidth: '14em' }}>{L('Reason', 'காரணம்')}<input value={f.reason} maxLength={200} placeholder={L('e.g. collection of that day not entered', 'எ.கா. அன்றைய வசூல் பதியவில்லை')} onChange={e => setF(v => ({ ...v, reason: e.target.value }))} /></label>
-          <button className="btn pri" disabled={busy || !!bad} title={bad}>{L('Ask the Super Admin', 'சூப்பர் அட்மினிடம் கேள்')}</button>
+          <button className="btn pri" disabled={busy || !!bad} title={bad}>{L('Ask the Owner', 'உரிமையாளரிடம் கேள்')}</button>
         </form>}
-        {r && r.canApprove && <p className="note"><b>{L('You are the Super Admin: past dates are open to you. Approve or reject the requests below.', 'நீங்கள் சூப்பர் அட்மின்: பழைய தேதிகள் உங்களுக்குத் திறந்தவை. கீழே உள்ள கோரிக்கைகளை அனுமதிக்கவும் அல்லது நிராகரிக்கவும்.')}</b></p>}
+        {r && r.canApprove && <p className="note"><b>{L('You are the Owner: past dates are open to you. Approve or reject the requests below.', 'நீங்கள் உரிமையாளர்: பழைய தேதிகள் உங்களுக்குத் திறந்தவை. கீழே உள்ள கோரிக்கைகளை அனுமதிக்கவும் அல்லது நிராகரிக்கவும்.')}</b></p>}
       </div>
       {error && <div className="alert" role="alert">{error}</div>}
       {!r ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : <>

@@ -74,6 +74,7 @@ function totalsOf(columns, rows) {
 // GET /finance/reports/:key
 exports.report = async (req, res) => {
   const key = String(req.params.key), q = req.query, t = today();
+  if (key === 'profit-loss' && !req.user.permissions.includes('plview')) fail('You do not have permission to see the profit and loss', 403);
   if (!TITLE[key]) fail('No such report', 404);
   const from = I.isDate(q.from) ? q.from : '', to = I.isDate(q.to) ? q.to : t, inRange = d => !!d && (!from || d >= from) && d <= to;
   const { views, recs, clients, settings } = await portfolio({});

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { Head } from '../components/parts.jsx';
 
 function RoleSheet({ ctx, role, catalog, onDone }) {
   const { L, toast, closeSheet, user: me } = ctx, isNew = !role;
@@ -44,13 +43,8 @@ export default function Roles({ ctx }) {
   // Only permissions the server still offers are shown; keys of removed menus left on old roles are skipped.
   const label = Object.fromEntries(res.permissions.map(p => [p.key, p.label]));
   const del = async r => { try { await api('/roles/' + r.id, 'DELETE'); toast('Role deleted'); load(); } catch (e) { toast(e.message); } setConfirm(''); };
-  return (
-    <>
-      <Head title={L('Roles', 'பங்குகள்')} sub="A role is a set of permissions. Give each user one role.">
-        <button className="btn pri" onClick={() => openSheet(<RoleSheet ctx={ctx} catalog={res.permissions} onDone={load} />)}>New role</button>
-      </Head>
-      <div className="grid g2">
-        {res.roles.map(r => (
+  const main = ['OWNER', 'MANAGER', 'CASHIER'].map(k => res.roles.find(r => r.main === k)).filter(Boolean), rest = res.roles.filter(r => !r.main);
+  const card = r => (
           <div className="panel" key={r.id}>
             <div className="head"><div><h2>{r.name}</h2><p className="sub">{r.description || 'No description'}</p></div>
               <span className={'chip' + (r.system ? ' gold' : '')}>{r.users} user{r.users === 1 ? '' : 's'}</span></div>
@@ -58,7 +52,7 @@ export default function Roles({ ctx }) {
               {r.system ? <span className="chip good">Every permission</span> : r.permissions.some(k => label[k]) ? r.permissions.filter(k => label[k]).map(k => <span className="chip" key={k}>{label[k]}</span>) : <span className="chip bad">No permissions: view only</span>}
             </div>
             <div className="acts" style={{ marginTop: 14 }}>
-              {r.system ? <span className="sub">Locked. This role always has full access.</span> : confirm === r.id ? <>
+              {r.system ? <span className="sub">Locked. This role always has full access.</span> : r.main ? <span className="sub">Fixed. Make a new role for a different set of permissions.</span> : confirm === r.id ? <>
                 <span className="sub">Delete this role?</span><button className="btn sm pri" onClick={() => del(r)}>Delete</button><button className="btn sm" onClick={() => setConfirm('')}>Cancel</button>
               </> : <>
                 <button className="btn sm" onClick={() => openSheet(<RoleSheet ctx={ctx} role={r} catalog={res.permissions} onDone={load} />)}>Edit</button>
@@ -66,8 +60,14 @@ export default function Roles({ ctx }) {
               </>}
             </div>
           </div>
-        ))}
-      </div>
+  );
+  return (
+    <>
+      <div className="ur-top"><p className="sub" style={{ margin: 0 }}>{L('Owner, Manager and Cashier are fixed. Give each user one role.', 'உரிமையாளர், மேலாளர், காசாளர் மாறாதவை. ஒவ்வொருவருக்கும் ஒரு பங்கு.')}</p><div className="acts">
+        <button className="btn pri" onClick={() => openSheet(<RoleSheet ctx={ctx} catalog={res.permissions} onDone={load} />)}>New role</button>
+      </div></div>
+      <div className="grid g2">{main.map(card)}</div>
+      {rest.length > 0 && <><h3 style={{ margin: '18px 0 8px' }}>{L('Other roles', 'மற்ற பங்குகள்')}</h3><div className="grid g2">{rest.map(card)}</div></>}
     </>
   );
 }

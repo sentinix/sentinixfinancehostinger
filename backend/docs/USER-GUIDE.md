@@ -4,8 +4,9 @@ For the owner and staff. Screens are under **Chit** in the side menu: Groups, Mo
 
 ## Roles in one line each
 
-* **Super Admin:** everything, including users, roles and configuration.
-* **Manager:** runs Chit groups, members, auctions, collections and payouts; reports.
+* **Owner:** everything, including users, roles and configuration.
+* **Manager:** starts at Cash Management; runs auctions, payouts, loans, Investor Borrowings, Profit & Loss, TDS, agent handovers and day closing. An earlier date needs the Owner's approval.
+* **Cashier:** starts at Chit Collection; enters today's Chit and Finance receipts, Not paid remarks and Varavu / Outward. Cannot see profit, TDS, investors or partner accounts, and cannot change an earlier day.
 * **Accountant:** reads Chit groups and reports; expenses and reports.
 * **Collection Agent:** sees Chit groups, collections and receipts.
 * **Viewer:** looks, never changes.
@@ -15,7 +16,20 @@ For the owner and staff. Screens are under **Chit** in the side menu: Groups, Mo
 
 Each admin sees, adds and changes only the people and roles whose permissions they hold themselves.
 
-Super Admin can adjust any role under **Roles** and give people accounts under **Users**.
+Owner, Manager and Cashier are fixed. The Owner gives people logins under **Users & Roles → Users**, and can make or change other roles on the **Roles** tab. A person signs in with a username, email or phone number.
+
+## Field agents without a login
+
+**Users & Roles → Field Agents**: add the name, phone and route. The name is then offered under "Collected by" in Chit and Finance. Make a person inactive when they leave; old receipts keep their name.
+
+## Authenticator app for the Owner
+
+1. Install Google Authenticator on your phone.
+2. Open **My account → Authenticator app → Set up** and scan the QR code.
+3. Type the 6-digit code and choose **Turn on**.
+4. Save the 8 recovery codes on paper, away from the phone. Each one works once if the phone is lost.
+
+From then on, signing in asks for the password and then the code.
 
 ## Light and dark colours
 
@@ -38,9 +52,9 @@ No group has to be opened first. The row at the top of every Chit screen (the bo
   * **Group & Advance Statements:** Advance Report (choose Daily, Weekly or Monthly payers), Auction Report and Individual Group Report.
     **Individual Group Report** (also a tab inside every group) is the office's 13-column sheet: choose the group and the auction cycle to see every member's payable, profit, shortage (**Pending**) and money paid ahead (**Excess**), with a TOTAL row, **Export Excel (.csv)** and **Print / PDF**.
   * **Profit & Company Fund:** the money available, then what each group earned: commission, late fees, company auctions, other income. Tap a group for its months.
-  * **Approvals & Corrections:** past-date requests (the Super Admin approves or rejects), and the entries already edited or reversed.
+  * **Approvals & Corrections:** past-date requests (the Owner approves or rejects), and the entries already edited or reversed.
 * **All screens** lists every other Chit screen and report. Inside a group, the tabs switch between its auction, collection, members, month sheet and payments.
-* **Late fee (optional):** off until the Super Admin turns it on under **Group settings** of a group (days to pay after the auction, grace days, a fixed amount or a percentage). A receipt after the member's last day then shows **Apply Late Fee**, already ticked; untick it to skip the fee on that receipt. To give one member more time, press **Extra days** beside their name in the group, or in their passbook; **+5d Grace** then shows beside their due date.
+* **Late fee (optional):** off until the Owner turns it on under **Group settings** of a group (days to pay after the auction, grace days, a fixed amount or a percentage). A receipt after the member's last day then shows **Apply Late Fee**, already ticked; untick it to skip the fee on that receipt. To give one member more time, press **Extra days** beside their name in the group, or in their passbook; **+5d Grace** then shows beside their due date.
 * **Daily, weekly or monthly payment:** choose it beside the member's name in the group (or while adding them). **Collection** then lists everyone to collect from, with tabs for All Members, Daily, Weekly and Monthly. **+ Collect 2 Days (₹760)** opens the receipt with everything missed filled in; choose Cash, UPI or Bank and save. Any other amount can be typed. 30 or 26 collection days are set under **Group settings**.
 
 ## The life of a chit group
@@ -107,7 +121,7 @@ Choose **Investor Borrowings**, just below Finance, for money your business borr
 5. **Investor Ledger** (or **Ledger** on a row) is one investor's passbook: interest due and paid for each 30 days, principal returned, TDS. **Print A4 Statement** prints it or saves a PDF; **Send Statement (WhatsApp)** shows the message first, and you press send in WhatsApp.
 6. Tap a name to see every payment. A wrong one is **reversed** with a reason, never deleted.
 
-Only the Super Admin sees this menu until you give the permission to a role on the Roles screen.
+Only the Owner sees this menu until you give the permission to a role on the Roles screen.
 
 ## Chit + Finance Ledger
 
@@ -128,7 +142,7 @@ Menu → Common to all → **Chit + Finance Ledger**. The buttons at the top (**
 
 ## Audit trail
 
-Activity → **Audit trail** shows who did what, to which record, when and why. Filter by user, action, record, dates, or text. Click a row for the before/after values. Download a CSV of the latest matches. Nobody, including Super Admin, can edit or delete these records.
+Activity → **Audit trail** shows who did what, to which record, when and why. Filter by user, action, record, dates, or text. Click a row for the before/after values. Download a CSV of the latest matches. Nobody, including Owner, can edit or delete these records.
 
 ## Things the system will not do for you
 

@@ -9,13 +9,34 @@
    (a random password if `ADMIN_PASSWORD` is empty). Sign in, then choose your own password.
 
 ## Roles
-| Role | Can do |
-|---|---|
-| Administrator (locked) | Everything |
-| Manager | Collect, void any receipt, see all shops, members, handover, day close, Chit, expenses, schemes, masters, activity log |
-| Collector | Collect payments (only in the blocks of the collector their account is linked to) |
+Every user has one role. Three are fixed (`MAIN_ROLES` in `config/permissions.js`; they cannot be edited or deleted):
 
-Create more roles on the Roles screen. Everyone signed in can see Today, Members and passbooks, but only for the shops they may see (below).
+| Role | `user.role` | Opens first | Can do |
+|---|---|---|---|
+| Owner (role id `admin`, earlier "Super Admin") | `OWNER` | `/today` | Everything, and approves past dates |
+| Manager (`manager`) | `MANAGER` | `/cash` | Auctions, payouts, loans, Investor Borrowings, Profit & Loss, TDS, agent handovers, day closing. Not: property, partner account names, the internal interest reference, users, roles, settings, activity log |
+| Cashier (`cashier`) | `CASHIER` | `/chit/collection` | Today's Chit and Finance receipts, Not paid remarks, daily Varavu / Outward entries |
+
+- Other roles (Accountant, Finance Manager, Field Collector, roles you made…) still work as before; `user.role` is then empty.
+- **Cashier** is checked against a list of allowed routes (`middleware/cashierGate.js`; the screens are in `frontend/src/utils/cashier.js`). A new route is closed to a Cashier until it is added there.
+- A Cashier's Varavu entry waits until someone who approves cash approves it. Partner, investor and share capital heads are refused.
+- **Past dates:** a Manager's entry, edit or deletion on an earlier date is refused until the Owner approves that date under Approvals (one date, one business, until the end of that day). A Cashier works on today only and cannot ask.
+- On upgrade (once, migration `main-roles`): Super Admin is renamed Owner; the Manager role gets its fixed permissions (the earlier ones are kept in the migration record); a role of your own already called Owner, Manager or Cashier is renamed "… (older)". Nobody's login is removed.
+
+## Signing in
+- The sign-in ID (`identifier`) is a username, email address or phone number. Older usernames keep working.
+- `POST /api/auth/login { identifier, password }` sets the session in an HTTP-only, SameSite=Strict cookie (`nf_session`). Tokens in an `Authorization` header are not accepted, so everyone signs in once more after the upgrade.
+- With the authenticator app on, it answers `{ requires2FA: true, tempToken }` (5 minutes) and no cookie; `POST /api/auth/2fa/verify-login { tempToken, code }` takes the 6-digit code or a recovery code and sets the cookie.
+
+## Authenticator app (Owner only)
+- **My account → Authenticator app**: scan the QR code with Google Authenticator, type the 6-digit code, save the 8 recovery codes. It is optional, and off until the Owner turns it on.
+- `POST /api/auth/2fa/setup` gives `{ qrImageUrl, manualSecret }`; `POST /api/auth/2fa/enable { code }` turns it on and gives the recovery codes once (only their hashes are kept). Turning it off needs the password and a code.
+- Each code works once. 10 wrong codes in 15 minutes block that login's code step for a while. Turning it on or off signs out the other devices.
+- Codes and secrets are never written to the activity log.
+- Phone and recovery codes both lost: see "Locked out?" below.
+
+## Field agents (no login)
+**Users & Roles → Field Agents** holds name, phone, route and active for people who collect without a login. Active names are offered under "Collected by" in Chit and Finance; the receipt keeps the signed-in user as the one who entered it.
 
 ## Who sees which shops
 - A role with **See all shops** sees every shop, balance and phone number.
@@ -138,7 +159,7 @@ Deploy the backend and the frontend together: the old "Undo" (`DELETE /api/payme
 On an existing database the Manager role keeps what it had plus **See all shops**; tick **Void any receipt** and **Activity log** for it on the Roles screen if wanted.
 
 ## Locked out?
-On the server: `npm run reset-admin -- admin NewPassword123` — resets (or creates) that admin.
+On the server: `npm run reset-admin -- <username, email or phone> NewPassword123` — resets (or creates) that Owner, unlocks it and turns the authenticator app off. Turn it on again under My account.
 
 ## Auction chit API
 Every `/api/auction/*` route needs a signed-in user whose role has the **Auction chit** permission (reading as well as changing).
@@ -185,7 +206,7 @@ the date is a real date, today or earlier; the amount is more than 0; `mode` mus
 `PUT /api/expenses/:id` changes it (the old values go to the activity log). `DELETE /api/expenses/:id` removes it for
 good, asks for the delete password like every delete, and keeps the whole expense in the activity log.
 
-## Super Admin, Admins, Managers and Collectors
+## Owner, Admins, Managers and Collectors
 These roles are created on start when missing:
 - Finance and Chit: **Finance & Chit Admin** (every Finance and Chit permission, **Finance: settings**, Expenses, Reports, Users, Roles,
   Activity log), **Finance Manager**, and **Finance & Chit Collector** (`financeview`, `financecollect`, `auctioncollect`, `chitcollect`).
@@ -194,7 +215,7 @@ These roles are created on start when missing:
 - The version that brought this changes the **Finance Admin** role made by the release before, once: it gets the Chit permissions,
   Expenses and Reports, and is renamed **Finance & Chit Admin** (unless the owner had renamed it). Sign-in is the same page for everyone; what a user sees after it is decided by their role.
 - **Users** (`GET /api/users`) lists only the people whose role the signed-in user could give (permissions they hold themselves), plus
-  themselves; the Super Admin sees everyone.
+  themselves; the Owner sees everyone.
 - **Roles** (`GET /api/roles`) lists only the roles inside the user's own permissions, with only those permissions as checkboxes.
 - **Activity log** (`/api/audit*`): a change to a business (route `/finance…`, `/chit…`) is shown only to someone holding a
   permission of that business. Common changes stay visible as before.
@@ -209,4 +230,4 @@ The Vegetables business (screens, `/api/veg…`, its permissions and its eight r
 - a Field Collector no longer collects for Vegetables;
 - the Vegetables records are **kept** in the database (the `veg…` collections) and in the full backup; no screen shows them;
 - the roles and user settings taken away are kept in the `removedvegetables` collection.
-Old Vegetables entries in the activity log are shown to the Super Admin only.
+Old Vegetables entries in the activity log are shown to the Owner only.

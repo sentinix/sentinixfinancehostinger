@@ -8,7 +8,7 @@ import { setFinLang } from '../finance/i18n.js';
 import Dates from '../investors/Dates.jsx';
 import { download } from '../utils/format.js';
 import EntryForm from '../daybook/EntryForm.jsx';
-import { MODULES, OUTWARD, VARAVU, gather, modeText, moduleText, particulars, split } from '../daybook/heads.js';
+import { MODULES, OUTWARD, headsFor, VARAVU, gather, modeText, moduleText, particulars, split } from '../daybook/heads.js';
 
 const signed = p => (p < 0 ? '−' : p > 0 ? '+' : '') + inr(Math.abs(p));
 const NONE = '-';   // the lines with no ledger head, in the head filter
@@ -47,7 +47,7 @@ export default function Daybook({ ctx }) {
     if (l.source === 'cash_txn') { open(l.dir, l); return; }
     try { const x = (await api(`/expenses?from=${l.date}&to=${l.date}`)).expenses.find(e => e.id === l.sourceId); if (x) open('out', { ...l, party: x.payee, note: x.note }, x); else reload(); } catch (e) { ctx.toast(e.message); }
   };
-  const editable = l => !l.auto && (l.source === 'expense' ? may.expense : may.correct);
+  const editable = l => !l.auto && !(may.counter && l.date !== day) && (l.source === 'expense' ? may.expense : may.correct);
   const tag = l => (l.pending ? L('Waiting for approval', 'ஒப்புதலுக்காக') : l.transfer ? L('Not in the total', 'மொத்தத்தில் இல்லை') : '');
 
   // Paper and CSV, in English as the other reports. What is not in the totals has its own column, so each column adds up to its total.
@@ -77,7 +77,7 @@ export default function Daybook({ ctx }) {
     ...(match.some(editable) ? [{ key: 'a', label: '', nosort: true, render: l => (editable(l) ? <button type="button" className="btn sm fquiet" onClick={() => change(l)}>{L('Edit', 'திருத்து')}</button> : '') }] : [])];
   return (
     <div className="fin db">
-      <FinHead title={L('Varavu & Outward Report', 'வரவு & செலவு அறிக்கை')} sub={L('All money in and out, by ledger head. Chit, Finance, Investor and Property entries come by themselves.', 'கணக்குத் தலைப்பு வாரியாக வரவும் செலவும். சீட்டு, நிதி, முதலீட்டாளர், சொத்து பதிவுகள் தானாக வரும்.')}>
+      <FinHead title={L('Varavu & Outward Report', 'வரவு & செலவு அறிக்கை')} sub={may.counter ? L('The day-to-day money in and out typed in by hand, by ledger head. You add entries for today.', 'கையால் பதிந்த தினசரி வரவு செலவு. இன்றைய தேதிக்குப் பதியலாம்.') : L('All money in and out, by ledger head. Chit, Finance, Investor and Property entries come by themselves.', 'கணக்குத் தலைப்பு வாரியாக வரவும் செலவும். சீட்டு, நிதி, முதலீட்டாளர், சொத்து பதிவுகள் தானாக வரும்.')}>
         {may.cash && <button type="button" className="btn db-in" onClick={() => open('in')}>{L('+ Add Varavu (Inward)', '+ வரவு சேர்')}</button>}
         {(may.cash || may.expense) && <button type="button" className="btn pri" onClick={() => open('out')}>{L('+ Add Outward / Expense', '+ செலவு சேர்')}</button>}</FinHead>
       <div className="iv-filter"><Dates L={L} today={day} range={range} onRange={setRange} first={[L('Today', 'இன்று'), { from: day, to: day }]} />
@@ -88,10 +88,10 @@ export default function Daybook({ ctx }) {
           <thead><tr><th>{L('Module', 'பிரிவு')}</th><th className="r">{L('Total Varavu (in)', 'மொத்த வரவு')}</th><th className="r">{L('Total Outward', 'மொத்த செலவு')}</th><th className="r">{L('Net cash flow', 'நிகரம்')}</th></tr></thead>
           <tbody>{data.rows.map(r => <tr key={r.module}><td><b>{moduleText(L, r.module)}</b></td><td className="r num">{inr(r.inPaise)}</td><td className="r num">{inr(r.outPaise)}</td><td className={'r num ' + (r.netPaise < 0 ? 'neg' : r.netPaise > 0 ? 'pos' : '')}><b>{signed(r.netPaise)}</b></td></tr>)}</tbody>
           <tfoot><tr><td>{L('Total', 'மொத்தம்')}</td><td className="r num">{inr(data.total.inPaise)}</td><td className="r num">{inr(data.total.outPaise)}</td><td className={'r num ' + (data.total.netPaise < 0 ? 'neg' : 'pos')}>{signed(data.total.netPaise)}</td></tr><SplitRows L={L} by={allBy} /></tfoot></table></div></div>
-          : <p className="sub">{L('Your login shows the expenses only. The rest needs the Cash Management permission.', 'உங்கள் கணக்கில் செலவுகள் மட்டும் தெரியும். மற்றவைக்குப் பண நிர்வாக அனுமதி தேவை.')}</p>}
+          : !may.counter && <p className="sub">{L('Your login shows the expenses only. The rest needs the Cash Management permission.', 'உங்கள் கணக்கில் செலவுகள் மட்டும் தெரியும். மற்றவைக்குப் பண நிர்வாக அனுமதி தேவை.')}</p>}
         <div className="db-bar">
           {data.all && <div className="filters seg" role="group" aria-label={L('Module', 'பிரிவு')}>{[['all', L('All', 'அனைத்தும்')], ...MODULES.filter(m => m[0] || data.lines.some(l => !l.module)).map(m => [m[0], L(m[1], m[2])])].map(([k, t]) => <button key={k} type="button" aria-pressed={module === k} onClick={() => { setModule(k); setCode(''); }}>{t}</button>)}</div>}
-          <div className="iv-filter"><label>{L('Ledger Code', 'கணக்குக் குறியீடு')}<select value={code} onChange={e => { setCode(e.target.value); setModule('all'); }}><option value="">{L('All ledger codes', 'அனைத்துக் குறியீடுகள்')}</option>{data.all && heads(L('Varavu (in)', 'வரவு'), VARAVU)}{heads(L('Outward', 'செலவு'), OUTWARD)}<option value={NONE}>{L('No ledger head', 'தலைப்பு இல்லை')}</option></select></label>
+          <div className="iv-filter"><label>{L('Ledger Code', 'கணக்குக் குறியீடு')}<select value={code} onChange={e => { setCode(e.target.value); setModule('all'); }}><option value="">{L('All ledger codes', 'அனைத்துக் குறியீடுகள்')}</option>{(data.all || may.counter) && heads(L('Varavu (in)', 'வரவு'), headsFor(may, VARAVU))}{heads(L('Outward', 'செலவு'), headsFor(may, OUTWARD))}<option value={NONE}>{L('No ledger head', 'தலைப்பு இல்லை')}</option></select></label>
             {chits && <label className="iv-check db-each"><input type="checkbox" checked={each} onChange={e => setEach(e.target.checked)} />{L('Show every chit receipt', 'ஒவ்வொரு சீட்டு ரசீதும்')}</label>}
             {may.second && <button type="button" className="btn fquiet" onClick={() => ctx.openSheet(<SecondChit ctx={ctx} groups={data.groups} second={data.second} onSaved={reload} />)}>{L('Set 02ND Chit groups', '02ND Chit குழுக்கள்')}</button>}
             {may.expense && <Link className="btn fquiet" to="/expenses/list">{L('Expenses list', 'செலவுப் பட்டியல்')}</Link>}</div>

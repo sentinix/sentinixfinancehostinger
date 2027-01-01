@@ -224,7 +224,7 @@ function AgreementDetail({ ctx, id }) {
   if (!data) return error ? <ErrorBox error={error} retry={reload} /> : <Loading />;
   const a = data.agreement, edit = canEdit(ctx) && a.status === 'active';
   // Edit the agreement: the advance agreed (collect it afterwards in Collect rent) and the note. Rent and maintenance stay as agreed.
-  // The Super Admin can also correct terms typed wrongly (rent, maintenance, start date, daily/monthly), with a reason; only what changed is sent.
+  // The Owner can also correct terms typed wrongly (rent, maintenance, start date, daily/monthly), with a reason; only what changed is sent.
   const sa = isSuperAdmin(), terms0 = { rent: String(a.rentPaise / 100), maintenance: a.maintenancePaise ? String(a.maintenancePaise / 100) : '', startDate: a.startDate, cycle: a.cycle };
   const openEdit = () => { setErr(''); setEf({ deposit: a.deposit.agreedPaise ? String(a.deposit.agreedPaise / 100) : '', opening: a.openingPaise ? String(a.openingPaise / 100) : '', openingDate: a.openingDate || '', note: a.note || '', ...terms0, reason: '' }); };
   const termsChanged = ef ? Object.keys(terms0).filter(k => String(ef[k] || '') !== String(terms0[k] || '')) : [];
@@ -251,7 +251,7 @@ function AgreementDetail({ ctx, id }) {
     </div>
     {ef && <form className="panel grid g2" style={{ gap: 10 }} onSubmit={saveEdit}>
       {sa && <>
-        <h4 style={{ gridColumn: '1 / -1', margin: 0 }}>{L('Correct the terms (Super Admin, if typed wrongly)', 'தவறாக உள்ளிட்டதைத் திருத்து (சூப்பர் அட்மின்)')}</h4>
+        <h4 style={{ gridColumn: '1 / -1', margin: 0 }}>{L('Correct the terms (Owner, if typed wrongly)', 'தவறாக உள்ளிட்டதைத் திருத்து (உரிமையாளர்)')}</h4>
         <label className="field">{L('Rent (₹)', 'வாடகை (₹)')}<input inputMode="decimal" value={ef.rent} onChange={e => setEf(v => ({ ...v, rent: e.target.value }))} /></label>
         <label className="field">{L('Maintenance (₹)', 'பராமரிப்பு (₹)')}<input inputMode="decimal" value={ef.maintenance} onChange={e => setEf(v => ({ ...v, maintenance: e.target.value }))} placeholder="0" /></label>
         <label className="field">{L('Start date', 'தொடக்க தேதி')}<input type="date" value={ef.startDate} onChange={e => setEf(v => ({ ...v, startDate: e.target.value }))} /></label>
@@ -263,7 +263,7 @@ function AgreementDetail({ ctx, id }) {
       <label className="field">{L('Opening balance (rent pending before this system, ₹)', 'முந்தைய நிலுவை (₹)')}<input inputMode="decimal" value={ef.opening} onChange={e => setEf(v => ({ ...v, opening: e.target.value }))} placeholder="0" /></label>
       <label className="field">{L('Pending since (optional)', 'முதல் நிலுவை (விருப்பம்)')}<input type="date" value={ef.openingDate} max={a.startDate} onChange={e => setEf(v => ({ ...v, openingDate: e.target.value }))} /></label>
       <label className="field">{L('Note', 'குறிப்பு')}<input value={ef.note} onChange={e => setEf(v => ({ ...v, note: e.target.value }))} maxLength="200" /></label>
-      <p className="sub" style={{ gridColumn: '1 / -1' }}>{L(`Received so far ${inr(a.deposit.receivedPaise)}. Collect the advance in Collect rent → Advance (deposit). The opening balance is rent already pending before this system was used: it is added to the pending and rent collected does not reduce it (change the amount here when it is settled). ${sa ? '' : 'Rent and maintenance stay as agreed (only the Super Admin can correct them).'}`, `இதுவரை பெற்றது ${inr(a.deposit.receivedPaise)}.`)}</p>
+      <p className="sub" style={{ gridColumn: '1 / -1' }}>{L(`Received so far ${inr(a.deposit.receivedPaise)}. Collect the advance in Collect rent → Advance (deposit). The opening balance is rent already pending before this system was used: it is added to the pending and rent collected does not reduce it (change the amount here when it is settled). ${sa ? '' : 'Rent and maintenance stay as agreed (only the Owner can correct them).'}`, `இதுவரை பெற்றது ${inr(a.deposit.receivedPaise)}.`)}</p>
       <div className="acts" style={{ gridColumn: '1 / -1' }}><button className="btn pri" disabled={eBusy || (termsChanged.length > 0 && ef.reason.trim().length < 5)}>{L('Save', 'சேமி')}</button><button type="button" className="btn ghost" onClick={() => setEf(null)}>{L('Cancel', 'ரத்து')}</button></div>
     </form>}
     {err && <div className="alert" role="alert">{err}</div>}

@@ -199,7 +199,7 @@ export function LoanDetail({ ctx }) {
         {['draft', 'pending'].includes(l.status) && (appr) && <button type="button" className="btn pri" onClick={() => ctx.openSheet(<DisburseSheet ctx={ctx} l={l} onDone={reload} />)}>{T('Confirm disbursement')}</button>}
         {l.status === 'draft' && edit && <button type="button" className="btn" onClick={() => act(T('Send for approval?'), 'submit', { done: T('Sent for approval'), label: T('Send') })}>{T('Send for approval')}</button>}
         {['draft', 'pending'].includes(l.status) && edit && <button type="button" className="btn" onClick={() => navigate(finPath.loan(l.id) + '?edit=1')}>{T('Edit')}</button>}
-        <Link className="btn" to={finPath.ledger(l.clientId, l.id)}>{T('View Ledger')}</Link>
+        {ctx.allows('/finance/ledger') && <Link className="btn" to={finPath.ledger(l.clientId, l.id)}>{T('View Ledger')}</Link>}
         {['draft', 'pending'].includes(l.status) && edit && <button type="button" className="btn ghost" onClick={() => act(T('Cancel {0}?', [l.loanNo]), 'cancel', { reason: true, danger: true, label: T('Cancel it'), done: T('Cancelled'), children: <p className="sub">{T('It stays on record as cancelled.')}</p> })}>{T('Cancel')}</button>}
       </FinHead>
       <BackLink backLabel={T('‹ Back')} to={finPath.client(l.clientId)} className="fback">‹ {c.name}</BackLink>

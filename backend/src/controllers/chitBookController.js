@@ -354,7 +354,7 @@ exports.updateMember = async (req, res) => {
 };
 
 // POST /api/chit/members/:id/company { isCompany }: mark or unmark a member as the company's own member ("Is company?"), by the Chit admin (the name and phone stay with
-// the Super Admin's Edit). A company member is left out of the members' dues and Pending members, and may win any number of auctions. Unmarking is refused while it
+// the Owner's Edit). A company member is left out of the members' dues and Pending members, and may win any number of auctions. Unmarking is refused while it
 // holds more than one standing win in a group (as Edit refuses it); a company seat cannot be marked (it is the company's already).
 exports.setCompany = async (req, res) => {
   const was = await ChitMember.findOne({ id: String(req.params.id || '') }).lean();
@@ -385,6 +385,9 @@ exports.listAuctions = async (req, res) => {
   const g = shape(await group404(req.params.id));
   const rows = await ChitAuction.find({ groupId: g.id }).sort({ month: 1, createdAt: 1 }).lean();
   const live = rows.filter(a => a.status === 'held'), won = new Set(live.map(a => a.winnerId));
+  // The Cashier's collection screen needs only which months have their auction, and what is due for each: no commission, payouts or bids.
+  if (req.user.role === 'CASHIER') return res.json({ group: { id: g.id, name: g.name, valuePaise: g.valuePaise, months: g.months }, today: today(),
+    months: Array.from({ length: g.months }, (_, i) => { const held = live.filter(a => a.month === i + 1); return { month: i + 1, date: g.auctions[i], duePaise: monthDue(g, held).duePaise, auctions: held.map(a => ({ id: a.id, month: a.month, status: a.status, winnerName: a.winnerName })) }; }) });
   const members = await ChitMember.find({ id: { $in: (await group404(g.id)).memberIds } }).sort({ name: 1 }).lean();
   const memberOf = new Map(members.map(m => [m.id, m]));
   const payouts = await ChitPayout.find({ groupId: g.id }).sort({ date: 1, createdAt: 1 }).lean();
@@ -444,7 +447,7 @@ exports.recordAuction = async (req, res) => {
   }
   // Taken by the company and kept (heldByCompany): in a member's name, or by the company's own member; either way nothing is lent out, so no terms are read.
   const heldByCompany = (req.body || {}).heldByCompany === true;
-  // Keying in an old group: the first auction of a month whose next auction date has passed too is dated that month's own date, not today (the Super Admin only, who may enter past dates).
+  // Keying in an old group: the first auction of a month whose next auction date has passed too is dated that month's own date, not today (the Owner only, who may enter past dates).
   const next = g.auctions[value.month] || g.afterLast;
   if (!value.date && req.user.isAdmin && next && next <= today() && !await ChitAuction.exists({ groupId: g.id, month: value.month, status: 'held' })) value.date = g.auctions[value.month - 1];
   let terms = null, firstOut = null;
@@ -1025,7 +1028,7 @@ exports.editPayment = async (req, res) => {
   if (lateFeePaise > g.valuePaise) fail('The late fee cannot be more than the chit value');
   const sent = b.collectedBy === undefined ? null : await collectionPerson(req), wasKey = p.collectedKey || p.createdBy, who = sent && sent.collectedKey !== wasKey ? sent : null;
   if (amountPaise === p.amountPaise && lateFeePaise === wasFee && date === p.date && mode === (p.mode || 'cash') && !who) fail('Nothing was changed');
-  // Today's payments: the Chit admin may correct them; an earlier day's (or moving one to an earlier day) needs the Super Admin's approval for that date.
+  // Today's payments: the Chit admin may correct them; an earlier day's (or moving one to an earlier day) needs the Owner's approval for that date.
   await assertDate(req.user, 'chit', p.date, 'Changes to payments');
   if (date !== p.date) await assertDate(req.user, 'chit', date, 'Payments');
   if (amountPaise < p.amountPaise) {
@@ -1735,7 +1738,7 @@ exports.recordPayout = async (req, res) => {
 };
 
 // PUT /api/chit/payouts/:pid { amount? (₹ paid in money), mode?, date?, note?, reason }: corrects a payout entry (a wrong amount, mode or date). The Chit admin
-// (an earlier day's: with the Super Admin's approval for that date, as payments). A deduction part stays as it was;
+// (an earlier day's: with the Owner's approval for that date, as payments). A deduction part stays as it was;
 // only the money part changes. The figures before are kept in edits with who and why. The winner can never be paid more than the net payable.
 exports.editPayout = async (req, res) => {
   const p = await ChitPayout.findOne({ id: String(req.params.pid || '') }).lean();
@@ -1751,7 +1754,7 @@ exports.editPayout = async (req, res) => {
   if (!cashPaise && !deductionPaise) fail('Enter the amount paid');
   if (!isDate(date)) fail('The date is not a valid date');
   if (date > today()) fail('The date cannot be in the future');
-  // Who: the Chit admin, for a payout of today (and to today); an earlier day's payout, or moving it to an earlier day, needs the Super Admin's approval for that date.
+  // Who: the Chit admin, for a payout of today (and to today); an earlier day's payout, or moving it to an earlier day, needs the Owner's approval for that date.
   await assertDate(req.user, 'chit', p.date, 'Changes to payouts');
   if (date !== p.date) await assertDate(req.user, 'chit', date, 'Changes to payouts');
   const amountPaise = cashPaise + deductionPaise, after = { amountPaise, mode: cashPaise ? mode : '', date, note }, before = { amountPaise: p.amountPaise, mode: p.mode || '', date: p.date, note: p.note || '' };

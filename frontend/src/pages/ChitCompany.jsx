@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client.js';
-import { isSuperAdmin } from '../utils/superAdmin.js';
+import { canCorrect, isSuperAdmin } from '../utils/superAdmin.js';
 import ExportBar from '../chit/ExportBar.jsx';
 import SearchSelect from '../components/SearchSelect.jsx';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
@@ -143,7 +143,7 @@ function AuctionDetail({ L, id, canEdit, toast, onChanged, onClose, onRecord }) 
           <td className="l">{dateText(e.date)}</td><td className="l">{e.ref} · {L(KIND_TEXT[e.kind], e.kind === 'disbursement' ? 'கொடுத்தது' : 'பெற்றது')}{e.allocations.length > 1 && <span className="sub"> · {L(`part of a payment over ${e.allocations.length} auctions`, `${e.allocations.length} ஏலங்களுக்கான ஒரு செலுத்தலின் பகுதி`)}</span>}{e.chitMonth ? <span className="sub"> · {L(`chit month ${e.chitMonth}`, `சீட்டு மாதம் ${e.chitMonth}`)}</span> : null}</td>
           <td>{paiseINR(x.principalPaise)}</td><td>{paiseINR(x.interestPaise)}</td><td>{paiseINR(x.interestDeductionPaise)}</td><td>{x.otherDeductionPaise ? <>{paiseINR(x.otherDeductionPaise)}<br /><span className="sub">{x.otherReason}</span></> : paiseINR(0)}</td><td>{paiseINR(x.balancePaise)}</td>
           <td className="l">{[e.mode ? MODE_TEXT[e.mode] : '', e.reference, e.supportingRef, e.createdBy].filter(Boolean).join(' · ')}{e.note ? <span className="sub"><br />{e.note}</span> : null}{e.status === 'reversed' && <span className="sub"><br />{L(`Reversed by ${e.reversedBy}: ${e.reverseReason}`, `${e.reversedBy} திரும்பப் பெற்றார்: ${e.reverseReason}`)}</span>}</td>
-          <td>{canEdit && isSuperAdmin() && e.status === 'held' && (rev === e.id
+          <td>{canEdit && canCorrect() && e.status === 'held' && (rev === e.id
             ? <span className="row" style={{ flexWrap: 'nowrap' }}><input aria-label={L('Reason', 'காரணம்')} value={reason} placeholder={L('Why? (5+ letters)', 'ஏன்? (5+ எழுத்துகள்)')} onChange={ev => setReason(ev.target.value)} style={{ width: '10em' }} /><button type="button" className="btn sm" disabled={busy || reason.trim().length < 5} onClick={() => window.confirm(L(`Reverse ${e.ref} (${paiseINR(e.cashPaise)})? It stays on record, marked reversed.`, `${e.ref} (${paiseINR(e.cashPaise)}) திரும்பப் பெறவா? பதிவு அப்படியே இருக்கும், திரும்பப் பெற்றதாகக் குறிக்கப்படும்.`)) && run(`/chit/company/entries/${e.id}/reverse`, 'POST', { reason: reason.trim() }, L('Reversed', 'திரும்பப் பெறப்பட்டது'))}>{L('Reverse', 'திரும்பப் பெறு')}</button><button type="button" className="btn sm" onClick={() => setRev('')}>{L('No', 'வேண்டாம்')}</button></span>
             : <button type="button" className="btn sm" onClick={() => { setRev(e.id); setReason(''); }}>{L('Reverse', 'திரும்பப் பெறு')}</button>)}</td></tr>; })}</tbody></table></div>}
 

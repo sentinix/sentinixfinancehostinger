@@ -24,7 +24,7 @@ export default function ClientLedger({ ctx }) {
   const list = useMemo(() => (d ? directory(d.rows, f) : []), [d, f]);
   const go = (o, replace) => navigate(link(place, o), { replace: !!replace });
   const tabs = [['client', L('Client Details & Print', 'வாடிக்கையாளர் விவரம் & அச்சு')], ['clients', L('Client Directory', 'வாடிக்கையாளர் பட்டியல்')], ['dues', L('Dues & Shortages', 'நிலுவை & பாக்கிகள்')],
-    ['pl', L('Profit & Loss', 'லாபம் & நஷ்டம்')], ['tds', L('TDS (Payable & Receivable)', 'TDS (செலுத்த & பெற)')]];
+    ...(can('plview') ? [['pl', L('Profit & Loss', 'லாபம் & நஷ்டம்')]] : []), ...(can('tds') ? [['tds', L('TDS (Payable & Receivable)', 'TDS (செலுத்த & பெற)')]] : [])], closed = !tabs.some(t => t[0] === tab);
   const shared = { L, f, d, list, reload: load, toast, onOpen: k => go({ tab: 'client', key: k }) };
   return (
     <div className="ac cl db">
@@ -35,7 +35,7 @@ export default function ClientLedger({ ctx }) {
       </div>
       <div role="navigation" className="rp-tabs cl-tabs" aria-label={L('Parts of the ledger', 'லெட்ஜர் பகுதிகள்')}>{tabs.map(([k, text]) => <Link key={k} to={link(place, { tab: k })} aria-current={tab === k ? 'page' : undefined}>{text}</Link>)}</div>
       {error && <p className="alert" role="alert">{error} <button type="button" className="btn sm" onClick={load}>{L('Try again', 'மீண்டும் முயற்சி')}</button></p>}
-      {tab === 'pl' ? <ProfitLoss L={L} f={f} today={data.today} /> : !d ? !error && <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>
+      {closed ? <div className="alert" role="alert">{L('Your role does not open this.', 'உங்கள் பங்குக்கு இது திறக்காது.')}</div> : tab === 'pl' ? <ProfitLoss L={L} f={f} today={data.today} /> : !d ? !error && <div className="panel"><p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p></div>
         : tab === 'client' ? <ClientView key={key} {...shared} who={key} business={data.settings.business} onPick={k => go({ key: k }, true)} /> : tab === 'clients' ? <Directory {...shared} /> : tab === 'dues' ? <Dues {...shared} /> : <Tds {...shared} today={data.today} challan={params.get('challan') || ''} />}
     </div>
   );

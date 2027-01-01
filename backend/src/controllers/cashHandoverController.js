@@ -153,7 +153,7 @@ async function nextNo(date) {
 }
 
 // POST /api/cash/handover/approve { date, agent, counts, coins, note?, expectedPaise, password }: the cashier counted the cash and signs for it. Never for one's own
-// receipts, the Super Admin's included. What the agent sent, if anything, becomes this handover, with the agent's count kept beside the cashier's.
+// receipts, the Owner's included. What the agent sent, if anything, becomes this handover, with the agent's count kept beside the cashier's.
 exports.approve = async (req, res) => {
   const agent = loginOf(req.body.agent), day = dateOf(req.body.date);
   const u = isNameKey(agent) ? { name: (await collections(day, day)).nameOf(agent) } : agent && await User.findOne({ tenantId: req.user.tenantId, username: agent }).select('username name').lean();

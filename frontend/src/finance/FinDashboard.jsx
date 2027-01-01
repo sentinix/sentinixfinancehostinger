@@ -116,7 +116,7 @@ export default function FinDashboard({ ctx }) {
         </div>
         {(c.pendingApproval > 0 || c.drafts > 0) && <p className="note">{[c.pendingApproval > 0 && <Link key="p" to={finPath.loans() + '?status=pending'}>{T('Loans waiting for approval: {0}', [c.pendingApproval])}</Link>, c.drafts > 0 && <Link key="d" to={finPath.loans() + '?status=draft'}>{T('Drafts: {0}', [c.drafts])}</Link>].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}</p>}
         {rows.length === 0 ? <StartLending ctx={ctx} onSaved={saved} /> : <BorrowerList ctx={ctx} rows={rows} onSaved={saved} />}
-        <button type="button" className="btn sm fquiet fmorebtn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '▾' : '▸'}{' '}{T('More figures and charts')}</button>
+        {ctx.can('plview') && <button type="button" className="btn sm fquiet fmorebtn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '▾' : '▸'}{' '}{T('More figures and charts')}</button>}
         {more && <MoreFigures key={saves} ctx={ctx} />}
       </>}
     </>

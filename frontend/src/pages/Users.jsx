@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import SearchSelect from '../components/SearchSelect.jsx';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import CollectionAgents from '../components/CollectionAgents.jsx';
+import Roles from './Roles.jsx';
 import { api } from '../api/client.js';
 import { Head } from '../components/parts.jsx';
 import { PasswordInput } from './Login.jsx';
@@ -16,8 +18,8 @@ const tempPassword = () => { const r = n => crypto.getRandomValues(new Uint32Arr
 
 function UserSheet({ ctx, user, roles, onDone, roleId }) {
   const { data, L, toast, closeSheet } = ctx, isNew = !user;
-  const [f, setF] = useState(() => user ? { name: user.name, roleId: user.roleId, collector: user.collector || '', collectFor: user.collectFor || [] }
-    : { name: '', username: '', password: tempPassword(), roleId: roleId || (roles.find(r => r.id === 'admin') || roles[0] || {}).id, collector: '', collectFor: [] });
+  const [f, setF] = useState(() => user ? { name: user.name, identifier: user.identifier || user.username, roleId: user.roleId, collector: user.collector || '', collectFor: user.collectFor || [] }
+    : { name: '', identifier: '', password: tempPassword(), roleId: roleId || (roles.find(r => r.main === 'CASHIER') || roles[0] || {}).id, collector: '', collectFor: [] });
   const givable = givableFor(ctx.user);
   const field = f.roleId === FIELD_COLLECTOR;
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [added, setAdded] = useState(false);   // added: the new user is saved; their sign-in details are shown to copy
@@ -28,21 +30,21 @@ function UserSheet({ ctx, user, roles, onDone, roleId }) {
     try {
       const body = { ...f, collectFor: field ? f.collectFor : [] };
       if (!field && !(user && user.roleId === FIELD_COLLECTOR)) delete body.collectFor;
-      await (isNew ? api('/users', 'POST', body) : api('/users/' + user.id, 'PUT', { ...body, name: f.name.trim() || user.username }));
-      toast(isNew ? `User ${f.username} added` : 'User updated'); onDone();
+      await (isNew ? api('/users', 'POST', body) : api('/users/' + user.id, 'PUT', { ...body, name: f.name.trim() || user.name }));
+      toast(isNew ? `User ${f.identifier} added` : 'User updated'); onDone();
       if (isNew) setAdded(true); else closeSheet();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
-  const copy = () => navigator.clipboard.writeText(`${data.settings.business}\nLink: ${signInLink()}\nUsername: ${f.username}\nTemporary password: ${f.password}\nYou will choose your own password when you first sign in.`)
+  const copy = () => navigator.clipboard.writeText(`${data.settings.business}\nLink: ${signInLink()}\nSign-in ID: ${f.identifier}\nTemporary password: ${f.password}\nYou will choose your own password when you first sign in.`)
     .then(() => toast('Sign-in details copied'), () => toast('Could not copy'));
   const roleName = (roles.find(r => r.id === f.roleId) || {}).name || '';
   // Saved: the sign-in details to send to the staff member (the password cannot be seen again later; Reset password makes a new one).
   if (added) return (
     <>
-      <div><h2>{L('User added', 'பயனர் சேர்க்கப்பட்டார்')}</h2><p className="sub">{(f.name || f.username)}{roleName ? ' · ' + roleName : ''}</p></div>
+      <div><h2>{L('User added', 'பயனர் சேர்க்கப்பட்டார்')}</h2><p className="sub">{(f.name || f.identifier)}{roleName ? ' · ' + roleName : ''}</p></div>
       <div className="slip" style={{ display: 'grid', gap: 6 }}>
         <div><span className="sub">{L('Sign-in link', 'உள்நுழைவு இணைப்பு')}</span><div className="num" style={{ wordBreak: 'break-all' }}>{signInLink()}</div></div>
-        <div><span className="sub">{L('Username', 'பயனர் பெயர்')}</span><h3 className="num" style={{ margin: '2px 0 0', fontSize: 20 }}>{f.username}</h3></div>
+        <div><span className="sub">{L('Sign-in ID', 'உள்நுழைவு ஐடி')}</span><h3 className="num" style={{ margin: '2px 0 0', fontSize: 20, wordBreak: 'break-all' }}>{f.identifier}</h3></div>
         <div><span className="sub">{L('Temporary password', 'தற்காலிக கடவுச்சொல்')}</span><h3 className="num" style={{ margin: '2px 0 0', fontSize: 20 }}>{f.password}</h3></div>
       </div>
       <p className="sub">{L('Send these to them now: the password cannot be seen again. They choose their own password the first time they sign in. If it is lost, use Reset password.', 'இவற்றை இப்போதே அனுப்பவும்: கடவுச்சொல்லை மீண்டும் பார்க்க முடியாது. மறந்தால் கடவுச்சொல் மீட்டமை.')}</p>
@@ -54,11 +56,12 @@ function UserSheet({ ctx, user, roles, onDone, roleId }) {
       <h2>{isNew ? (field ? L('Add collector', 'வசூலிப்பவரைச் சேர்') : L('Add user', 'பயனரைச் சேர்')) : L('Edit user', 'பயனரைத் திருத்து')}</h2>
       {error && <div className="alert" role="alert">{error}</div>}
       <form className="grid" style={{ gap: 12 }} onSubmit={submit}>
-        <label className="field">{L('Full name (optional)', 'முழுப் பெயர்')}<input type="text" value={f.name} onChange={set('name')} maxLength="80" placeholder={f.username || ''} /></label>
-        {isNew && <label className="field">{L('Username', 'பயனர் பெயர்')}<input type="text" value={f.username} onChange={e => setF({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') })} required minLength="3" maxLength="32" autoCapitalize="none" spellCheck="false" placeholder="selvam" /><small>Letters, numbers, dot, dash or underscore. Cannot be changed later.</small></label>}
+        <label className="field">{L('Full name (optional)', 'முழுப் பெயர்')}<input type="text" value={f.name} onChange={set('name')} maxLength="80" placeholder={f.identifier || ''} /></label>
+        <label className="field">{L('Sign-in ID: email, phone or username', 'உள்நுழைவு ஐடி: மின்னஞ்சல், போன் அல்லது பயனர் பெயர்')}<input type="text" value={f.identifier} onChange={e => setF({ ...f, identifier: e.target.value })} required minLength="3" maxLength="120" autoCapitalize="none" spellCheck="false" placeholder="selvam" />{isNew && <small>{L('What they type to sign in.', 'உள்நுழைய இதைத் தட்டச்சு செய்வர்.')}</small>}</label>
         {isNew && <PasswordInput label={L('Temporary password', 'தற்காலிக கடவுச்சொல்')} value={f.password} onChange={set('password')} required minLength="8" maxLength="72" autoComplete="new-password" />}
         <label className="field">{L('Role', 'பங்கு')}
-          <select value={f.roleId} onChange={set('roleId')} disabled={self}>{roles.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <select value={f.roleId} onChange={set('roleId')} disabled={self}>{[...roles].sort((a, b) => !a.main - !b.main).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          {!self && (roles.find(r => r.id === f.roleId) || {}).main && <small>{ABOUT(L)[roles.find(r => r.id === f.roleId).main]}</small>}
           {self && <small>You cannot change your own role.</small>}
         </label>
         {field && <div className="field"><span>{L('Collects for', 'வசூலிக்கும் தொழில்')}</span>
@@ -69,7 +72,7 @@ function UserSheet({ ctx, user, roles, onDone, roleId }) {
           <SearchSelect value={f.collector} onChange={v => set('collector')({ target: { value: v } })} emptyLabel="Not a collector" options={[...(f.collector && !data.collectors.includes(f.collector) ? [{ value: f.collector, label: `${f.collector} (archived)` }] : []), ...data.collectors.map(c => ({ value: c, label: c }))]} />
           <small>Their Collect screen opens on this collector's blocks. Without See all shops in their role, these are the only shops they see.</small>
         </label>}
-        {isNew && <div className="note">They will be asked to choose their own password the first time they sign in. <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={copy} disabled={!f.username}>Copy sign-in details</button></div>}
+        {isNew && <div className="note">They will be asked to choose their own password the first time they sign in. <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={copy} disabled={!f.identifier}>Copy sign-in details</button></div>}
         <div className="acts"><button className="btn pri" style={{ flex: 1 }} disabled={busy || (field && !f.collectFor.length)}>{isNew ? (field ? L('Add collector', 'வசூலிப்பவரைச் சேர்') : L('Add user', 'பயனரைச் சேர்')) : L('Save changes', 'சேமி')}</button><button type="button" className="btn" onClick={closeSheet}>{L('Cancel', 'ரத்து')}</button></div>
       </form>
     </>
@@ -83,11 +86,11 @@ function ResetSheet({ ctx, user, onDone }) {
     e.preventDefault(); setError('');
     try { await api(`/users/${user.id}/password`, 'POST', { password: pw }); setDone(true); onDone(); } catch (err) { setError(err.message); }
   };
-  const copy = () => navigator.clipboard.writeText(`${data.settings.business}\nLink: ${signInLink()}\nUsername: ${user.username}\nTemporary password: ${pw}\nYou will choose your own password when you sign in.`)
+  const copy = () => navigator.clipboard.writeText(`${data.settings.business}\nLink: ${signInLink()}\nSign-in ID: ${user.identifier || user.username}\nTemporary password: ${pw}\nYou will choose your own password when you sign in.`)
     .then(() => toast('Copied'), () => toast('Could not copy'));
   return (
     <>
-      <div><h2>{L('Reset password', 'கடவுச்சொல் மீட்டமை')}</h2><p className="sub">{user.name} · {user.username}</p></div>
+      <div><h2>{L('Reset password', 'கடவுச்சொல் மீட்டமை')}</h2><p className="sub">{user.name} · {user.identifier || user.username}</p></div>
       {error && <div className="alert" role="alert">{error}</div>}
       {done ? <>
         <div className="slip"><span className="sub">Temporary password</span><h3 className="num" style={{ marginTop: 4, fontSize: 22 }}>{pw}</h3></div>
@@ -148,8 +151,26 @@ function AccessSheet({ ctx, user, meta, onDone }) {
   </form>;
 }
 
-export default function Users({ ctx }) {
-  const { L, toast, openSheet, user: me, can } = ctx;
+// What each main role opens, for whoever chooses it.
+const ABOUT = L => ({ OWNER: L('Everything, and the only one who approves past dates.', 'அனைத்தும்; பழைய தேதிகளை அனுமதிப்பவர்.'),
+  MANAGER: L('Runs the office. Earlier days need your approval. No partner accounts, property or users.', 'அலுவலகத்தை நடத்துபவர். பழைய தேதிகளுக்கு உங்கள் அனுமதி தேவை. பங்குதாரர் கணக்கு, சொத்து, பயனர்கள் இல்லை.'),
+  CASHIER: L('Today’s receipts, not paid remarks and daily money in and out. No profit, TDS, investors or partner accounts.', 'இன்றைய ரசீதுகள், செலுத்தாத குறிப்புகள், தினசரி வரவு செலவு. லாபம், TDS, முதலீட்டாளர், பங்குதாரர் கணக்கு இல்லை.') });
+
+// Settings → Users & Roles: the logins, the field agents without one, and the roles.
+export default function UsersAndRoles({ ctx }) {
+  const { L, can } = ctx, [params] = useSearchParams(), tabs = [...(can('users') ? [['users', L('Users', 'பயனர்கள்')], ['agents', L('Field Agents', 'வசூல் முகவர்கள்')]] : []), ...(can('roles') ? [['roles', L('Roles', 'பங்குகள்')]] : [])];
+  const tab = tabs.some(t => t[0] === params.get('tab')) ? params.get('tab') : tabs[0][0];
+  return <div className="ac">
+    <Head title={L('Users & Roles', 'பயனர்கள் & பங்குகள்')} sub={L('Who signs in, who collects without a login, and what each role opens.', 'யார் உள்நுழைவர், உள்நுழைவின்றி வசூலிப்பவர், ஒவ்வொரு பங்கின் அனுமதி.')} />
+    <div className="group-tabs ur-tabs" role="navigation" aria-label={L('Users & Roles', 'பயனர்கள் & பங்குகள்')}>{tabs.map(([k, text]) => <Link key={k} to={'/users' + (k === tabs[0][0] ? '' : '?tab=' + k)} aria-current={tab === k ? 'page' : undefined}>{text}</Link>)}</div>
+    {tab === 'agents' ? <CollectionAgents ctx={ctx} /> : tab === 'roles' ? <Roles ctx={ctx} /> : <Users ctx={ctx} />}
+  </div>;
+}
+// The same list alone, for a login that looks after the agents but not the users.
+export const FieldAgents = ({ ctx }) => <><Head title={ctx.L('Field Agents', 'வசூல் முகவர்கள்')} sub={ctx.L('Their names are suggested as the person who collected.', 'வசூலித்தவர் பெயரில் இவர்கள் காட்டப்படுவர்.')} /><CollectionAgents ctx={ctx} /></>;
+
+function Users({ ctx }) {
+  const { L, toast, openSheet, user: me } = ctx;
   const [list, setList] = useState(null), [roles, setRoles] = useState([]), [q, setQ] = useState(''), [confirm, setConfirm] = useState('');
   const [meta, setMeta] = useState({ areas: [], defaults: {} });
   const load = useCallback(() => Promise.all([api('/users'), api('/roles')])
@@ -158,24 +179,24 @@ export default function Users({ ctx }) {
   const run = async (fn, msg) => { try { await fn(); toast(msg); load(); } catch (e) { toast(e.message); } finally { setConfirm(''); } };
   if (!list) return <p className="sub">Loading…</p>;
   const needle = q.trim().toLowerCase();
-  const shown = list.filter(u => !needle || (u.name + ' ' + u.username + ' ' + u.roleName + ' ' + u.collector).toLowerCase().includes(needle));
+  const shown = list.filter(u => !needle || (u.name + ' ' + u.username + ' ' + (u.identifier || '') + ' ' + u.roleName + ' ' + u.collector).toLowerCase().includes(needle));
   const active = list.filter(u => u.active).length;
   return (
     <>
-      <Head title={L('Users', 'பயனர்கள்')} sub={`${active} active of ${list.length}. Each person signs in with their own username, so every receipt shows who entered it.`}>
+      <div className="ur-top"><p className="sub" style={{ margin: 0 }}>{`${active} active of ${list.length}. Each person signs in with their own ID, so every receipt shows who entered it.`}</p><div className="acts">
         {roles.some(r => r.id === FIELD_COLLECTOR) && <button className="btn" onClick={() => openSheet(<UserSheet ctx={ctx} roles={roles} roleId={FIELD_COLLECTOR} onDone={load} />)}>{L('Add collector', 'வசூலிப்பவரைச் சேர்')}</button>}
         <button className="btn pri" onClick={() => openSheet(<UserSheet ctx={ctx} roles={roles} onDone={load} />)}>{L('Add user', 'பயனரைச் சேர்')}</button>
-      </Head>
+      </div></div>
       <div className="filters"><div style={{ flex: '1 1 240px' }}><input type="search" placeholder="Search name, username or role" value={q} onChange={e => setQ(e.target.value)} aria-label="Search users" /></div>
-        {can('roles') && <Link className="btn sm" to="/roles">Manage roles</Link>}</div>
+</div>
       <div className="panel scroll"><table className="stack">
         <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th className="r">Actions</th></tr></thead>
         <tbody>{shown.map(u => { const self = u.id === me.id;
           return (
             <tr key={u.id}>
-              <td><b>{u.name}</b>{self && <span className="chip gold" style={{ marginLeft: 6 }}>You</span>}<br /><span className="sub">{u.username}{u.collector ? ' · collects for ' + u.collector : ''}{u.roleId === FIELD_COLLECTOR ? ' · collects: ' + (collectForText(u.collectFor) || 'nothing chosen') : ''}</span></td>
+              <td><b>{u.name}</b>{self && <span className="chip gold" style={{ marginLeft: 6 }}>You</span>}<br /><span className="sub">{u.identifier || u.username}{u.collector ? ' · collects for ' + u.collector : ''}{u.roleId === FIELD_COLLECTOR ? ' · collects: ' + (collectForText(u.collectFor) || 'nothing chosen') : ''}</span></td>
               <td><span className={'chip' + (u.roleId === 'admin' ? ' gold' : '')}>{u.roleName}</span></td>
-              <td>{!u.active ? <span className="chip bad">Disabled</span> : u.locked ? <span className="chip bad">Locked</span> : u.mustChangePassword ? <span className="chip gold">New password pending</span> : <span className="chip good">Active</span>}
+              <td>{!u.active ? <span className="chip bad">Disabled</span> : u.locked ? <span className="chip bad">Locked</span> : u.mustChangePassword ? <span className="chip gold">New password pending</span> : <span className="chip good">Active</span>}{u.twoFactorEnabled && <> <span className="chip good" title={L('Authenticator app', 'அங்கீகாரச் செயலி')}>2FA</span></>}
                 {u.roleId !== 'admin' && u.accessNow && !u.accessNow.restricted && <><br /><span className="chip good">{L('Full day access', 'முழு நாள் அனுமதி')}</span></>}{u.accessNow && u.accessNow.restricted && <><br /><span className={'chip' + (u.accessNow.open ? ' good' : ' gold')} title={`${u.accessNow.start}–${u.accessNow.end} ${u.accessNow.tz}`}>{u.accessNow.exception ? L('Exception running', 'விதிவிலக்கு') : u.accessNow.inHours ? L('Office hours: in', 'அலுவலக நேரம்') : L('Home menus only now', 'வீட்டு அனுமதி மட்டும்')}</span></>}</td>
               <td className="num">{when(u.lastLoginAt)}</td>
               <td className="r"><div className="acts" style={{ justifyContent: 'flex-end' }}>

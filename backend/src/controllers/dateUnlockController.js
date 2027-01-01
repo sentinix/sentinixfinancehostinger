@@ -1,16 +1,15 @@
-// Past-date approvals (models/DateUnlock.js): a Chit admin asks to key in or correct an earlier day; the Super Admin approves or rejects it.
+// Past-date approvals (models/DateUnlock.js): a Chit admin asks to key in or correct an earlier day; the Owner approves or rejects it.
 const { DateUnlock } = require('../models');
 const { today, isDate } = require('../utils/dates');
 const { fail } = require('../utils/http');
 
 // Who may ask for each business: its admins (collection and counter staff work on today only).
-const ASKERS = { chit: ['auction'] };
-const canAsk = (user, business) => user.isAdmin || (ASKERS[business] || []).some(k => user.permissions.includes(k));
+const { ASKERS, canAsk } = require('../services/pastDate');
 const askable = user => Object.keys(ASKERS).filter(b => canAsk(user, b));
 // What the screen shows: an approved request whose day has passed is 'expired'.
 const view = (x, t = today()) => ({ ...x, _id: undefined, __v: undefined, tenantId: undefined, state: x.status === 'approved' && x.validOn !== t ? 'expired' : x.status, usable: x.status === 'approved' && x.validOn === t });
 
-// GET /date-unlocks?business=&state=: the Super Admin sees everyone's, anyone else their own; newest first.
+// GET /date-unlocks?business=&state=: the Owner sees everyone's, anyone else their own; newest first.
 exports.list = async (req, res) => {
   const u = req.user, f = {}, business = String(req.query.business || '');
   if (!u.isAdmin && !askable(u).length) fail('You do not have permission to do this', 403);
@@ -32,16 +31,16 @@ exports.create = async (req, res) => {
   if (date >= today()) fail('Choose a past date: today needs no approval');
   if (reason.length < 3) fail('Give a reason');
   const t = today(), open = await DateUnlock.findOne({ business, date, requestedBy: u.username, $or: [{ status: 'pending' }, { status: 'approved', validOn: t }] }).lean();
-  if (open) fail(open.status === 'pending' ? 'You have already asked for this date: it is waiting for the Super Admin' : 'This date is already approved for you today', 409);
+  if (open) fail(open.status === 'pending' ? 'You have already asked for this date: it is waiting for the Owner' : 'This date is already approved for you today', 409);
   const x = (await DateUnlock.create({ business, date, reason: reason.slice(0, 200), requestedBy: u.username, requestedName: u.name || u.username, requestedOn: t })).toObject();
   res.locals.audit = { entityId: x.id, next: { business, date, reason: x.reason } };
   res.status(201).json(view(x, t));
 };
 
-// POST /date-unlocks/:id/approve { note? } and /reject { note }: Super Admin only, once (a request still pending).
+// POST /date-unlocks/:id/approve { note? } and /reject { note }: Owner only, once (a request still pending).
 const answer = status => async (req, res) => {
   const x = await DateUnlock.findOne({ id: req.params.id }).lean() || fail('Request not found', 404);
-  if (!req.user.isAdmin) fail('Only the Super Admin can approve or reject', 403);
+  if (!req.user.isAdmin) fail('Only the Owner can approve or reject', 403);
   const note = String((req.body || {}).note || '').trim().slice(0, 200), t = today();
   if (status === 'rejected' && note.length < 3) fail('Give a reason for rejecting');
   const done = await DateUnlock.findOneAndUpdate({ id: req.params.id, status: 'pending' },

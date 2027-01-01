@@ -448,7 +448,7 @@ nav a.nav-home{display:none}
 .ac .scroll th{white-space:normal;line-height:1.25}
 .ac td .btn+.btn{margin-left:4px}
 .ac .panel .head{margin-bottom:6px}
-@media (max-width:760px){ .ac .picker-row .btn{width:100%} }
+@media (max-width:760px){ .ac .picker-row .btn{width:100%} .ac .picker-row .combo-clear{width:auto} }
 .ac .scroll td,.ac .scroll th{padding-left:8px;padding-right:8px}
 .ac .scroll td:last-child{white-space:normal}
 .ac .scroll td:last-child .btn{margin:2px 2px 2px 0}
@@ -1393,3 +1393,13 @@ button.cp-reset:not(.btn):not(#x),button.cp-reset:not(.btn):not(#x):hover:not(:d
 .tc-clear{padding:14px 16px;border-radius:12px;background:var(--good-soft);color:var(--good)}
 @media (max-width:1180px){.tc-boxes{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){.tc-boxes{grid-template-columns:1fr} .tc-fund{flex:1 1 100%} .tc-do .btn{min-height:42px;display:inline-flex;align-items:center} .tc-head .btn,.tc-strip .btn{width:100%;justify-content:center;text-align:center}}
+
+/* Authenticator app: code boxes, QR code and recovery codes. The QR image has its own white ground, so phones read it in dark mode too. */
+input.otp{font-family:ui-monospace,monospace;font-size:22px;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+.tfa{display:flex;flex-direction:column;gap:12px} .tfa p{margin:0}
+.tfa-qr{display:block;width:220px;height:220px;border-radius:12px;border:1px solid var(--line)}
+.tfa-key{display:inline-block;margin-top:4px;font-size:16px;font-weight:700;letter-spacing:.04em;overflow-wrap:anywhere;color:var(--ink)}
+.tfa-codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.tfa-codes li{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg-surface);font-family:ui-monospace,monospace;font-weight:700;text-align:center;user-select:all}
+.ur-tabs{margin-bottom:14px}
+.ur-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px} .ur-top .sub{flex:1 1 260px}

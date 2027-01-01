@@ -4,10 +4,11 @@
 const raw = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
 export const API_BASE = raw ? (raw.endsWith('/api') ? raw : raw + '/api') : '/api';
 
-// The sign-in token lives in this browser only. Signing out removes it.
-const KEY = 'nf-token';
-export const getToken = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
-export const setToken = t => { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch (e) { /* private mode */ } };
+// The sign-in is an HTTP-only cookie the server sets and clears: nothing here can read it, and the browser sends it by itself. (The token older versions kept is removed.)
+const credentials = raw ? 'include' : 'same-origin';
+try { localStorage.removeItem('nf-token'); } catch (e) { /* private mode */ }
+// Before anyone is signed in a 401 is an answer about the password or the code, not the end of a session.
+const SIGNING_IN = ['/auth/login', '/auth/2fa/verify-login'];
 
 // App.jsx sets this so an expired or revoked session sends the user back to the sign-in page.
 let onSignedOut = () => {};
@@ -15,13 +16,12 @@ export const whenSignedOut = fn => { onSignedOut = fn; };
 
 // A file from the API (the full backup): saved by the browser under the name the server gives it.
 export async function apiDownload(path, fallbackName) {
-  const token = getToken();
   let res;
-  try { res = await fetch(API_BASE + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} }); }
+  try { res = await fetch(API_BASE + path, { credentials }); }
   catch (e) { throw new Error('Cannot reach the server at ' + API_BASE + '. Check that the backend is running.'); }
   if (!res.ok) {
     const json = await res.json().catch(() => ({}));
-    if (res.status === 401) { setToken(''); onSignedOut(json.error); }
+    if (res.status === 401) onSignedOut(json.error);
     throw new Error(json.error || `Download failed (${res.status})`);
   }
   let blob;
@@ -40,21 +40,20 @@ let askDeletePassword = null;
 export const whenDeletePasswordNeeded = fn => { askDeletePassword = fn; };
 
 export async function api(path, method = 'GET', body) {
-  const token = getToken();
   let deletePassword = '';
   for (;;) {
     let res;
     try {
       res = await fetch(API_BASE + path, {
-        method,
-        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(deletePassword ? { 'X-Delete-Password': deletePassword } : {}) },
+        method, credentials,
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(deletePassword ? { 'X-Delete-Password': deletePassword } : {}) },
         body: body ? JSON.stringify(body) : undefined
       });
     } catch (e) {
       throw new Error('Cannot reach the server at ' + API_BASE + '. Check that the backend is running.');
     }
     const json = await res.json().catch(() => ({}));
-    if (res.status === 401 && path !== '/auth/login') { setToken(''); onSignedOut(json.error); }
+    if (res.status === 401 && !SIGNING_IN.includes(path)) onSignedOut(json.error);
     if (res.status === 403 && json.code === 'delete_password' && askDeletePassword) {
       const given = await askDeletePassword({ wrong: !!json.wrong });
       if (given == null) { const err = new Error('Nothing was deleted: the delete password was not entered'); err.status = 403; err.cancelled = true; throw err; }

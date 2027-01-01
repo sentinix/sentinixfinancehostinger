@@ -115,7 +115,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   if (done) return (
     <div className="panel">
       <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
-      <div className="acts"><Link className="btn pri" to={finPath.receipt(done.id)}>{T('Print Receipt')}</Link><button type="button" className="btn" onClick={() => { setDone(null); setF({ ...f, amount: '', tds: '', reference: '', remarks: '', type: 'auto' }); setWho(ME); setReview(false); }}>{T('Record another payment')}</button>{!ctx.user.collectorOnly && <Link className="btn" to={finPath.ledger(loan.clientId, loan.id)}>{T('View Ledger')}</Link>}</div>
+      <div className="acts"><Link className="btn pri" to={finPath.receipt(done.id)}>{T('Print Receipt')}</Link><button type="button" className="btn" onClick={() => { setDone(null); setF({ ...f, amount: '', tds: '', reference: '', remarks: '', type: 'auto' }); setWho(ME); setReview(false); }}>{T('Record another payment')}</button>{!ctx.user.collectorOnly && ctx.allows('/finance/ledger') && <Link className="btn" to={finPath.ledger(loan.clientId, loan.id)}>{T('View Ledger')}</Link>}</div>
     </div>
   );
   if (loan.status !== 'active') return <div className="panel"><p className="note">{loan.status === 'closed' ? T('{0} is closed; it takes no payments.', [loan.loanNo]) : T('{0} is not running; it takes no payments.', [loan.loanNo])}</p></div>;

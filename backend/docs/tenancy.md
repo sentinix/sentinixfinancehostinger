@@ -43,7 +43,7 @@ organizations, because sign-in finds the account by username.
    shows the first organization's name. Usernames are unique across organizations (sign-in finds the account by username).
 3. **Creating a second organization has no screen or endpoint yet.** All the data is isolated, but a new organization also needs its
    starting settings, default roles, masters and first administrator created together (`importData(startingData())` +
-   `ensureDefaultRoles()` inside `runWithTenant(newId, …)` is what the tests use). That is the next slice, with the Super Admin.
+   `ensureDefaultRoles()` inside `runWithTenant(newId, …)` is what the tests use). That is the next slice, with the Owner.
 
 ## Start-up order (`prepareDatabase`)
 Indexes are built, the old database-wide role indexes are dropped, **then** `ensureTenancy()` tags every existing record, **then** the

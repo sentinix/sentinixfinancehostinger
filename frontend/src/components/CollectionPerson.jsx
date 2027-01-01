@@ -1,18 +1,18 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { api, getToken } from '../api/client.js';
+import { api } from '../api/client.js';
 
 // Who collected the money (or went and got none): the login itself unless another name is chosen. value: { name, save }; name '' is the login itself, so nobody has to
-// touch it at the counter. Names come from the Collection Agents list (Options) and the logins that collect; any other name can be typed, and kept in the list with `save`.
+// touch it at the counter. Names come from the Field Agents list (Users & Roles) and the logins that collect; any other name can be typed, and kept in the list with `save`.
 export const ME = { name: '', save: false };
 export const personBody = v => (v && v.name ? { collectedBy: v.name, ...(v.save ? { saveCollector: true } : {}) } : {});
 const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-// The names, kept for the login they were fetched for, so the next form opens with them at once.
-let kept = { token: '', people: null };
-export const forgetPeople = () => { kept = { token: '', people: null }; };
+// The names, kept so the next form opens with them at once; forgotten when someone signs in or out (App.jsx).
+let kept = null;
+export const forgetPeople = () => { kept = null; };
 export function usePeople() {
-  const token = getToken(), [people, setPeople] = useState(kept.token === token ? kept.people : null);
-  useEffect(() => { let live = true; api('/collection-agents').then(p => { kept = { token, people: p }; if (live) setPeople(p); }, () => {}); return () => { live = false; }; }, [token]);
+  const [people, setPeople] = useState(kept);
+  useEffect(() => { let live = true; api('/collection-agents').then(p => { kept = p; if (live) setPeople(p); }, () => {}); return () => { live = false; }; }, []);
   return people;
 }
 
@@ -51,8 +51,8 @@ export default function CollectionPerson({ L, value, onChange, label, offerSave 
       <input ref={input} id={id} type="text" role="combobox" aria-expanded={open} aria-autocomplete="list" aria-controls={id + 'l'} autoComplete="off" spellCheck="false" maxLength={80} value={typed ?? (value.name || me)} placeholder={L('Type or choose a name', 'பெயரைத் தட்டச்சு செய்யவும்')}
         onFocus={e => { e.target.select(); place(); }} onClick={() => { if (!open) place(); }} onBlur={close} onChange={type} onKeyDown={key} />
       {open && shown.length > 0 && <ul ref={list} id={id + 'l'} role="listbox" className="ss-list" style={box} onMouseDown={e => e.preventDefault()}>{shown.map((n, i) => <li key={n.name} role="option" aria-selected={norm(n.name) === norm(value.name || me)} className={(i === at ? 'on ' : '') + (norm(n.name) === norm(value.name || me) ? 'cur' : '')}
-        onClick={() => pick(n)} onMouseEnter={() => setAt(i)}>{n.name}{n.me ? <small> · {L('me', 'நான்')}</small> : n.phone ? <small> · {n.phone}</small> : null}</li>)}</ul>}
-      {offerSave && fresh && typed === null && <label className="check cp-save"><input type="checkbox" checked={value.save} onChange={e => onChange({ ...value, save: e.target.checked })} /> {L(`Add ${value.name} to the Collection Agents list`, `${value.name}-ஐ வசூல் முகவர் பட்டியலில் சேர்`)}</label>}
+        onClick={() => pick(n)} onMouseEnter={() => setAt(i)}>{n.name}{n.me ? <small> · {L('me', 'நான்')}</small> : n.phone || n.route ? <small> · {[n.phone, n.route].filter(Boolean).join(' · ')}</small> : null}</li>)}</ul>}
+      {offerSave && fresh && typed === null && <label className="check cp-save"><input type="checkbox" checked={value.save} onChange={e => onChange({ ...value, save: e.target.checked })} /> {L(`Add ${value.name} to the Field Agents list`, `${value.name}-ஐ வசூல் முகவர் பட்டியலில் சேர்`)}</label>}
     </div>
   );
 }

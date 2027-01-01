@@ -1,10 +1,11 @@
 // All API routes, mounted under /api in app.js.
-// Only /health and /auth/login are open. Everything else needs a signed-in user,
+// Only /health, /brand and the sign-in itself are open. Everything else needs a signed-in user,
 // and changes need the permission named next to the route (see config/permissions.js).
 const { Router } = require('express');
 const { Setting } = require('../models');
-const { requireAuth, requirePermission: can, requireDeletePassword } = require('../middleware/auth');
+const { sameSiteOnly, requireAuth, requirePermission: can, requireDeletePassword } = require('../middleware/auth');
 const { collectorGate } = require('../middleware/collectorGate');
+const { cashierGate } = require('../middleware/cashierGate');
 const { audit } = require('../middleware/audit');
 const { DEFAULT_TENANT_ID, runWithTenant } = require('../services/tenancy');
 const auth = require('../controllers/authController');
@@ -20,7 +21,7 @@ const payments = require('../controllers/paymentController');
 const settings = require('../controllers/settingsController');
 const chitBook = require('../controllers/chitBookController');
 const badDebt = require('../controllers/chitBadDebtController');
-const { bodyDate, superAdmin } = require('../services/pastDate');
+const { assertDate, bodyDate, recordDate, superAdmin, correct } = require('../services/pastDate');
 const dateUnlock = require('../controllers/dateUnlockController');
 const chitCompany = require('../controllers/chitCompanyController');
 const activity = require('../controllers/auditController');
@@ -34,7 +35,10 @@ const r = Router();
 
 // ---- Open
 r.get('/health', (req, res) => res.json({ ok: true }));
+r.use(sameSiteOnly);
 r.post('/auth/login', auth.login);
+r.post('/auth/2fa/verify-login', auth.verifyLogin);   // the code from the authenticator app, after the password
+r.post('/auth/logout', auth.logout);
 // Before sign-in there is no organization to ask, so this is the first organization's name (there is only one until tenant sign-up exists).
 r.get('/brand', async (req, res) => {
   const s = await runWithTenant(DEFAULT_TENANT_ID, () => Setting.findOne().lean());
@@ -46,9 +50,13 @@ r.use(requireAuth);
 r.use(audit);
 r.use(requireDeletePassword); // every delete asks for the delete password, once one is set
 r.use(collectorGate);         // a Field Collector login reaches only the collection screens
+r.use(cashierGate);           // a Cashier reaches only the counter: today's receipts, remarks and daily entries
 r.get('/auth/me', auth.me);
 r.post('/auth/password', auth.changePassword);
 r.post('/auth/logout-all', auth.logoutAll);
+r.post('/auth/2fa/setup', auth.ownerOnly, auth.setup2fa);
+r.post('/auth/2fa/enable', auth.ownerOnly, auth.enable2fa);
+r.post('/auth/2fa/disable', auth.disable2fa);   // whoever has it on
 
 r.get('/state', state.getState);
 r.get('/today', require('../controllers/todayController').today);   // the Today page: money, the day's in and out, and what needs attention; each part by the login's own rights (checked inside)
@@ -94,30 +102,31 @@ r.put('/settings/delete-password', can('settings'), settings.setDeletePassword);
 r.post('/reset', can('data'), settings.reset);
 r.get('/backup', can('backup'), backup.download);
 
-// ---- Collection Agents: who collects Chit and Finance money without a login (the list is under Options).
-const agents = require('../controllers/collectionAgentController'), agentsWrite = can('auction', 'finance', 'settings');
-r.get('/collection-agents', can('auction', 'chitcollect', 'finance', 'financecollect', 'settings'), agents.list);
+// ---- Collection Agents: who collects Chit and Finance money without a login (the list is under Users & Roles).
+const agents = require('../controllers/collectionAgentController'), agentsWrite = can('auction', 'finance', 'settings', 'users');
+r.get('/collection-agents', can('auction', 'chitcollect', 'finance', 'financecollect', 'settings', 'users'), agents.list);
 r.post('/collection-agents', agentsWrite, agents.create);
 r.put('/collection-agents/:id', agentsWrite, agents.update);
 
-// ---- Past-date approvals (Chit): an admin asks to work on an earlier day, the Super Admin answers (checked inside).
+// ---- Past-date approvals: a Chit admin, or the Manager for the other businesses too, asks to work on an earlier day; the Owner answers (checked inside).
 r.get('/date-unlocks', dateUnlock.list);
 r.post('/date-unlocks', dateUnlock.create);
 r.post('/date-unlocks/:id/approve', superAdmin, dateUnlock.approve);
 r.post('/date-unlocks/:id/reject', superAdmin, dateUnlock.reject);
 
-// ---- Chit: reading needs any auction permission, changing needs 'auction'. Changing or reversing a record (group, member, auction, payout…) is the Super Admin's
-// only; payments: the Chit admin corrects today's, an earlier day needs the Super Admin's approval (services/pastDate.js), as does keying in an earlier date.
+// ---- Chit: reading needs any auction permission, changing needs 'auction'. Changing or reversing a record (group, member, auction, payout…) is the Owner's
+// only; payments: the Chit admin corrects today's, an earlier day needs the Owner's approval (services/pastDate.js), as does keying in an earlier date.
 const chitRead = can('auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect'), chitWrite = can('auction');
+const plRead = can('plview');   // profit, commission and the company fund
 const chitCollect = can('auction', 'chitcollect'); // collectors record payments; correcting or reversing them stays with 'auction'
 r.get('/chit/groups', chitRead, chitBook.listGroups);
 r.get('/chit/groups-dues', chitRead, chitBook.groupsDues);
 r.get('/chit/cashbook', chitRead, chitBook.cashbook);
 r.get('/chit/funds', chitRead, chitBook.funds);
-r.get('/chit/groups/:id/fund-history', chitRead, chitBook.fundHistory);
+r.get('/chit/groups/:id/fund-history', plRead, chitBook.fundHistory);
 r.get('/chit/groups/:id/excess-paybacks', chitRead, chitBook.listExcessPaybacks);
 r.post('/chit/groups/:id/excess-paybacks', chitWrite, bodyDate('chit', 'Excess paybacks'), chitBook.addExcessPayback);
-r.post('/chit/excess-paybacks/:pid/reverse', chitWrite, superAdmin, chitBook.reverseExcessPayback);
+r.post('/chit/excess-paybacks/:pid/reverse', chitWrite, correct('ChitExcessPayback', 'pid', 'Reversing excess paybacks'), chitBook.reverseExcessPayback);
 r.post('/chit/groups/:id/settle', chitWrite, chitBook.settleGroup);
 r.post('/chit/groups/:id/unsettle', chitWrite, superAdmin, chitBook.unsettleGroup);
 r.get('/chit/corrections', chitRead, chitBook.corrections);
@@ -136,11 +145,11 @@ r.post('/chit/groups/:id/exits', chitWrite, bodyDate('chit', 'Discontinuing'), c
 r.get('/chit/bad-debts', chitRead, badDebt.list);
 r.post('/chit/bad-debts', chitWrite, badDebt.create);
 r.post('/chit/bad-debts/:id/collect', chitCollect, bodyDate('chit', 'Collections'), badDebt.collect);
-r.post('/chit/bad-debts/:id/entries/:eid/reverse', chitWrite, superAdmin, badDebt.reverseEntry);
+r.post('/chit/bad-debts/:id/entries/:eid/reverse', chitWrite, correct('ChitBadDebt', 'id', 'Reversing collections', (x, req) => ((x.entries || []).find(e => e.id === req.params.eid) || {}).date), badDebt.reverseEntry);
 r.post('/chit/bad-debts/:id/cancel', chitWrite, superAdmin, badDebt.cancel);
 r.get('/chit/exits', chitRead, chitBook.allExits);   // every discontinued member and their refund (the Discontinued menu)
 r.post('/chit/exits/:xid/refund', chitWrite, bodyDate('chit', 'Refunds'), chitBook.payRefund);
-r.post('/chit/exits/:xid/reverse', chitWrite, superAdmin, chitBook.reverseExit);
+r.post('/chit/exits/:xid/reverse', chitWrite, correct('ChitExit', 'xid', 'Undoing', x => x.refundDate && x.refundDate < x.date ? x.refundDate : x.date), chitBook.reverseExit);
 r.post('/chit/exits/:xid/give', chitWrite, chitBook.givePlace);
 r.post('/chit/exits/:xid/give/undo', chitWrite, superAdmin, chitBook.undoGivePlace);
 r.post('/chit/groups/:id/members', chitWrite, chitBook.addMember);
@@ -151,16 +160,16 @@ r.post('/chit/members/import/check', chitWrite, chitBook.checkImport);
 r.post('/chit/members/import', chitWrite, chitBook.importMembers);
 r.post('/chit/members', chitWrite, chitBook.createMember);
 r.put('/chit/members/:id', chitWrite, superAdmin, chitBook.updateMember);
-r.post('/chit/members/:id/company', chitWrite, chitBook.setCompany);   // "Is company?": the Chit admin marks or unmarks it (name and phone stay with the Super Admin)
+r.post('/chit/members/:id/company', chitWrite, chitBook.setCompany);   // "Is company?": the Chit admin marks or unmarks it (name and phone stay with the Owner)
 r.get('/chit/groups/:id/auctions', chitRead, chitBook.listAuctions);
 r.get('/chit/groups/:id/auctions/figures', chitRead, chitBook.auctionFigures);
 r.post('/chit/groups/:id/auctions', chitWrite, bodyDate('chit', 'Auctions'), chitBook.recordAuction);
-r.put('/chit/auctions/:aid', chitWrite, superAdmin, chitBook.editAuction);
-r.post('/chit/auctions/:aid/reverse', chitWrite, superAdmin, chitBook.reverseAuction);
+r.put('/chit/auctions/:aid', chitWrite, correct('ChitAuction', 'aid', 'Changes to auctions'), bodyDate('chit', 'Auctions'), chitBook.editAuction);
+r.post('/chit/auctions/:aid/reverse', chitWrite, correct('ChitAuction', 'aid', 'Reversing auctions'), chitBook.reverseAuction);
 r.post('/chit/auctions/:aid/held', chitWrite, chitBook.markHeld);
 r.post('/chit/auctions/:aid/payouts', chitWrite, bodyDate('chit', 'Payouts'), chitBook.recordPayout);
-r.put('/chit/payouts/:pid', chitWrite, chitBook.editPayout);   // the Chit admin corrects a payout of today; an earlier day needs the Super Admin's approval for that date (as payments)
-r.post('/chit/payouts/:pid/reverse', chitWrite, superAdmin, chitBook.reversePayout);
+r.put('/chit/payouts/:pid', chitWrite, chitBook.editPayout);   // the Chit admin corrects a payout of today; an earlier day needs the Owner's approval for that date (as payments)
+r.post('/chit/payouts/:pid/reverse', chitWrite, correct('ChitPayout', 'pid', 'Reversing payouts'), chitBook.reversePayout);
 r.get('/chit/groups/:id/collection/:month', chitRead, chitBook.getCollection);
 r.get('/chit/groups/:id/collection/:month/activity', chitRead, chitBook.collectionActivity);   // one member's month: every entry added, corrected, moved and deleted, with who, when and why
 r.post('/chit/groups/:id/collection/:month/payments', chitCollect, bodyDate('chit', 'Collections'), chitBook.collect);
@@ -183,7 +192,7 @@ r.get('/chit/wallet/:wid/linked', chitWrite, chitBook.walletLinked);
 r.get('/chit/wallet/:wid/receipt', chitRead, chitBook.walletReceipt);
 r.get('/chit/collections/:linkId/receipt', chitRead, chitBook.collectionReceipt);
 r.get('/chit/dues', chitRead, chitBook.allDues);
-r.get('/chit/interest-ref', chitWrite, chitBook.interestRef);   // internal late interest reference: managers only, never charged
+r.get('/chit/interest-ref', can('interestref'), chitBook.interestRef);   // internal late interest reference: managers only, never charged
 r.get('/chit/day', chitRead, chitBook.dayReport);
 r.get('/chit/day-book', chitRead, require('../controllers/cashController').dayBook);   // the day collection and payout summary, group by group and entry by entry
 r.get('/chit/flow', chitRead, chitBook.flow);
@@ -197,12 +206,12 @@ r.get('/chit/collection-report', chitRead, chitBook.collectionReport);
 // Two or more auctions in one month: how much of a payout came from the cash in hand (the Final report takes it off until the group pays it back).
 r.get('/chit/extra-auctions', chitRead, chitBook.extraAuctions);
 r.post('/chit/auctions/:id/cash-draw', chitWrite, bodyDate('chit', 'Entries'), chitBook.addCashDraw);
-r.post('/chit/cash-draws/:id/reverse', chitWrite, superAdmin, chitBook.reverseCashDraw);
+r.post('/chit/cash-draws/:id/reverse', chitWrite, correct('ChitCashDraw', 'id', 'Reversing entries'), chitBook.reverseCashDraw);
 r.get('/chit/groups/:id/report', chitRead, chitBook.groupReport);
 r.get('/chit/groups/:id/sheet/:month', chitRead, chitBook.monthSheet);
 r.get('/chit/groups/:id/member-sheet', chitRead, chitBook.memberSheet);   // the Individual Group Report
 r.get('/chit/members/:id/report', chitRead, chitBook.memberReport);
-r.get('/chit/pl', chitRead, chitBook.profitAndLoss);
+r.get('/chit/pl', plRead, chitBook.profitAndLoss);
 // Company auctions: register, reports, terms and settlement entries (controllers/chitCompanyController.js).
 r.get('/chit/company', chitRead, chitCompany.report);
 r.get('/chit/company/auctions/:aid', chitRead, chitCompany.auction);
@@ -211,7 +220,7 @@ r.post('/chit/company/auctions/:aid/close', chitWrite, chitCompany.close);
 r.post('/chit/company/auctions/:aid/reopen', chitWrite, superAdmin, chitCompany.reopen);
 r.post('/chit/company/entries/preview', chitRead, chitCompany.preview);
 r.post('/chit/company/entries', chitWrite, bodyDate('chit', 'Entries'), chitCompany.createEntry);
-r.post('/chit/company/entries/:eid/reverse', chitWrite, superAdmin, chitCompany.reverseEntry);
+r.post('/chit/company/entries/:eid/reverse', chitWrite, correct('ChitCompanyEntry', 'eid', 'Reversing entries'), chitCompany.reverseEntry);
 
 // ---- Property management: reading needs a Property permission; changing needs 'property'.
 // Cash Management: Actual cash in hand, Daily cash transactions, Cash reconciliation history (controllers/cashController.js). Its own permissions; it never changes a Chit record.
@@ -229,15 +238,15 @@ r.get('/cash/schemes-report', cashRead, cash.schemesReport);
 r.get('/cash/commission', cashRead, cash.commission);
 r.get('/cash/schemes/:id', cashRead, cash.schemeDetail);
 r.get('/cash/transfer', cashEntry, cash.transferInfo);   // the balances shown in the Cash ↔ Bank Transfer window
-r.post('/cash/transactions', cashEntry, cash.createTxn);
+r.post('/cash/transactions', can('cashentry', 'cashapprove', 'varavu'), bodyDate('cash', 'Cash entries'), cash.createTxn);
 r.post('/cash/transactions/:id/approve', cashApprove, cash.approveTxn);
-r.put('/cash/transactions/:id', cashCorrect, cash.correctTxn);
-r.post('/cash/transactions/:id/reverse', cashCorrect, cash.reverseTxn);
+r.put('/cash/transactions/:id', cashCorrect, recordDate('cash', 'CashTxn', 'id', 'Changes to cash entries'), bodyDate('cash', 'Cash entries'), cash.correctTxn);
+r.post('/cash/transactions/:id/reverse', cashCorrect, recordDate('cash', 'CashTxn', 'id', 'Reversing cash entries'), cash.reverseTxn);
 r.post('/cash/verify', cashCount, cash.verify);
-r.post('/cash/opening', cashApprove, cash.setOpening);
+r.post('/cash/opening', cashApprove, bodyDate('cash', 'The opening cash'), cash.setOpening);
 r.post('/cash/days/:date/count', cashCount, cash.count);
 r.post('/cash/days/:date/approve', cashApprove, cash.approveDay);
-r.post('/cash/days/:date/reopen', cashCorrect, cash.reopenDay);
+r.post('/cash/days/:date/reopen', cashCorrect, async (req, res, next) => { await assertDate(req.user, 'cash', req.params.date, 'Reopening the day'); next(); }, cash.reopenDay);
 
 // Agent cash handover (controllers/cashHandoverController.js): an agent sees and sends only their own; the cashier (who may count the office cash) approves, never their own.
 const handover = require('../controllers/cashHandoverController');
@@ -245,7 +254,7 @@ r.get('/cash/handover', can('cashview', 'cashentry', 'cashcount', 'cashapprove',
 r.get('/cash/handover/summary', cashRead, handover.summary);
 r.post('/cash/handover/send', can('auction', 'chitcollect', 'financecollect'), handover.send);
 r.post('/cash/handover/approve', cashCount, handover.approve);
-r.post('/cash/handover/:id/reverse', cashCorrect, handover.reverse);
+r.post('/cash/handover/:id/reverse', cashCorrect, recordDate('cash', 'CashHandover', 'id', 'Reversing handovers'), handover.reverse);
 
 const prop = require('../controllers/propertyController'), pRead = can('property', 'propertyview'), pWrite = can('property');
 r.get('/property/dashboard', pRead, prop.dashboard);
@@ -274,7 +283,7 @@ r.get('/property/reports/:key', pRead, prop.report);
 // ---- Finance: reading needs any Finance permission; each change names its own.
 const fRead = can('finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'), fWrite = can('finance');
 const fCollect = can('financecollect'), fApprove = can('financeapprove'), fReverse = can('financereverse'), fReports = can('financereports');
-r.get('/finance/dashboard', fRead, fin.dashboard);
+r.get('/finance/dashboard', fRead, plRead, fin.dashboard);
 r.get('/finance/home', fRead, fin.home);
 r.get('/finance/clients', fRead, fin.listClients);
 r.get('/finance/clients/check', fRead, fin.checkPhone);
@@ -286,32 +295,32 @@ r.post('/finance/clients/:id/merge', fApprove, fin.mergeClient);
 r.get('/finance/clients/:id/ledger', fRead, finReports.clientLedger);
 r.post('/finance/loans/preview', fRead, fin.previewLoan);
 r.get('/finance/loans', fRead, fin.listLoans);
-r.post('/finance/loans', can('finance', 'financeapprove'), fin.createLoan);
+r.post('/finance/loans', can('finance', 'financeapprove'), bodyDate('finance', 'Loans', 'dateGiven'), fin.createLoan);
 r.get('/finance/loans/:id', fRead, fin.getLoan);
-r.put('/finance/loans/:id', can('finance', 'financeapprove'), fin.updateLoan);
+r.put('/finance/loans/:id', can('finance', 'financeapprove'), bodyDate('finance', 'Loans', 'dateGiven'), fin.updateLoan);
 r.post('/finance/loans/:id/submit', can('finance', 'financeapprove'), fin.submitLoan);
-r.post('/finance/loans/:id/disburse', can('finance', 'financeapprove'), fin.disburseLoan);   // the controller checks the approval rule
+r.post('/finance/loans/:id/disburse', can('finance', 'financeapprove'), recordDate('finance', 'FinLoan', 'id', 'Loans', x => x.dateGiven), fin.disburseLoan);   // the controller checks the approval rule
 r.post('/finance/loans/:id/cancel', can('finance', 'financeapprove'), fin.cancelLoan);
-r.post('/finance/loans/:id/reverse-disbursement', fApprove, fin.reverseDisbursement);
+r.post('/finance/loans/:id/reverse-disbursement', fApprove, recordDate('finance', 'FinLoan', 'id', 'Reversing loans', x => (x.disbursement || {}).date || x.dateGiven), fin.reverseDisbursement);
 r.post('/finance/loans/:id/terms', fApprove, fin.changeTerms);
 r.post('/finance/loans/:id/close', fApprove, fin.closeLoan);
-r.post('/finance/loans/:id/refund', fApprove, fin.refundAdvance);
-r.post('/finance/loans/:id/adjustments', fApprove, fin.addAdjustment);
-r.post('/finance/adjustments/:id/reverse', fReverse, fin.reverseAdjustment);
+r.post('/finance/loans/:id/refund', fApprove, bodyDate('finance', 'Refunds'), fin.refundAdvance);
+r.post('/finance/loans/:id/adjustments', fApprove, bodyDate('finance', 'Adjustments'), fin.addAdjustment);
+r.post('/finance/adjustments/:id/reverse', fReverse, recordDate('finance', 'FinAdjustment', 'id', 'Reversing adjustments'), fin.reverseAdjustment);
 r.get('/finance/loans/:id/ledger', fRead, fin.loanLedger);
 r.post('/finance/loans/:id/allocate', fRead, fin.allocatePreview);
-r.post('/finance/loans/:id/payments', fCollect, fin.recordPayment);
+r.post('/finance/loans/:id/payments', fCollect, bodyDate('finance', 'Receipts'), fin.recordPayment);
 r.get('/finance/payments', fRead, fin.listPayments);
 r.get('/finance/payments/:id/receipt', fRead, fin.receipt);
-r.post('/finance/payments/:id/reverse', fReverse, fin.reversePayment);
+r.post('/finance/payments/:id/reverse', fReverse, recordDate('finance', 'FinPayment', 'id', 'Reversing receipts'), fin.reversePayment);
 r.post('/finance/accruals/run', can('finance', 'financeapprove'), fin.runAccruals);
 r.get('/finance/dues', fRead, fin.dues);
 r.get('/finance/followups', fRead, fin.listFollowUps);
 r.post('/finance/loans/:id/followups', can('finance', 'financecollect'), fin.addFollowUp);
 r.post('/finance/followups/:id/done', can('finance', 'financecollect'), fin.doneFollowUp);
 r.get('/finance/expenses', can('finance', 'financeview', 'financereports', 'expenses'), fin.listExpenses);
-r.post('/finance/expenses', can('finance', 'expenses'), fin.createExpense);
-r.post('/finance/expenses/:id/reverse', can('financereverse', 'expenses'), fin.reverseExpense);
+r.post('/finance/expenses', can('finance', 'expenses'), bodyDate('finance', 'Expenses'), fin.createExpense);
+r.post('/finance/expenses/:id/reverse', can('financereverse', 'expenses'), recordDate('finance', 'FinExpense', 'id', 'Reversing expenses'), fin.reverseExpense);
 r.get('/finance/settings', fRead, fin.getSettings);
 r.put('/finance/settings', can('settings', 'financesettings'), fin.updateSettings);
 r.get('/finance/reports', fReports, finReports.list);
@@ -322,21 +331,21 @@ const ledger = require('../controllers/clientLedgerController'), CHIT_READ = ['a
 const lRead = can(...CHIT_READ, ...FIN_READ), lWrite = can('auction', 'finance', 'financeapprove');
 r.get('/client-ledger/clients', lRead, ledger.clients);
 r.get('/client-ledger/client', lRead, ledger.client);
-r.get('/client-ledger/pl', lRead, ledger.profitLoss);
+r.get('/client-ledger/pl', lRead, plRead, ledger.profitLoss);
 r.get('/client-ledger/records', lRead, ledger.records);
 r.post('/client-ledger/links', lWrite, ledger.setLink);
 r.post('/client-ledger/pan', lWrite, ledger.setPan);
-r.get('/client-ledger/tds', lRead, ledger.listTds);
-r.put('/client-ledger/company', lWrite, ledger.setCompany);
-r.post('/client-ledger/tds', lWrite, ledger.createTds);
-r.get('/client-ledger/tds-suggestions', lWrite, ledger.listSuggestions);
-r.post('/client-ledger/tds-suggestions/approve', lWrite, ledger.approveSuggestion);
-r.post('/client-ledger/tds-suggestions/dismiss', lWrite, ledger.dismissSuggestion);
-r.post('/client-ledger/tds-suggestions/:id/restore', lWrite, ledger.restoreSuggestion);
-r.post('/client-ledger/tds-challan', lWrite, ledger.addChallan);
-r.post('/client-ledger/tds/:id/challan-undo', lWrite, ledger.undoChallan);
-r.post('/client-ledger/tds/:id/credit', lWrite, ledger.setCredit);
-r.post('/client-ledger/tds/:id/reverse', lWrite, ledger.reverseTds);
+r.get('/client-ledger/tds', lRead, can('tds'), ledger.listTds);
+r.put('/client-ledger/company', lWrite, can('tds'), ledger.setCompany);
+r.post('/client-ledger/tds', lWrite, can('tds'), ledger.createTds);
+r.get('/client-ledger/tds-suggestions', lWrite, can('tds'), ledger.listSuggestions);
+r.post('/client-ledger/tds-suggestions/approve', lWrite, can('tds'), ledger.approveSuggestion);
+r.post('/client-ledger/tds-suggestions/dismiss', lWrite, can('tds'), ledger.dismissSuggestion);
+r.post('/client-ledger/tds-suggestions/:id/restore', lWrite, can('tds'), ledger.restoreSuggestion);
+r.post('/client-ledger/tds-challan', lWrite, can('tds'), ledger.addChallan);
+r.post('/client-ledger/tds/:id/challan-undo', lWrite, can('tds'), recordDate('finance', 'TdsEntry', 'id', 'Undoing challans', x => (x.challan || {}).date), ledger.undoChallan);
+r.post('/client-ledger/tds/:id/credit', lWrite, can('tds'), ledger.setCredit);
+r.post('/client-ledger/tds/:id/reverse', lWrite, can('tds'), recordDate('finance', 'TdsEntry', 'id', 'Reversing TDS entries'), ledger.reverseTds);
 
 // ---- Investor Borrowings: money borrowed from outside investors, the interest paid to them and the principal returned. Its own permissions, never part of Finance.
 const inv = require('../controllers/investorController'), iRead = can('invborrow', 'invborrowview'), iWrite = can('invborrow');
@@ -345,20 +354,20 @@ r.get('/investors/transactions', iRead, inv.transactions);
 r.get('/investors/ledger', iRead, inv.ledger);
 r.get('/investors/borrowings/:id', iRead, inv.get);
 r.get('/investors/borrowings/:id/quote', iWrite, inv.quote);
-r.post('/investors/borrowings', iWrite, inv.create);
-r.put('/investors/borrowings/:id', iWrite, inv.update);
-r.post('/investors/borrowings/:id/reverse', iWrite, inv.reverse);
-r.post('/investors/borrowings/:id/payments', iWrite, inv.pay);
-r.post('/investors/payments/:id/reverse', iWrite, inv.reversePayment);
+r.post('/investors/borrowings', iWrite, bodyDate('investors', 'Borrowings', 'startDate'), inv.create);
+r.put('/investors/borrowings/:id', iWrite, recordDate('investors', 'InvestorBorrowing', 'id', 'Changes to borrowings', x => x.startDate), inv.update);
+r.post('/investors/borrowings/:id/reverse', iWrite, recordDate('investors', 'InvestorBorrowing', 'id', 'Reversing borrowings', x => x.startDate), inv.reverse);
+r.post('/investors/borrowings/:id/payments', iWrite, bodyDate('investors', 'Payments'), inv.pay);
+r.post('/investors/payments/:id/reverse', iWrite, recordDate('investors', 'InvestorPayment', 'id', 'Reversing payments'), inv.reversePayment);
 
 // ---- Expenses (what the business spends): signed in AND the 'expenses' permission
 r.get('/expenses/daybook', can('expenses', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'), expenses.daybook);   // Varavu & Outward report: all the money only for a login that may see the cash
 r.put('/expenses/daybook/second', can('auction'), expenses.setSecond);
 r.use('/expenses', can('expenses'));
 r.get('/expenses', expenses.list);
-r.post('/expenses', expenses.create);
-r.put('/expenses/:id', expenses.update);
-r.delete('/expenses/:id', expenses.remove);
+r.post('/expenses', bodyDate('cash', 'Expenses'), expenses.create);
+r.put('/expenses/:id', recordDate('cash', 'Expense', 'id', 'Changes to expenses'), bodyDate('cash', 'Expenses'), expenses.update);
+r.delete('/expenses/:id', recordDate('cash', 'Expense', 'id', 'Deleting expenses'), expenses.remove);
 
 // ---- Reports (the Thandal's date-range data; the other businesses are reported on from their own state)
 r.get('/reports/daily', can('reports'), reports.daily);

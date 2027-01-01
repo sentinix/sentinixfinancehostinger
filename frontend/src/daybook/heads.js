@@ -10,6 +10,9 @@ export const OUTWARD = [
   ['FINANCE', 'New loan given', 'புதிய கடன் கொடுத்தது', 'Finance, Give New Loan', 'நிதி, புதிய கடன்'], ['EX-OTHER-INT', 'Interest paid to investor', 'முதலீட்டாளருக்கு வட்டி', 'Investor Borrowings', 'முதலீட்டாளர் கடன்கள்'], ['OTHER-FINANCE-RTN', 'Principal returned to investor', 'முதலீட்டாளருக்கு அசல்', 'Investor Borrowings', 'முதலீட்டாளர் கடன்கள்'], ['INV', 'Investment made', 'முதலீடு செய்தது'],
   ['EX-EMI', 'EMI paid', 'EMI கட்டியது'], ['EX-OFFICE', 'Office expense', 'அலுவலகச் செலவு'], ['EX-SALARY', 'Staff salary / agent incentive', 'சம்பளம் / முகவர் ஊக்கத்தொகை'], ['EX-GIFT', 'Gift expense', 'பரிசுச் செலவு'],
   ['EX-ANNI', 'Anni account', 'அண்ணி கணக்கு'], ['EX-ANNA', 'Anna account', 'அண்ணா கணக்கு'], ['EX-ANNA HOUSE', 'Anna house', 'அண்ணா வீடு'], ['COM- VEG CASH', 'Commercial vegetable cash', 'காய்கறி ரொக்கம்']];
+// Heads a login may not open: the partner accounts without that permission, and for a Cashier the investors' and the share capital too (the server refuses them as well). may: GET /expenses/daybook.
+const PARTNERS = ['EX-ANNI', 'EX-ANNA', 'EX-ANNA HOUSE', 'COM- VEG CASH'], NOT_COUNTER = ['OTHER-FINANCE', 'EX-OTHER-INT-E', 'INV-RETURN', 'EX-OTHER-INT', 'OTHER-FINANCE-RTN', 'INV', 'V-SHARE'];
+export const headsFor = (may, list) => list.filter(([c]) => (may.partners || !PARTNERS.includes(c)) && !(may.counter && NOT_COUNTER.includes(c)));
 // The four heads kept as Expenses (they count in Profit & Loss), with the category written first in the form.
 export const EXPENSE_HEADS = { 'EX-EMI': 'EMI', 'EX-OFFICE': 'Office expense', 'EX-SALARY': 'Salary', 'EX-GIFT': 'Gift' };
 

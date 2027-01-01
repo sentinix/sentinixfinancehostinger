@@ -74,7 +74,7 @@ exports.client = async (req, res) => {
     finance: views.length ? { ...financeFigures(views), loanList: views.map(v => ({ id: v.id, loanNo: v.loanNo, principalPaise: v.principalPaise, dateGiven: v.disbursement.date || v.dateGiven, maturityDate: v.maturityDate, method: v.method, rate: v.rate, status: v.displayStatus,
       figures: financeFigures([v]), overdueSince: v.overdue.overdueSince || '', schedule: loanSchedule(v, fin.recs.get(v.id)) })) } : null,
     rows: inOrder([...chitRows(groups), ...(fin ? financeRows(views, fin.recs) : [])]),
-    tds: tds.filter(e => sees[e.business]).map(e => T.shapeEntry(e, t)).map(e => (edits.chit || edits.finance ? e : { ...e, pan: T.maskPan(e.pan) })) });
+    tds: tds.filter(e => has(req, 'tds') && sees[e.business]).map(e => T.shapeEntry(e, t)).map(e => (edits.chit || edits.finance ? e : { ...e, pan: T.maskPan(e.pan) })) });
 };
 
 // POST /client-ledger/links { clientId, memberId }: this Finance client is that Chit member; memberId '' : they are different people; memberId null: forget the answer.

@@ -3,7 +3,7 @@ export const FIELD_COLLECTOR = 'fieldcollector';
 // [business, English, Tamil, the permission an admin needs to give it]
 export const COLLECT_FOR = [['chit', 'Chit', 'சீட்டு', 'chitcollect'], ['finance', 'Finance', 'நிதி', 'financecollect']];
 export const collectForText = list => COLLECT_FOR.filter(([k]) => (list || []).includes(k)).map(x => x[1]).join(', ');
-// The businesses an admin can give a collector: their own (the Super Admin: all).
+// The businesses an admin can give a collector: their own (the Owner: all).
 export const givableFor = me => COLLECT_FOR.filter(x => me.isAdmin || (me.permissions || []).includes(x[3]));
 // A collector login's screens, business by business: [path, English, Tamil].
 export const COLLECTOR_PAGES = {

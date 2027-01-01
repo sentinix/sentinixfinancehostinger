@@ -9,6 +9,9 @@ const { str, fail, need } = require('../utils/http');
 
 
 const LIMIT = 2000;
+// A Cashier sees and changes the day-to-day expenses, never interest paid to an investor typed here.
+const counter = req => req.user.role === 'CASHIER', mine = e => D.counterHead(e.code || D.expenseCode(e.category, e.payee, e.note));
+const assertMine = (req, e) => { if (counter(req) && !mine(e)) fail('Your role does not open this expense', 403, { code: 'role' }); };
 
 // The fields of one expense, checked. Used to add and to change.
 async function fields(b) {
@@ -35,9 +38,10 @@ exports.list = async (req, res) => {
   if (from || to) q.date = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) };
   if (req.query.category) q.category = String(req.query.category);
   let rows = await Expense.find(q).sort({ date: -1, _id: -1 }).select(PUBLIC).lean();
+  if (counter(req)) rows = rows.filter(mine);
   const text = String(req.query.q || '').trim().toLowerCase();
   if (text) rows = rows.filter(e => [e.category, e.payee, e.note].some(v => String(v || '').toLowerCase().includes(text)));
-  const categories = (await Expense.distinct('category')).sort((a, b) => a.localeCompare(b));
+  const categories = (counter(req) ? [...new Set(rows.map(e => e.category))] : await Expense.distinct('category')).sort((a, b) => a.localeCompare(b));
   res.json({ expenses: rows.slice(0, LIMIT), truncated: rows.length > LIMIT, categories });
 };
 
@@ -51,6 +55,7 @@ exports.create = async (req, res) => {
 // PUT /api/expenses/:id: same fields. The old values are in the activity log.
 exports.update = async (req, res) => {
   const e = (await Expense.findOne({ id: String(req.params.id || '') })) || fail('Expense not found', 404);
+  assertMine(req, e);
   res.locals.audit = { before: { date: e.date, category: e.category, module: e.module, code: e.code, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note } };
   e.set(await fields(req.body));
   await e.save();
@@ -60,6 +65,7 @@ exports.update = async (req, res) => {
 // DELETE /api/expenses/:id: removed for good; the delete password (Options) is asked for by the DELETE guard.
 exports.remove = async (req, res) => {
   const e = await findOr404(Expense, req.params.id, 'Expense');
+  assertMine(req, e);
   res.locals.audit = { deleted: true, date: e.date, category: e.category, module: e.module, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note };
   await Expense.deleteOne({ id: e.id });
   res.json({ ok: true, id: e.id });
@@ -77,9 +83,9 @@ exports.daybook = async (req, res) => {
   const { from, to } = req.query;
   if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates');
   if (from > to) fail('The from date is after the to date');
-  const all = seesAll(req), [data, setting] = await Promise.all([loadMoves(to), Setting.findOne().select('daybookSecond').lean()]), second = (setting && setting.daybookSecond) || [];
-  const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense')), new Set(second));
-  const may = { expense: has(req, 'expenses'), cash: all && has(req, 'cashentry', 'cashapprove'), correct: all && has(req, 'cashcorrect'), second: all && has(req, 'auction') };
+  const all = seesAll(req), [data, setting] = await Promise.all([loadMoves(to, req.user), Setting.findOne().select('daybookSecond').lean()]), second = (setting && setting.daybookSecond) || [];
+  const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense' || (counter(req) && m.source === 'cash_txn' && !m.transfer))), new Set(second)).filter(l => !counter(req) || D.counterHead(l.code));
+  const may = { expense: has(req, 'expenses'), cash: (all && has(req, 'cashentry', 'cashapprove')) || has(req, 'varavu'), partners: has(req, 'partners'), counter: counter(req), correct: all && has(req, 'cashcorrect'), second: all && has(req, 'auction') };
   res.json({ from, to, today: today(), all, may, lines: list, ...D.summary(list), ...(may.second ? { second, groups: data.groups.map(g => ({ id: g.id, name: g.name, number: g.number })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) } : {}) });
 };
 

@@ -2,12 +2,12 @@ import React, { useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import { inr, toPaise } from '../finance/fin.js';
 import { confirm } from '../finance/ui.jsx';
-import { EXPENSE_HEADS, OUTWARD, VARAVU, modeText } from './heads.js';
+import { EXPENSE_HEADS, OUTWARD, headsFor, VARAVU, modeText } from './heads.js';
 
 // + Add Varavu / + Add Outward, and the same window to correct an entry. dir: 'in' | 'out'. The four expense heads are saved in Expenses, the rest in Cash Management, so both count in
 // the cash and the bank as before. edit: a line of the report; expense: the Expenses entry behind it.
 export default function EntryForm({ ctx, dir, may, edit, expense, onSaved }) {
-  const { L, data } = ctx, inward = dir === 'in', list = inward ? VARAVU : OUTWARD, isExp = c => !!EXPENSE_HEADS[c], cashExpense = !!edit && edit.source === 'cash_txn' && edit.what.startsWith('Cash expense');
+  const { L, data } = ctx, inward = dir === 'in', list = headsFor(may, inward ? VARAVU : OUTWARD), isExp = c => !!EXPENSE_HEADS[c], cashExpense = !!edit && edit.source === 'cash_txn' && edit.what.startsWith('Cash expense');
   // An entry stays where it is kept: an expense changes only to another expense head.
   const fits = c => (edit ? isExp(c) === (!!expense || cashExpense || (edit.source === 'cash_txn' && isExp(edit.code))) : isExp(c) ? may.expense : may.cash), open = list.filter(h => !h[3] && fits(h[0]));
   const first = edit ? (open.some(h => h[0] === edit.code) ? edit.code : '') : (open.find(h => h[0] === 'EX-OFFICE') || open[0])[0];
@@ -42,7 +42,7 @@ export default function EntryForm({ ctx, dir, may, edit, expense, onSaved }) {
           {!edit && <optgroup label={L('Come by themselves, not typed here', 'தானாக வருபவை, இங்கே பதிய வேண்டாம்')}>{list.filter(h => h[3]).map(([c, , , en, ta]) => <option key={c} value={c} disabled>{c} — {L(`from ${en}`, `${ta} பகுதியிலிருந்து`)}</option>)}</optgroup>}
         </select></label>
       <div className="frow"><label className="field">{L('Amount (₹)', 'தொகை (₹)')}<input className="big" type="text" inputMode="decimal" value={f.amount} onChange={set('amount')} required /></label>
-        <label className="field">{L('Date', 'தேதி')}<input className="big" type="date" value={f.date} max={data.today} onChange={set('date')} required /></label></div>
+        <label className="field">{L('Date', 'தேதி')}<input className="big" type="date" value={f.date} min={may.counter ? data.today : undefined} max={data.today} readOnly={may.counter} onChange={set('date')} required /></label></div>
       <label className="field">{L('Party name', 'பெயர்')}<input type="text" value={f.party} onChange={set('party')} maxLength={80} required={!edit} placeholder={inward ? L('Who gave the money', 'பணம் தந்தவர்') : L('Who was paid', 'பணம் பெற்றவர்')} /></label>
       {exp ? <div className="frow"><label className="field">{L('Category', 'வகை')}<input type="text" list="db-cats" value={f.category} onChange={set('category')} maxLength={40} required /></label>
         <label className="field">{L('Paid by', 'செலுத்திய முறை')}<select value={f.expMode} onChange={set('expMode')}><option value="">{L('Not noted', 'குறிக்கவில்லை')}</option>{modes.map(m => <option key={m}>{m}</option>)}</select></label></div>

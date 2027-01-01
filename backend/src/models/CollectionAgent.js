@@ -10,6 +10,7 @@ const collectionAgentSchema = new Schema({
   name: { type: String, required: true, maxlength: 80 },
   nameKey: { type: String, required: true },   // the name in small letters, so the same person is not added twice
   phone: { type: String, default: '', maxlength: 20 },
+  route: { type: String, default: '', maxlength: 80 },   // the area or line they collect on
   archived: { type: Boolean, default: false },
   createdBy: { type: String, default: '' }
 }, withOptions());

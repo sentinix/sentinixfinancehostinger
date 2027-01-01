@@ -48,8 +48,8 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
   const declare = async () => {
     if (!F || !dues || busy) return;
     const same = sameDividendAsBefore(data.months, month, F.dividendPaise);
-    if (!window.confirm(L(`Declare ${top.name} the winner of month ${month} at ${whole(top.paise)}?\n\nDividend ${paiseINR(F.dividendPaise)} each; every member pays ${paiseINR(F.contributionPaise)} for month ${month}.${off ? `\n${paiseINR(off)} already owed in this group is taken off the payout.` : ''}${same ? `\n\nCheck: this is the same dividend as month ${month - 1}.` : ''}\n\nOnly the Super Admin can undo this.`,
-      `மாதம் ${month}-இன் வெற்றியாளராக ${top.name}-ஐ ${whole(top.paise)}-க்கு அறிவிக்கவா?\n\nஈவு ஒருவருக்கு ${paiseINR(F.dividendPaise)}; ஒவ்வொரு உறுப்பினரும் மாதம் ${month}-க்கு ${paiseINR(F.contributionPaise)} செலுத்த வேண்டும்.${off ? `\nஇந்த குழுவின் பாக்கி ${paiseINR(off)} வழங்கலில் கழிக்கப்படும்.` : ''}${same ? `\n\nசரிபார்க்கவும்: மாதம் ${month - 1}-இன் அதே ஈவு.` : ''}\n\nசூப்பர் அட்மின் மட்டுமே இதை ரத்து செய்ய முடியும்.`))) return;
+    if (!window.confirm(L(`Declare ${top.name} the winner of month ${month} at ${whole(top.paise)}?\n\nDividend ${paiseINR(F.dividendPaise)} each; every member pays ${paiseINR(F.contributionPaise)} for month ${month}.${off ? `\n${paiseINR(off)} already owed in this group is taken off the payout.` : ''}${same ? `\n\nCheck: this is the same dividend as month ${month - 1}.` : ''}\n\nOnly the Owner can undo this.`,
+      `மாதம் ${month}-இன் வெற்றியாளராக ${top.name}-ஐ ${whole(top.paise)}-க்கு அறிவிக்கவா?\n\nஈவு ஒருவருக்கு ${paiseINR(F.dividendPaise)}; ஒவ்வொரு உறுப்பினரும் மாதம் ${month}-க்கு ${paiseINR(F.contributionPaise)} செலுத்த வேண்டும்.${off ? `\nஇந்த குழுவின் பாக்கி ${paiseINR(off)} வழங்கலில் கழிக்கப்படும்.` : ''}${same ? `\n\nசரிபார்க்கவும்: மாதம் ${month - 1}-இன் அதே ஈவு.` : ''}\n\nஉரிமையாளர் மட்டுமே இதை ரத்து செய்ய முடியும்.`))) return;
     setBusy(true); setError('');
     let a;
     try {
