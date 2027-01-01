@@ -15,6 +15,9 @@ const investorBorrowingSchema = new Schema({
   senior: { type: Boolean, default: false },
   principalPaise: { type: Number, required: true, min: 1 },     // borrowed
   rateBp: { type: Number, required: true, min: 1 },             // % for 30 days, in hundredths (1.5% = 150)
+  // How often the interest is paid: at the end of every 30-day cycle, or every day (rateBp ÷ 30 a day). Borrowings recorded before the choice have none and are monthly.
+  payoutFrequency: { type: String, enum: ['DAILY', 'MONTHLY_30D'], default: 'MONTHLY_30D' },
+  rateUnit: { type: String, enum: ['month', 'day'], default: 'month' },   // how the rate was typed; day: % a day, kept in rateBp × 30
   startDate: { type: String, required: true, match: DATE },
   mode: { type: String, enum: ['cash', 'bank'], required: true },   // how it was received; bank: bank or UPI
   reference: { type: String, default: '', maxlength: 80 },

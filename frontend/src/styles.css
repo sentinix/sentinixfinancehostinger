@@ -1359,6 +1359,7 @@ button.cp-reset:not(.btn):not(#x),button.cp-reset:not(.btn):not(#x):hover:not(:d
 /* Investor Borrowings: the window that pays an investor. */
 .iv-owed{display:grid;gap:4px;padding:12px 14px;border-radius:10px;background:var(--sunk);font-variant-numeric:tabular-nums} .iv-owed div{display:flex;justify-content:space-between;gap:10px} .iv-owed small{color:var(--muted)}
 .iv-pay{border:1px solid var(--act);border-radius:10px;padding:12px 14px;display:grid;gap:4px;font-variant-numeric:tabular-nums} .iv-pay div{display:flex;justify-content:space-between;gap:10px} .iv-pay .sum{font-weight:700;font-size:18px;border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
+.fq-live small{display:block;font-weight:500;font-size:12.5px} .fq-live b{text-align:right}
 .iv-warn{color:var(--gold-ink)} .iv-check{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer} .iv-check input{width:18px;height:18px;flex:none} .fquick .field .iv-link{align-self:flex-start;padding:2px 0;background:none;border:0;color:var(--act);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
 .fquick .field :is(input,select){width:100%} .iv-off td{opacity:.55} .iv-off td:first-child{text-decoration:line-through}
 .fin button.iv-name.iv-name{background:none!important;border:0;box-shadow:none;padding:0;min-height:0;font:inherit;font-weight:700;color:var(--ink)!important;text-align:left;cursor:pointer} .fin button.iv-name:hover{text-decoration:underline} .iv-date{white-space:nowrap}
