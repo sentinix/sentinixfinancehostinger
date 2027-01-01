@@ -32,7 +32,7 @@ export default function PastDates({ ctx, waiting = {}, only = '' }) {
       <button type="button" className="btn sm pri" disabled={busy} onClick={() => run(`/date-unlocks/${x.id}/approve`, { note: notes[x.id] || '' }, x.change ? L('Approved: the change is made', 'அனுமதிக்கப்பட்டது: மாற்றம் செய்யப்பட்டது') : L('Approved for today', 'இன்றைக்கு அனுமதிக்கப்பட்டது'))}>{L('Approve', 'அனுமதி')}</button>
       <input aria-label={L('Reason to reject', 'நிராகரிக்கக் காரணம்')} placeholder={L('Reason (to reject)', 'காரணம் (நிராகரிக்க)')} value={notes[x.id] || ''} onChange={e => setNotes(n => ({ ...n, [x.id]: e.target.value }))} style={{ width: '12em' }} />
       <button type="button" className="btn sm" disabled={busy || (notes[x.id] || '').trim().length < 3} onClick={() => run(`/date-unlocks/${x.id}/reject`, { note: notes[x.id] }, L('Rejected', 'நிராகரிக்கப்பட்டது'))}>{L('Reject', 'நிராகரி')}</button></span>
-      : <><span className={STATE[x.state][2]}>{L(STATE[x.state][0], STATE[x.state][1])}</span>{x.answeredBy && <span className="sub"> · {x.answeredBy}{x.answer ? `: ${x.answer}` : ''}</span>}</>}</td></tr>;
+      : <><span className={STATE[x.state][2]}>{L(STATE[x.state][0], STATE[x.state][1])}</span>{x.answeredBy && <span className="sub"> · {x.answeredByName || x.answeredBy}{x.answer ? `: ${x.answer}` : ''}</span>}</>}</td></tr>;
   const head = <thead><tr><th className="l">{L('Date asked for', 'கோரிய தேதி')}</th>{r && r.canApprove && <th className="l">{L('Asked by', 'கோரியவர்')}</th>}<th className="l">{L('Reason', 'காரணம்')}</th><th className="l">{L('Asked on', 'கோரிய நாள்')}</th><th className="l">{L('Status', 'நிலை')}</th></tr></thead>;
   return (
     <div className="grid" style={{ gap: 14 }}>

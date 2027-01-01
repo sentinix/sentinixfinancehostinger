@@ -132,6 +132,7 @@ const RULES = [
   R('PUT /users/:id/access', 'user_access_changed', 'user', 'id', { important: true, label: 'Office hours / home access changed' }),
   R('POST /users/:id/access/exception', 'user_access_exception', 'user', 'id', { important: true, label: 'Access exception given or ended' }),
   R('POST /users/:id/password', 'user_password_reset', 'user', 'id', { important: true, label: 'User password reset' }),
+  R('POST /users/:id/2fa/reset', 'two_factor_reset', 'user', 'id', { important: true, label: 'Another Owner\'s authenticator app reset' }),
   R('DELETE /users/:id', 'user_deleted', 'user', 'id', { important: true, label: 'User deleted' }),
   R('POST /roles', 'role_created', 'role', null, { important: true, label: 'Role created' }),
   R('PUT /roles/:id', 'role_changed', 'role', 'id', { important: true, label: 'Role / permissions changed' }),

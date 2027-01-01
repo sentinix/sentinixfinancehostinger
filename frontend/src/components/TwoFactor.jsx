@@ -17,7 +17,7 @@ export default function TwoFactor({ ctx }) {
   const text = codes && `${data.settings.business}\nRecovery codes for ${user.identifier || user.username}\nEach code works once, when the phone with the authenticator app is not at hand.\n\n${codes.join('\n')}\n`;
   const copy = t => navigator.clipboard.writeText(t).then(() => toast(L('Copied', 'நகலெடுக்கப்பட்டது')), () => toast(L('Could not copy', 'நகலெடுக்க முடியவில்லை')));
   return (
-    <div className="panel tfa"><div className="head"><h2>{L('Authenticator app', 'அங்கீகாரச் செயலி')}</h2><span className={'chip' + (on ? ' good' : '')}>{on ? L('On', 'இயக்கத்தில்') : L('Off', 'நிறுத்தத்தில்')}</span></div>
+    <div className="panel tfa"><div className="head"><h2>{L('Authenticator app', 'அங்கீகாரச் செயலி')}</h2><span className={'chip' + (on ? ' good' : '')}>{on ? L('Authenticator Active', 'அங்கீகாரம் இயக்கத்தில்') : L('Not Enabled', 'இயக்கப்படவில்லை')}</span></div>
       {error && <div className="alert" role="alert">{error}</div>}
       {codes ? <>
         <p><b>{L('Save these 8 recovery codes now. They are not shown again.', 'இந்த 8 மீட்புக் குறியீடுகளை இப்போதே சேமிக்கவும். மீண்டும் காட்டப்படாது.')}</b></p>
@@ -33,8 +33,9 @@ export default function TwoFactor({ ctx }) {
             <CodeInput L={L} any value={code} onChange={setCode} />
             <div className="acts"><button className="btn pri" disabled={busy || !password || code.length < 6}>{L('Turn off', 'நிறுத்து')}</button><button type="button" className="btn" onClick={() => setOff(false)}>{L('Cancel', 'ரத்து')}</button></div></form>}
       </> : !setup ? <>
+        <p className="sub">{L('This is for your login only. Another Owner sets up their own phone in their own login.', 'இது உங்கள் உள்நுழைவுக்கு மட்டும். மற்ற உரிமையாளர் தம் உள்நுழைவில் தம் போனை அமைப்பார்.')}</p>
         <p className="sub">{L('Ask for a code from your phone at every sign-in, so a stolen password alone cannot open the app. Works with Google Authenticator.', 'ஒவ்வொரு உள்நுழைவிலும் போனின் குறியீட்டைக் கேட்கும். கடவுச்சொல் மட்டும் தெரிந்தால் திறக்க முடியாது. Google Authenticator போதும்.')}</p>
-        <div className="acts"><button type="button" className="btn pri" disabled={busy} onClick={start}>{L('Set up', 'அமை')}</button></div>
+        <div className="acts"><button type="button" className="btn pri" disabled={busy} onClick={start}>{L('Enable Authenticator 2FA', 'அங்கீகாரக் குறியீட்டை இயக்கு')}</button></div>
       </> : <form className="grid" style={{ gap: 12 }} onSubmit={enable}>
         <p>{L('1. In Google Authenticator tap + and scan this QR code.', '1. Google Authenticator-இல் + அழுத்தி இந்த QR-ஐ ஸ்கேன் செய்யவும்.')}</p>
         <img className="tfa-qr" src={setup.qrImageUrl} width="220" height="220" alt={L('QR code for the authenticator app', 'அங்கீகாரச் செயலிக்கான QR குறியீடு')} />

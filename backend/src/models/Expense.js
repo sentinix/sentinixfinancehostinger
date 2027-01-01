@@ -14,7 +14,8 @@ const expenseSchema = new Schema({
   mode: { type: String, default: '', trim: true, maxlength: 40 },
   payee: { type: String, default: '', trim: true, maxlength: 80 },     // who was paid
   note: { type: String, default: '', trim: true, maxlength: 200 },
-  by: { type: String, default: '' }                                   // username that recorded it
+  by: { type: String, default: '' },                                   // username that recorded it
+  updatedBy: { type: String }                                          // username of the last one who corrected it
 }, withOptions());
 
 expenseSchema.plugin(tenantPlugin);

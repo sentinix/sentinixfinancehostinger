@@ -19,7 +19,7 @@ function audit(req, res, next) {
     // 'finish' is not guaranteed to run inside the request's context, so say whose log this is.
     const d = describe({ method: req.method, route: route(req), params: req.params, body: route(req).startsWith('/auth/2fa') ? {} : req.body, user: req.user, locals: res.locals.audit });
     runWithTenant(req.user.tenantId, () => AuditLog.create({
-      date: today(), by: req.user.username, userId: req.user.id, action: d.action, entityType: d.entityType, entityId: d.entityId,
+      date: today(), by: req.user.username, userId: req.user.id, userName: req.user.name || '', action: d.action, entityType: d.entityType, entityId: d.entityId,
       previous: d.previous, next: d.next, reason: d.reason, approval: d.approval,
       method: req.method, route: route(req), path: req.originalUrl, body, note: res.locals.audit || null }))
       .catch(e => console.error('Could not write the activity log: ' + e.message));

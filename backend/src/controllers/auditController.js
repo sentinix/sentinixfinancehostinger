@@ -40,7 +40,7 @@ const SEARCH_MAX = 200;
 function shape(r) {
   const legacy = r.action ? null : describeLegacy(r);
   return {
-    id: String(r._id), at: r.at, date: r.date, by: r.by, userId: r.userId || '',
+    id: String(r._id), at: r.at, date: r.date, by: r.by, userId: r.userId || '', userName: r.userName || '',
     action: r.action || legacy.action, label: legacy ? legacy.label : undefined,
     entityType: r.entityType || legacy.entityType, entityId: r.entityId || (legacy && legacy.entityId) || null,
     previous: r.previous ?? null, next: r.next ?? null, reason: r.reason || (legacy && legacy.reason) || '', approval: r.approval ?? (legacy && legacy.approval) ?? null,

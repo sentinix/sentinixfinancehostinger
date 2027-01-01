@@ -1,7 +1,8 @@
 const { Role, User, Collector } = require('../models');
 const { ADMIN_ROLE_ID, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR } = require('../config/permissions');
-const { hashPassword, validatePassword, permissionsOf } = require('../services/authService');
+const { checkPassword, hashPassword, validatePassword, permissionsOf } = require('../services/authService');
 const { str, fail, need, ok } = require('../utils/http');
+const T = require('../services/twoFactor');
 
 const { MAIN_ROLES } = require('../config/permissions');
 const { readLoginId, isTaken, usernameFor } = require('../services/loginId');
@@ -161,6 +162,22 @@ exports.resetPassword = async (req, res) => {
     $inc: { tokenVersion: 1 }
   });
   res.locals.audit = { username: u.username };
+  ok(res);
+};
+
+// POST /api/users/:id/2fa/reset { password }: an Owner turns off the authenticator app of the other Owner who lost their phone. It takes the asking Owner's own password.
+// The other Owner is signed out, signs in with their password, and sets up their new phone under My account. Nobody can do this for themselves: that is /auth/2fa/disable.
+exports.resetTwoFactor = async (req, res) => {
+  const u = await targetFor(req.user, req.params.id), key = 'reset:' + req.user.id;
+  if (u.id === req.user.id) fail('Use My account to change your own authenticator app');
+  if (!u.twoFactorEnabled) fail('Their authenticator app is not on', 409);
+  if (T.blocked(key)) fail('Too many wrong passwords. Try again in 15 minutes.', 429);
+  const me = await User.findOne({ id: req.user.id }).select('+passwordHash').lean();
+  if (!(await checkPassword(String(req.body.password || ''), me.passwordHash))) { T.failed(key); fail('Your password is wrong'); }
+  T.passed(key);
+  await User.updateOne({ tenantId: req.user.tenantId, id: u.id }, { $set: { twoFactorEnabled: false, twoFactorSecret: '', twoFactorStep: 0, backupCodes: [] }, $inc: { tokenVersion: 1 } });
+  T.passed(u.id);
+  res.locals.audit = { entityId: u.id, username: u.username, previous: { name: u.name, twoFactorEnabled: true }, next: { name: u.name, twoFactorEnabled: false } };
   ok(res);
 };
 

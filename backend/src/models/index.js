@@ -1,3 +1,4 @@
+require('mongoose').plugin(require('../services/actor').actorPlugin);   // before any model is made: the user id and name beside every “who did it”
 module.exports = {
   Setting: require('./Setting'),
   Collector: require('./Collector'),
