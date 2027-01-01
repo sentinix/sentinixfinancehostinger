@@ -32,8 +32,13 @@ Every user has one role. Three are fixed (`MAIN_ROLES` in `config/permissions.js
 - **My account → Authenticator app**: scan the QR code with Google Authenticator, type the 6-digit code, save the 8 recovery codes. It is optional, and off until the Owner turns it on.
 - `POST /api/auth/2fa/setup` gives `{ qrImageUrl, manualSecret }`; `POST /api/auth/2fa/enable { code }` turns it on and gives the recovery codes once (only their hashes are kept). Turning it off needs the password and a code.
 - Each code works once. 10 wrong codes in 15 minutes block that login's code step for a while. Turning it on or off signs out the other devices.
+- Every Owner login has its own secret, recovery codes and on/off state, kept on that user. There can be any number of Owners; Users & Roles shows **Authenticator Active** or **Not Enabled** for each.
+- **Lost phone, another Owner available:** Users & Roles → **Reset authenticator** (`POST /api/users/:id/2fa/reset { password }`, the asking Owner's own password). The other Owner is signed out, signs in with their password and sets up the new phone.
 - Codes and secrets are never written to the activity log.
 - Phone and recovery codes both lost: see "Locked out?" below.
+
+## Who did it
+Beside every username kept on a record (`by`, `createdBy`, `approvedBy`, `answeredBy`, `reversedBy`…) the server also keeps that person's user id and name at that moment (`approvedById`, `approvedByName`…), and the activity log keeps `userId` and `userName`. It is done in one place for every model and write (`services/actor.js`). Records from before have the username only.
 
 ## Field agents (no login)
 **Users & Roles → Field Agents** holds name, phone, route and active for people who collect without a login. Active names are offered under "Collected by" in Chit and Finance; the receipt keeps the signed-in user as the one who entered it.

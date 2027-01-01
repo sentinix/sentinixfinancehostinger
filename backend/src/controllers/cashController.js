@@ -74,8 +74,8 @@ exports.day = async (req, res) => {
   const date = text(req.query.date, 10) || today();
   if (!isDate(date)) fail('Choose a valid date');
   const data = await load(date, req.user), [row] = rowsOf(data, date, date), day = data.days.find(d => d.date === date) || null;
-  res.json({ date, today: today(), start: data.start, row: row || null, day: day && { status: day.status, countedPaise: day.countedPaise, remarks: day.remarks, reason: day.reason, countedBy: day.countedBy, countedAt: day.countedAt,
-      approvedBy: day.approvedBy, approvedAt: day.approvedAt, snapshot: day.snapshot || null, corrections: day.corrections || [] },
+  res.json({ date, today: today(), start: data.start, row: row || null, day: day && { status: day.status, countedPaise: day.countedPaise, remarks: day.remarks, reason: day.reason, countedBy: day.countedBy, countedByName: day.countedByName || '', countedAt: day.countedAt,
+      approvedBy: day.approvedBy, approvedByName: day.approvedByName || '', approvedAt: day.approvedAt, snapshot: day.snapshot || null, corrections: day.corrections || [] },
     figures: C.dayFigures(data.moves, date),
     moves: data.moves.filter(m => m.date === date).map(publicMove),
     toVerify: data.moves.filter(m => m.toVerify).map(publicMove).reverse().slice(0, 500),
@@ -188,12 +188,12 @@ function balances(data, date) {
 exports.balances = balances;
 // When and by whom the day's Finance, Property and Expenses entries and Cash Management's own were saved (aboutEntries has the chit ones).
 async function aboutOthers(date) {
-  const pick = 'id by createdBy createdAt collectedBy', at = { date }, about = {};
+  const pick = 'id by byName createdBy createdByName createdAt collectedBy', at = { date }, about = {};
   const lists = await Promise.all([['fin_payment', FinPayment], ['fin_expense', FinExpense], ['prop_payment', PropPayment], ['prop_expense', PropExpense], ['expense', Expense], ['cash_txn', CashTxn], ['inv_interest', InvestorPayment], ['inv_principal', InvestorPayment], ['inv_borrowing', InvestorBorrowing, 'startDate']]
     .map(async ([source, Model, on]) => [source, await Model.find(on ? { [on]: date } : at).select(pick).lean()]));
-  for (const [source, list] of lists) for (const x of list) about[`${source}:${x.id}`] = { by: x.collectedBy || x.by || x.createdBy || '', ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), time: timeOf(x.createdAt) } : {}) };
+  for (const [source, list] of lists) for (const x of list) about[`${source}:${x.id}`] = { by: x.collectedBy || x.byName || x.by || x.createdByName || x.createdBy || '', ...(x.createdAt ? { enteredAt: x.createdAt.toISOString(), time: timeOf(x.createdAt) } : {}) };
   // A loan can be written before the money is given: the time it was given is kept with the disbursement.
-  for (const l of await FinLoan.find({ 'disbursement.date': date }).select('id disbursement').lean()) { const t = new Date(l.disbursement.at || NaN), ok = !Number.isNaN(+t); about[`fin_loan:${l.id}`] = { by: l.disbursement.by || '', ...(ok ? { enteredAt: t.toISOString(), time: timeOf(t) } : {}) }; }
+  for (const l of await FinLoan.find({ 'disbursement.date': date }).select('id disbursement').lean()) { const t = new Date(l.disbursement.at || NaN), ok = !Number.isNaN(+t); about[`fin_loan:${l.id}`] = { by: l.disbursement.byName || l.disbursement.by || '', ...(ok ? { enteredAt: t.toISOString(), time: timeOf(t) } : {}) }; }
   return about;
 }
 

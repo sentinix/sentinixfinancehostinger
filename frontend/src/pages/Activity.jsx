@@ -88,7 +88,7 @@ function DayView({ ctx }) {
               return (
                 <tr key={r.at + i}>
                   <td className="num">{time(r.at)}</td>
-                  <td><b>{r.by}</b></td>
+                  <td><b title={r.userId}>{r.userName || r.by}</b>{r.userName && r.userName !== r.by && <div className="sub">{r.by}</div>}</td>
                   <td>{label ? <span className={'chip' + (r.route === '/payments/:id/void' || r.method === 'DELETE' ? ' bad' : '')}>{label}</span> : <span className="sub">{r.method} {r.path}</span>}</td>
                   <td>{c && <><Shop>{memberOf(c).shopNo}</Shop> </>}{details(r)}{c && r.route === '/chits/:id/payments' ? ' · ' + money(c.daily * (r.body.days || 0)) : ''}</td>
                 </tr>

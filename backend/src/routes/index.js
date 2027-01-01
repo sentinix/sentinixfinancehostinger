@@ -384,6 +384,7 @@ r.put('/users/:id', can('users'), users.update);
 r.put('/users/:id/access', can('users'), users.setAccess);   // office hours and the menus open outside them (home access)
 r.post('/users/:id/access/exception', can('users'), users.accessException);   // a temporary exception (hours, reason) or { end: true }
 r.post('/users/:id/password', can('users'), users.resetPassword);
+r.post('/users/:id/2fa/reset', auth.ownerOnly, users.resetTwoFactor);   // one Owner helps the other who lost their phone
 r.delete('/users/:id', can('users'), users.remove);
 
 r.get('/roles', can('roles', 'users'), roles.list);   // the Users screen needs the role list too

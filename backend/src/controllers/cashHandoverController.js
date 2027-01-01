@@ -179,7 +179,7 @@ exports.reverse = async (req, res) => {
   if (!h) fail('No such handover', 404);
   if (reason.length < 5) fail('Give a reason of at least 5 characters');
   if (h.agent === req.user.username) fail('This is your own cash, so someone else has to reverse it', 403, { code: 'own' });
-  const done = await CashHandover.findOneAndUpdate({ id: h.id, status: 'approved' }, { $set: { status: 'reversed', reversedBy: req.user.name, reversedAt: nowIso(), reverseReason: reason } }, { new: true }).lean();
+  const done = await CashHandover.findOneAndUpdate({ id: h.id, status: 'approved' }, { $set: { status: 'reversed', reversedBy: req.user.name, reversedById: req.user.id, reversedAt: nowIso(), reverseReason: reason } }, { new: true }).lean();
   if (!done) fail('Only an approved handover can be reversed', 409);
   res.locals.audit = { previous: { no: h.no, agent: h.agent, ...forLog(h) }, reason };
   res.json(await dayView(req.user, h.date, h.agent));

@@ -73,7 +73,7 @@ Use a test group, not live data, or a copy of the database.
 
 ### Roles and authenticator app (10 minutes, on a copy of the database)
 
-1. My account → Authenticator app → Set up: scan the QR code, type the code, save the recovery codes. Sign out and in again: the code is asked for, then Today opens. A recovery code works once.
+1. My account → Enable Authenticator 2FA: scan the QR code, type the code, save the recovery codes. Sign out and in again: the code is asked for, then Today opens. A recovery code works once. Do the same in a second Owner login with another phone: one Owner's code never works for the other.
 2. Sign in as Manager: Cash Management opens. Save an expense dated yesterday: refused. Ask under Approvals, approve as Owner, save again: accepted.
 3. Sign in as Cashier: Chit Collection opens. `/client-ledger`, `/investors` and `/cash` go back to it, and `GET /api/investors` answers 403.
 
