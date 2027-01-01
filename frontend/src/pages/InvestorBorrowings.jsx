@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { inr, dateText, pct, matches } from '../finance/fin.js';
+import { inr, dateText, matches } from '../finance/fin.js';
 import { useLoad, Loading, ErrorBox, FinHead, Stat, Tabs, DataTable, Figures, Empty, confirm, may } from '../finance/ui.jsx';
 import { setFinLang } from '../finance/i18n.js';
 import BorrowForm from '../investors/BorrowForm.jsx';
@@ -10,7 +10,7 @@ import PickPay from '../investors/PickPay.jsx';
 import Transactions from '../investors/Transactions.jsx';
 import Ledger from '../investors/Ledger.jsx';
 import { setBusiness } from '../chit/exportTable.js';
-import { modeText, securityText, stateOf } from '../investors/text.js';
+import { isDaily, modeText, rateText, scheduleText, securityText, stateOf } from '../investors/text.js';
 
 // Investor Borrowings (/investors): money borrowed from outside investors, the interest paid to them and the principal returned. Every figure is the server's (GET /investors).
 
@@ -25,7 +25,7 @@ function Details({ ctx, id, onSaved, onPay, onLedger }) {
   return (
     <div className="fsheet">
       <div className="fq-head"><div><small>{b.no}</small><h2>{b.name}</h2></div><span className={'fbadge ' + tone}>{state}</span></div>
-      <Figures items={[[L('Borrowed', 'வாங்கியது'), inr(b.principalPaise)], [L('Principal still held', 'மீதமுள்ள அசல்'), inr(b.leftPaise)], [L('Rate for 30 days', '30 நாள் வட்டி'), pct(b.rateBp)], [L('Start date', 'தொடக்க தேதி'), dateText(b.startDate)], [L('Interest to pay now', 'இப்போது தர வேண்டிய வட்டி'), inr(b.duePaise), b.state === 'late' ? 'neg' : ''], [L('Interest paid so far', 'இதுவரை தந்த வட்டி'), inr(b.interestPaidPaise)], [L('TDS deducted', 'பிடித்த TDS'), inr(b.tdsPaise)],
+      <Figures items={[[L('Borrowed', 'வாங்கியது'), inr(b.principalPaise)], [L('Principal still held', 'மீதமுள்ள அசல்'), inr(b.leftPaise)], [L('Interest rate', 'வட்டி விகிதம்'), rateText(L, b)], [L('Payout schedule', 'வட்டி தரும் முறை'), scheduleText(L, b) + (isDaily(b) && b.leftPaise > 0 ? ` · ${inr(b.payoutPaise)}` : '')], [L('Start date', 'தொடக்க தேதி'), dateText(b.startDate)], [L('Interest to pay now', 'இப்போது தர வேண்டிய வட்டி'), inr(b.duePaise), b.state === 'late' ? 'neg' : ''], [L('Interest paid so far', 'இதுவரை தந்த வட்டி'), inr(b.interestPaidPaise)], [L('TDS deducted', 'பிடித்த TDS'), inr(b.tdsPaise)],
         [L('Received by', 'பெற்ற முறை'), modeText(L, b.mode) + (b.reference ? ` · ${b.reference}` : '')], [L('Phone', 'தொலைபேசி'), b.phone || '–'], [L('PAN', 'PAN'), b.pan || L('Not given', 'தரவில்லை')], [L('Security given', 'கொடுத்த பிணை'), securityText(L, b.security)], b.senior && [L('Senior citizen', 'மூத்த குடிமகன்'), L('Yes', 'ஆம்')], b.note && [L('Note', 'குறிப்பு'), b.note]]} />
       <h3>{L('Payments', 'கொடுத்த தொகைகள்')}</h3>
       {!data.payments.length ? <Empty title={L('Nothing paid yet.', 'இன்னும் எதுவும் தரவில்லை.')} /> : <div className="scroll"><table className="fmini iv-pays"><thead><tr><th>{L('Date', 'தேதி')}</th><th className="r">{L('Interest', 'வட்டி')}</th><th className="r">TDS</th><th className="r">{L('Principal', 'அசல்')}</th><th className="r">{L('Paid out', 'கொடுத்தது')}</th><th /></tr></thead>
@@ -54,9 +54,9 @@ export default function InvestorBorrowings({ ctx }) {
   const borrow = () => ctx.openSheet(<BorrowForm ctx={ctx} onSaved={saved} />), pay = b => ctx.openSheet(<PayInvestor ctx={ctx} b={b} onSaved={saved} />), open = b => ctx.openSheet(<Details ctx={ctx} id={b.id} onSaved={saved} onPay={pay} onLedger={ledger} />);
   const cols = [
     { key: 'name', label: L('Investor', 'முதலீட்டாளர்'), render: r => <><button type="button" className="fname iv-name" onClick={() => open(r)}>{r.name}</button><div className="sub">{r.no}{r.phone && ` · ${r.phone}`}</div></> },
-    { key: 'leftPaise', label: L('Principal held', 'மீதமுள்ள அசல்'), type: 'money', render: r => <><b>{inr(r.leftPaise)}</b><div className="sub">{L(`${pct(r.rateBp)} for 30 days`, `30 நாளுக்கு ${pct(r.rateBp)}`)}</div></> },
-    { key: 'fullPaise', label: L('30-day interest', '30 நாள் வட்டி'), type: 'money' },
-    { key: 'cycle', label: L('Current cycle', 'நடப்பு சுழற்சி'), nosort: true, render: r => (r.next ? <span className="iv-date">{dateText(r.next.from)}<div className="sub">{L(`to ${dateText(r.next.to)}`, `முதல் ${dateText(r.next.to)} வரை`)}</div></span> : '–') },
+    { key: 'leftPaise', label: L('Principal held', 'மீதமுள்ள அசல்'), type: 'money', render: r => <><b>{inr(r.leftPaise)}</b><div className="sub">{rateText(L, r)}</div></> },
+    { key: 'fullPaise', label: L('30-day interest', '30 நாள் வட்டி'), type: 'money', render: r => <>{inr(r.fullPaise)}{isDaily(r) && r.leftPaise > 0 && <div className="sub">{L(`${inr(r.payoutPaise)} a day`, `நாளுக்கு ${inr(r.payoutPaise)}`)}</div>}</> },
+    { key: 'cycle', label: L('Current cycle', 'நடப்பு சுழற்சி'), nosort: true, render: r => (!r.next ? '–' : isDaily(r) ? <span className="iv-date">{L('Daily', 'தினசரி')}<div className="sub">{L(`next ${dateText(r.next.to)}`, `அடுத்து ${dateText(r.next.to)}`)}</div></span> : <span className="iv-date">{dateText(r.next.from)}<div className="sub">{L(`to ${dateText(r.next.to)}`, `முதல் ${dateText(r.next.to)} வரை`)}</div></span>) },
     { key: 'duePaise', label: L('To pay now', 'இப்போது தர வேண்டியது'), type: 'money', render: r => (r.duePaise > 0 ? <b className={r.state === 'late' ? 'neg' : ''}>{inr(r.duePaise)}</b> : r.aheadPaise > 0 ? <span className="sub">{L(`${inr(r.aheadPaise)} paid ahead`, `${inr(r.aheadPaise)} முன்பணம்`)}</span> : '–') },
     { key: 'security', label: L('Security given', 'கொடுத்த பிணை'), nosort: true, render: r => securityText(L, r.security) },
     { key: 'state', label: L('Status', 'நிலை'), nosort: true, render: r => { const [tone, t] = stateOf(L, r); return <span className={'fbadge ' + tone}>{t}</span>; } },
@@ -78,7 +78,7 @@ export default function InvestorBorrowings({ ctx }) {
           <div className="fbar fhome-bar"><Tabs label={L('Investors', 'முதலீட்டாளர்கள்')} value={tab} onChange={go} tabs={[['running', L('Active', 'நடப்பு'), count('running')], ['due', L('Interest to pay now', 'வட்டி தர வேண்டியவை'), count('due')], ['closed', L('Closed', 'முடிந்தவை'), count('closed')], ['transactions', L('Transactions', 'பரிவர்த்தனைகள்')], ['ledger', L('Investor Ledger', 'முதலீட்டாளர் லெட்ஜர்')]]} />
             {LISTS.includes(tab) && rows.length > 0 && <input type="search" className="fsearch" value={q} onChange={e => setQ(e.target.value)} placeholder={L('Search name, phone or number', 'பெயர், தொலைபேசி, எண்')} aria-label={L('Search name, phone or number', 'பெயர், தொலைபேசி, எண்')} />}</div>
           {tab === 'transactions' ? <Transactions L={L} today={data.today} version={version} onLedger={ledger} /> : tab === 'ledger' ? <Ledger ctx={ctx} people={data.people} who={who} onWho={id => go('ledger', id)} today={data.today} version={version} canPay={p => can && rows.some(r => p.ids.includes(r.id) && !closed(r))} onPay={p => payOne(p.ids)} />
-            : !rows.length ? <div className="panel fstart"><h2>{L('No investor borrowings yet', 'இன்னும் பதிவு இல்லை')}</h2><p>{L('When someone lends money to your business, record it here. Each investor will show with the interest due every 30 days.', 'யாராவது உங்கள் தொழிலுக்குப் பணம் தந்தால் இங்கே பதியவும். 30 நாளுக்கு ஒருமுறை தர வேண்டிய வட்டி இங்கே தெரியும்.')}</p>{can && <button type="button" className="btn pri" onClick={borrow}>{L('+ Record Investor Borrowing', '+ பதிவு செய்')}</button>}</div>
+            : !rows.length ? <div className="panel fstart"><h2>{L('No investor borrowings yet', 'இன்னும் பதிவு இல்லை')}</h2><p>{L('When someone lends money to your business, record it here. Each investor will show with the interest due, every 30 days or every day.', 'யாராவது உங்கள் தொழிலுக்குப் பணம் தந்தால் இங்கே பதியவும். 30 நாளுக்கு ஒருமுறை அல்லது தினமும் தர வேண்டிய வட்டி இங்கே தெரியும்.')}</p>{can && <button type="button" className="btn pri" onClick={borrow}>{L('+ Record Investor Borrowing', '+ பதிவு செய்')}</button>}</div>
             : <DataTable rows={shown} columns={cols} empty={q ? L('No investor matches.', 'யாரும் பொருந்தவில்லை.') : L('Nothing here right now.', 'இப்போது எதுவும் இல்லை.')} />}
       </>}
     </div>

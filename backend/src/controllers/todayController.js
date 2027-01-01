@@ -60,7 +60,7 @@ async function financePromises(t) {
 async function investorDeadlines(t) {
   const [all, pays] = await Promise.all([InvestorBorrowing.find({ status: 'active' }).lean(), InvestorPayment.find({ status: 'posted' }).lean()]), by = new Map();
   for (const p of pays) by.set(p.borrowingId, [...(by.get(p.borrowingId) || []), p]);
-  return all.flatMap(b => { const d = Y.investorDue(V.standing(b, by.get(b.id) || [], t), t); return d ? [{ kind: 'investor', ...d, borrowing: { id: b.id, no: b.no, name: b.name, startDate: b.startDate, senior: b.senior, pan: b.pan ? 'yes' : '' } }] : []; });   // pan: only whether there is one
+  return all.flatMap(b => { const d = Y.investorDue(V.standing(b, by.get(b.id) || [], t), t, V.isDaily(b)); return d ? [{ kind: 'investor', ...d, borrowing: { id: b.id, no: b.no, name: b.name, startDate: b.startDate, payoutFrequency: b.payoutFrequency || 'MONTHLY_30D', senior: b.senior, pan: b.pan ? 'yes' : '' } }] : []; });   // pan: only whether there is one
 }
 
 exports.today = async (req, res) => {

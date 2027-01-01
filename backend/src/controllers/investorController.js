@@ -23,7 +23,7 @@ const one = async id => (await InvestorBorrowing.findOne({ id: String(id) }).lea
 const paysOf = id => InvestorPayment.find({ borrowingId: id }).sort({ date: 1, _id: 1 }).lean();
 const strip = ({ _id, tenantId, lock, requestId, createdAt, updatedAt, ...x }) => x;
 const edits = req => req.user.permissions.includes('invborrow');
-const view = (req, b, pays, t) => ({ ...strip(b), pan: edits(req) ? b.pan : T.maskPan(b.pan), ...V.standing(b, pays, t) });
+const view = (req, b, pays, t) => ({ ...strip(b), payoutFrequency: b.payoutFrequency || 'MONTHLY_30D', rateUnit: b.rateUnit || 'month', pan: edits(req) ? b.pan : T.maskPan(b.pan), ...V.standing(b, pays, t) });
 
 const personView = p => ({ id: p.id, name: p.name, phone: p.phone, nos: p.list.map(b => b.no), ids: p.list.map(b => b.id) });
 const byName = (a, b) => a.name.localeCompare(b.name);
@@ -75,7 +75,7 @@ exports.ledger = async (req, res) => {
   const all = await InvestorBorrowing.find({ status: 'active' }).sort({ _id: 1 }).lean(), people = [...peopleOf(all).values()], p = people.find(x => x.list.some(b => b.id === String(req.query.who))) || fail('No such investor', 404), ids = p.list.map(b => b.id);
   const { from, to } = rangeOf({ from: req.query.from || p.list.map(b => b.startDate).sort()[0], to: req.query.to || today() });
   const pays = await InvestorPayment.find({ borrowingId: { $in: ids }, status: 'posted' }).sort({ date: 1, _id: 1 }).lean(), entries = await TdsEntry.find({ id: { $in: pays.map(x => x.tdsEntryId).filter(Boolean) }, status: 'posted', date: { $gte: from, $lte: to } }).sort({ date: 1, _id: 1 }).lean();
-  const lines = p.list.flatMap(b => V.ledgerLines(b, pays.filter(x => x.borrowingId === b.id), to)).sort(V.byDate), open = { principalPaise: 0, interestPaise: 0 }, rows = [];
+  const lines = p.list.flatMap(b => V.ledgerLines(b, pays.filter(x => x.borrowingId === b.id), to, from)).sort(V.byDate), open = { principalPaise: 0, interestPaise: 0 }, rows = [];
   let principal = 0, interest = 0;
   for (const l of lines) {
     principal += l.inPaise - l.principalPaise; interest += l.duePaise - l.interestPaise;
@@ -83,7 +83,7 @@ exports.ledger = async (req, res) => {
   }
   const total = (l, k) => l.reduce((n, x) => n + x[k], 0), voucher = new Map(pays.map(x => [x.tdsEntryId, x.voucherNo]));
   res.json({ from, to, today: today(), investor: { ...personView(p), pan: edits(req) ? p.pan : T.maskPan(p.pan), senior: p.senior },
-    borrowings: p.list.filter(b => b.startDate <= to).map(b => { const s = V.standing(b, pays.filter(x => x.borrowingId === b.id && x.date <= to), to); return { id: b.id, no: b.no, principalPaise: b.principalPaise, leftPaise: s.leftPaise, rateBp: b.rateBp, startDate: b.startDate, security: b.security, next: s.next }; }),
+    borrowings: p.list.filter(b => b.startDate <= to).map(b => { const s = V.standing(b, pays.filter(x => x.borrowingId === b.id && x.date <= to), to); return { id: b.id, no: b.no, principalPaise: b.principalPaise, leftPaise: s.leftPaise, rateBp: b.rateBp, rateUnit: b.rateUnit || 'month', payoutFrequency: b.payoutFrequency || 'MONTHLY_30D', payoutPaise: s.payoutPaise, startDate: b.startDate, security: b.security, next: s.next }; }),
     // The strip on top is from the first day up to the To date; the columns' totals are the dates shown.
     summary: { borrowedPaise: total(lines, 'inPaise'), returnedPaise: total(lines, 'principalPaise'), heldPaise: principal, interestPaise: total(lines, 'interestPaise'), tdsPaise: total(lines, 'tdsPaise'), owedPaise: interest },
     open, rows, sums: Object.fromEntries(['inPaise', 'duePaise', 'interestPaise', 'principalPaise', 'paidPaise', 'tdsPaise'].map(k => [k, total(rows, k)])),
@@ -91,6 +91,12 @@ exports.ledger = async (req, res) => {
 };
 
 const SECURITY = ['none', 'note', 'cheque', 'both'];
+// The rate for 30 days in hundredths of a percent. A rate for a day has up to 3 decimals, so × 30 is always whole.
+function rateOf(v, unit) {
+  if (unit !== 'day' || blank(v)) return amount(v, 'the rate as a percentage');
+  const m = /^(\d{1,3})?(?:\.(\d{1,3}))?$/.exec(String(v).trim());
+  return m && (m[1] || m[2]) ? (Number(m[1] || 0) * 1000 + Number((m[2] || '').padEnd(3, '0'))) * 3 : fail('Enter the rate for a day as a percentage, with up to 3 decimals');
+}
 function readPerson(b) {
   const name = text(b.name, 80), phone = normalizePhone(b.phone), pan = T.code(b.pan), kind = SECURITY.includes(b.security) ? b.security : 'none', details = text(b.securityDetails, 200);
   if (name.length < 2) fail('Enter the investor’s name');
@@ -99,23 +105,24 @@ function readPerson(b) {
   return { name, phone, pan, senior: b.senior === true, security: { kind, details: kind === 'none' ? '' : details }, note: text(b.note, 200) };
 }
 
-// POST /investors/borrowings { name, phone?, pan?, senior?, amount, rate, startDate, mode: cash | bank, reference?, security?: none | note | cheque | both, securityDetails?, note?, requestId? }
+// POST /investors/borrowings { name, phone?, pan?, senior?, amount, rate, rateUnit?: month | day, payoutFrequency?: MONTHLY_30D | DAILY, startDate, mode: cash | bank, reference?, security?: none | note | cheque | both, securityDetails?, note?, requestId? }
 exports.create = async (req, res) => {
   const b = req.body || {}, requestId = text(b.requestId, 64), seen = requestId && await InvestorBorrowing.findOne({ requestId }).lean();
   if (seen) return res.json({ duplicate: true, borrowing: view(req, seen, await paysOf(seen.id), today()) });
-  const person = readPerson(b), principalPaise = amount(b.amount, 'the amount borrowed'), rateBp = amount(b.rate, 'the rate as a percentage');
+  const person = readPerson(b), principalPaise = amount(b.amount, 'the amount borrowed');
+  const payoutFrequency = blank(b.payoutFrequency) ? 'MONTHLY_30D' : ['DAILY', 'MONTHLY_30D'].includes(b.payoutFrequency) ? b.payoutFrequency : fail('Choose Monthly or Daily interest'), rateUnit = payoutFrequency === 'DAILY' && b.rateUnit === 'day' ? 'day' : 'month', rateBp = rateOf(b.rate, rateUnit);
   if (!principalPaise) fail('Enter the amount borrowed');
-  if (!rateBp) fail('Enter the rate for 30 days, such as 1.5');
-  if (rateBp > 1000) fail('The rate is for 30 days, not for a year. It cannot be more than 10%');
+  if (!rateBp) fail(rateUnit === 'day' ? 'Enter the rate for a day, such as 0.05' : 'Enter the rate for 30 days, such as 1.5');
+  if (rateBp > 1000) fail(rateUnit === 'day' ? 'The rate is for one day. It cannot be more than 0.333%, which is 10% for 30 days' : 'The rate is for 30 days, not for a year. It cannot be more than 10%');
   const startDate = dateOf(b.startDate, 'start date'), mode = modeOf(b.mode);
   let made;
-  try { made = (await InvestorBorrowing.create({ ...person, no: await nextNo('invBorrowSeq', 'IB'), principalPaise, rateBp, startDate, mode, reference: mode === 'cash' ? '' : text(b.reference, 80), requestId, by: req.user.username })).toObject(); }
+  try { made = (await InvestorBorrowing.create({ ...person, no: await nextNo('invBorrowSeq', 'IB'), principalPaise, rateBp, rateUnit, payoutFrequency, startDate, mode, reference: mode === 'cash' ? '' : text(b.reference, 80), requestId, by: req.user.username })).toObject(); }
   catch (e) { const dup = e.code === 11000 && requestId && await InvestorBorrowing.findOne({ requestId }).lean(); if (dup) return res.json({ duplicate: true, borrowing: view(req, dup, [], today()) }); throw e; }
-  res.locals.audit = { entityId: made.id, next: { no: made.no, name: made.name, principalPaise, rateBp, startDate, mode } };
+  res.locals.audit = { entityId: made.id, next: { no: made.no, name: made.name, principalPaise, rateBp, payoutFrequency, startDate, mode } };
   return res.status(201).json({ borrowing: view(req, made, [], today()) });
 };
 
-// PUT /investors/borrowings/:id: who the investor is and the security. The amount, rate, date and how it was received stay: a wrong one is reversed and recorded again.
+// PUT /investors/borrowings/:id: who the investor is and the security. The amount, rate, how often it is paid, date and how it was received stay: a wrong one is reversed and recorded again.
 exports.update = async (req, res) => {
   const b = await one(req.params.id), v = readPerson(req.body || {}), pick = x => ({ name: x.name, phone: x.phone, pan: x.pan ? T.maskPan(x.pan) : '', senior: x.senior, security: x.security, note: x.note });
   if (b.status !== 'active') fail('This borrowing is reversed', 409);
@@ -153,7 +160,7 @@ async function plan(b, pays, q, key) {
 exports.quote = async (req, res) => {
   const b = await one(req.params.id), pays = await paysOf(b.id), p = await plan(b, pays, req.query, 'new'), leftPaise = p.s.leftPaise - p.principalPaise, { sources, ...tds } = p.tds;
   res.json({ date: p.date, principalPaise: p.principalPaise, interestPaise: p.interestPaise, tdsPaise: p.tdsPaise, fillPaise: p.fillPaise, payPaise: p.interestPaise - p.tdsPaise + p.principalPaise, standing: p.s, tds,
-    owedPaise: Math.max(0, p.s.duePaise + (leftPaise <= 0 ? p.s.runningPaise : 0) - p.s.aheadPaise), after: { leftPaise, fullPaise: V.fullCycle(leftPaise, b.rateBp) } });
+    owedPaise: Math.max(0, p.s.duePaise + (leftPaise <= 0 ? p.s.runningPaise : 0) - p.s.aheadPaise), after: { leftPaise, fullPaise: V.fullCycle(leftPaise, b.rateBp), payoutPaise: V.payout(b, leftPaise) } });
 };
 
 // POST /investors/borrowings/:id/payments { date, interest, tds, principal, mode: cash | bank, reference?, note?, requestId? }

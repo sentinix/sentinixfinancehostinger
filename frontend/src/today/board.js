@@ -50,7 +50,7 @@ export const handoverText = (L, h) => [h.todayPaise > 0 && L(`${rupees(h.todayPa
 
 const challan = year => (year < '2026-27' ? '281' : '281N');   // the challan's name from 1 April 2026
 export const dueTitle = (L, d) => (d.kind === 'investor' ? d.borrowing.name : d.kind === 'winner' ? d.name : L(`TDS challan ${challan(d.year)}`, `TDS சலான் ${challan(d.year)}`));
-export const dueWhat = (L, d) => (d.kind === 'investor' ? L(`30-day interest · ${d.borrowing.no}`, `30 நாள் வட்டி · ${d.borrowing.no}`) : d.kind === 'winner' ? L(`Winner payout · ${d.groupName}, month ${d.month}`, `வெற்றியாளர் தொகை · ${d.groupName}, மாதம் ${d.month}`)
+export const dueWhat = (L, d) => (d.kind === 'investor' ? d.borrowing.payoutFrequency === 'DAILY' ? L(`Daily interest · ${d.borrowing.no}`, `தினசரி வட்டி · ${d.borrowing.no}`) : L(`30-day interest · ${d.borrowing.no}`, `30 நாள் வட்டி · ${d.borrowing.no}`) : d.kind === 'winner' ? L(`Winner payout · ${d.groupName}, month ${d.month}`, `வெற்றியாளர் தொகை · ${d.groupName}, மாதம் ${d.month}`)
   : L(`Deducted in ${calMonthText(d.month)} · ${d.entries} ${d.entries === 1 ? 'entry' : 'entries'}`, `${calMonthText(d.month)} பிடித்தது · ${d.entries} பதிவு`));
 export function dueWhen(L, d) {
   if (d.kind === 'winner') return d.daysLeft < 0 ? L(`Auction ${dateText(d.dueDate)}, ${days(L, -d.daysLeft)} ago`, `ஏலம் ${dateText(d.dueDate)}, ${days(L, -d.daysLeft)} ஆகிறது`) : L('Auction today', 'இன்று ஏலம்');

@@ -50,8 +50,10 @@ function tdsToDeposit(entries, today) {
 }
 
 // The interest an investor is to get now or within the next days. s: investorBook.standing() today. null: nothing yet.
-function investorDue(s, today) {
+// Paid every day, tomorrow's is always near, so only what is due by today is told: paying it clears the line until the next day.
+function investorDue(s, today, daily = false) {
   if (s.duePaise > 0) return { dueDate: s.dueSince, amountPaise: s.duePaise };
+  if (daily) return null;
   return s.next && s.next.amountPaise > 0 && s.next.to <= addDays(today, SOON_DAYS) ? { dueDate: s.next.to, amountPaise: s.next.amountPaise } : null;
 }
 
