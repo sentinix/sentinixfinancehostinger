@@ -62,11 +62,11 @@ export function PaidSwitch({ L, notPaid, onChange }) {
   return <div className="cp-switch" role="group" aria-label={L('Did they pay?', 'பணம் செலுத்தினாரா?')}>{[[false, L('Paid', 'செலுத்தினார்')], [true, L('Not paid', 'செலுத்தவில்லை')]].map(([v, text]) => <button key={text} type="button" aria-pressed={notPaid === v} onClick={() => onChange(v)}>{text}</button>)}</div>;
 }
 
-// Why there was no money, when to ask again and who went. onSave({ note, remindOn, collectedBy?, saveCollector? }) saves it. No amount is asked: nothing is received.
-export function NotPaidForm({ L, who, onWho, busy, today, onSave, onCancel }) {
+// Why there was no money, when to ask again and who went. blocked: something outside this form is still missing (the reason for a past date). onSave({ note, remindOn, collectedBy?, saveCollector? }) saves it. No amount is asked: nothing is received.
+export function NotPaidForm({ L, who, onWho, busy, today, onSave, onCancel, blocked = false, saveText = '' }) {
   const [note, setNote] = useState(''), [on, setOn] = useState(''), ok = note.trim().length >= 2 && (!on || on >= today);
   const quick = [L('Asked to come later', 'பிறகு வரச் சொன்னார்'), L('No money today', 'இன்று பணம் இல்லை'), L('Shop closed', 'கடை மூடியிருந்தது'), L('Did not answer', 'பதில் இல்லை')];
-  const save = () => { if (ok && !busy) onSave({ note: note.trim(), remindOn: on, ...personBody(who) }); };
+  const save = () => { if (ok && !busy && !blocked) onSave({ note: note.trim(), remindOn: on, ...personBody(who) }); };
   const enter = e => { if (e.key === 'Enter') { e.preventDefault(); save(); } };
   return (
     <div className="cp-not">
@@ -76,7 +76,7 @@ export function NotPaidForm({ L, who, onWho, busy, today, onSave, onCancel }) {
         <label className="cp"><span className="cp-label">{L('Ask again on (optional)', 'மீண்டும் கேட்கும் நாள் (விருப்பம்)')}</span><input type="date" value={on} min={today} onChange={e => setOn(e.target.value)} /></label>
         <CollectionPerson L={L} value={who} onChange={onWho} />
       </div>
-      <div className="row acts"><button type="button" className="btn pri" disabled={!ok || busy} onClick={save}>{busy ? L('Saving…', 'சேமிக்கிறது…') : L('Save remark', 'குறிப்பைச் சேமி')}</button>{onCancel && <button type="button" className="btn fquiet" onClick={onCancel}>{L('Cancel', 'ரத்து செய்')}</button>}</div>
+      <div className="row acts"><button type="button" className="btn pri" disabled={!ok || busy || blocked} onClick={save}>{busy ? L('Saving…', 'சேமிக்கிறது…') : saveText || L('Save remark', 'குறிப்பைச் சேமி')}</button>{onCancel && <button type="button" className="btn fquiet" onClick={onCancel}>{L('Cancel', 'ரத்து செய்')}</button>}</div>
     </div>
   );
 }

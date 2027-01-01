@@ -8,6 +8,7 @@ import BorrowerList, { CollectedCard, LateCard, StartLending } from './Borrowers
 import { PaymentTable } from './FinLoans.jsx';
 import { HandoverLink } from '../cash/HandoverSummary.jsx';
 import { T } from './i18n.js';
+import { Asked, CollectionDate, announceAsked, askedText, sendText, usePastDate } from './PastDate.jsx';
 import Foreclose from './Foreclose.jsx';
 
 // Collections: find the client, choose the finance transaction, type the amount, see how it is shared out, confirm, print the receipt.
@@ -85,7 +86,7 @@ function CollectFor({ ctx, clientId, loanId, choose, canPay, type: type0, onSave
 function PayForm({ ctx, loan, canPay, type0, onSaved }) {
   const t = ctx.data.today, b = loan.balances, od = loan.overdue;
   const [f, setF] = useState({ amount: '', type: PAY_TYPES.some(p => p[0] === type0) ? type0 : 'auto', principal: '', interest: '', tds: '', date: t, mode: 'cash', reference: '', remarks: '' });
-  const [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [review, setReview] = useState(false), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false), { L } = ctx;
+  const [prev, setPrev] = useState(null), [pErr, setPErr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [done, setDone] = useState(null), [review, setReview] = useState(false), [who, setWho] = useState(ME), [notPaid, setNotPaid] = useState(false), [asked, setAsked] = useState(''), { L } = ctx, when = usePastDate(ctx, f.date);
   const rid = useRef(requestId()), timer = useRef();
   const set = k => e => { setF({ ...f, [k]: e.target.value }); setReview(false); };
   // The server works out the split ; the screen only shows it.
@@ -104,14 +105,15 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
     if (busy) return;
     setBusy(true); setErr('');
     try {
-      const r = await api(`/finance/loans/${loan.id}/payments`, 'POST', { ...f, tds: amountText(f.tds), amount: amountText(f.amount), ...personBody(who), requestId: rid.current });
-      setDone(r.payment); rid.current = requestId(); onSaved();
+      const r = await api(`/finance/loans/${loan.id}/payments`, 'POST', { ...f, tds: amountText(f.tds), amount: amountText(f.amount), ...personBody(who), ...when.body, requestId: rid.current });
+      rid.current = requestId(); if (r.asked) { setAsked(f.date); announceAsked(); } else { setDone(r.payment); onSaved(); }
     } catch (x) { setErr(x.message); }
     setBusy(false);
   };
-  const remark = async b => { setBusy(true); setErr(''); try { await api(`/finance/loans/${loan.id}/followups`, 'POST', { ...b, notPaid: true }); ctx.toast(L('Remark saved', 'குறிப்பு சேமிக்கப்பட்டது')); setNotPaid(false); setWho(ME); onSaved(); } catch (x) { setErr(x.message); } setBusy(false); };
+  const remark = async b => { setBusy(true); setErr(''); try { const r = await api(`/finance/loans/${loan.id}/followups`, 'POST', { ...b, ...when.body, date: f.date, notPaid: true }); if (r.asked) announceAsked(); ctx.toast(r.asked ? askedText(L, f.date) : L('Remark saved', 'குறிப்பு சேமிக்கப்பட்டது')); setNotPaid(false); setWho(ME); onSaved(); } catch (x) { setErr(x.message); } setBusy(false); };
+  if (asked) return <div className="panel"><Asked ctx={ctx} date={asked} onDone={() => { setAsked(''); setReview(false); setWho(ME); when.setReason(''); setF({ ...f, amount: '', principal: '', interest: '', tds: '', reference: '', remarks: '', date: t }); }} /></div>;
   // Closing the loan has a form of its own (Foreclose.jsx), the same one everywhere it is opened.
-  if (f.type === 'settlement' && canPay) return <div className="panel"><Foreclose ctx={ctx} loanId={loan.id} onSaved={onSaved} onClose={loan.status === 'active' ? () => setF({ ...f, type: 'auto', amount: '' }) : null} /></div>;
+  if (f.type === 'settlement' && canPay) return <div className="panel"><Foreclose ctx={ctx} loanId={loan.id} date={f.date || t} onSaved={onSaved} onClose={loan.status === 'active' ? () => setF({ ...f, type: 'auto', amount: '' }) : null} /></div>;
   if (done) return (
     <div className="panel">
       <div className="fok" role="status"><b>{T('Payment recorded · Receipt {0}', [done.receiptNo])}</b><span>{T('{0} from {1} on {2}', [inr(done.amountPaise), loan.client ? loan.client.name : '', dateText(done.date)])} · {T('principal {0}, interest {1}{2}', [inr(done.principalPaise), inr(done.interestPaise), done.advancePaise ? T(', advance {0}', [inr(done.advancePaise)]) : ''])}</span></div>
@@ -128,21 +130,19 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
           [T('Overdue'), od.overduePaise ? T('{0} · {1} days', [inr(od.overduePaise), od.daysOverdue]) : T('Nothing'), od.overduePaise ? 'neg' : 'pos'], b.advancePaise > 0 && [T('Advance held'), inr(b.advancePaise), 'pos'],
           [T('Next due'), loan.nextDue ? T('{0} · about {1}', [dateText(loan.nextDue.dueDate), inr(loan.nextDue.estimatePaise)]) : '–'], [T('Last payment'), dateText(b.lastPaymentDate)]]} />
         {canPay && <PaidSwitch L={L} notPaid={notPaid} onChange={v => { setErr(''); setNotPaid(v); }} />}
-        {canPay && notPaid && <>{err && <div className="alert" role="alert">{err}</div>}<NotPaidForm L={L} who={who} onWho={setWho} busy={busy} today={t} onSave={remark} /></>}
+        {canPay && <CollectionDate ctx={ctx} value={f.date} onChange={v => { setErr(''); setReview(false); setF({ ...f, date: v }); }} min={loan.disbursement && loan.disbursement.date} when={when} />}
+        {canPay && notPaid && <>{err && <div className="alert" role="alert">{err}</div>}<NotPaidForm L={L} who={who} onWho={setWho} busy={busy} today={t} blocked={!when.ready} saveText={when.ask ? sendText(L) : ''} onSave={remark} /></>}
         {canPay && !notPaid && <form className="fform" onSubmit={e => { e.preventDefault(); if (ok) setReview(true); }}>
           <fieldset className="fpills"><legend>{T('Payment for')}</legend>{PAY_TYPES.map(([k, txt, hint]) => <label key={k} className={f.type === k ? 'on' : ''} title={T(hint)}><input type="radio" name="ptype" checked={f.type === k} onChange={() => { setF({ ...f, type: k, tds: k === 'principal' ? '' : f.tds }); setReview(false); }} />{T(txt)}</label>)}</fieldset>
           <p className="sub">{T((PAY_TYPES.find(p => p[0] === f.type) || [])[2] || '')}</p>
           <label className="field"><span>{T('Amount received (₹)')}{' '}<i className="req">{T('required')}</i></span><input className="big" type="text" inputMode="decimal" value={f.amount} onChange={set('amount')} placeholder="0" autoFocus /></label>
           {f.type === 'manual' && <div className="frow"><label className="field">{T('To principal (₹)')}<input type="text" inputMode="decimal" value={f.principal} onChange={set('principal')} /></label><label className="field">{T('To interest (₹)')}<input type="text" inputMode="decimal" value={f.interest} onChange={set('interest')} /></label></div>}
           <fieldset className="fpills"><legend>{T('Paid by')}</legend>{MODES.map(([k, txt]) => <label key={k} className={f.mode === k ? 'on' : ''}><input type="radio" name="pmode" checked={f.mode === k} onChange={() => setF({ ...f, mode: k })} />{T(txt)}</label>)}</fieldset>
-          <div className="frow">
-            <label className="field">{T('Payment date')}<input type="date" value={f.date} max={t} min={loan.disbursement && loan.disbursement.date} onChange={set('date')} /></label>
-            {f.mode !== 'cash' && <label className="field">{T('Transaction reference')}<input type="text" value={f.reference} onChange={set('reference')} placeholder={T('UPI / UTR number')} maxLength={80} /></label>}
-          </div>
+          {f.mode !== 'cash' && <label className="field">{T('Transaction reference')}<input type="text" value={f.reference} onChange={set('reference')} placeholder={T('UPI / UTR number')} maxLength={80} /></label>}
           {f.type !== 'principal' && <label className="field">{T('TDS deducted by borrower (₹)')}<input type="text" inputMode="decimal" value={f.tds} onChange={set('tds')} placeholder={T('Optional')} /><small className="sub">{T('Only if they cut tax from the interest. Type the money received above, without this. The TDS clears the same interest, and goes to the TDS list to approve.')}</small></label>}
           <label className="field">{T('Remarks')}<input type="text" value={f.remarks} onChange={set('remarks')} maxLength={200} placeholder={T('Optional')} /></label>
           <CollectionPerson L={L} value={who} onChange={setWho} />
-          {!review && <div className="acts"><button className="btn pri big" disabled={!ok}>{T('Continue ›')}</button></div>}
+          {!review && <div className="acts"><button className="btn pri big" disabled={!ok || !when.ready}>{T('Continue ›')}</button></div>}
         </form>}
       </div>
       {!notPaid && <div className="panel" aria-live="polite">
@@ -162,7 +162,7 @@ function PayForm({ ctx, loan, canPay, type0, onSaved }) {
         {review && ok && <div className="fconfirmbox">
           <p><b>{T('Record {0} from {1} by {2} on {3}?', [inr(prev.amountPaise), loan.client ? loan.client.name : '', T(MODES.find(m => m[0] === f.mode)[1]), dateText(f.date)])}</b>{who.name && <> · {L(`collected by ${who.name}`, `வசூலித்தவர் ${who.name}`)}</>}</p>
           {err && <div className="alert" role="alert">{err}</div>}
-          <div className="acts"><button type="button" className="btn pri collect big" disabled={busy} onClick={submit}>{busy ? T('Saving…') : T('Confirm payment')}</button><button type="button" className="btn" disabled={busy} onClick={() => setReview(false)}>{T('‹ Change')}</button></div>
+          <div className="acts"><button type="button" className="btn pri collect big" disabled={busy || !when.ready} onClick={submit}>{busy ? T('Saving…') : when.ask ? sendText(L) : T('Confirm payment')}</button><button type="button" className="btn" disabled={busy} onClick={() => setReview(false)}>{T('‹ Change')}</button></div>
         </div>}
       </div>}
     </div>

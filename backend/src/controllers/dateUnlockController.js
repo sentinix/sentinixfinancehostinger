@@ -2,21 +2,23 @@
 const { DateUnlock } = require('../models');
 const { today, isDate } = require('../utils/dates');
 const { fail } = require('../utils/http');
-const { applyChange } = require('./investorController');
+const investors = require('./investorController'), finance = require('./financeController');
 
 // Who may ask for each business: its admins (collection and counter staff work on today only).
-const { ASKERS, canAsk } = require('../services/pastDate');
+const { ASKERS, canAsk, canSend } = require('../services/pastDate');
 const askable = user => Object.keys(ASKERS).filter(b => canAsk(user, b));
+// Whose own requests are shown: also a Cashier's, whose Finance entries of a past date are sent by the Collect form.
+const listable = user => Object.keys(ASKERS).filter(b => canAsk(user, b) || canSend(user, b));
 // What the screen shows: an approved request whose day has passed is 'expired'.
 // One approved for a change only is 'applied': the change is made and the date was never opened.
-const view = (x, t = today()) => ({ ...x, ...(x.change ? { change: { ...x.change, body: undefined } } : {}), _id: undefined, __v: undefined, tenantId: undefined, state: x.status === 'approved' && x.change ? 'applied' : x.status === 'approved' && x.validOn !== t ? 'expired' : x.status, usable: x.status === 'approved' && x.validOn === t });
+const view = (x, t = today()) => ({ ...x, ...(x.change ? { change: { ...x.change, body: undefined, who: undefined } } : {}), _id: undefined, __v: undefined, tenantId: undefined, state: x.status === 'approved' && x.change ? 'applied' : x.status === 'approved' && x.validOn !== t ? 'expired' : x.status, usable: x.status === 'approved' && x.validOn === t });
 
 // GET /date-unlocks?business=&state=: the Owner sees everyone's, anyone else their own; newest first.
 exports.list = async (req, res) => {
   const u = req.user, f = {}, business = String(req.query.business || '');
-  if (!u.isAdmin && !askable(u).length) fail('You do not have permission to do this', 403);
+  if (!u.isAdmin && !listable(u).length) fail('You do not have permission to do this', 403);
   if (business && !ASKERS[business]) fail('Unknown business');
-  f.business = business || { $in: u.isAdmin ? Object.keys(ASKERS) : askable(u) };   // requests of a business since removed (Vegetables) are not shown
+  f.business = business || { $in: u.isAdmin ? Object.keys(ASKERS) : listable(u) };   // requests of a business since removed (Vegetables) are not shown
   if (!u.isAdmin) f.requestedBy = u.username;
   const t = today(), rows = (await DateUnlock.find(f).sort({ createdAt: -1 }).limit(300).lean()).map(x => view(x, t));
   const state = String(req.query.state || '');
@@ -52,7 +54,8 @@ const answer = status => async (req, res) => {
     fail('This request has already been answered', 409);
   }
   if (done.change && status === 'approved') {
-    try { res.locals.audit = { ...(await applyChange(done.change, { username: done.requestedBy, id: done.requestedById, name: done.requestedByName || done.requestedName }, req.user.username)), reason: done.reason }; }
+    const asked = { username: done.requestedBy, id: done.requestedById, name: done.requestedByName || done.requestedName };
+    try { res.locals.audit = { ...(await (done.business === 'finance' ? finance.applyChange(done.change, asked, req) : investors.applyChange(done.change, asked, req.user.username))), reason: done.reason }; }
     catch (e) { await DateUnlock.updateOne({ id: done.id, status: 'approved' }, { $set: { status: 'pending', answeredBy: '', answeredOn: '', answer: '' } }); throw e; }
     return res.json(view(done, t));
   }

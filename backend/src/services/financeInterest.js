@@ -107,14 +107,15 @@ function stopIn(t, events, from, to) {
 
 // The interest of one 30-day cycle. A date is a position in the cycle, 0 to 30: how many of its days are used up at the end of that date. The first cycle counts
 // the day the loan is given as day 1; a later one starts the day after the last due date. Principal returned on a date still pays for that date, and the lower
-// balance counts from the next day, so no day is charged twice or left out.
+// balance counts from the next day, so no day is charged twice or left out. An event marked `sameDay` (a part of the principal returned, on receipts saved since the collection date was
+// added to Collect) lowers the balance from that very day: the old balance counts up to the day before. Returned on the cycle's last day, the whole cycle counts either way.
 function cycleInterest(t, events, p, r, out, minDays) {
   const first = p.periodNo === 1, used = d => Math.min(CYCLE_DAYS, diffDays(p.from, d) + (first ? 1 : 0));
   const stop = t.maturityDate && !t.accrueAfterMaturity && t.maturityDate < p.to ? (t.maturityDate < p.from ? 0 : used(t.maturityDate)) : CYCLE_DAYS;
   const back = e => first && e.date === p.from && e.deltaPaise < 0;   // returned the very day interest starts: that one day is charged
   let bal = events.reduce((n, e) => (e.date <= p.from && !back(e) ? n + e.deltaPaise : n), 0), at = 0;
   const parts = [], add = (to, b) => { const days = to - at; if (days > 0 && b > 0) { const last = parts[parts.length - 1]; if (last && last.bal === b) last.days += days; else parts.push({ bal: b, days }); } at = Math.max(at, to); };
-  for (const e of events.filter(x => back(x) || (x.date > p.from && x.date < p.to)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))) { add(Math.min(stop, used(e.date)), bal); bal += e.deltaPaise; }
+  for (const e of events.filter(x => back(x) || (x.date > p.from && x.date < p.to)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : (y.sameDay ? 1 : 0) - (x.sameDay ? 1 : 0)))) { add(Math.min(stop, used(e.date) - (e.sameDay ? 1 : 0)), bal); bal += e.deltaPaise; }
   add(stop, bal);
   const held = parts.reduce((n, x) => n + x.days, 0), extra = first && held > 0 ? Math.max(0, Math.min(CYCLE_DAYS, minDays) - held) : 0;
   out.coveredDays = held; out.chargedDays = held + extra;

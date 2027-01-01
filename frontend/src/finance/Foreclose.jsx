@@ -6,13 +6,14 @@ import { inr, dateText, finPath, MODES, amountText, requestId } from './fin.js';
 import { ErrorBox, Loading, may } from './ui.jsx';
 import { closingLink } from './reminder.js';
 import { T } from './i18n.js';
+import { Asked, CollectionDate, announceAsked, sendText, usePastDate } from './PastDate.jsx';
 
 // Close a loan early (foreclosure): the one closing form, opened from the loan, from Collect and from Collections. The server works out every figure for the
 // date chosen (POST /finance/loans/:id/allocate, type settlement); a later date shows what would be owed that day. Confirming records the receipt and closes the loan.
-export default function Foreclose({ ctx, loanId, onSaved, onClose }) {
+export default function Foreclose({ ctx, loanId, date = '', onSaved, onClose }) {
   const t = ctx.data.today, { L } = ctx, approver = may(ctx, 'financeapprove');
-  const [f, setF] = useState({ date: t, rebate: '', minDays: '', tds: '', mode: 'cash', reference: '' }), [who, setWho] = useState(ME);
-  const [res, setRes] = useState(null), [qErr, setQErr] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [done, setDone] = useState(null);
+  const [f, setF] = useState({ date: date || t, rebate: '', minDays: '', tds: '', mode: 'cash', reference: '' }), [who, setWho] = useState(ME);
+  const [res, setRes] = useState(null), [qErr, setQErr] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [done, setDone] = useState(null), [asked, setAsked] = useState(false), when = usePastDate(ctx, f.date);
   const rid = useRef(requestId()), seq = useRef(0);
   const set = k => e => { setF({ ...f, [k]: e.target.value }); setSure(false); setErr(''); };
   const bad = ['rebate', 'tds'].some(k => f[k].trim() !== '' && !amountText(f[k]));
@@ -24,6 +25,7 @@ export default function Foreclose({ ctx, loanId, onSaved, onClose }) {
       .then(r => { if (n !== seq.current) return; setRes(r); setQErr(r.settlement.error || ''); }, e => { if (n === seq.current) setQErr(e.message); }), res ? 200 : 0);
     return () => clearTimeout(timer);
   }, [f.date, f.rebate, f.minDays, f.tds, loanId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (asked) return <Asked ctx={ctx} date={f.date} onDone={() => { onSaved(); (onClose || ctx.closeSheet)(); }} />;
   if (done) return (
     <div className="fsheet">
       <div className="fok" role="status"><b>{T('Loan closed · Receipt {0}', [done.payment.receiptNo])}</b><span>{T('{0} from {1}', [inr(done.payment.amountPaise), done.client.name])} · {T('principal')}{' '}{inr(done.payment.closing.principalPaise)}, {T('interest')}{' '}{inr(done.payment.closing.interestPaise)}</span></div>
@@ -36,11 +38,12 @@ export default function Foreclose({ ctx, loanId, onSaved, onClose }) {
   const loan = res.loan, q = res.settlement.error ? null : res.settlement, z = q && q.cycle, ok = !!q && !qErr && q.payoffPaise > 0, later = f.date > t, cycle = loan.method === 'cycle30';
   const submit = async e => {
     e.preventDefault();
-    if (!ok || later || busy) return undefined;
+    if (!ok || later || busy || (when.ask && !when.ready)) return undefined;
     if (!sure) return setSure(true);
     setBusy(true); setErr('');
     try {
-      const r = await api(`/finance/loans/${loanId}/payments`, 'POST', { ...body(), amount: (q.payoffPaise / 100).toFixed(2), mode: f.mode, reference: f.mode === 'cash' ? '' : f.reference, ...personBody(who), requestId: rid.current });
+      const r = await api(`/finance/loans/${loanId}/payments`, 'POST', { ...body(), amount: (q.payoffPaise / 100).toFixed(2), mode: f.mode, reference: f.mode === 'cash' ? '' : f.reference, ...personBody(who), ...when.body, requestId: rid.current });
+      if (r.asked) { setAsked(true); announceAsked(); return setBusy(false); }
       setDone({ payment: r.payment, client: loan.client, loan: { loanNo: loan.loanNo }, business: ctx.data.settings ? ctx.data.settings.business : '' }); onSaved();
     } catch (x) { setErr(x.message); setSure(false); }
     return setBusy(false);
@@ -49,7 +52,7 @@ export default function Foreclose({ ctx, loanId, onSaved, onClose }) {
   return (
     <form className="fsheet fquick" onSubmit={submit}>
       <div className="fq-head"><div><small>{loan.loanNo} · {loan.client ? loan.client.name : ''}</small><h2>{T('Close Loan Early (Foreclosure)')}</h2></div></div>
-      <label className="field"><span><b>{T('Closing date')}</b></span><input type="date" value={f.date} min={loan.interestStartDate} onChange={set('date')} /></label>
+      <CollectionDate ctx={ctx} label={T('Closing date')} future value={f.date} min={loan.interestStartDate} onChange={v => set('date')({ target: { value: v } })} when={when} />
       {(approver || cycle) && <div className="frow">
         {approver && <label className="field">{T('Rebate / discount (₹)')}<input type="text" inputMode="decimal" value={f.rebate} onChange={set('rebate')} placeholder="0" /></label>}
         {approver && cycle && <label className="field">{T('Minimum interest days')}<input type="number" min="0" max="30" value={f.minDays} onChange={set('minDays')} placeholder={z ? String(z.minDays) : '0'} /></label>}</div>}
@@ -73,7 +76,7 @@ export default function Foreclose({ ctx, loanId, onSaved, onClose }) {
       </> : q && !qErr && <p className="note">{T('Nothing is left to receive on this loan. If an advance is held, refund it, then press Close Loan on the loan’s page.')}</p>}
       {sure && ok && <p className="note" role="status"><b>{T('{0} received and the loan closed?', [inr(q.payoffPaise)])}</b> {T('Press once more to save.')}</p>}
       {err && <div className="alert" role="alert">{err}</div>}
-      <div className="acts"><button className="btn pri collect" disabled={busy || !ok || later}>{busy ? T('Saving…') : sure ? T('Yes, close the loan') : T('Confirm Foreclosure')}</button>
+      <div className="acts"><button className="btn pri collect" disabled={busy || !ok || later || (when.ask && !when.ready)}>{busy ? T('Saving…') : when.ask ? (sure ? L('Yes, send it', 'ஆம், அனுப்பு') : sendText(L)) : sure ? T('Yes, close the loan') : T('Confirm Foreclosure')}</button>
         {onClose && <button type="button" className="btn fquiet" disabled={busy} onClick={onClose}>{T('Cancel')}</button>}</div>
     </form>
   );

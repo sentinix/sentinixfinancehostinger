@@ -839,7 +839,6 @@ export default {
  "Close Early": "முன்கூட்டியே முடி",
  "Close Loan Early (Foreclosure)": "கடனை முன்கூட்டியே முடி",
  "{0} is still to be paid.": "{0} இன்னும் செலுத்த வேண்டும்.",
- "Another date or a split by hand ›": "வேறு தேதி அல்லது தொகையைப் பிரிக்க ›",
  "Minimum interest days when a loan is closed early": "கடனை முன்கூட்டியே முடித்தால் குறைந்தபட்ச வட்டி நாட்கள்",
  "For the 30-day cycle only. 0 charges the exact days. 15 charges a loan closed on day 3 for 15 days; after day 15 it is the exact days again.": "30 நாள் முறைக்கு மட்டும். 0 என்றால் சரியான நாட்களுக்கு மட்டும் வட்டி. 15 என்றால் 3-ம் நாளில் முடித்தாலும் 15 நாள் வட்டி; 15 நாளுக்குப் பின் சரியான நாட்கள்.",
  "Choose the closing date.": "முடிக்கும் தேதியைத் தேர்ந்தெடுக்கவும்.",

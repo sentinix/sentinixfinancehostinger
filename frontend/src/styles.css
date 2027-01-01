@@ -1267,6 +1267,7 @@ button.fstat{font:inherit;text-align:left;cursor:pointer} .fhome .fstat.late{bor
 .fremind{display:flex;flex-direction:column} .fremind>div{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)} .fremind>div>span:first-child{flex:1;min-width:0} .fremind small{display:block;color:var(--muted)} .fremind .r{text-align:right} .fremind .neg{color:var(--bad)} .fremind small.pos{color:var(--good)}
 .btn.fquiet.fquiet.fquiet{--btn:var(--bg-surface);--btn-hover:var(--sunk);--btn-ink:var(--ink);border-color:var(--field-line,var(--line))!important}
 .fquick .field small.neg{color:var(--bad)}
+.fq-date{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px} .fq-date .field{flex:0 1 220px;margin:0} .fq-date .wide{flex:1 0 100%} .fq-date small{color:var(--muted)} .fq-date .field input{width:100%} .fq-sum{display:block;color:var(--muted);font-weight:400}
 @media (max-width:760px){.fin .fstats.fhome{grid-template-columns:1fr 1fr;gap:10px} .fhome .fstat{padding:12px} .fhome .fstat b{font-size:20px}}
 
 /* ---- Cash & Bank Management, the first screen: three balances, then today's money in and out */

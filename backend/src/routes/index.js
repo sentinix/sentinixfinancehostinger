@@ -309,7 +309,7 @@ r.post('/finance/loans/:id/adjustments', fApprove, bodyDate('finance', 'Adjustme
 r.post('/finance/adjustments/:id/reverse', fReverse, recordDate('finance', 'FinAdjustment', 'id', 'Reversing adjustments'), fin.reverseAdjustment);
 r.get('/finance/loans/:id/ledger', fRead, fin.loanLedger);
 r.post('/finance/loans/:id/allocate', fRead, fin.allocatePreview);
-r.post('/finance/loans/:id/payments', fCollect, bodyDate('finance', 'Receipts'), fin.recordPayment);
+r.post('/finance/loans/:id/payments', fCollect, fin.recordPayment);   // a past date: the controller sends it to the Owner
 r.get('/finance/payments', fRead, fin.listPayments);
 r.get('/finance/payments/:id/receipt', fRead, fin.receipt);
 r.post('/finance/payments/:id/reverse', fReverse, recordDate('finance', 'FinPayment', 'id', 'Reversing receipts'), fin.reversePayment);

@@ -10,6 +10,8 @@ const NAME = { chit: 'Chit', finance: 'Finance', investors: 'Investor Borrowings
 const ASKERS = { chit: ['auction'], finance: ['finance', 'financeapprove'], investors: ['invborrow'], cash: ['cashentry', 'expenses'] };
 const held = (user, business) => !user.isAdmin && (['chit', 'investors'].includes(business) || ['MANAGER', 'CASHIER'].includes(user.role));
 const canAsk = (user, business) => held(user, business) && user.role !== 'CASHIER' && ASKERS[business].some(k => user.permissions.includes(k));
+// A Finance receipt or Not paid remark of an earlier day goes to the Owner by itself (controllers/financeController.js), a Cashier's too: that one entry is approved, the date stays closed.
+const canSend = (user, business) => business === 'finance' && held(user, business) && user.permissions.includes('financecollect');
 const dmy = d => d.split('-').reverse().join('-');
 
 async function dateAllowed(user, business, date) {
@@ -38,4 +40,4 @@ const superAdmin = (req, res, next) => { if (!req.user || !req.user.isAdmin) fai
 // Express middleware: the Owner, or the Manager ('correct') for an entry of today or of a day the Owner approved.
 const correct = (model, param, what, dateOf) => { const check = recordDate('chit', model, param, what, dateOf);
   return async (req, res, next) => { if (!req.user.isAdmin && !req.user.permissions.includes('correct')) fail('Only the Owner can change or reverse this', 403, { code: 'super_admin' }); await check(req, res, next); }; };
-module.exports = { NAME, ASKERS, canAsk, dateAllowed, assertDate, bodyDate, recordDate, superAdmin, correct };
+module.exports = { NAME, ASKERS, canAsk, canSend, dateAllowed, assertDate, bodyDate, recordDate, superAdmin, correct };

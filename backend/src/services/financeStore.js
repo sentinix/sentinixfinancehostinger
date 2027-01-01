@@ -152,6 +152,16 @@ function monthlyInterest(loan, payments, today, lessPaise = 0) {
   return I.interestFor({ ...t, maturityDate: '' }, events, Math.max(1, I.periodAt(t, today)) + 1).amountPaise;
 }
 
+// What returning `principalPaise` on `date` does to the interest: recalcPaise, the change to interest already charged (a date inside a cycle that has since ended), and the
+// interest that falls due next. Nothing is written. records: posted up to `today`.
+function returnEffect(loan, records, principalPaise, date, today) {
+  const t = termsOf(loan), sameDay = principalPaise < B.balances(loan, records).principalOutPaise;
+  const payments = principalPaise > 0 ? [...records.payments, { kind: 'receipt', status: 'posted', date, principalPaise, sameDay }] : records.payments;
+  const recalcPaise = principalPaise > 0 ? planSync(loan, { ...records, payments }, today).recalcs.reduce((s, r) => s + r.deltaPaise, 0) : 0;
+  const i = I.interestFor(t, B.principalEvents(loan, payments), Math.max(1, I.periodAt(t, today)));
+  return { recalcPaise, next: i.coveredDays > 0 ? { from: i.showFrom, dueDate: i.to, estimatePaise: i.amountPaise, formula: i.formula } : null };
+}
+
 // Everything a screen shows about one loan today.
 function loanView(loan, records, today, settings, client) {
   const t = termsOf(loan), events = B.principalEvents(loan, records.payments);
@@ -181,4 +191,4 @@ function loanView(loan, records, today, settings, client) {
     rate: t.rates && t.rates.length ? [...t.rates].sort((a, b) => b.fromPeriod - a.fromPeriod)[0] : null };
 }
 
-module.exports = { financeSettings, nextNo, termsOf, recordsOf, withLock, planSync, syncLocked, syncLoan, syncAll, settlementQuote, monthlyInterest, loanView, accrualDoc, useAdvance };
+module.exports = { financeSettings, nextNo, termsOf, recordsOf, withLock, planSync, syncLocked, syncLoan, syncAll, settlementQuote, monthlyInterest, returnEffect, loanView, accrualDoc, useAdvance };
