@@ -181,13 +181,13 @@ async function plan(b, pays, q, key, entryId) {
   const date = dateOf(blank(q.date) ? today() : q.date, 'date paid');
   if (b.status !== 'active') fail('This borrowing is reversed', 409);
   if (date < b.startDate) fail('The money was borrowed after this date');
-  const s = V.standing(b, entryId === undefined ? pays : pays.filter(x => x.date <= date), date), principalPaise = amount(q.principal, 'the principal returned');
+  const known = entryId === undefined ? pays : pays.filter(x => x.date <= date), s = V.standing(b, known, date), principalPaise = amount(q.principal, 'the principal returned');
   const held = V.standing(b, pays, today()).leftPaise;   // a payment dated earlier cannot return what a later one already did
   if (principalPaise > Math.min(held, s.leftPaise)) fail(held > 0 ? `Only ₹${(held / 100).toLocaleString('en-IN')} of principal is left to return` : 'All the principal is already returned');
-  const fillPaise = V.interestToFill(s, principalPaise), interestPaise = q.interest == null ? fillPaise : amount(q.interest, 'the interest'), tds = await S.tdsFor({ b, date, interestPaise, key, entryId });
+  const fillPaise = V.interestToFill(b, known, s, principalPaise, date), interestPaise = q.interest == null ? fillPaise : amount(q.interest, 'the interest'), tds = await S.tdsFor({ b, date, interestPaise, key, entryId });
   const tdsPaise = q.tds == null ? tds.tdsPaise : amount(q.tds, 'the TDS');
   if (tdsPaise > interestPaise) fail('The TDS cannot be more than the interest');
-  return { date, principalPaise, interestPaise, tdsPaise, fillPaise, s, tds };
+  return { date, principalPaise, interestPaise, tdsPaise, fillPaise, s, tds, known };
 }
 
 // The challan date of a payment's own TDS, '' when it is not deposited.
@@ -200,7 +200,7 @@ exports.quote = async (req, res) => {
   const b = await one(req.params.id), all = await paysOf(b.id), old = req.query.edit ? all.find(x => x.id === String(req.query.edit) && x.status === 'posted') || fail('No such payment', 404) : null, pays = old ? all.filter(x => x !== old) : all, now = V.termsAt(b, blank(req.query.date) ? today() : text(req.query.date, 10));
   const p = await plan(b, pays, req.query, old ? S.SOURCE + old.id : 'new', old ? old.tdsEntryId : undefined), leftPaise = p.s.leftPaise - p.principalPaise, { sources, ...tds } = p.tds;
   res.json({ date: p.date, principalPaise: p.principalPaise, interestPaise: p.interestPaise, tdsPaise: p.tdsPaise, fillPaise: p.fillPaise, payPaise: p.interestPaise - p.tdsPaise + p.principalPaise, standing: p.s, tds,
-    owedPaise: Math.max(0, p.s.duePaise + (leftPaise <= 0 ? p.s.runningPaise : 0) - p.s.aheadPaise), after: { leftPaise, fullPaise: V.fullCycle(leftPaise, now.rateBp), payoutPaise: V.payout(now, leftPaise) },
+    owedPaise: V.withReturn(b, p.known, p.principalPaise, p.date).duePaise, split: V.splitOf(b, p.known, p.principalPaise, p.date), after: { leftPaise, fullPaise: V.fullCycle(leftPaise, now.rateBp), payoutPaise: V.payout(now, leftPaise) },
     ...(old ? { deposited: await depositedOn(old), alsoIn: await alsoIn(old) } : {}) });
 };
 
