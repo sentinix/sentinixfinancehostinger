@@ -18,6 +18,9 @@ const investorBorrowingSchema = new Schema({
   // How often the interest is paid: at the end of every 30-day cycle, or every day (rateBp ÷ 30 a day). Borrowings recorded before the choice have none and are monthly.
   payoutFrequency: { type: String, enum: ['DAILY', 'MONTHLY_30D'], default: 'MONTHLY_30D' },
   rateUnit: { type: String, enum: ['month', 'day'], default: 'month' },   // how the rate was typed; day: % a day, kept in rateBp × 30
+  // The rate and schedule above count from termsFrom ('': from the start). Changed from a later date, the earlier ones stay here, oldest first, each from its own date, so interest before the change stays as it was.
+  termsFrom: { type: String, default: '' },
+  pastTerms: { type: [{ _id: false, from: String, rateBp: Number, rateUnit: String, payoutFrequency: String }], default: undefined },
   startDate: { type: String, required: true, match: DATE },
   mode: { type: String, enum: ['cash', 'bank'], required: true },   // how it was received; bank: bank or UPI
   reference: { type: String, default: '', maxlength: 80 },

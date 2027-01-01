@@ -355,10 +355,11 @@ r.get('/investors/ledger', iRead, inv.ledger);
 r.get('/investors/borrowings/:id', iRead, inv.get);
 r.get('/investors/borrowings/:id/quote', iWrite, inv.quote);
 r.post('/investors/borrowings', iWrite, bodyDate('investors', 'Borrowings', 'startDate'), inv.create);
-r.put('/investors/borrowings/:id', iWrite, recordDate('investors', 'InvestorBorrowing', 'id', 'Changes to borrowings', x => x.startDate), inv.update);
-r.post('/investors/borrowings/:id/reverse', iWrite, recordDate('investors', 'InvestorBorrowing', 'id', 'Reversing borrowings', x => x.startDate), inv.reverse);
+r.put('/investors/borrowings/:id', iWrite, inv.update);                     // changing or reversing an entry of an earlier day: the Owner at once, anyone else through Approvals (checked inside)
+r.post('/investors/borrowings/:id/reverse', iWrite, inv.reverse);
 r.post('/investors/borrowings/:id/payments', iWrite, bodyDate('investors', 'Payments'), inv.pay);
-r.post('/investors/payments/:id/reverse', iWrite, recordDate('investors', 'InvestorPayment', 'id', 'Reversing payments'), inv.reversePayment);
+r.put('/investors/payments/:id', iWrite, inv.editPayment);
+r.post('/investors/payments/:id/reverse', iWrite, inv.reversePayment);
 
 // ---- Expenses (what the business spends): signed in AND the 'expenses' permission
 r.get('/expenses/daybook', can('expenses', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect'), expenses.daybook);   // Varavu & Outward report: all the money only for a login that may see the cash

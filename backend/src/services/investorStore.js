@@ -16,10 +16,12 @@ async function investorTxns(date) {
 
 // The TDS on `interestPaise` paid to the investor of borrowing b on `date`: the register's own rule (tdsSuggest), over all the interest paid to them in the tax year, from here and from
 // the Expenses menu. The payment that crosses the limit also carries the tax on what was paid before it. key: the payment's own.
-async function tdsFor({ b, date, interestPaise, key }) {
+// entryId: the payment's own entry when it is being corrected; the payment and that entry are left out of what was there before.
+async function tdsFor({ b, date, interestPaise, key, entryId = '' }) {
   const inYear = { $gte: G.yearStart(date), $lte: G.yearEnd(date) }, all = await InvestorBorrowing.find().sort({ _id: 1 }).lean(), who = V.investorKeys(all).get(b.id);
-  const [mine, own, fin, entries, off] = await Promise.all([investorTxns(inYear), Expense.find({ date: inYear }).lean(), FinExpense.find({ date: inYear, status: 'posted' }).lean(), TdsEntry.find({ status: 'posted', date: inYear, side: 'payable', kind: 'interest' }).lean(), TdsDismissal.find({ year: T.yearOf(date) }).lean()]);
+  const [paid, own, fin, standing, off] = await Promise.all([investorTxns(inYear), Expense.find({ date: inYear }).lean(), FinExpense.find({ date: inYear, status: 'posted' }).lean(), TdsEntry.find({ status: 'posted', date: inYear, side: 'payable', kind: 'interest' }).lean(), TdsDismissal.find({ year: T.yearOf(date) }).lean()]);
   const spent = (k, x, business, amountPaise) => ({ key: k, side: 'payable', kind: 'interest', business, date: x.date, party: x.payee, who, amountPaise, ref: x.category, pan: b.pan }), same = x => G.kindOf(x.category, x.payee, x.note) === 'interest' && nameKey(x.payee) === who;
+  const mine = paid.filter(x => x.key !== key), entries = standing.filter(x => !entryId || x.id !== entryId);
   const before = [...mine.filter(x => x.who === who), ...own.filter(same).map(x => spent('expense:' + x.id, x, x.module || 'common', Math.round(x.amount * 100))), ...fin.filter(same).map(x => spent('finexpense:' + x.id, x, 'finance', x.amountPaise))];
   const paidPaise = before.reduce((t, x) => t + x.amountPaise, 0), limitPaise = G.limitOf('interest', T.yearOf(date)), usual = T.usual('interest', date, b.pan);
   const none = { year: T.yearOf(date), paidPaise, limitPaise, crossed: paidPaise + interestPaise > limitPaise, rateBp: usual.rateBp, section: usual.section, tdsPaise: 0, grossPaise: 0, sources: [], earlierPaise: 0 };
