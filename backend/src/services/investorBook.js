@@ -1,6 +1,7 @@
 // Investor Borrowings: what is owed to each investor, worked out from the borrowing and its payments. Pure (no database), integer paise.
 // Every cycle is 30 dates, the first day counted: borrowed on 1 Jan, the first is 1 to 30 Jan, due on 30 Jan, the next 31 Jan to 1 Mar. A full cycle is exactly principal × rate; part of
-// one is by the day ÷ 30. The sums are the loans' (./financeInterest, method 'cycle30'), whose own first cycle ends a day later (15 Dec to 14 Jan); see termsOf. Principal returned inside a cycle lowers the interest from the next day. Rounded to the rupee.
+// one is by the day ÷ 30. The sums are the loans' (./financeInterest, method 'cycle30'), whose own first cycle ends a day later (15 Dec to 14 Jan); see termsOf. Principal returned inside a cycle lowers the interest from that very day: the old principal
+// counts up to the day before. Returned on the cycle's last day, the day its interest falls due, the whole cycle counts. Rounded to the rupee.
 'use strict';
 const I = require('./financeInterest');
 const { nameKey } = require('./clientLedger');
@@ -13,18 +14,20 @@ const posted = list => list.filter(p => p.status === 'posted');
 // date: the borrowing's first cycle is the engine's FIRST one.
 const FIRST = 2, eve = b => addDays(b.startDate, -1);
 const termsOf = b => ({ method: 'cycle30', principalPaise: b.principalPaise, interestStartDate: addDays(eve(b), -I.CYCLE_DAYS), rates: [{ fromPeriod: 1, rateBp: b.rateBp, ratePeriod: 'month' }], precision: 'rupee', rounding: 'half_up' });
-const eventsOf = (b, pays) => [{ date: eve(b), deltaPaise: b.principalPaise }, ...posted(pays).filter(p => p.principalPaise > 0).map(p => ({ date: p.date, deltaPaise: -p.principalPaise }))];
+const lastOfCycle = (b, date) => (I.diffDays(b.startDate, date) + 1) % I.CYCLE_DAYS === 0;
+// The engine counts the day of a return on the old principal, so a return is given to it a day early, except on a cycle's last day.
+const eventsOf = (b, pays) => [{ date: eve(b), deltaPaise: b.principalPaise }, ...posted(pays).filter(p => p.principalPaise > 0).map(p => ({ date: isDaily(b) || lastOfCycle(b, p.date) ? p.date : addDays(p.date, -1), deltaPaise: -p.principalPaise }))];
 const fullCycle = (principalPaise, rateBp) => { const b = { principalPaise, rateBp, startDate: '2026-01-01' }; return I.interestFor(termsOf(b), eventsOf(b, []), FIRST).amountPaise; };
 
-// Paid every day (payoutFrequency DAILY): one day's interest is principal × the 30-day rate ÷ 30, to the paisa, due from the day after the money came. Principal returned on a date still earns that date, as in a cycle; returned the very day it came, one day is paid.
+// Paid every day (payoutFrequency DAILY): one day's interest is principal × the 30-day rate ÷ 30, to the paisa, due from the day after the money came. The interest due on a date is for the day before it, so principal returned on a date lowers what falls due from the next date on; returned the very day it came, nothing is paid.
 const isDaily = b => b.payoutFrequency === 'DAILY';
 const dayInterest = (principalPaise, rateBp) => roundDiv(BigInt(Math.max(0, principalPaise)) * BigInt(rateBp), 300000n, 'half_up');
-// Every day whose interest is due by `date`: [{ showFrom, to (the day), amountPaise }]. A day is earned on the principal held at the end of the day before; the first day, on all of it.
+// Every day whose interest is due by `date`: [{ showFrom, to (the day), amountPaise }]. A day is earned on the principal held at the end of the day before.
 function dailyPeriods(b, ev, date) {
   const back = ev.filter(e => e.deltaPaise < 0).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)), out = [];
-  let held = b.principalPaise, i = 0;   // after: days before these terms were daily too, so the first day is like any other
+  let held = b.principalPaise, i = 0;
   for (let to = addDays(b.startDate, 1); to <= date; to = addDays(to, 1)) {
-    if (out.length || b.after) while (i < back.length && back[i].date < to) held += back[i++].deltaPaise;
+    while (i < back.length && back[i].date < to) held += back[i++].deltaPaise;
     if (held <= 0) break;
     out.push({ showFrom: to, to, day: true, amountPaise: dayInterest(held, b.rateBp) });
   }
@@ -37,7 +40,7 @@ function stretches(b, pays) {
   const past = b.pastTerms || [], all = [...past, { from: b.termsFrom, rateBp: b.rateBp, rateUnit: b.rateUnit, payoutFrequency: b.payoutFrequency }];
   if (!past.length) return [{ ...b, until: '', pays }];
   const back = posted(pays);
-  return all.map((t, i) => { const startDate = i ? t.from : b.startDate; return { ...b, rateBp: t.rateBp, rateUnit: t.rateUnit, payoutFrequency: t.payoutFrequency, startDate, until: i + 1 < all.length ? all[i + 1].from : '', after: i > 0 && isDaily(all[i - 1]),
+  return all.map((t, i) => { const startDate = i ? t.from : b.startDate; return { ...b, rateBp: t.rateBp, rateUnit: t.rateUnit, payoutFrequency: t.payoutFrequency, startDate, until: i + 1 < all.length ? all[i + 1].from : '',
     principalPaise: b.principalPaise - sum(back.filter(p => p.date < startDate), p => p.principalPaise), pays: back.filter(p => p.date >= startDate) }; });
 }
 const upTo = (list, date) => { const on = list.filter(s => s.startDate <= date); return on.length ? on : list.slice(0, 1); };
@@ -67,8 +70,8 @@ function termStarts(b, pays, date) {
 function earnedIn(b, pays, date) {
   const t = termsOf(b), ev = eventsOf(b, pays), left = I.balanceOn(ev, date);
   if (isDaily(b)) {
-    const done = dailyPeriods(b, ev, date), first = date === b.startDate && !b.after, to = addDays(date, 1);
-    return { done, duePaise: sum(done, p => p.amountPaise), runningPaise: first ? dayInterest(b.principalPaise, b.rateBp) : 0, runningDays: first ? 1 : 0, next: { showFrom: to, to, amountPaise: dayInterest(first ? b.principalPaise : left, b.rateBp) } };
+    const done = dailyPeriods(b, ev, date), to = addDays(date, 1);
+    return { done, duePaise: sum(done, p => p.amountPaise), runningPaise: 0, runningDays: 0, next: { showFrom: to, to, amountPaise: dayInterest(left, b.rateBp) } };
   }
   const done = I.duePeriods(t, ev, date).slice(FIRST - 1), k = date < b.startDate ? 0 : I.periodAt(t, date), next = I.interestFor(t, ev, Math.max(FIRST, k));
   if (!k) return { done, duePaise: 0, runningPaise: 0, runningDays: 0, next };
@@ -91,7 +94,7 @@ function nextDue(b, e, leftPaise, aheadPaise) {
 function standing(b, pays, date) {
   const list = posted(pays), e = earned(b, pays, date), now = termsAt(b, date);
   const interestPaidPaise = sum(list, p => p.interestPaise), leftPaise = b.principalPaise - sum(list, p => p.principalPaise), held = Math.max(0, leftPaise), fullPaise = fullCycle(held, now.rateBp);
-  // With no principal left nothing more is earned, so the days up to the last return are owed at once.
+  // With no principal left nothing more is earned, so the days before the last return are owed at once.
   const owed = e.duePaise + (leftPaise > 0 ? 0 : e.runningPaise) - interestPaidPaise, duePaise = Math.max(0, owed), aheadPaise = Math.max(0, -owed);
   let paid = interestPaidPaise, since = '';
   for (const p of e.done) { if (paid < p.amountPaise) { since = p.to; break; } paid -= p.amountPaise; }
@@ -101,10 +104,22 @@ function standing(b, pays, date) {
 }
 const payout = (b, principalPaise) => (isDaily(b) ? dayInterest(principalPaise, b.rateBp) : fullCycle(principalPaise, b.rateBp));
 
+// The standing on `date` once `principalPaise` more is returned that day, before any interest is paid with it.
+const withReturn = (b, pays, principalPaise, date) => standing(b, [...pays, { status: 'posted', date, principalPaise, interestPaise: 0, tdsPaise: 0 }], date);
+// A cycle in which principal goes back on `date`: { from, before (days on the old principal), after (days on what is left), to, amountPaise (the cycle's whole interest) }; again: principal already
+// went back in this cycle, so the days before are not all on one principal. null for a daily
+// one, on a cycle's last day, or when nothing is left.
+function splitOf(b, pays, principalPaise, date) {
+  const hyp = [...pays, { status: 'posted', date, principalPaise, interestPaise: 0, tdsPaise: 0 }], n = earned(b, hyp, date).next;
+  if (!(principalPaise > 0) || isDaily(termsAt(b, date)) || n.showFrom > date || n.amountPaise <= 0) return null;
+  const before = I.diffDays(n.showFrom, date);
+  return { from: n.showFrom, before, after: I.CYCLE_DAYS - before, to: n.to, amountPaise: n.amountPaise, again: posted(pays).some(p => p.principalPaise > 0 && p.date >= n.showFrom && p.date <= n.to) };
+}
+
 // The interest to fill in for a payment on `date`: what is owed; all the principal going back, also the days of the running cycle; nothing owed yet, the next cycle's or day's interest.
-function interestToFill(s, principalPaise) {
+function interestToFill(b, pays, s, principalPaise, date) {
   const all = s.leftPaise > 0 && principalPaise >= s.leftPaise;
-  if (all) return Math.max(0, s.duePaise + s.runningPaise - s.aheadPaise);
+  if (all) return withReturn(b, pays, principalPaise, date).duePaise;
   return s.duePaise > 0 || !s.next ? s.duePaise : principalPaise > 0 ? 0 : s.next.amountPaise;
 }
 
@@ -132,13 +147,13 @@ function ledgerLines(b, pays, date, from = '') {
   // Days paid ahead are named too, so the days to come are listed as far as the money reaches.
   const ahead = daily && !closed && now.amountPaise > 0 ? Math.min(3660, Math.ceil(Math.max(0, sum(list, p => p.interestPaise) - e.duePaise) / now.amountPaise)) : 0;
   const coming = Array.from({ length: Math.max(0, ahead - 1) }, (_, i) => { const to = addDays(now.to, i + 1); return { ...now, showFrom: to, to, running: true }; });
-  const cycles = [...e.done, { ...now, amountPaise: closed ? e.runningPaise : now.amountPaise, running: !closed }, ...coming].filter(c => c.amountPaise > 0).map(c => ({ ...c, to: closed && closed < c.to ? closed : c.to })).map(c => (c.showFrom > c.to ? { ...c, showFrom: c.to } : c));
+  const cycles = [...e.done, { ...now, amountPaise: closed ? e.runningPaise : now.amountPaise, running: !closed }, ...coming].filter(c => c.amountPaise > 0).map(c => (closed && closed < c.to ? { ...c, on: closed, to: addDays(closed, -1) } : c));
   let k = 0, used = 0;
   const covered = paise => { const hit = []; let n = paise; while (n > 0 && k < cycles.length) { const take = Math.min(n, cycles[k].amountPaise - used); if (take > 0) hit.push(cycles[k]); n -= take; used += take; if (used >= cycles[k].amountPaise) { k++; used = 0; } } return hit.length ? { from: hit[0].showFrom, to: hit[hit.length - 1].to } : {}; };
   const paid = [...list].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)).flatMap(p => { const at = { ...base, paymentId: p.id, date: p.date, ref: p.voucherNo, mode: p.mode, reference: p.reference, note: p.note };
     return [p.interestPaise > 0 && { ...at, kind: 'interest', interestPaise: p.interestPaise, tdsPaise: p.tdsPaise, ...covered(p.interestPaise) }, p.principalPaise > 0 && { ...at, kind: 'principal', principalPaise: p.principalPaise }].filter(Boolean); });
   return [{ ...base, kind: 'borrowed', date: b.startDate, ref: b.no, inPaise: b.principalPaise, mode: b.mode, reference: b.reference, note: b.note },
-    ...inRuns(cycles.filter(c => !c.running), new Set([...list.map(p => p.date), ...(from ? [addDays(from, -1)] : [])])).map(c => ({ ...base, kind: 'due', date: c.to, from: c.showFrom, to: c.to, days: c.days || 0, duePaise: c.amountPaise })), ...paid].sort(byDate);
+    ...inRuns(cycles.filter(c => !c.running), new Set([...list.map(p => p.date), ...(from ? [addDays(from, -1)] : [])])).map(c => ({ ...base, kind: 'due', date: c.on || c.to, from: c.showFrom, to: c.to, days: c.days || 0, duePaise: c.amountPaise })), ...paid].sort(byDate);
 }
 // Days in a row with the same interest as one; a cycle stays a line of its own. stops: the dates a line must end on.
 function inRuns(days, stops) {
@@ -154,4 +169,4 @@ function inRuns(days, stops) {
 const ORDER = { borrowed: 0, due: 1 };
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (ORDER[a.kind] ?? 2) - (ORDER[b.kind] ?? 2));
 
-module.exports = { termsAt, termStarts, isDaily, payout, ledgerLines, byDate, standing, earned, fullCycle, interestToFill, investorKeys, posted };
+module.exports = { withReturn, splitOf, termsAt, termStarts, isDaily, payout, ledgerLines, byDate, standing, earned, fullCycle, interestToFill, investorKeys, posted };
