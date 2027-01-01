@@ -55,7 +55,7 @@ function CodeStep({ L, tempToken, onSignedIn, onBack }) {
     <button type="button" className="btn pri big" autoFocus onClick={() => onSignedIn(low.user)}>{L('Continue', 'தொடர்')}</button></>;
   return <>
     <div><h2 className="auth-title">{backup ? L('Enter a recovery code', 'மீட்புக் குறியீட்டை உள்ளிடவும்') : L('Enter the 6-digit code', '6 இலக்கக் குறியீட்டை உள்ளிடவும்')}</h2>
-      <p className="sub">{backup ? L('One of the 8 codes you saved when you turned the authenticator app on. Each works once.', 'அங்கீகாரச் செயலியை இயக்கியபோது சேமித்த 8 குறியீடுகளில் ஒன்று. ஒவ்வொன்றும் ஒரு முறை மட்டும்.') : L('Open Google Authenticator on your phone and type the code for Nellai Fruits Finance.', 'போனில் Google Authenticator-ஐத் திறந்து Nellai Fruits Finance குறியீட்டை உள்ளிடவும்.')}</p></div>
+      <p className="sub">{backup ? L('One of the 8 codes you saved when you turned the authenticator app on. Each works once.', 'அங்கீகாரச் செயலியை இயக்கியபோது சேமித்த 8 குறியீடுகளில் ஒன்று. ஒவ்வொன்றும் ஒரு முறை மட்டும்.') : L('Open Google Authenticator on your phone and type the code shown for your login.', 'போனில் Google Authenticator-ஐத் திறந்து உங்கள் உள்நுழைவின் குறியீட்டை உள்ளிடவும்.')}</p></div>
     {error && <div className="alert" role="alert">{error}</div>}
     <form className="grid" style={{ gap: 14 }} onSubmit={e => { e.preventDefault(); if (!busy) send(code); }}>
       <label className="field">{backup ? L('Recovery code', 'மீட்புக் குறியீடு') : L('Code', 'குறியீடு')}
