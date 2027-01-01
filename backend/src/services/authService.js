@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
-const { KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR } = require('../config/permissions');
+const { KEYS, ADMIN_ROLE_ID, MANAGER_ROLE_ID, DEFAULT_ROLES, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR, MAIN_ROLES, mainRoleOf, landingOf, withViews } = require('../config/permissions');
 const { Role, User, Migration } = require('../models');
 const { fail } = require('../utils/http');
 
@@ -22,7 +22,20 @@ function validatePassword(pw, username) {
 }
 
 const signToken = user => jwt.sign({ sub: user.id, v: user.tokenVersion || 0 }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN });
-const verifyToken = token => jwt.verify(token, env.JWT_SECRET);
+// A token with a purpose (the 5-minute one between the password and the authenticator code) is never a session.
+const verifyToken = token => { const c = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }); if (c.purpose) throw new Error('Not a session'); return c; };
+const signTempToken = user => jwt.sign({ sub: user.id, v: user.tokenVersion || 0, purpose: '2fa' }, env.JWT_SECRET, { expiresIn: '5m' });
+const verifyTempToken = token => { const c = jwt.verify(String(token || ''), env.JWT_SECRET, { algorithms: ['HS256'] }); if (c.purpose !== '2fa') throw new Error('Not a sign-in in progress'); return c; };
+
+// The session lives in an HTTP-only cookie: page scripts can never read it, and the browser never sends it with a request from another site.
+const COOKIE = 'nf_session';
+const cookieOptions = req => ({ httpOnly: true, sameSite: 'strict', path: '/api', secure: req.secure || env.NODE_ENV === 'production' || /^https:/i.test(req.get('origin') || '') });
+const setSession = (req, res, user) => { const token = signToken(user); res.cookie(COOKIE, token, { ...cookieOptions(req), expires: new Date(jwt.decode(token).exp * 1000) }); };
+const clearSession = (req, res) => res.clearCookie(COOKIE, cookieOptions(req));
+function sessionOf(req) {
+  for (const part of String(req.headers.cookie || '').split(';')) { const i = part.indexOf('='); if (i > 0 && part.slice(0, i).trim() === COOKIE) return part.slice(i + 1).trim(); }
+  return '';
+}
 
 // The Administrator role always has every permission, including ones added in later versions.
 // A Field Collector holds only the collect permission of each business chosen on the user (when the user is given).
@@ -33,7 +46,7 @@ const permissionsOf = (role, user) => (!role ? [] : role.id === ADMIN_ROLE_ID ? 
 // What the browser is told about the signed-in user.
 function publicUser(user, role) {
   return {
-    id: user.id, name: user.name, username: user.username, collector: user.collector || '',
+    id: user.id, name: user.name, username: user.username, identifier: user.identifier || user.username, role: mainRoleOf(user.roleId), landing: landingOf(user.roleId), twoFactorEnabled: !!user.twoFactorEnabled, collector: user.collector || '',
     roleId: user.roleId, roleName: role ? role.name : 'No role', isAdmin: user.roleId === ADMIN_ROLE_ID,
     permissions: permissionsOf(role, user), mustChangePassword: !!user.mustChangePassword,
     collectorOnly: isFieldCollector(role), collectFor: isFieldCollector(role) ? Object.keys(COLLECT_FOR).filter(b => (user.collectFor || []).includes(b)) : []
@@ -45,16 +58,37 @@ const randomPassword = () => crypto.randomBytes(9).toString('base64').replace(/[
 // Default roles and, on an empty users collection, the first administrator.
 // The default roles of the current organization (call inside a tenant: a request, or runWithTenant). A new organization starts with these.
 async function ensureDefaultRoles() {
+  await mainRoles();
   for (const r of DEFAULT_ROLES) {
     // A role the owner already made under the same name is left alone (names are unique), rather than stopping the server.
     if (!(await Role.exists({ id: r.id })) && !(await Role.exists({ name: r.name }))) await Role.create(r);
   }
-  await Role.updateOne({ id: ADMIN_ROLE_ID }, { $set: { permissions: KEYS, system: true } }); // keep the admin role complete
-  await Role.updateOne({ id: ADMIN_ROLE_ID, name: 'Administrator' }, { $set: { name: 'Super Admin' } }); // renamed in Phase 11
+}
+
+// Owner, Manager and Cashier are the same in every organization and on every start. The Owner is the role that was called Super Admin (same people, same id); a Manager role
+// the owner had changed goes to these permissions, and what it had is kept in the 'main-roles' migration. Another role already using one of the names is renamed, not touched otherwise.
+async function mainRoles() {
+  for (const { id } of Object.values(MAIN_ROLES)) {
+    const def = DEFAULT_ROLES.find(r => r.id === id), other = await Role.findOne({ name: def.name, id: { $ne: id } }).lean();
+    if (other) {
+      let name = `${def.name} (older)`;
+      for (let n = 2; await Role.exists({ name }); n++) name = `${def.name} (older ${n})`;
+      await Role.updateOne({ id: other.id }, { $set: { name } });
+    }
+    await Role.updateOne({ id }, { $set: { name: def.name, description: def.description, permissions: def.permissions, system: id === ADMIN_ROLE_ID } }, { upsert: true });
+  }
+}
+// Profit & Loss, TDS, the internal interest reference and the partner accounts got their own permissions. Once, in every organization: a role that could see them before still can.
+async function splitViewsOnce() {
+  if (await Migration.exists({ _id: 'main-roles' })) return;
+  const was = await Role.findOne({ id: MANAGER_ROLE_ID }).lean();
+  for (const r of await Role.find({ id: { $nin: [...Object.values(MAIN_ROLES).map(x => x.id), FIELD_COLLECTOR_ROLE_ID] } }).lean()) await Role.updateOne({ id: r.id }, { $set: { permissions: withViews(r.permissions) } });
+  await Migration.create({ _id: 'main-roles', note: { managerBefore: was ? { name: was.name, permissions: was.permissions } : null } });
 }
 
 // Default roles and, on an empty users collection, the first administrator. Runs for the first organization (see prepareDatabase).
 async function ensureAuthSetup() {
+  await splitViewsOnce();
   await ensureDefaultRoles();
   await grantAllShopsOnce();
   await grantReportsOnce();
@@ -63,6 +97,7 @@ async function ensureAuthSetup() {
   await financeAndChitAdminOnce();
   await grantPropertyOnce();
   await cashModuleOnce();
+  await mainRoles();   // after the one-time grants above: they add to the Manager role
   if (await User.exists({})) return;
   const generated = !env.ADMIN_PASSWORD;
   const password = generated ? randomPassword() : validatePassword(env.ADMIN_PASSWORD);
@@ -93,7 +128,7 @@ async function grantReportsOnce() {
   await Migration.create({ _id: 'reports' });
 }
 
-// Property management arrived after roles already existed. Once, on upgrade: the Finance (& Chit) admin roles get it (the Super Admin has everything).
+// Property management arrived after roles already existed. Once, on upgrade: the Finance (& Chit) admin roles get it (the Owner has everything).
 async function grantPropertyOnce() {
   if (await Migration.exists({ _id: 'property' })) return;
   await Role.updateMany({ id: { $ne: ADMIN_ROLE_ID }, permissions: { $all: ['finance', 'financeapprove', 'users'] } }, { $addToSet: { permissions: { $each: ['property', 'propertyview'] } } });
@@ -132,7 +167,7 @@ async function financeAndChitAdminOnce() {
 }
 
 // Cash Management (Actual cash in hand) was added after the roles existed. Once, on upgrade: the Finance & Chit Admin gets all of it, the Manager can view, enter and
-// count cash, and the Accountant can view it (nothing taken away; the Super Admin always holds every permission).
+// count cash, and the Accountant can view it (nothing taken away; the Owner always holds every permission).
 async function cashModuleOnce() {
   if (await Migration.exists({ _id: 'cash-module' })) return;
   for (const id of ['finadmin', 'manager', 'accountant']) {
@@ -142,4 +177,4 @@ async function cashModuleOnce() {
   await Migration.create({ _id: 'cash-module' });
 }
 
-module.exports = { hashPassword, checkPassword, DUMMY_HASH, validatePassword, signToken, verifyToken, permissionsOf, publicUser, randomPassword, ensureAuthSetup, ensureDefaultRoles };
+module.exports = { signTempToken, verifyTempToken, setSession, clearSession, sessionOf, hashPassword, checkPassword, DUMMY_HASH, validatePassword, signToken, verifyToken, permissionsOf, publicUser, randomPassword, ensureAuthSetup, ensureDefaultRoles };

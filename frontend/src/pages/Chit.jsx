@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SearchSelect from '../components/SearchSelect.jsx';
-import { isSuperAdmin } from '../utils/superAdmin.js';
+import { canCorrect, isSuperAdmin } from '../utils/superAdmin.js';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { Head } from '../components/parts.jsx';
@@ -17,7 +17,7 @@ import { companyPath } from '../chit/company.js';
 import { sheetPath } from '../chit/monthSheet.js';
 import ChitReports from './ChitReports.jsx';
 import { REPORTS_PATH, interestRefPath } from '../chit/reports.js';
-import { MODULES, moduleOf } from '../chit/menu.js';
+import { firstOpen, MODULES, moduleOf } from '../chit/menu.js';
 import { ChitPending, ChitStanding } from './ChitAnalysis.jsx';
 import ChitGroupDues from './ChitGroupDues.jsx';
 import ChitHome from './ChitHome.jsx';
@@ -105,7 +105,7 @@ export default function Chit({ ctx }) {
   // Quick Collect, on Chit home; the other screens have + Collect Installment in the heading.
   const find = onHome && members && <div className="chit-find" style={{ margin: 0 }}><MemberPicker L={L} members={collectable(members)} value="" suggestEmpty={false} label={L('Quick Collect', 'விரைவு வசூல்')} placeholder={L('Type a name or phone number to open their dues and collect', 'பெயர் அல்லது போன் நம்பரை டைப் செய்யுங்கள்: நிலுவையும் வசூலும் திறக்கும்')} onPick={id => id && navigate(memberCollectPath(id))} /></div>;
   const bar = <div className="chit-quick" role="navigation" aria-label={L('Chit menu', 'சீட்டு மெனு')}>
-    {MODULES.map(m => <Link key={m.key} to={m.pages[0][0]} className={m.section === 'daily' ? 'on-bar' : undefined} aria-current={mod === m ? 'page' : undefined}>{L(m.en, m.ta)}</Link>)}
+    {MODULES.filter(m => firstOpen(ctx.allows, m)).map(m => <Link key={m.key} to={firstOpen(ctx.allows, m)[0]} className={m.section === 'daily' ? 'on-bar' : undefined} aria-current={mod === m ? 'page' : undefined}>{L(m.en, m.ta)}</Link>)}
   </div>;
   const barBelow = onHome && PHONE && !error;   // Chit home opens on Quick Collect and its figures: on a phone the menu buttons come under them
   return (
@@ -118,8 +118,8 @@ export default function Chit({ ctx }) {
       </Head>
       {error && <div className="alert" role="alert">{error}</div>}
       {!barBelow && bar}
-      {mod && !mod.ownTabs && mod.pages.length > 1 && !onNew && !openId && <div className="group-tabs chit-tabs" role="navigation" aria-label={L(mod.en, mod.ta)}>
-        {mod.pages.map(([to, en, ta]) => <Link key={to} to={to} aria-current={path === to ? 'page' : undefined}>{L(en, ta)}</Link>)}</div>}
+      {mod && !mod.ownTabs && mod.pages.filter(p => ctx.allows(p[0])).length > 1 && !onNew && !openId && <div className="group-tabs chit-tabs" role="navigation" aria-label={L(mod.en, mod.ta)}>
+        {mod.pages.filter(p => ctx.allows(p[0])).map(([to, en, ta]) => <Link key={to} to={to} aria-current={path === to ? 'page' : undefined}>{L(en, ta)}</Link>)}</div>}
       {!groups || !members ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p>
         : onNew ? <ChitGroupNew L={L} groups={groups} reload={load} toast={ctx.toast} />
         : onReports ? <ChitReports ctx={ctx} groups={groups} members={members} canEdit={canEdit} />
@@ -134,8 +134,8 @@ export default function Chit({ ctx }) {
         : onCompany ? <ChitCompany L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} tab={search.get('t') || 'register'} auctionId={search.get('a') || ''} onNav={(t, id) => navigate(companyPath(t, id), { replace: true })} />
         : onSheet ? <ChitSheet L={L} groups={groups} groupId={search.get('g') || ''} month={Number(search.get('m')) || 0} onPick={(id, m) => navigate(sheetPath(id, m), { replace: true })} />
         : onGroupDues ? <ChitGroupDues L={L} onCollect={id => navigate(memberCollectPath(id))} />
-        : onDues ? <ChitDues L={L} refInterest={canEdit ? interestRefPath() : ''} business={ctx.data.settings.business} onCollect={id => navigate(memberCollectPath(id))} />
-        : onMemberPay ? <div className="grid" style={{ gap: 14 }}><div className="hs-top"><CollectSwitch L={L} by="member" /><HandoverLink ctx={ctx} module="chit" /></div><MemberCollect L={L} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>
+        : onDues ? <ChitDues L={L} refInterest={canEdit && ctx.can('interestref') ? interestRefPath() : ''} business={ctx.data.settings.business} onCollect={id => navigate(memberCollectPath(id))} />
+        : onMemberPay ? <div className="grid" style={{ gap: 14 }}><div className="hs-top"><CollectSwitch L={L} by="member" /><HandoverLink ctx={ctx} module="chit" /></div><MemberCollect L={L} links={ctx.allows('/chit/reports')} members={members} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} memberId={memberParam} onPick={id => navigate(memberCollectPath(id), { replace: true })} /></div>
         : onCollection ? <CollectionView ctx={ctx} L={L} groups={groups} canEdit={canEdit} canCollect={canCollect} toast={ctx.toast} onPick={(id, m) => navigate(collectionPath(id, m), { replace: true })} onPlan={p => navigate(collectionPlanPath(p), { replace: true })} />
         : onAuction ? <AuctionView L={L} groups={groups} canEdit={canEdit} toast={ctx.toast} onPick={(id, m) => navigate(auctionPath(id, m), { replace: true })} />
         : onMembers ? <MembersView L={L} groups={groups} members={members} canEdit={canEdit} reload={load} toast={ctx.toast} />
@@ -198,7 +198,7 @@ function CollectionView({ ctx, L, groups, canEdit, canCollect, toast, onPick, on
     {!chosen && <h2>{L('Choose a group', 'குழுவைத் தேர்ந்தெடுங்கள்')}</h2>}
     <GroupPicker L={L} groups={list} value={chosen ? chosen.id : ''} onPick={id => onPick(id)} action={L('Collect', 'வசூல்')} autoFocus={false}
       renderList={q => <CollectGroups L={L} groups={list} dues={dues} failed={failed} q={q} canCollect={canCollect} onPick={id => onPick(id)} />} />
-    {chosen && <><p className="note">{groupLineT(L, chosen)}</p><GroupTabs L={L} id={chosen.id} at="collection" /></>}
+    {chosen && <><p className="note">{groupLineT(L, chosen)}</p>{ctx.allows('/chit/auction') && <GroupTabs L={L} id={chosen.id} at="collection" />}</>}
   </div>;
   const everyone = chosen ? null : failed && !dues ? <p className="neg" role="alert">{L('The members could not be loaded. Open the page again.', 'உறுப்பினர்களை ஏற்ற முடியவில்லை. பக்கத்தை மீண்டும் திறக்கவும்.')}</p>
     : <CollectMembers L={L} dues={dues} reload={loadDues} plan={plan} onPlan={onPlan} canCollect={canCollect} canEdit={canEdit} toast={toast} />;
@@ -455,7 +455,7 @@ function Exits({ L, group, canEdit, toast, onChanged }) {
           <td className={'l ' + (x.status === 'held' && x.refundStatus === 'pending' ? 'neg' : x.refundStatus === 'paid' ? 'pos' : 'sub')}>{refundT(L, x)}{x.status === 'reversed' && x.reverseReason ? ` · ${x.reverseReason}` : ''}</td>
           <td>{canEdit && x.status === 'held' && x.refundStatus === 'pending' && <span className="row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
             <button type="button" className="btn sm pri" onClick={() => { setAct({ id: x.id, what: 'pay' }); setF(v => ({ ...v, date: localToday() })); }}>{L('Mark refund paid', 'செலுத்தியதாகக் குறி')}</button>
-            {isSuperAdmin() && <button type="button" className="btn sm" onClick={() => { setAct({ id: x.id, what: 'undo' }); setF(v => ({ ...v, reason: '' })); }}>{L('Undo', 'திரும்பப் பெறு')}</button>}</span>}</td></tr>
+            {canCorrect() && <button type="button" className="btn sm" onClick={() => { setAct({ id: x.id, what: 'undo' }); setF(v => ({ ...v, reason: '' })); }}>{L('Undo', 'திரும்பப் பெறு')}</button>}</span>}</td></tr>
           {act && act.id === x.id && <tr><td colSpan="5" className="l" style={{ background: 'var(--sunk)' }}>
             {act.what === 'pay' ? <div className="row" style={{ alignItems: 'end' }}>
               <label>{L('Paid by', 'செலுத்திய முறை')}<select value={f.mode} onChange={e => setF(v => ({ ...v, mode: e.target.value }))}>{['cash', 'upi', 'bank'].map(m => <option key={m} value={m}>{modeT(L, m)}</option>)}</select></label>

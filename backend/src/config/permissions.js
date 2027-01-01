@@ -29,6 +29,12 @@ const PERMISSIONS = [
   { key: 'property', label: 'Property: all operations', hint: 'Properties, renters, agreements (daily or monthly rent and maintenance), rent and deposit collection, move-out settlement, repair expenses and reports' },
   { key: 'propertyview', label: 'Property: view only', hint: 'See properties, renters, agreements, what is pending and the reports, but change nothing' },
   { key: 'expenses', label: 'Expenses', hint: 'Record what the business spends (rent, salaries, electricity…) and see it in reports' },
+  { key: 'varavu', label: 'Varavu & Outward: enter today\'s money', hint: 'Type money in and out of today under its ledger head (never a partner or investor head). Someone who approves cash approves it' },
+  { key: 'plview', label: 'Profit & Loss', hint: 'See the profit and loss of Chit and Finance, commission, interest earned and the company fund' },
+  { key: 'tds', label: 'TDS', hint: 'See the TDS register. Changing it also needs the Chit or Finance permission' },
+  { key: 'interestref', label: 'Internal Interest Ref. (1.5%)', hint: 'See the internal late interest reference report' },
+  { key: 'partners', label: 'Partner Accounts', hint: 'See and enter the partner accounts (EX-ANNA, EX-ANNI…) by name. Without it, whoever sees the cash sees only the amounts' },
+  { key: 'correct', label: 'Correct auctions and payouts', hint: 'Correct or reverse auctions, payouts and other dated Chit entries of today; an earlier day needs the Owner\'s approval' },
   { key: 'schemes', label: 'Schemes', hint: 'Create, edit and delete schemes' },
   { key: 'masters', label: 'Masters', hint: 'Blocks, collectors and payment modes' },
   { key: 'settings', label: 'Business settings', hint: 'Business name, late fee, receipt prefix' },
@@ -54,11 +60,26 @@ const ADMIN_ROLE_ID = 'admin';
 const FIELD_COLLECTOR_ROLE_ID = 'fieldcollector';
 const COLLECT_FOR = { chit: 'chitcollect', finance: 'financecollect' };
 
-// Roles created on first start. The Administrator role is locked and always holds every permission.
+// The three main roles. Each is fixed: its name and permissions are these on every start, whatever was saved before (services/authService.js mainRoles).
+// landing: the screen that opens after sign-in. Every other role (older ones and those made on the Roles screen) opens Today.
+const MANAGER_ROLE_ID = 'manager', CASHIER_ROLE_ID = 'cashier';
+const MAIN_ROLES = { OWNER: { id: ADMIN_ROLE_ID, landing: '/today' }, MANAGER: { id: MANAGER_ROLE_ID, landing: '/cash' }, CASHIER: { id: CASHIER_ROLE_ID, landing: '/chit/collection' } };
+const mainRoleOf = roleId => Object.keys(MAIN_ROLES).find(k => MAIN_ROLES[k].id === roleId) || '';
+const landingOf = roleId => (MAIN_ROLES[mainRoleOf(roleId)] || { landing: '/today' }).landing;
+// Profit & Loss, TDS, the internal interest reference and the partner accounts used to come with the wider permissions. A role that could see them keeps them.
+function withViews(perms) {
+  const any = list => list.some(k => perms.includes(k)), cash = BUSINESS_KEYS.chit.filter(k => k.startsWith('cash')), money = any([...BUSINESS_KEYS.finance, ...BUSINESS_KEYS.chit.filter(k => !k.startsWith('cash'))]);
+  return [...new Set([...perms, ...(money ? ['plview', 'tds'] : []), ...(perms.includes('auction') ? ['interestref'] : []), ...(any(cash) ? ['partners'] : []), ...(any(['cashentry', 'cashapprove']) ? ['varavu'] : [])])];
+}
+
+// Roles created on first start. The Owner role is locked and always holds every permission.
 const DEFAULT_ROLES = [
-  { id: ADMIN_ROLE_ID, name: 'Super Admin', description: 'Full access, including users, roles, configuration and final settlement', permissions: KEYS, system: true },
-  { id: 'manager', name: 'Manager', description: 'Runs the office: members, handover, day close, masters',
-    permissions: ['collect', 'void', 'allshops', 'members', 'handover', 'dayclose', 'auction', 'cashview', 'cashentry', 'cashcount', 'expenses', 'schemes', 'masters', 'reports', 'audit'], system: false },
+  { id: ADMIN_ROLE_ID, name: 'Owner', description: 'Full access, including users, roles, configuration and final settlement', permissions: KEYS, system: true },
+  { id: MANAGER_ROLE_ID, name: 'Manager', description: 'Runs the office: auctions, payouts, loans, investor borrowings, profit and loss, TDS, agent handovers and day closing. Earlier days need the Owner\'s approval',
+    permissions: ['collect', 'void', 'allshops', 'members', 'handover', 'dayclose', 'auction', 'chitcollect', 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect', 'finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports',
+      'invborrow', 'invborrowview', 'expenses', 'varavu', 'plview', 'tds', 'correct', 'schemes', 'masters', 'reports'], system: false },
+  { id: CASHIER_ROLE_ID, name: 'Cashier', description: 'Today\'s counter work: Chit and Finance receipts, not paid remarks, and daily Varavu / Outward entries',
+    permissions: ['chitcollect', 'financecollect', 'expenses', 'varavu'], system: false },
   { id: 'accountant', name: 'Accountant', description: 'Reviews ledgers, reconciles collections and payouts, manages expenses',
     permissions: ['auctionread', 'auctionpayout', 'cashview', 'expenses', 'reports', 'audit', 'allshops'], system: false },
   { id: 'agent', name: 'Collection Agent', description: 'Sees Chit collections and receipts',
@@ -79,6 +100,6 @@ const DEFAULT_ROLES = [
   { id: 'collector', name: 'Collector', description: 'Collects payments in the market', permissions: ['collect'], system: false },
   { id: FIELD_COLLECTOR_ROLE_ID, name: 'Field Collector', description: 'Separate login: only takes payments and sees dues, for the businesses chosen on the user (Chit, Finance)',
     permissions: Object.values(COLLECT_FOR), system: false }
-];
+].map(r => (mainRoleOf(r.id) || r.id === FIELD_COLLECTOR_ROLE_ID ? r : { ...r, permissions: withViews(r.permissions) }));
 
-module.exports = { PERMISSIONS, KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, BUSINESS_KEYS, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR };
+module.exports = { PERMISSIONS, KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, BUSINESS_KEYS, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR, MANAGER_ROLE_ID, CASHIER_ROLE_ID, MAIN_ROLES, mainRoleOf, landingOf, withViews };

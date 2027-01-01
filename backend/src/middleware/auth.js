@@ -1,18 +1,25 @@
 // Every route after /auth/login needs a valid token. requirePermission() then checks the role.
 const { Role, User, Tenant } = require('../models');
 const { DEFAULT_TENANT_ID, runWithTenant } = require('../services/tenancy');
-const { verifyToken, publicUser } = require('../services/authService');
+const { verifyToken, publicUser, sessionOf } = require('../services/authService');
 const { HttpError } = require('../utils/http');
 const OH = require('../services/officeHours');
+const env = require('../config/env');
 
 // Routes a user may still call while they are being made to change a temporary password.
+// A change is taken only from this app's own pages: the browser says where a request comes from, and a page on any other site cannot change that.
+function sameSiteOnly(req, res, next) {
+  const from = req.get('sec-fetch-site');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && from && !['same-origin', 'none'].includes(from) && !env.CORS_ORIGIN.includes(req.get('origin') || '')) throw new HttpError('This request came from another website', 403);
+  next();
+}
 const ALLOWED_BEFORE_PASSWORD_CHANGE = ['/auth/me', '/auth/password', '/auth/logout-all'];
 
 async function requireAuth(req, res, next) {
-  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
-  if (!m) throw new HttpError('Please sign in', 401);
+  const token = sessionOf(req);   // the HTTP-only cookie, and nothing else
+  if (!token) throw new HttpError('Please sign in', 401);
   let claims;
-  try { claims = verifyToken(m[1]); } catch (e) {
+  try { claims = verifyToken(token); } catch (e) {
     throw new HttpError(e.name === 'TokenExpiredError' ? 'Your session has ended. Please sign in again.' : 'Please sign in', 401);
   }
   const user = await User.findOne({ id: claims.sub }).lean();
@@ -55,4 +62,4 @@ async function requireDeletePassword(req, res, next) {
   res.status(403).json({ error: given ? 'Wrong delete password' : 'Enter the delete password to delete this', code: 'delete_password', wrong: !!given });
 }
 
-module.exports = { requireAuth, requirePermission, requireDeletePassword };
+module.exports = { sameSiteOnly, requireAuth, requirePermission, requireDeletePassword };

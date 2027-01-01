@@ -37,7 +37,7 @@ export default function GroupPicker({ groups, value, onPick, action = 'Open', re
             style={{ width: '100%', textTransform: 'none', letterSpacing: 0, fontSize: 15, color: 'var(--ink)' }}
             onFocus={() => { setOpen(true); if (chosen) setQ(''); }} onChange={e => { setQ(e.target.value); setOpen(true); }} onKeyDown={key} />
         </label>
-        {chosen && !open && <button type="button" className="btn sm" style={{ position: 'absolute', right: 6, bottom: 6 }} aria-label={L('Clear the group', 'குழுவை நீக்கு')} onClick={() => { onPick(''); setQ(''); setOpen(true); }}>×</button>}
+        {chosen && !open && <button type="button" className="btn sm combo-clear" style={{ position: 'absolute', right: 6, bottom: 6 }} aria-label={L('Clear the group', 'குழுவை நீக்கு')} onClick={() => { onPick(''); setQ(''); setOpen(true); }}>×</button>}
         {open && q && <ul role="listbox" style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 30, margin: '2px 0 0', padding: 4, listStyle: 'none',
           background: 'var(--bg-elevated)', border: '1px solid var(--line)', borderRadius: 8, boxShadow: 'var(--shadow-lift)', maxHeight: 320, overflowY: 'auto' }}>
           {list.map((g, i) => <li key={g.id} role="option" aria-selected={i === at} onMouseDown={e => { e.preventDefault(); pick(g); }} onMouseEnter={() => setAt(i)}

@@ -132,7 +132,7 @@ async function companyWinsOnce() {
 
 // The Vegetables business was removed from the app. Once, on upgrade, in every organization: its roles go, and every other role, Field Collector and
 // home-access setting loses only its Vegetables part. Nobody's login is deleted: a person whose only role was a Vegetables one keeps the login with
-// 'No role' (it opens nothing) until the Super Admin gives another role on Users. The Vegetables records (veg… collections) are NOT deleted: they stay in
+// 'No role' (it opens nothing) until the Owner gives another role on Users. The Vegetables records (veg… collections) are NOT deleted: they stay in
 // the database and in the full backup. What was taken away is kept in the 'removedvegetables' collection, so it can be put back by hand.
 const VEG_ROLE_IDS = ['vegadmin', 'veghead', 'vegmanager', 'vegpurchaser', 'vegsales', 'vegcounter', 'vegdesk', 'vegcollector'];
 async function removeVegetablesOnce() {

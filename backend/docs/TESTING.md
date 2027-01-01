@@ -34,7 +34,7 @@ Run one backend file: `node --test test/chit-book-api.test.js`. Files that need 
 | Chit extra auctions (two or more auctions in a month: cash in hand entered for an extra winner, off the Final report from the next day, paid back through the month with no winner, Collection report agreeing, reverse) | `chit-cash-in-hand.test.js` | `chit-final-report.test.js` |
 | Cash Management, Actual cash in hand (only confirmed cash: pending payouts, unpaid dues, UPI and bank never add; a record with no payment mode verified once and counted once; opening, daily count, surplus / shortage, approval, reopening with its history, carry from the verified count, cash to and from the bank, pending entries, monthly and scheme figures, permissions; the Final report unchanged) | `cash-in-hand-calc.test.js`, `cash-in-hand-api.test.js` | `cash-in-hand.test.js` |
 | Property management (properties, renters, monthly and daily agreements with maintenance, deposit and rent receipts, pending, move-out settlement, repair expenses, reports, permissions) | `prop-api.test.js` | `prop-book.test.js` |
-| Past dates and edits (Chit: only the Super Admin changes or reverses groups, members, auctions, payouts; the Chit admin corrects today's payments; an earlier day needs a Super Admin approval for that date, usable that day by the one who asked; collectors today only.) | `past-date.test.js` | – |
+| Past dates and edits (Chit: only the Owner changes or reverses groups, members, auctions, payouts; the Chit admin corrects today's payments; an earlier day needs an Owner approval for that date, usable that day by the one who asked; collectors today only.) | `past-date.test.js` | – |
 | Chit Final report (month collected since the auction, excess, discontinued places, company-taken auctions, dues, total = left − dues, grand total = total − that day's payouts); auctions taken by the company (kept payout, paying later winners from it, safeguards, marking an existing auction and undoing it) | `chit-final-report.test.js` | `chit-final-report.test.js` |
 | Chit Full report (day's chain collection − dues − payout, excess payments then company fund, excess, shortage after auction and its funding, company auctions, common fund, checks) | `chit-full-report.test.js` | `chit-full-report.test.js` |
 | Chit company auctions ("Is company" member, several wins, settlement entries, allocation, interest, realized / expected loss, reports, upgrade of the one-win index) | `chit-company.test.js`, `chit-company-api.test.js` | `chit-company.test.js` |
@@ -61,15 +61,21 @@ Run one backend file: `node --test test/chit-book-api.test.js`. Files that need 
 Use a test group, not live data, or a copy of the database.
 
 1. `GET /api/health` answers `{"ok":true}`.
-2. Sign in as Super Admin. Roles shows Super Admin, Manager, Accountant, Collection Agent, Viewer.
+2. Sign in as Owner. Users & Roles → Roles shows Owner, Manager and Cashier (fixed), then the others.
 3. Chit → Groups → **+ New group**: create a group in the three steps (3 months, commission 3%, each new bid up by ₹2,500; **Minimum bid** fills in the commission amount, follows it, and can be raised), then add 3 members (or import them from Excel). In the bidding room the commission is filled in and a raise below ₹2,500 or a first bid below the minimum bid is refused. An auction below the commission is refused, except when **Taken by the company** is ticked: it then saves with no dividend, and the commission is only the auction amount. On step 3 (and in Group settings) **Auction dates** can each be changed: a date moved past the next month's takes the later months along, the last one is the group's end, and the first auction of a long past month is dated its own date.
 4. Monthly auction: record month 1 as a company chit and month 2 as an auction; the figures match the calculator.
 5. Collection: collect a part payment and a full payment; print the receipt; move an excess to the next month.
 6. Reverse the part payment with a reason; the member's balance returns.
-7. Pay out: the amber guarantor banner shows and the payout is refused until a guarantor is recorded and verified (a group with the check on: it is off for a new group until ticked, a next round keeps its group's choice, and the Super Admin can turn it off in the banner). Then record the winner's payout in two parts; a third over the net payable is refused.
+7. Pay out: the amber guarantor banner shows and the payout is refused until a guarantor is recorded and verified (a group with the check on: it is off for a new group until ticked, a next round keeps its group's choice, and the Owner can turn it off in the banner). Then record the winner's payout in two parts; a third over the net payable is refused.
 8. Payments report: the group's months, members, history, payouts and profit and loss agree with steps 4–7.
 9. Activity → Audit trail: steps 3–7 appear with the right user, action and reason.
 10. Sign in as Viewer: the same group is visible, no buttons that change anything, and a direct API write (try `POST /api/chit/groups`) answers 403.
+
+### Roles and authenticator app (10 minutes, on a copy of the database)
+
+1. My account → Authenticator app → Set up: scan the QR code, type the code, save the recovery codes. Sign out and in again: the code is asked for, then Today opens. A recovery code works once.
+2. Sign in as Manager: Cash Management opens. Save an expense dated yesterday: refused. Ask under Approvals, approve as Owner, save again: accepted.
+3. Sign in as Cashier: Chit Collection opens. `/client-ledger`, `/investors` and `/cash` go back to it, and `GET /api/investors` answers 403.
 
 ### Finance smoke test (10 minutes, on a copy of the database)
 
@@ -88,8 +94,9 @@ Use a test group, not live data, or a copy of the database.
 
 | Role | Must be able to | Must not be able to |
 |---|---|---|
-| Super Admin | everything, including users, roles, configuration, final settlement | edit or remove audit records; edit the Super Admin role |
-| Manager | Chit groups, members, auctions, collections, payouts, reports | manage users or roles |
+| Owner | everything, including users, roles, configuration, final settlement | edit or remove audit records; edit the Owner role |
+| Manager | Chit, Finance, Investor Borrowings, Profit & Loss, TDS, handovers, day closing | manage users or roles, see partner account names or the internal interest reference, change an earlier day without approval |
+| Cashier | today's Chit and Finance receipts, Not paid remarks, Varavu / Outward | see Profit & Loss, TDS, internal interest reference, Investor Borrowings or partner accounts; change an earlier day |
 | Accountant | read Chit groups and reports, expenses, reports | create groups, record auctions, collections or payouts |
 | Collection Agent | see Chit groups, collections and receipts | change groups or auctions, record collections or payouts, see the audit trail |
 | Viewer | read permitted records and reports | any change (the API answers 403) |

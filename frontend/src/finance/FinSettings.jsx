@@ -65,7 +65,7 @@ export default function FinSettings({ ctx }) {
       <div className="panel"><h2>{T('Interest posting')}</h2><p className="sub">{T('Interest is charged automatically on each due date whenever the Finance screens are opened. Press this to post everything due up to today now (it never charges a period twice).')}</p>
         {canPost && <div className="acts"><button type="button" className="btn" onClick={post}>{T('Post interest due up to today')}</button></div>}</div>
       <div className="panel"><h2>{T('Users, roles and permissions')}</h2>
-        <p className="sub">{T('Finance roles: Finance Manager (everything in Finance), Collection Staff (records payments and receipts), Read-only Auditor (sees everything, changes nothing). Accountant and Viewer read Finance and its reports. Super Admin has everything.')}</p>
+        <p className="sub">{T('Finance roles: Finance Manager (everything in Finance), Collection Staff (records payments and receipts), Read-only Auditor (sees everything, changes nothing). Accountant and Viewer read Finance and its reports. Owner has everything.')}</p>
         <div className="acts">{may(ctx, 'users') && <Link className="btn" to="/users">{T('Users')}</Link>}{may(ctx, 'roles') && <Link className="btn" to="/roles">{T('Roles and permissions')}</Link>}{may(ctx, 'audit') && <Link className="btn" to="/activity">{T('Audit trail')}</Link>}</div>
       </div>
     </>

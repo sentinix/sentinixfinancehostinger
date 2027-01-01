@@ -14,7 +14,7 @@ export default function GuarantorCheck({ L, groupId, member, guarantor: g, neede
     try { await api(`/chit/groups/${groupId}/guarantors/${member.id}`, 'PUT', f); setOpen(false); await onSaved(); if (onClose) onClose(); } catch (e) { setError(e.message); }
     setBusy(false);
   };
-  // The check is each group's own choice, so the Super Admin can turn it off right where it stops them.
+  // The check is each group's own choice, so the Owner can turn it off right where it stops them.
   const turnOff = async () => {
     if (busy || !window.confirm(L('Turn off the guarantor check for this group? Every winner in this group can then be paid without a guarantor. You can turn it on again in Group settings.', 'இந்த குழுவுக்கு ஜாமீன்தாரர் சரிபார்ப்பை நிறுத்தவா? இந்த குழுவின் எல்லா வெற்றியாளர்களுக்கும் ஜாமீன்தாரர் இல்லாமல் பணம் வழங்கலாம். குழு அமைப்புகளில் மீண்டும் இயக்கலாம்.'))) return;
     setBusy(true); setError('');
@@ -36,7 +36,7 @@ export default function GuarantorCheck({ L, groupId, member, guarantor: g, neede
           {(onClose || g.verified) && <button type="button" className="btn sm quiet" disabled={busy} onClick={() => (onClose ? onClose() : setOpen(false))}>{L('Cancel', 'ரத்து செய்')}</button>}</div></>}
       {needed && !g.verified && (canEdit && isSuperAdmin()
         ? <div className="row"><span className="sub">{L('No guarantor needed in this group?', 'இந்த குழுவுக்கு ஜாமீன்தாரர் தேவையில்லையா?')}</span><button type="button" className="btn sm quiet" disabled={busy} onClick={turnOff}>{L('Turn off the check for this group', 'இந்த குழுவுக்குச் சரிபார்ப்பை நிறுத்து')}</button></div>
-        : <span className="sub">{L('If this group does not need a guarantor, the Super Admin can turn the check off here or in Group settings.', 'இந்த குழுவுக்கு ஜாமீன்தாரர் தேவையில்லை என்றால், சூப்பர் அட்மின் இங்கே அல்லது குழு அமைப்புகளில் சரிபார்ப்பை நிறுத்தலாம்.')}</span>)}
+        : <span className="sub">{L('If this group does not need a guarantor, the Owner can turn the check off here or in Group settings.', 'இந்த குழுவுக்கு ஜாமீன்தாரர் தேவையில்லை என்றால், உரிமையாளர் இங்கே அல்லது குழு அமைப்புகளில் சரிபார்ப்பை நிறுத்தலாம்.')}</span>)}
       {error && <p className="neg" role="alert">{error}</p>}
     </div>
   );

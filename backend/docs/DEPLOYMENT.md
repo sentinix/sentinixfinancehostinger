@@ -36,9 +36,9 @@ Frontend: `VITE_API_URL` (build time) is the public address of the API. In devel
 3. Open `https://<api>/api/health`. It must answer `{"ok":true}`.
 4. Read the server log once for the first administrator's username and password. Sign in and choose a new password.
 5. Deploy the frontend from `PRODUCTION` with `VITE_API_URL` set to the API address; add that frontend address to `CORS_ORIGIN` on the API.
-6. Sign in as the administrator (role **Super Admin**). Under **Roles** check the five standard roles; under **Users** create staff accounts.
+6. Sign in as the administrator (role **Owner**). Under **Roles** check the five standard roles; under **Users** create staff accounts.
 
-The default roles are created automatically on start: Super Admin (everything, cannot be edited), Manager, Accountant, Collection Agent, Viewer, and for the Finance and Chit module Finance & Chit Admin, Finance Manager, Finance & Chit Collector, Collection Staff and Read-only Auditor. A default role is not created when the owner already has a role of the same name. On the first start after the Finance business arrives, the existing Manager, Accountant and Viewer roles are given the matching Finance permissions once (Manager runs Finance; Accountant and Viewer read it and its reports); roles the owner made are left alone. Super Admin can change any other role's permissions on the **Roles** screen. Permissions are enforced by the API; hiding a button in the browser is only a courtesy.
+The default roles are created automatically on start: Owner (everything, cannot be edited), Manager, Accountant, Collection Agent, Viewer, and for the Finance and Chit module Finance & Chit Admin, Finance Manager, Finance & Chit Collector, Collection Staff and Read-only Auditor. A default role is not created when the owner already has a role of the same name. On the first start after the Finance business arrives, the existing Manager, Accountant and Viewer roles are given the matching Finance permissions once (Manager runs Finance; Accountant and Viewer read it and its reports); roles the owner made are left alone. Owner can change any other role's permissions on the **Roles** screen. Permissions are enforced by the API; hiding a button in the browser is only a courtesy.
 
 ## 4. Releasing a change
 
@@ -79,7 +79,7 @@ MongoDB Atlas continuous/ scheduled snapshots are a good second layer; they do n
 * `JWT_SECRET` set, unique, never shared. Changing it signs everyone out.
 * `CORS_ORIGIN` set to the real frontend address.
 * HTTPS only (hosts provide it). Do not expose MongoDB to the internet without a password and an address allow-list.
-* Give people the narrowest role that works: Collection Agent for collectors, Viewer for read-only staff, Accountant for books; in Finance, Collection Staff for collectors and Read-only Auditor for auditors. Only the owner needs Super Admin.
+* Give people the narrowest role that works: Collection Agent for collectors, Viewer for read-only staff, Accountant for books; in Finance, Collection Staff for collectors and Read-only Auditor for auditors. Only the owner needs Owner.
 * Set a **delete password** in Options so that deletions need a second secret.
 * Keep backups off the server and access-controlled.
 * After staff changes, review Users and the audit trail.

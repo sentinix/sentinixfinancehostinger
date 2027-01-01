@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { isSuperAdmin } from '../utils/superAdmin.js';
+import { canCorrect } from '../utils/superAdmin.js';
 import { Tile, Tiles } from '../chit/Tiles.jsx';
 import { paiseINR } from '../chit/shared.js';
 import { dateText, localToday } from '../chit/chitBook.js';
@@ -40,7 +40,7 @@ export default function ChitExtraAuctions({ L, canEdit, toast }) {
                 <td className="l">{dateText(a.date)}</td><td>{paiseINR(a.netPayablePaise)}</td><td>{paiseINR(a.paidPaise)}</td>
                 <td>{a.draw ? <b>{paiseINR(a.draw.amountPaise)}</b> : '–'}{a.draw && <><br /><span className="sub">{dateText(a.draw.date)}{a.draw.note ? ' · ' + a.draw.note : ''}</span></>}</td>
                 <td className="r">{canEdit && !a.draw && <button type="button" className={'btn' + (i > 0 ? ' pri' : '')} onClick={() => setForm(form && form.id === a.id ? null : { id: a.id, amount: i > 0 && m.shortPaise ? String(Math.min(m.shortPaise, a.netPayablePaise) / 100) : '', date: a.date > localToday() ? localToday() : a.date, note: '' })}>{L('Enter cash in hand', 'கையிருப்பு பதிவு')}</button>}
-                  {canEdit && isSuperAdmin() && a.draw && <button type="button" className="btn" onClick={() => setUndo(undo && undo.id === a.draw.id ? null : { id: a.draw.id, reason: '' })}>{L('Reverse', 'ரத்து')}</button>}</td></tr>
+                  {canEdit && canCorrect() && a.draw && <button type="button" className="btn" onClick={() => setUndo(undo && undo.id === a.draw.id ? null : { id: a.draw.id, reason: '' })}>{L('Reverse', 'ரத்து')}</button>}</td></tr>
                 {form && form.id === a.id && <tr><td colSpan="6" className="l" style={{ display: 'table-cell' }}><div style={{ display: 'grid', gap: 8, maxWidth: 420 }}>
                   <label>{L(`How much of ${a.winnerName}'s payout came from the cash in hand (₹)`, 'கையிருப்பிலிருந்து எடுத்த தொகை (₹)')}<input inputMode="decimal" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></label>
                   <label>{L('Date it was taken', 'எடுத்த தேதி')}<input type="date" value={form.date} max={localToday()} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></label>

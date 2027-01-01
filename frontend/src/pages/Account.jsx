@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { api, setToken } from '../api/client.js';
+import { api } from '../api/client.js';
+import TwoFactor from '../components/TwoFactor.jsx';
 import { Head, KV } from '../components/parts.jsx';
 import { ThemeChoice } from '../components/ThemeSwitch.jsx';
 import { PasswordInput } from './Login.jsx';
 
-// Change your own password. On success the server signs out other devices and returns a fresh token.
+// Change your own password. On success the server signs out other devices and gives this one a fresh session.
 export function ChangePasswordForm({ L, onChanged, forced }) {
   const [f, setF] = useState({ currentPassword: '', newPassword: '', confirm: '' });
   const [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -15,7 +16,7 @@ export function ChangePasswordForm({ L, onChanged, forced }) {
     setBusy(true);
     try {
       const res = await api('/auth/password', 'POST', { currentPassword: f.currentPassword, newPassword: f.newPassword });
-      setToken(res.token); setF({ currentPassword: '', newPassword: '', confirm: '' });
+      setF({ currentPassword: '', newPassword: '', confirm: '' });
       onChanged(res.user);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -51,7 +52,7 @@ export default function Account({ ctx }) {
       <div className="grid g2">
         <div className="panel"><h2>{user.name}</h2>
           <div style={{ marginTop: 10 }}>
-            <KV k={L('Username', 'பயனர் பெயர்')}>{user.username}</KV>
+            <KV k={L('Sign-in ID', 'உள்நுழைவு ஐடி')}>{user.identifier || user.username}</KV>
             <KV k={L('Role', 'பங்கு')}>{user.roleName}</KV>
             {user.collector && <KV k={L('Collector', 'வசூலிப்பவர்')}>{user.collector}</KV>}
           </div>
@@ -68,6 +69,7 @@ export default function Account({ ctx }) {
             </div>
           </div>
         </div>
+        {(user.isAdmin || user.twoFactorEnabled) && <TwoFactor ctx={ctx} />}
         <div className="panel"><h2>{L('Change password', 'கடவுச்சொல்லை மாற்று')}</h2><p className="sub">{L('Other devices are signed out when you change it.', 'மாற்றியதும் மற்ற சாதனங்கள் வெளியேறும்.')}</p>
           <div style={{ marginTop: 12 }}><ChangePasswordForm L={L} onChanged={u => { setUser(u); toast(L('Password changed', 'கடவுச்சொல் மாற்றப்பட்டது')); }} /></div>
         </div>

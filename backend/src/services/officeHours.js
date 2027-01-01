@@ -3,7 +3,7 @@
 // "home access" only means "outside the employee's office hours".
 //
 // During office hours an employee uses every menu their role allows (the role's permissions still decide every action). Outside office hours only the
-// areas (menus) an administrator ticked for them are open; every other API call is refused with 403 (code 'out_of_hours'). The Super Admin is never
+// areas (menus) an administrator ticked for them are open; every other API call is refused with 403 (code 'out_of_hours'). The Owner is never
 // restricted, and an employee with office hours switched off (the default) is not either. The rules are read from the database on every request, so a
 // session that crosses the closing time, a token refreshed or a change made by the administrator takes effect on the very next request.
 

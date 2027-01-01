@@ -369,7 +369,7 @@ export default {
  "Finance expenses": "நிதிச் செலவுகள்",
  "Finance register": "நிதிப் பதிவேடு",
  "Finance reports": "நிதி அறிக்கைகள்",
- "Finance roles: Finance Manager (everything in Finance), Collection Staff (records payments and receipts), Read-only Auditor (sees everything, changes nothing). Accountant and Viewer read Finance and its reports. Super Admin has everything.": "நிதிப் பங்குகள்: நிதி மேலாளர் (நிதியில் அனைத்தும்), வசூல் பணியாளர் (செலுத்தல்களையும் ரசீதுகளையும் பதிவு செய்வார்), பார்வை மட்டும் தணிக்கையாளர் (அனைத்தையும் பார்ப்பார், எதையும் மாற்ற மாட்டார்). கணக்காளர் மற்றும் பார்வையாளர் நிதியையும் அதன் அறிக்கைகளையும் பார்க்கலாம். சூப்பர் நிர்வாகிக்கு அனைத்தும் உண்டு.",
+ "Finance roles: Finance Manager (everything in Finance), Collection Staff (records payments and receipts), Read-only Auditor (sees everything, changes nothing). Accountant and Viewer read Finance and its reports. Owner has everything.": "நிதிப் பங்குகள்: நிதி மேலாளர் (நிதியில் அனைத்தும்), வசூல் பணியாளர் (செலுத்தல்களையும் ரசீதுகளையும் பதிவு செய்வார்), பார்வை மட்டும் தணிக்கையாளர் (அனைத்தையும் பார்ப்பார், எதையும் மாற்ற மாட்டார்). கணக்காளர் மற்றும் பார்வையாளர் நிதியையும் அதன் அறிக்கைகளையும் பார்க்கலாம். சூப்பர் நிர்வாகிக்கு அனைத்தும் உண்டு.",
  "Finance settings": "நிதி அமைப்புகள்",
  "Loan": "கடன்",
  "Find the borrower": "வாடிக்கையாளரைக் கண்டறி",

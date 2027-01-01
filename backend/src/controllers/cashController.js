@@ -27,7 +27,11 @@ function range(q) {
 }
 
 // Everything the calculation needs, up to `to`: the existing records (read only), Cash Management's own entries and day counts.
-async function load(to) {
+async function load(to, user) {
+  const data = await loadAll(to);
+  return user && !can(user, 'partners') ? D.hidePartners(data) : data;   // without Partner Accounts: the amounts, not the names
+}
+async function loadAll(to) {
   const held = { status: 'held' }, upTo = { $lte: to };
   const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups, loans, finPayments, finExpenses, propPayments, propExpenses, fin, borrowings, investorPayments] = await Promise.all([
     ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('id kind mode date amountPaise lateFeePaise status groupId memberId month receiptNo').lean(),
@@ -69,7 +73,7 @@ const publicMove = m => ({ key: m.key, source: m.source, sourceId: m.sourceId, d
 exports.day = async (req, res) => {
   const date = text(req.query.date, 10) || today();
   if (!isDate(date)) fail('Choose a valid date');
-  const data = await load(date), [row] = rowsOf(data, date, date), day = data.days.find(d => d.date === date) || null;
+  const data = await load(date, req.user), [row] = rowsOf(data, date, date), day = data.days.find(d => d.date === date) || null;
   res.json({ date, today: today(), start: data.start, row: row || null, day: day && { status: day.status, countedPaise: day.countedPaise, remarks: day.remarks, reason: day.reason, countedBy: day.countedBy, countedAt: day.countedAt,
       approvedBy: day.approvedBy, approvedAt: day.approvedAt, snapshot: day.snapshot || null, corrections: day.corrections || [] },
     figures: C.dayFigures(data.moves, date),
@@ -80,7 +84,7 @@ exports.day = async (req, res) => {
 
 // GET /api/cash/transactions?from&to&mode=&only=: every move in the range (existing records and Cash Management's entries), newest first, and the entries themselves.
 exports.transactions = async (req, res) => {
-  const { from, to } = range(req.query), data = await load(to), mode = text(req.query.mode, 10), only = text(req.query.only, 20), groupId = text(req.query.groupId, 40), source = text(req.query.source, 40), dir = text(req.query.dir, 4);
+  const { from, to } = range(req.query), data = await load(to, req.user), mode = text(req.query.mode, 10), only = text(req.query.only, 20), groupId = text(req.query.groupId, 40), source = text(req.query.source, 40), dir = text(req.query.dir, 4);
   let moves = data.moves.filter(m => m.date >= from && m.date <= to);
   if (mode) moves = moves.filter(m => m.mode === mode);
   if (groupId) moves = moves.filter(m => m.groupId === groupId);
@@ -102,7 +106,7 @@ exports.summary = async (req, res) => {
   else if (!q.from && !q.to) { q.from = q.to = today(); }
   const { from, to } = range(q), groupId = text(q.groupId, 40);
   if (groupId && !(await ChitGroup.exists({ id: groupId }))) fail('No such chit scheme', 404);
-  const [data, auctions] = await Promise.all([load(to), ChitAuction.find({ status: 'held', date: { $lte: to } }).select('groupId date status commissionPaise interestPaise leftoverPaise').lean()]);
+  const [data, auctions] = await Promise.all([load(to, req.user), ChitAuction.find({ status: 'held', date: { $lte: to } }).select('groupId date status commissionPaise interestPaise leftoverPaise').lean()]);
   const start = data.start, rows = start ? rowsOf(data, from < start.date ? start.date : from, to) : [];
   res.json({ today: today(), start, ...C.summarize({ rows, moves: data.moves, from, to, groupId, auctions }),
     groups: data.groups.filter(g => (g.memberIds || []).length).map(g => ({ id: g.id, name: g.name, number: g.number, valuePaise: g.valuePaise })).sort((a, b) => b.valuePaise - a.valuePaise || a.name.localeCompare(b.name, undefined, { numeric: true })) });
@@ -140,10 +144,16 @@ async function readTxn(b) {
   return { kind, code, date, time, amountPaise, mode, category, groupId, groupName, memberId, memberName, reference, note };
 }
 
+// A login without Partner Accounts neither enters nor changes an entry of a partner's account.
+const assertPartner = (user, code) => { if (D.isPartner(code) && !can(user, 'partners')) fail('Partner accounts are open to the Owner only', 403, { code: 'partners' }); };
+
 // POST /api/cash/transactions { kind, date, time?, amount, mode?, category?, groupId?, memberId?, memberName?, reference?, note? }: a new cash entry. It is counted at
 // once when entered by someone who approves cash; otherwise it waits (pending) for approval. A UPI or bank entry is kept for tracking and never counted as cash.
 exports.createTxn = async (req, res) => {
   const v = await readTxn(req.body);
+  assertPartner(req.user, v.code);
+  // Someone who may only enter the day's money (a Cashier): a ledger head of the counter, and never the bank.
+  if (!can(req.user, 'cashentry', 'cashapprove') && !D.counterHead(v.code)) fail('Choose a ledger head your role may enter', 403, { code: 'role' });
   await assertDayOpen(v.date, 'adding an entry for it');
   const approver = can(req.user, 'cashapprove');
   const t = await CashTxn.create({ ...v, status: approver ? 'confirmed' : 'pending', createdBy: req.user.username, ...(approver ? { approvedBy: req.user.username, approvedAt: nowIso() } : {}) });
@@ -164,7 +174,7 @@ exports.transferInfo = async (req, res) => {
 // GET /api/cash/overview: the first screen of Cash Management, for today: the cash box, the bank / UPI balance and the two together, over Chit, Finance, Property and Expenses, and
 // today's money in and out, the newest first. row and status: today's count, when there is one. waiting: entries not approved yet (any day); verify: records whose mode is not known.
 exports.overview = async (req, res) => {
-  const date = today(), data = await load(date), row = rowsOf(data, date, date)[0] || null, todays = data.moves.filter(m => m.date === date), about = { ...(await aboutEntries(date, date)), ...(await aboutOthers(date)) };
+  const date = today(), data = await load(date, req.user), row = rowsOf(data, date, date)[0] || null, todays = data.moves.filter(m => m.date === date), about = { ...(await aboutEntries(date, date)), ...(await aboutOthers(date)) };
   lines = C.feed(todays, about);
   const total = dir => lines.filter(l => l.dir === dir && !l.transfer && !l.pending && !l.toVerify).reduce((t, l) => t + l.amountPaise, 0);
   res.json({ date, ...balances(data, date), status: row ? row.status : '', countedPaise: row ? row.countedPaise : null, differencePaise: row ? row.differencePaise : null,
@@ -193,6 +203,7 @@ const reasonOf = b => { const r = text(b.reason); if (r.length < 5) fail('Give a
 // POST /api/cash/transactions/:id/approve: a pending entry (or verification) is approved and from now on counted.
 exports.approveTxn = async (req, res) => {
   const t = await txn404(req.params.id);
+  assertPartner(req.user, t.code);
   if (t.status !== 'pending') fail('Only an entry waiting for approval can be approved', 409);
   await assertDayOpen(t.date, 'approving an entry for it');
   const done = await CashTxn.findOneAndUpdate({ id: t.id, status: 'pending' }, { $set: { status: 'confirmed', approvedBy: req.user.username, approvedAt: nowIso() } }, { new: true }).lean();
@@ -203,9 +214,11 @@ exports.approveTxn = async (req, res) => {
 // PUT /api/cash/transactions/:id { …fields, reason }: a correction. What it was before is kept with who and why; a day already approved is reopened first.
 exports.correctTxn = async (req, res) => {
   const t = await txn404(req.params.id), reason = reasonOf(req.body);
+  assertPartner(req.user, t.code);
   if (t.status === 'reversed') fail('A reversed entry cannot be corrected', 409);
   if (t.kind === 'verify') fail('Reverse the verification and verify the record again', 409);
   const v = await readTxn({ ...t, amount: (t.amountPaise / 100).toFixed(2), ...req.body });
+  assertPartner(req.user, v.code);
   await assertDayOpen(t.date, 'correcting an entry of it');
   if (v.date !== t.date) await assertDayOpen(v.date, 'moving an entry to it');
   const before = { kind: t.kind, code: t.code || '', date: t.date, time: t.time, amountPaise: t.amountPaise, mode: t.mode, category: t.category, groupId: t.groupId, memberName: t.memberName, reference: t.reference, note: t.note };
@@ -218,6 +231,7 @@ exports.correctTxn = async (req, res) => {
 // POST /api/cash/transactions/:id/reverse { reason }: a wrong entry (or verification) is reversed, kept with who and why. Never deleted.
 exports.reverseTxn = async (req, res) => {
   const t = await txn404(req.params.id), reason = reasonOf(req.body);
+  assertPartner(req.user, t.code);
   if (t.status === 'reversed') fail('This entry is already reversed', 409);
   await assertDayOpen(t.date, 'reversing an entry of it');
   const done = await CashTxn.findOneAndUpdate({ id: t.id, status: { $ne: 'reversed' } }, { $set: { status: 'reversed', reverseReason: reason, reversedBy: req.user.username, reversedAt: nowIso() } }, { new: true }).lean();
@@ -431,7 +445,7 @@ exports.dayBook = async (req, res) => {
   const to = text(req.query.to, 10) || today(), from = text(req.query.from, 10) || to, groupId = text(req.query.groupId, 40);
   range({ from, to });
   if (diffDays(from, to) > 366) fail('Choose a period of one year or less');
-  const [data, about, inPeriod] = await Promise.all([load(to), aboutEntries(from, to), ChitAuction.find({ status: 'held', date: { $gte: from, $lte: to } }).select('groupId').lean()]);
+  const [data, about, inPeriod] = await Promise.all([load(to, req.user), aboutEntries(from, to), ChitAuction.find({ status: 'held', date: { $gte: from, $lte: to } }).select('groupId').lean()]);
   if (groupId && !data.groups.some(g => g.id === groupId)) fail('No such chit group', 404);
   const auctions = await ChitAuction.find({ status: 'held', groupId: { $in: [...new Set(inPeriod.map(a => a.groupId))] } }).select('id groupId month date status commissionPaise dividendPaise createdAt').lean();
   const seesCash = can(req.user, 'cashview', 'cashentry', 'cashcount', 'cashapprove', 'cashcorrect');
@@ -460,7 +474,7 @@ exports.advanceReport = async (req, res) => {
 exports.commission = async (req, res) => {
   const date = text(req.query.date, 10) || today();
   if (!isDate(date)) fail('Choose a valid date');
-  const data = await load(date), book = require('./chitBookController');
+  const data = await load(date, req.user), book = require('./chitBookController');
   const raws = await ChitGroup.find({ startDate: { $lte: date }, 'memberIds.0': { $exists: true } }).lean(), rows = [];
   const taken = data.moves.filter(m => m.source === 'cash_txn' && m.category === 'commission' && m.counts && m.date <= date);
   for (const raw of raws.filter(g => !(g.settledAt && g.settledAt <= date))) {

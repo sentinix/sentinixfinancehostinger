@@ -36,7 +36,7 @@ export default function FinReports({ ctx }) {
   if (!key) return (
     <>
       <FinHead title={T('Reports')} sub={T('Choose a report. Each one has its own filters, totals, and Print, PDF and Excel.')} />
-      <SharedLinks L={ctx.L} />
+      <SharedLinks L={ctx.L} can={ctx.can} />
       <ErrorBox error={list.error} retry={list.reload} />
       {!list.data ? <Loading /> : <div className="frepcats">{cats.map(c => <div key={c.name} className="panel"><h2>{T(c.name)}</h2><ul>{c.reports.map(r => <li key={r.key}><button type="button" className="flink" onClick={() => set('r', r.key)}>{T(r.title)}</button></li>)}</ul></div>)}</div>}
     </>

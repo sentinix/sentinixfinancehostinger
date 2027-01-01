@@ -11,6 +11,13 @@ const OUT = [['CHIT-SET', 'chit', 'auto'], ['CHIT-EXCE RTN', 'chit', 'cash'], ['
   ['OTHER-FINANCE-RTN', 'investor', 'auto'], ['INV', 'investor', 'cash'], ['EX-EMI', 'expense', 'expense'], ['EX-OFFICE', 'expense', 'expense'], ['EX-SALARY', 'expense', 'expense'], ['EX-GIFT', 'expense', 'expense'],
   ['EX-ANNI', 'partner', 'cash'], ['EX-ANNA', 'partner', 'cash'], ['EX-ANNA HOUSE', 'partner', 'cash'], ['COM- VEG CASH', 'partner', 'cash']];
 const HEADS = Object.fromEntries([...IN.map(h => ['in', ...h]), ...OUT.map(h => ['out', ...h])].map(([dir, code, module, entry]) => [code, { code, dir, module, entry }]));
+// PARTNER: what a login without Partner Accounts sees in place of a partner head (hidePartners): the money, so the cash still tallies, but not whose account or why. Never typed in.
+HEADS.PARTNER = { code: 'PARTNER', dir: 'out', module: 'partner', entry: 'auto' };
+const isPartner = code => (HEADS[code] || {}).module === 'partner';
+const hidePartners = data => ({ ...data, moves: data.moves.map(m => (isPartner((m.book || {}).code) ? { ...m, memberName: '', ref: '', groupId: '', groupName: '', what: 'Partner account', book: { code: 'PARTNER', note: '' } } : m)),
+  txns: data.txns.map(t => (isPartner(t.code) ? { ...t, code: 'PARTNER', memberId: '', memberName: '', groupId: '', groupName: '', reference: '', note: '', edits: [] } : t)) });
+// The heads a Cashier types and sees: never the partners' (their share capital too) or the investors'.
+const counterHead = code => !!HEADS[code] && code !== 'V-SHARE' && !['partner', 'investor'].includes(HEADS[code].module);
 const EXPENSE_CODES = OUT.filter(h => h[2] === 'expense').map(h => h[0]);
 const MODULES = ['chit', 'finance', 'investor', 'property', 'expense', 'partner', 'office'];
 
@@ -65,4 +72,4 @@ function summary(list) {
   return { rows: rest.inPaise || rest.outPaise ? [...rows, { module: '', ...rest }] : rows, total: of(() => true) };
 }
 
-module.exports = { IN, OUT, HEADS, MODULES, EXPENSE_CODES, fitsTxn, expenseCode, headsOf, lines, summary };
+module.exports = { isPartner, hidePartners, counterHead, IN, OUT, HEADS, MODULES, EXPENSE_CODES, fitsTxn, expenseCode, headsOf, lines, summary };

@@ -65,9 +65,9 @@ async function investorDeadlines(t) {
 
 exports.today = async (req, res) => {
   const t = today(), see = { money: opens(req, '/cash/overview', ...CASH), chit: opens(req, '/chit/dues', ...CHIT), finance: opens(req, '/finance/home', ...BUSINESS_KEYS.finance), investors: opens(req, '/investors', ...BUSINESS_KEYS.investors) };
-  see.tds = opens(req, '/client-ledger/tds', ...CHIT, ...BUSINESS_KEYS.finance);
+  see.tds = has(req, 'tds') && opens(req, '/client-ledger/tds', ...CHIT, ...BUSINESS_KEYS.finance);
   const sees = { chit: has(req, ...CHIT), finance: has(req, ...BUSINESS_KEYS.finance) }, edits = { chit: has(req, 'auction'), finance: has(req, 'finance', 'financeapprove') }, common = o => ({ ...o, common: o.chit && o.finance }), keys = o => Object.keys(o).filter(k => o[k]);   // as the TDS register itself
-  const money = see.money ? await cash.loadMoves(t) : null, none = { list: [], notWon: 0 };
+  const money = see.money ? await cash.loadMoves(t, req.user) : null, none = { list: [], notWon: 0 };
   const [setting, chit, fin, handovers, winners, investors, tds] = await Promise.all([see.money ? Setting.findOne().select('daybookSecond').lean() : null, see.chit ? chitPromises(t) : none, see.finance ? financePromises(t) : [], see.money ? handover.unverified(req.user, t, money) : [],
     see.chit ? chitBook.winnersToPay(t) : [], see.investors ? investorDeadlines(t) : [], see.tds ? TdsEntry.find({ side: 'payable', status: 'posted', 'challan.date': '', business: { $in: keys(common(sees)) } }).select('date tdsPaise business').lean() : []]);
   const lines = money ? D.lines(money.moves.filter(m => m.date === t), new Set((setting && setting.daybookSecond) || [])) : [], may = keys(common(edits));

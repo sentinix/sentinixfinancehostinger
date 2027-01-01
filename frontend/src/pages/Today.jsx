@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { APPROVALS } from '../utils/approvals.js';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { reportsPath } from '../chit/reports.js';
@@ -118,13 +119,14 @@ function ExpensesToday({ today, L }) {
   );
 }
 
-// The Super Admin sees how many past-date requests wait for them (Chit), with a link.
+// The Owner sees how many past-date requests wait for them, business by business, with links.
 function PastDateWaiting({ L }) {
   const [n, setN] = useState(null);
   useEffect(() => { api('/date-unlocks?state=pending').then(r => setN(r.rows.reduce((t, x) => ({ ...t, [x.business]: (t[x.business] || 0) + 1 }), {}))).catch(() => setN(null)); }, []);
-  if (!n || !n.chit) return null;
+  const some = n ? APPROVALS.filter(([k]) => n[k] > 0) : [];
+  if (!some.length) return null;
   return <div className="alert" role="status" style={{ marginBottom: 12 }}><b>{L('Past-date requests waiting for your approval:', 'உங்கள் அனுமதிக்குக் காத்திருக்கும் பழைய தேதி கோரிக்கைகள்:')}</b>{' '}
-    {n.chit > 0 && <Link to="/approvals/chit">{L(`Chit (${n.chit})`, `சீட்டு (${n.chit})`)}</Link>}</div>;
+    {some.map(([k, en, ta], i) => <React.Fragment key={k}>{i > 0 && ' · '}<Link to={'/approvals/' + k}>{L(en, ta)} ({n[k]})</Link></React.Fragment>)}</div>;
 }
 
 export default function Today({ ctx }) {
@@ -135,7 +137,7 @@ export default function Today({ ctx }) {
       <CommandCenter ctx={ctx} head={<Head title={L('Today', 'இன்று')} sub={toDate(data.today).toLocaleDateString('en-IN', { weekday: 'long' }) + ', ' + fmtDate(data.today) + ' · ' + L('every business at a glance', 'அனைத்து வணிகமும் ஒரே பார்வையில்')} />} />
       {fold && <button type="button" className="tc-more no-print" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? L('Hide the figures of each business', 'ஒவ்வொரு தொழிலின் விவரத்தை மறை') : L('Show the figures of each business', 'ஒவ்வொரு தொழிலின் விவரத்தைக் காட்டு')}</button>}
       {(!fold || open) && <>
-      {FIN_VIEW.some(can) && <Section collect k="finance" title={L('Finance', 'நிதி')} open={L('Record Payment', 'வசூல் பதிவு')} onOpen={() => navigate('/finance/collect')}><FinanceToday L={L} /></Section>}
+      {FIN_VIEW.some(can) && can('plview') && <Section collect k="finance" title={L('Finance', 'நிதி')} open={L('Record Payment', 'வசூல் பதிவு')} onOpen={() => navigate('/finance/collect')}><FinanceToday L={L} /></Section>}
       {['property', 'propertyview'].some(can) && <Section collect={can('property')} k="property" title={L('Property', 'சொத்து')} open={L('Collect rent', 'வாடகை வசூல்')} onOpen={() => navigate(can('property') ? '/property/collect' : '/property')}><PropertyToday L={L} /></Section>}
       {can('auctionview') && <Section k="chit" title={L('Chit', 'சீட்டு')} open={L('Collect from member', 'உறுப்பினரிடம் வசூல்')} onOpen={() => navigate('/chit/collect')}><ChitToday today={data.today} L={L} /></Section>}
       {can('expenses') && <Section k="expenses" title={L('Expenses', 'செலவுகள்')} open={L('Open Expenses', 'செலவுகளைத் திற')} onOpen={() => navigate('/expenses')}><ExpensesToday today={data.today} L={L} /></Section>}

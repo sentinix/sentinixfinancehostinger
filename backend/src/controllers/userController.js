@@ -3,13 +3,17 @@ const { ADMIN_ROLE_ID, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR } = require('../conf
 const { hashPassword, validatePassword, permissionsOf } = require('../services/authService');
 const { str, fail, need, ok } = require('../utils/http');
 
-const USERNAME = /^[a-z0-9._-]{3,32}$/;
+const { MAIN_ROLES } = require('../config/permissions');
+const { readLoginId, isTaken, usernameFor } = require('../services/loginId');
+
+// role: 'OWNER' | 'MANAGER' | 'CASHIER' names the same thing as roleId.
+const roleIdOf = b => { if (b.role === undefined || b.role === '') return b.roleId; const r = MAIN_ROLES[String(b.role).toUpperCase()]; return r ? r.id : fail('The role is OWNER, MANAGER or CASHIER'); };
 
 // Someone who is not an administrator can only hand out roles whose permissions they hold themselves,
 // so a user manager cannot make themselves (or a friend) more powerful than they are.
 function assertCanGrant(actor, role) {
   if (actor.isAdmin) return;
-  if (role.id === ADMIN_ROLE_ID) fail('Only an administrator can give the Administrator role', 403);
+  if (role.id === ADMIN_ROLE_ID) fail('Only the Owner can give the Owner role', 403);
   const missing = permissionsOf(role).filter(k => !actor.permissions.includes(k));
   if (missing.length) fail('You cannot give a role with permissions you do not have yourself', 403);
 }
@@ -43,7 +47,7 @@ async function targetFor(actor, id) {
   return user;
 }
 
-// Whether the actor could hand out this role (and so manage the people who hold it). Only the Super Admin sees everyone; a Finance Admin
+// Whether the actor could hand out this role (and so manage the people who hold it). Only the Owner sees everyone; a Finance Admin
 // sees only the staff whose permissions they hold themselves.
 const canGrant = (actor, role) => { try { assertCanGrant(actor, role); return true; } catch (e) { return false; } };
 
@@ -88,17 +92,16 @@ exports.accessException = async (req, res) => {
   res.json({ ok: true, access: fresh.access, accessNow: OH.accessNow(fresh, { isAdmin: fresh.roleId === ADMIN_ROLE_ID }) });
 };
 
-// POST /api/users  { name, username, password, roleId, collector, collectFor (a Field Collector: ['chit', 'finance']) }
+// POST /api/users  { name, identifier (or username), password, role or roleId, collector, collectFor (a Field Collector: ['chit', 'finance']) }
 exports.create = async (req, res) => {
   const b = req.body;
-  const username = String(b.username || '').trim().toLowerCase();
-  if (!USERNAME.test(username)) fail('Username: 3 to 32 letters, numbers, dots, dashes or underscores');
-  if (await User.exists({ username })) fail('That username is taken');
-  const role = await roleOr400(b.roleId), collectFor = role.id === FIELD_COLLECTOR_ROLE_ID ? readCollectFor(b.collectFor) : [];
+  const loginId = readLoginId(b.identifier || b.username);
+  if (await isTaken(loginId)) fail('That sign-in ID is taken');
+  const username = await usernameFor(loginId, b.name), role = await roleOr400(roleIdOf(b)), collectFor = role.id === FIELD_COLLECTOR_ROLE_ID ? readCollectFor(b.collectFor) : [];
   assertCanGrant(req.user, asGranted(role, collectFor));
   const user = await User.create({
     collectFor,
-    name: str(b.name) || username, username, roleId: role.id, tenantId: req.user.tenantId,
+    name: str(b.name) || username, username, ...(loginId === username ? {} : { identifier: loginId }), roleId: role.id, tenantId: req.user.tenantId,
     passwordHash: await hashPassword(validatePassword(b.password, username)),
     collector: await collectorOrEmpty(b.collector),
     mustChangePassword: b.mustChangePassword !== false   // the new user picks their own password on first sign-in
@@ -107,10 +110,19 @@ exports.create = async (req, res) => {
   ok(res, { user: user.toJSON() });
 };
 
-// PUT /api/users/:id  { name, roleId, collector, collectFor, active }
+// PUT /api/users/:id  { name, identifier, role or roleId, collector, collectFor, active }
 exports.update = async (req, res) => {
   const u = await targetFor(req.user, req.params.id), b = req.body, set = {}, self = u.id === req.user.id;
   if (b.name !== undefined) set.name = need(str(b.name), 'Name is required');
+  if (b.role !== undefined) b.roleId = roleIdOf(b);
+  let unset = null;
+  if (b.identifier !== undefined) {
+    const loginId = readLoginId(b.identifier);
+    if (loginId !== (u.identifier || u.username)) {
+      if (await isTaken(loginId, u.id)) fail('That sign-in ID is taken');
+      if (loginId === u.username) unset = { identifier: 1 }; else set.identifier = loginId;
+    }
+  }
   if (b.collector !== undefined) set.collector = await collectorOrEmpty(b.collector, u.collector);
   const roleId = b.roleId !== undefined ? String(b.roleId) : u.roleId;
   if (roleId === FIELD_COLLECTOR_ROLE_ID && (b.collectFor !== undefined || roleId !== u.roleId)) {
@@ -130,9 +142,9 @@ exports.update = async (req, res) => {
     if (!b.active && u.roleId === ADMIN_ROLE_ID && !(await otherActiveAdmins(req.user.tenantId, u.id))) fail('Keep at least one active administrator');
     set.active = !!b.active;
   }
-  const update = { $set: set };
+  const update = { $set: set, ...(unset ? { $unset: unset } : {}) };
   if (set.active === false || set.roleId) update.$inc = { tokenVersion: 1 }; // sign them out now
-  if (Object.keys(set).length) {
+  if (Object.keys(set).length || unset) {
     await User.updateOne({ id: u.id }, update, { runValidators: true });
     res.locals.audit = { username: u.username, previous: Object.fromEntries(Object.keys(set).map(k => [k, u[k]])), next: set };
   }

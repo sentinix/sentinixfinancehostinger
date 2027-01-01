@@ -11,7 +11,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', env.TRUST_PROXY); // so sign-in limits see the visitor's address behind a host's proxy
 // The browser may read Content-Disposition, so a backup downloads under its dated name from another address too.
-app.use(cors({ origin: env.CORS_ORIGIN.length ? env.CORS_ORIGIN : true, exposedHeaders: ['Content-Disposition'] }));
+app.use(cors({ origin: env.CORS_ORIGIN.length ? env.CORS_ORIGIN : true, credentials: env.CORS_ORIGIN.length > 0, exposedHeaders: ['Content-Disposition'] }));
 app.use(express.json({ limit: '100kb' }));
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); }); // Express 5 leaves body undefined when empty
 

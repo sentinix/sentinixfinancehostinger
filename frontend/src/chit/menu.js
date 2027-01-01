@@ -16,5 +16,8 @@ export const MODULES = [
   { key: 'reports', section: 'reports', en: 'Reports & Cash Tally', ta: 'அறிக்கைகள் & ரொக்கச் சரிபார்ப்பு', ownTabs: true, pages: [[REPORTS_PATH, 'Reports & Cash Tally', 'அறிக்கைகள் & ரொக்கச் சரிபார்ப்பு']] }
 ];
 
+// The first screen of a module this login opens (none: the module is not on its menu). allows: ctx.allows.
+export const firstOpen = (allows, m) => m.pages.find(p => allows(p[0]));
+
 // The module a screen belongs to. One group (/chit/g/…) and the new group screen are in Groups & members.
 export const moduleOf = path => MODULES.find(m => m.pages.some(p => p[0] === path)) || (path === '/chit/new' || path.startsWith('/chit/g/') ? MODULES.find(m => m.key === 'groups') : undefined);

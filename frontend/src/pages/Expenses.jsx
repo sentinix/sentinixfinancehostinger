@@ -7,6 +7,7 @@ import { ConfirmButton } from '../chit/ConfirmButton.jsx';
 import { RangeBar, ReportTable, Tiles, group, presets, rangeText } from '../reports/common.jsx';
 import { money } from '../utils/format.js';
 import { EXPENSE_HEADS } from '../daybook/heads.js';
+import { CASHIER_ROLE } from '../utils/cashier.js';
 
 // Shown in the category list before any has been used; the owner can type any other.
 export const STARTER_CATEGORIES = ['Salary', 'Rent', 'Electricity', 'Transport', 'Tea & food', 'Repairs', 'Phone & internet', 'Stationery', 'Agent commission', 'Bank charges', 'Other'];
@@ -82,7 +83,7 @@ export default function Expenses({ ctx }) {
           <ReportTable title="Expenses" id="exp-list" file="expenses" range={range} rows={rows} empty="No expenses in this range." cols={[
             { k: 'date', h: 'Date', date: true }, { k: 'category', h: 'Category' }, { k: 'forWhat', h: 'For' }, { k: 'payee', h: 'Paid to' }, { k: 'note', h: 'Note' }, { k: 'mode', h: 'Paid by' },
             { k: 'amount', h: 'Amount', money: true, sum: true }, { k: 'by', h: 'Entered by' },
-            { k: 'act', h: '', text: x => <div className="acts"><button type="button" className="btn sm" onClick={() => edit(x)}>Edit</button>
+            { k: 'act', h: '', text: x => (ctx.user.role === CASHIER_ROLE && x.date !== ctx.data.today) ? null : <div className="acts"><button type="button" className="btn sm" onClick={() => edit(x)}>Edit</button>
               <ConfirmButton label="Delete" confirmLabel="Confirm delete" onConfirm={() => remove(x)} /></div> }]} />
         </>
       )}

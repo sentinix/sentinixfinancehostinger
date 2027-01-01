@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api, apiDownload } from '../api/client.js';
-import CollectionAgents from '../components/CollectionAgents.jsx';
+import { Link } from 'react-router-dom';
 import { Head } from '../components/parts.jsx';
 import { formData } from '../utils/format.js';
 
@@ -39,8 +39,8 @@ export default function Options({ ctx }) {
   const size = n => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
   return (
     <>
-      <Head title={L('Options', 'அமைப்புகள்')} sub="Business rules and data." />
-      {(can('auction') || can('finance') || can('settings')) && <CollectionAgents ctx={ctx} />}
+      <Head title={L('Settings', 'அமைப்புகள்')} sub="Business rules and data." />
+      {ctx.allows('/users') && <div className="panel"><div className="head"><div><h2>{L('Users & Roles', 'பயனர்கள் & பங்குகள்')}</h2><p className="sub">{L('Logins, the field agents without a login, and what each role opens.', 'உள்நுழைவுகள், உள்நுழைவு இல்லாத வசூல் முகவர்கள், பங்குகளின் அனுமதிகள்.')}</p></div><Link className="btn pri" to="/users">{L('Open', 'திற')}</Link></div></div>}
       <div className="panel"><h2>Rules</h2>
         {can('settings') ? <form className="form" style={{ marginTop: 12 }} onSubmit={save} key={s.business + s.lateFee + s.deductionPct + s.prefix}>
           <label className="field">Business name<input type="text" name="business" required defaultValue={s.business} /></label>
