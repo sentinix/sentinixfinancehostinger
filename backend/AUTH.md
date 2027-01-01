@@ -9,7 +9,7 @@
    (a random password if `ADMIN_PASSWORD` is empty). Sign in, then choose your own password.
 
 ## Roles
-Every user has one role. Three are fixed (`MANAGER_ROLE_ID` in `config/permissions.js`; they cannot be edited or deleted):
+Every user has one role. Three are fixed (`MAIN_ROLES` in `config/permissions.js`; they cannot be edited or deleted):
 
 | Role | `user.role` | Opens first | Can do |
 |---|---|---|---|
