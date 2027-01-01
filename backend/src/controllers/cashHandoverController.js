@@ -1,7 +1,7 @@
 // Agent cash handover (Cash Management): the chit and Finance cash each person collected on a day, counted and given to the office cashier (services/cashHandover.js).
 // It records who gave what to whom. It adds nothing to the office cash and changes no receipt: Cash Management, the Day report and the Cash book already count each
 // cash receipt when it is saved, and read the same after a handover as before it.
-const { CashHandover, ChitGroup, ChitMember, ChitRemark, FinClient, FinFollowUp, FinLoan, User, Role, VegPayment, PropPayment } = require('../models');
+const { CashHandover, ChitGroup, ChitMember, ChitRemark, FinClient, FinFollowUp, FinLoan, User, Role, PropPayment } = require('../models');
 const H = require('../services/cashHandover');
 const { loadMoves, aboutEntries } = require('./cashController');
 const { isNameKey, nameKey } = require('../services/collectionPerson');
@@ -35,8 +35,8 @@ async function collections(from, to, loaded = null) {
 // see that business (or to the person themselves); anyone else is told only that there is some.
 async function otherCash(viewer, agent, date) {
   const q = { date, by: agent, mode: 'cash', status: 'posted' }, sum = list => list.reduce((t, x) => t + x.amountPaise, 0), pick = 'amountPaise';
-  const [veg, property] = await Promise.all([VegPayment.find({ ...q, kind: 'in' }).select(pick).lean(), PropPayment.find({ ...q, kind: { $in: ['rent', 'deposit'] } }).select(pick).lean()]);
-  return [['veg', veg], ['property', property]].filter(([, list]) => list.length)
+  const property = await PropPayment.find({ ...q, kind: { $in: ['rent', 'deposit'] } }).select(pick).lean();
+  return [['property', property]].filter(([, list]) => list.length)
     .map(([business, list]) => ({ business, amountPaise: viewer.username === agent || holds(viewer, ...BUSINESS_KEYS[business]) ? sum(list) : null }));
 }
 

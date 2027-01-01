@@ -7,7 +7,6 @@ import { toDate, money, fmtDate } from '../utils/format.js';
 import { auctionsInMonth, auctionPath, calMonthText, dateText } from '../chit/chitBook.js';
 import { memberCollectPath } from '../chit/memberPay.js';
 import { FIN_VIEW } from '../finance/fin.js';
-import { VEG_VIEW } from '../veg/veg.js';
 import { CASH_VIEW } from '../cash/cashView.js';
 import CommandCenter from '../today/CommandCenter.jsx';
 
@@ -103,22 +102,6 @@ function PropertyToday({ L }) {
   );
 }
 
-function VegToday({ L }) {
-  const [d, setD] = useState(null), [error, setError] = useState('');
-  useEffect(() => { api('/veg/dashboard').then(setD).catch(e => setError(e.message)); }, []);
-  if (error) return <div className="alert" role="alert">{error}</div>;
-  if (!d) return <p className="sub">{L('Loading…', 'ஏற்றுகிறது…')}</p>;
-  const t = d.today;
-  return (
-    <div className="grid g4">
-      <div className="panel stat"><small>{L('Sold today', 'இன்று விற்பனை')}</small><b className="num">{rupees(t.salesPaise)}</b><Link to="/veg/invoices">{L(`${t.invoices} invoices`, `${t.invoices} பில்கள்`)}</Link></div>
-      <div className="panel stat"><small>{L('Received today', 'இன்று வரவு')}</small><b className="num">{rupees(t.collected.total)}</b><Link to="/veg/payments">{L('Payments', 'பணம்')}</Link></div>
-      <div className="panel stat"><small>{L('Stock on hand (at cost)', 'கையிருப்பு (அடக்க விலையில்)')}</small><b className="num">{rupees(d.stock.valuePaise)}</b><Link to="/veg/stock">{L(`${d.stock.batches} batches`, `${d.stock.batches} பேட்ச்`)}</Link></div>
-      <div className="panel stat"><small>{L('Customers owe us', 'வாடிக்கையாளர் நிலுவை')}</small><b className="num neg">{rupees(d.dues.receivablePaise)}</b><Link to="/veg/dues">{L('Dues', 'நிலுவைகள்')}</Link></div>
-    </div>
-  );
-}
-
 function ExpensesToday({ today, L }) {
   const [list, setList] = useState(null), [error, setError] = useState('');
   useEffect(() => { api('/expenses').then(r => setList(r.expenses)).catch(e => setError(e.message)); }, []);
@@ -135,13 +118,13 @@ function ExpensesToday({ today, L }) {
   );
 }
 
-// The Super Admin sees how many past-date requests wait for them (Chit and Vegetables), with a link to each.
+// The Super Admin sees how many past-date requests wait for them (Chit), with a link.
 function PastDateWaiting({ L }) {
   const [n, setN] = useState(null);
   useEffect(() => { api('/date-unlocks?state=pending').then(r => setN(r.rows.reduce((t, x) => ({ ...t, [x.business]: (t[x.business] || 0) + 1 }), {}))).catch(() => setN(null)); }, []);
-  if (!n || !Object.keys(n).length) return null;
+  if (!n || !n.chit) return null;
   return <div className="alert" role="status" style={{ marginBottom: 12 }}><b>{L('Past-date requests waiting for your approval:', 'உங்கள் அனுமதிக்குக் காத்திருக்கும் பழைய தேதி கோரிக்கைகள்:')}</b>{' '}
-    {n.chit > 0 && <Link to="/approvals/chit">{L(`Chit (${n.chit})`, `சீட்டு (${n.chit})`)}</Link>}{n.chit > 0 && n.veg > 0 && ' · '}{n.veg > 0 && <Link to="/approvals/veg">{L(`Vegetables (${n.veg})`, `காய்கறி (${n.veg})`)}</Link>}</div>;
+    {n.chit > 0 && <Link to="/approvals/chit">{L(`Chit (${n.chit})`, `சீட்டு (${n.chit})`)}</Link>}</div>;
 }
 
 export default function Today({ ctx }) {
@@ -153,12 +136,10 @@ export default function Today({ ctx }) {
       {fold && <button type="button" className="tc-more no-print" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? L('Hide the figures of each business', 'ஒவ்வொரு தொழிலின் விவரத்தை மறை') : L('Show the figures of each business', 'ஒவ்வொரு தொழிலின் விவரத்தைக் காட்டு')}</button>}
       {(!fold || open) && <>
       {FIN_VIEW.some(can) && <Section collect k="finance" title={L('Finance', 'நிதி')} open={L('Record Payment', 'வசூல் பதிவு')} onOpen={() => navigate('/finance/collect')}><FinanceToday L={L} /></Section>}
-      {VEG_VIEW.some(can) && <Section k="veg" title={L('Vegetables', 'காய்கறிகள்')} open={L('Open Vegetables', 'காய்கறிகளைத் திற')} onOpen={() => navigate('/veg')}><VegToday L={L} /></Section>}
-      {!VEG_VIEW.some(can) && (can('vegcounter') || can('vegdesk')) && <Section k="veg" title={L('Vegetables', 'காய்கறிகள்')} open={L('Enter an arrival', 'வரவு பதிவு')} onOpen={() => navigate('/veg/arrival-entry')}><p className="sub">{L('Enter the arrivals at the counter; the Arrival register shows the ones you entered.', 'கவுண்டரில் வரவுகளைப் பதியவும்; நீங்கள் பதிந்தவை வரவு பதிவேட்டில் தெரியும்.')}</p></Section>}
       {['property', 'propertyview'].some(can) && <Section collect={can('property')} k="property" title={L('Property', 'சொத்து')} open={L('Collect rent', 'வாடகை வசூல்')} onOpen={() => navigate(can('property') ? '/property/collect' : '/property')}><PropertyToday L={L} /></Section>}
       {can('auctionview') && <Section k="chit" title={L('Chit', 'சீட்டு')} open={L('Collect from member', 'உறுப்பினரிடம் வசூல்')} onOpen={() => navigate('/chit/collect')}><ChitToday today={data.today} L={L} /></Section>}
       {can('expenses') && <Section k="expenses" title={L('Expenses', 'செலவுகள்')} open={L('Open Expenses', 'செலவுகளைத் திற')} onOpen={() => navigate('/expenses')}><ExpensesToday today={data.today} L={L} /></Section>}
-      {!can('auctionview') && !can('expenses') && !FIN_VIEW.some(can) && !VEG_VIEW.some(can) && !can('vegcounter') && !can('vegdesk') && <p className="note">{L('Nothing to show here for your role.', 'உங்கள் பங்குக்கு இங்கு காட்ட எதுவும் இல்லை.')}</p>}
+      {!can('auctionview') && !can('expenses') && !FIN_VIEW.some(can) && <p className="note">{L('Nothing to show here for your role.', 'உங்கள் பங்குக்கு இங்கு காட்ட எதுவும் இல்லை.')}</p>}
       </>}
     </>
   );

@@ -19,7 +19,7 @@ async function editable(actor, id) {
 }
 
 // GET /api/roles: roles with how many users hold each, plus the permission list for the checkboxes. Someone who is not the Super Admin
-// sees only the roles inside their own permissions, and only those permissions: a Vegetable Admin never sees a Finance role or checkbox.
+// sees only the roles inside their own permissions, and only those permissions: a Finance admin never sees a role or checkbox of another business.
 exports.list = async (req, res) => {
   const [roles, counts] = await Promise.all([Role.find().sort({ _id: 1 }).lean(), User.aggregate([{ $match: { tenantId: req.user.tenantId } }, { $group: { _id: '$roleId', n: { $sum: 1 } } }])]);
   const n = Object.fromEntries(counts.map(c => [c._id, c.n]));

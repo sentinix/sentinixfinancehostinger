@@ -15,7 +15,7 @@ const userSchema = new Schema({
   tenantId: { type: String, default: DEFAULT_TENANT_ID, index: true },   // the organization this user belongs to
   roleId: { type: String, required: true, index: true },
   collector: { type: String, default: '', trim: true, maxlength: 80 },   // optional link to a collector name
-  collectFor: { type: [{ type: String, enum: ['chit', 'finance', 'veg'] }], default: [] },   // a Field Collector: the businesses they collect for
+  collectFor: { type: [{ type: String, enum: ['chit', 'finance'] }], default: [] },   // a Field Collector: the businesses they collect for
   active: { type: Boolean, default: true },
   mustChangePassword: { type: Boolean, default: true },
   tokenVersion: { type: Number, default: 0 },    // bump to sign the user out everywhere

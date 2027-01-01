@@ -92,7 +92,7 @@ export function matches(row, q, fields) {
 
 // A report from the server ({ title, columns: [{ key, label, type }], rows, totals }) as the table the Print / PDF / Excel buttons take.
 export function exportTable(report, subtitle = '', extra = {}) {   // extra: e.g. { big: true } (printed sideways at 14/12px)
-  const cols = report.columns.map(c => ({ label: c.label, money: c.type === 'money', num: c.type === 'num', nowrap: c.type === 'date' || ['lastBillNo', 'invoiceNo', 'billNo'].includes(c.key), wide: c.wide || ['why', 'vegetables'].includes(c.key) }));   // a date or bill no. never breaks over two lines; a reason gets room
+  const cols = report.columns.map(c => ({ label: c.label, money: c.type === 'money', num: c.type === 'num', nowrap: c.type === 'date' || ['lastBillNo', 'invoiceNo', 'billNo'].includes(c.key), wide: c.wide || c.key === 'why' }));   // a date or bill no. never breaks over two lines; a reason gets room
   const cell = (c, v) => (v == null ? '' : c.type === 'date' ? dateText(v) : v);
   const hasTotals = report.totals && Object.keys(report.totals).length > 0;
   const rowClass = report.rows.some(r => r._className) ? report.rows.map(r => r._className || '') : undefined;   // e.g. 'vrow-high': printed red

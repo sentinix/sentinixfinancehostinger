@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
-const { KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR, VEG_HEAD_NOT, VEG_COLLECTOR_KEYS, BUSINESS_KEYS } = require('../config/permissions');
+const { KEYS, ADMIN_ROLE_ID, DEFAULT_ROLES, FIELD_COLLECTOR_ROLE_ID, COLLECT_FOR } = require('../config/permissions');
 const { Role, User, Migration } = require('../models');
 const { fail } = require('../utils/http');
 
@@ -59,17 +59,9 @@ async function ensureAuthSetup() {
   await grantAllShopsOnce();
   await grantReportsOnce();
   await grantBackupOnce();
-  await grantCounterOnce();
-  await grantDeskOnce();
   await grantFinanceOnce();
   await financeAndChitAdminOnce();
   await grantPropertyOnce();
-  await grantCollectorArrivalsOnce();
-  await collectorToDeskOnce();
-  await arrivalApproveSplitOnce();
-  await managerApproveOnce();
-  await vegHeadAndCollectorOnce();
-  await vegHeadNoFinanceOnce();
   await cashModuleOnce();
   if (await User.exists({})) return;
   const generated = !env.ADMIN_PASSWORD;
@@ -101,41 +93,11 @@ async function grantReportsOnce() {
   await Migration.create({ _id: 'reports' });
 }
 
-// The counter permissions arrived after the Vegetable Admin role already existed, and an admin gives only the permissions they hold. Once, on
-// upgrade: roles with all Vegetables operations and the users permission (the Vegetable Admin) get them, so they can make counter staff.
 // Property management arrived after roles already existed. Once, on upgrade: the Finance (& Chit) admin roles get it (the Super Admin has everything).
 async function grantPropertyOnce() {
   if (await Migration.exists({ _id: 'property' })) return;
   await Role.updateMany({ id: { $ne: ADMIN_ROLE_ID }, permissions: { $all: ['finance', 'financeapprove', 'users'] } }, { $addToSet: { permissions: { $each: ['property', 'propertyview'] } } });
   await Migration.create({ _id: 'property' });
-}
-
-// Arrival entry for the Vegetable Collector role (asked for after the role existed). Once, on upgrade: enter arrivals, save drafts and submit, like the counter.
-async function grantCollectorArrivalsOnce() {
-  if (await Migration.exists({ _id: 'vegcollector-arrivals' })) return;
-  await Role.updateMany({ id: 'vegcollector' }, { $addToSet: { permissions: 'vegcounter' } });
-  await Migration.create({ _id: 'vegcollector-arrivals' });
-}
-
-// The front-desk permission (arrival entry, retail sales, trays, collection) arrived after the Vegetable Admin role: once, on upgrade, those roles get it so the admin can give it.
-async function grantDeskOnce() {
-  if (await Migration.exists({ _id: 'vegdesk' })) return;
-  await Role.updateMany({ id: { $ne: ADMIN_ROLE_ID }, permissions: { $all: ['veg', 'users'] } }, { $addToSet: { permissions: 'vegdesk' } });
-  await Migration.create({ _id: 'vegdesk' });
-}
-
-// The Vegetable Collector is the market-floor login: arrivals, retail and order bills, collecting money and trays, seeing only its own entries and no reports.
-// Once, on upgrade: that role becomes the front-desk permission alone (it had view-all access, which showed everything).
-async function collectorToDeskOnce() {
-  if (await Migration.exists({ _id: 'vegcollector-desk' })) return;
-  await Role.updateMany({ id: 'vegcollector' }, { $set: { permissions: ['vegdesk'], description: 'Arrival entry, retail and order bills, collecting money, trays; sees only their own entries, no reports' } });
-  await Migration.create({ _id: 'vegcollector-desk' });
-}
-
-async function grantCounterOnce() {
-  if (await Migration.exists({ _id: 'vegcounter' })) return;
-  await Role.updateMany({ id: { $ne: ADMIN_ROLE_ID }, permissions: { $all: ['veg', 'users'] } }, { $addToSet: { permissions: { $each: ['vegcounter', 'vegcounterparty'] } } });
-  await Migration.create({ _id: 'vegcounter' });
 }
 
 // 'Full backup' arrived after roles already existed, and "Clear all data" now needs a backup first.
@@ -167,47 +129,6 @@ async function financeAndChitAdminOnce() {
     if (r.name === 'Finance Admin' && !(await Role.exists({ name: def.name }))) await Role.updateOne({ id: 'finadmin' }, { $set: { name: def.name, description: def.description } });
   }
   await Migration.create({ _id: 'finchitadmin' });
-}
-
-// 'Check & approve arrivals' was split out of 'Vegetables: approve'. Once, on upgrade: every role that could approve keeps approving arrivals, except the
-// Vegetable Manager, which gets every other Vegetables right instead (it runs the business but does not check and approve arrivals).
-async function arrivalApproveSplitOnce() {
-  if (await Migration.exists({ _id: 'arrivalapprove' })) return;
-  await Role.updateMany({ permissions: 'vegapprove', id: { $ne: 'vegmanager' } }, { $addToSet: { permissions: 'vegarrivalapprove' } });
-  const def = DEFAULT_ROLES.find(x => x.id === 'vegmanager');
-  if (def) { await Role.updateOne({ id: 'vegmanager' }, { $addToSet: { permissions: { $each: def.permissions } } }); await Role.updateOne({ id: 'vegmanager' }, { $pull: { permissions: 'vegarrivalapprove' } }); }
-  if (def) await Role.updateOne({ id: 'vegmanager', description: 'Runs the vegetable business day to day: purchases, stock, selling, money and reports' }, { $set: { description: def.description } });
-  await Migration.create({ _id: 'arrivalapprove' });
-}
-
-// The Vegetable Manager checks, approves and bills arrivals, but changes bills of its own day only (asked for after the roles existed). Once, on upgrade:
-// the manager gets 'check & approve arrivals'; every other role that could approve keeps changing bills of earlier days ('vegpastedit').
-async function managerApproveOnce() {
-  if (await Migration.exists({ _id: 'vegmanager-approve' })) return;
-  const def = DEFAULT_ROLES.find(x => x.id === 'vegmanager');
-  await Role.updateOne({ id: 'vegmanager' }, { $addToSet: { permissions: 'vegarrivalapprove' }, ...(def ? { $set: { description: def.description } } : {}) });
-  await Role.updateOne({ id: 'vegmanager' }, { $pull: { permissions: 'vegpastedit' } });
-  await Role.updateMany({ permissions: 'vegapprove', id: { $nin: ['vegmanager', ADMIN_ROLE_ID] } }, { $addToSet: { permissions: 'vegpastedit' } });
-  await Migration.create({ _id: 'vegmanager-approve' });
-}
-
-// The Vegetable Head holds everything the Super Admin does except Chit, and the Vegetable Collector every Vegetables menu but Pattis with the day's entries editable. Once, on upgrade:
-// those two roles get the new permissions (added, nothing taken away).
-async function vegHeadAndCollectorOnce() {
-  if (await Migration.exists({ _id: 'veghead-collector-all' })) return;
-  await Role.updateOne({ id: 'veghead' }, { $addToSet: { permissions: { $each: KEYS.filter(k => !VEG_HEAD_NOT.includes(k)) } } });
-  await Role.updateOne({ id: 'vegcollector' }, { $addToSet: { permissions: { $each: VEG_COLLECTOR_KEYS } } });
-  const hd = DEFAULT_ROLES.find(x => x.id === 'veghead'), cd = DEFAULT_ROLES.find(x => x.id === 'vegcollector');
-  if (hd) await Role.updateOne({ id: 'veghead', name: 'Vegetable Head' }, { $set: { description: hd.description } });
-  if (cd) await Role.updateOne({ id: 'vegcollector', name: 'Vegetable Collector' }, { $set: { description: cd.description } });
-  await Migration.create({ _id: 'veghead-collector-all' });
-}
-
-// The Vegetable Head does not see Finance or Property: once, those permissions are taken off the role.
-async function vegHeadNoFinanceOnce() {
-  if (await Migration.exists({ _id: 'veghead-no-finance-property' })) return;
-  await Role.updateOne({ id: 'veghead' }, { $pull: { permissions: { $in: [...BUSINESS_KEYS.finance, ...BUSINESS_KEYS.property] } } });
-  await Migration.create({ _id: 'veghead-no-finance-property' });
 }
 
 // Cash Management (Actual cash in hand) was added after the roles existed. Once, on upgrade: the Finance & Chit Admin gets all of it, the Manager can view, enter and

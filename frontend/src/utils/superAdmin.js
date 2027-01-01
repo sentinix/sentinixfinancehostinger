@@ -3,7 +3,3 @@
 let flag = false;
 export const setSuperAdmin = v => { flag = !!v; };
 export const isSuperAdmin = () => flag;
-// The Vegetable Admin (the approve permission) can restore deleted arrivals and key in an earlier day of Vegetables, like the Super Admin.
-let vflag = false;
-export const setVegAdmin = v => { vflag = !!v; };
-export const isVegAdmin = () => flag || vflag;

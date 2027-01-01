@@ -48,7 +48,7 @@ export function Tabs({ tabs, value, onChange, label }) {
 }
 
 const NOWRAP = ['ref', 'receiptNo', 'loanNo', 'clientNo', 'period', 'phone', 'shopNo', 'lastBillNo', 'invoiceNo', 'billNo'];
-const WIDE = ['why', 'vegetables'];   // a long text column (a reason): given room so the other cells are not stretched tall
+const WIDE = ['why'];   // a long text column (a reason): given room so the other cells are not stretched tall
 const cellText = (c, v, row) => (c.render ? c.render(row) : v == null || v === '' ? (c.type === 'money' ? '' : '–') : c.type === 'money' ? (v === 0 && c.blankZero ? '' : inr(v)) : c.type === 'date' ? dateText(v) : v);
 // A table that sorts by any column, pages long lists and adds up money columns. On a phone each row becomes a card (the labels come
 // from data-label). columns: [{ key, label, type: money | num | date | text, render?(row), total?: false, nosort? }]

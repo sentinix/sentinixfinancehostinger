@@ -1,5 +1,5 @@
 // Field Collectors (config/permissions.js FIELD_COLLECTOR_ROLE_ID) have their own login that only takes payments and sees dues. Whatever their permissions would
-// otherwise open, they reach only these routes (and Load invoices for Vegetables), and only for the businesses chosen on their user (User.collectFor). Everything else answers 403.
+// otherwise open, they reach only these routes, and only for the businesses chosen on their user (User.collectFor). Everything else answers 403.
 'use strict';
 const { HttpError } = require('../utils/http');
 
@@ -22,17 +22,6 @@ const BY_BUSINESS = {
     route('POST', '/finance/loans/:id/allocate'),   // how a payment would be shared out, before saving it
     route('POST', '/finance/loans/:id/payments'), route('POST', '/finance/loans/:id/followups'), route('GET', '/finance/payments/:id/receipt'),
     route('GET', '/cash/handover'), route('POST', '/cash/handover/send')   // as for Chit: one count for both
-  ],
-  veg: [
-    route('GET', '/veg/parties'),                   // customers only (checked below)
-    route('GET', '/veg/dues'),                      // customers only (the controller leaves out vendors and transport)
-    route('POST', '/veg/payments'),                 // money received only (the controller checks the permission for money paid out)
-    route('GET', '/veg/payments'), route('PUT', '/veg/payments/:id'), route('POST', '/veg/payments/:id/reverse'),   // their own receipts (listed, changed or reversed; the controller keeps it to money they received themselves)
-    // Load invoices (written at the gate): list, add, see, change and cancel one, and the Load invoice reports; the vegetables, farmers and settings they need,
-    // and adding a farmer or a vegetable that is new.
-    route('GET', '/veg/load-invoices'), route('GET', '/veg/load-invoices/:id'), route('POST', '/veg/load-invoices'), route('PUT', '/veg/load-invoices/:id'), route('POST', '/veg/load-invoices/:id/cancel'),
-    route('GET', '/veg/vehicle-rent'), route('GET', '/veg/load-invoices/:id/rent'), route('POST', '/veg/load-invoices/:id/rent'),   // the Vehicle rent page: set a load's rent (paying it is Expenses, not for a collector)
-    route('GET', '/veg/items'), route('POST', '/veg/items'), route('POST', '/veg/parties'), route('GET', '/veg/settings'), route('GET', '/veg/reports'), route('GET', '/veg/reports/loadinvoices'), route('GET', '/veg/reports/loadinvoicetotals')
   ]
 };
 
@@ -41,9 +30,6 @@ function collectorGate(req, res, next) {
   const allowed = [...COMMON, ...req.user.collectFor.flatMap(b => BY_BUSINESS[b] || [])];
   const ok = allowed.some(x => x.method === req.method && x.re.test(req.path));
   if (!ok) throw new HttpError('A collector login can only take payments and see dues', 403);
-  if (req.path.startsWith('/veg/parties') && !['customer', 'supplier'].includes(req.query.kind)) throw new HttpError('A collector login can only see customers and farmers', 403);   // farmers: for the Load invoice
-  if (req.path === '/veg/parties' && req.method === 'POST' && !(req.body && req.body.kind === 'supplier')) throw new HttpError('A collector login can only add a farmer', 403);
-  if (req.path === '/veg/payments' && req.body && req.body.kind !== 'in') throw new HttpError('A collector login can only receive money from customers', 403);
   next();
 }
 

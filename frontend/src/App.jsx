@@ -1,10 +1,9 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { setSuperAdmin, setVegAdmin } from './utils/superAdmin.js';
+import { setSuperAdmin } from './utils/superAdmin.js';
 import { useScrollRestore } from './utils/scrollRestore.js';
 import { api, getToken, setToken, whenSignedOut } from './api/client.js';
 import DeletePasswordHost from './components/DeletePasswordHost.jsx';
-import CreditOverrideHost from './components/CreditOverrideHost.jsx';
 import { lookups } from './utils/format.js';
 import Today from './pages/Today.jsx';
 import Collect from './pages/Collect.jsx';
@@ -41,7 +40,6 @@ const Expenses = lazyPage(() => import('./pages/Expenses.jsx'));
 const Daybook = lazyPage(() => import('./pages/Daybook.jsx'));
 const Reports = lazyPage(() => import('./pages/Reports.jsx'));
 const Finance = lazyPage(() => import('./pages/Finance.jsx'));
-const Vegetables = lazyPage(() => import('./pages/Vegetables.jsx'));
 const Property = lazyPage(() => import('./pages/Property.jsx'));   // property management: rent, deposits, repairs
 const InvestorBorrowings = lazyPage(() => import('./pages/InvestorBorrowings.jsx'));   // money borrowed from outside investors, apart from Finance (money lent out)
 const INVESTOR_VIEW = ['invborrow', 'invborrowview'];
@@ -50,8 +48,8 @@ const PastDates = lazyPage(() => import('./pages/PastDates.jsx'));
 const Cash = lazyPage(() => import('./pages/Cash.jsx'));   // Cash Management: actual physical cash in hand, separate from the Final report
 const AgentHandover = lazyPage(() => import('./pages/AgentHandover.jsx'));   // the cash an agent collected, counted and signed for
 const ClientLedger = lazyPage(() => import('./pages/ClientLedger.jsx'));   // one client over Chit and Finance, dues, profit and loss, TDS
-const APPR = { chit: ['Chit', 'சீட்டு'], veg: ['Vegetables', 'காய்கறி'] };
-const apprBiz = u => (u.isAdmin ? ['chit', 'veg'] : [...((u.permissions || []).includes('auction') ? ['chit'] : []), ...(['veg', 'vegapprove', 'vegsuperedit'].some(k => (u.permissions || []).includes(k)) ? ['veg'] : [])]);   // past-date approvals (Chit and Vegetables)
+const APPR = { chit: ['Chit', 'சீட்டு'] };
+const apprBiz = u => (u.isAdmin || (u.permissions || []).includes('auction') ? ['chit'] : []);   // past-date approvals (Chit)
 const CollectorApp = lazyPage(() => import('./pages/CollectorApp.jsx'));   // a Field Collector's own login: collect and dues only
 import Login, { AuthFrame } from './pages/Login.jsx';
 import { ChangePasswordForm } from './pages/Account.jsx';
@@ -61,7 +59,6 @@ import { OLD_REPORTS, REPORTS_PATH, oldReportTo, reportsPath } from './chit/repo
 import { CASH_VIEW } from './cash/cashView.js';
 import { HANDOVER_VIEW } from './cash/handoverView.js';
 import { FIN_VIEW } from './finance/fin.js';
-import { VEG_VIEW, VEG_REPORTS } from './veg/veg.js';
 import { NavIcon } from './finance/icons.jsx';
 import { ThemeButton } from './components/ThemeSwitch.jsx';
 import { useBackTrail } from './components/BackLink.jsx';
@@ -80,24 +77,6 @@ const BUSINESSES = [
     ['/finance/reports', 'Reports', 'அறிக்கைகள்', Finance, ['financereports']], ['/finance/pl', 'Total Income & P&L', 'வருமானம் & லாபம்', Finance, ['financereports']], ['/finance/tds', 'TDS (26AS)', 'TDS (26AS)', Finance, FIN_VIEW], ['/finance/settings', 'Settings', 'அமைப்புகள்', Finance, FIN_VIEW]] },
   // Investor Borrowings: money borrowed from outside investors, right below Finance and never mixed with it.
   { key: 'investors', en: 'Investor Borrowings', ta: 'முதலீட்டாளர் கடன்கள்', hint: 'Money borrowed from outside investors', pages: [['/investors', 'Investor Borrowings', 'முதலீட்டாளர் கடன்கள்', InvestorBorrowings, INVESTOR_VIEW]] },
-  // Vegetables wholesale: Patti from vendors, transport, quality, batches, distribution, invoices, trays, returns, wastage, money and reports. Kept apart from Finance: its own permissions, admin and manager.
-  { key: 'veg', en: 'Vegetables', ta: 'காய்கறிகள்', hint: 'Wholesale: Patti, stock, distribution and billing', pages: [
-    ['/veg', 'Dashboard', 'முகப்பு', Vegetables, VEG_VIEW], ['/veg/load-invoices', 'Load invoice', 'சரக்கு பில்', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/load-stock', 'Load stock', 'சரக்கு இருப்பு', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/arrival-entry', 'Arrival entry', 'வரவு பதிவு', Vegetables, ['veg', 'vegpurchase', 'vegcounter', 'vegdesk']], ['/veg/arrival-register', 'Arrival register', 'வரவு பதிவேடு', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/load-invoice-report', 'Load invoice report', 'சரக்கு பில் அறிக்கை', Vegetables, [...VEG_REPORTS, 'vegdesk']], ['/veg/arrival-report', 'Arrival report', 'வரவு அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/recent-arrivals', 'Recent arrivals', 'சமீபத்திய வரவுகள்', Vegetables, [...VEG_VIEW, 'vegcounter', 'vegdesk']], ['/veg/arrival-billing', 'Billing', 'பில்லிங்', Vegetables, ['veg', 'vegsell', 'vegapprove']], ['/veg/change-requests', 'Edit & delete requests', 'திருத்த / நீக்க கோரிக்கைகள்', Vegetables, ['veg', 'vegsell', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegapprove']], ['/veg/pattis', 'Purchase & Patti', 'கொள்முதல் & பட்டி', Vegetables, VEG_VIEW],
-    ['/veg/loads', 'Receive load', 'சரக்கு வரவு', Vegetables, VEG_VIEW], ['/veg/sales-entry', 'Sales entry', 'விற்பனை பதிவு', Vegetables, VEG_VIEW], ['/veg/rate-fixing', 'Patti rate fixing', 'பட்டி விலை நிர்ணயம்', Vegetables, VEG_VIEW], ['/veg/credit-bill', 'Credit bill', 'கடன் பில்', Vegetables, VEG_VIEW], ['/veg/retail-bill', 'Retail bill', 'சில்லறை பில்', Vegetables, ['veg', 'vegsell', 'vegdesk']], ['/veg/retail-bills-report', 'Retail bill report', 'சில்லறை பில் அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/retail-bills-list', 'Retail bills list', 'சில்லறை பில் பட்டியல்', Vegetables, VEG_REPORTS], ['/veg/order-bill', 'Order bill', 'ஆர்டர் பில்', Vegetables, ['veg', 'vegsell', 'vegdesk']], ['/veg/order-bills-report', 'Order bill report', 'ஆர்டர் பில் அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/rate-fixing-report', 'Patti rate fixing report', 'பட்டி விலை நிர்ணய அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/daily-summary', 'Daily summary', 'தினசரி சுருக்கம்', Vegetables, VEG_REPORTS], ['/veg/farmer-patti', 'Farmer Patti', 'விவசாயி பட்டி', Vegetables, VEG_VIEW], ['/veg/pending-pattis', 'Pending Pattis', 'நிலுவை பட்டிகள்', Vegetables, VEG_VIEW],
-    ['/veg/stock', 'Stock & batches', 'இருப்பு & பேட்ச்', Vegetables, VEG_VIEW], ['/veg/distribution', 'Distribution', 'விநியோகம்', Vegetables, VEG_VIEW],
-    ['/veg/invoices', 'Invoices', 'பில்கள்', Vegetables, VEG_VIEW], ['/veg/trays', 'Trays', 'தட்டுகள்', Vegetables, [...VEG_VIEW, 'vegdesk']],
-    ['/veg/payments', 'Payments', 'பணம்', Vegetables, [...VEG_VIEW, 'vegdesk']], ['/veg/farmer-payments', 'Farmer payments', 'விவசாயி பணம்', Vegetables, VEG_VIEW], ['/veg/dues', 'Dues', 'நிலுவைகள்', Vegetables, VEG_VIEW], ['/veg/farmer-dues', 'Farmer dues', 'விவசாயி நிலுவை', Vegetables, VEG_VIEW], ['/veg/vehicle-rent', 'Vehicle rent', 'வாகன வாடகை', Vegetables, VEG_VIEW],
-    ['/veg/credit-stopped', 'Credit stopped buying', 'கடன் வாங்கி வராதவர்கள்', Vegetables, VEG_REPORTS],
-    ['/veg/farmer-status', 'Farmer Patti status', 'விவசாயி பட்டி நிலை', Vegetables, VEG_REPORTS], ['/veg/vyapari-status', 'Vyapari status', 'வியாபாரி நிலை', Vegetables, VEG_REPORTS], ['/veg/vyapari-daily', 'Vyapari daily status', 'வியாபாரி தினசரி நிலை', Vegetables, VEG_REPORTS],
-    ['/veg/all-pattis', 'All Pattis', 'அனைத்து பட்டிகள்', Vegetables, VEG_REPORTS], ['/veg/split-pattis', 'Split Patti report', 'பிரித்த பட்டி அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/owner-sales', 'Owner sales report', 'உரிமையாளர் விற்பனை அறிக்கை', Vegetables, VEG_REPORTS],
-    ['/veg/collection-report', 'Collection report', 'வசூல் அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/farmer-statement', 'Farmer statement', 'விவசாயி கணக்கு அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/farmer-summary', 'All farmers balance', 'அனைத்து விவசாயிகள் நிலுவை', Vegetables, VEG_REPORTS], ['/veg/customer-statement', 'Customer statement', 'வியாபாரி கணக்கு அறிக்கை', Vegetables, VEG_REPORTS], ['/veg/reports', 'Reports', 'அறிக்கைகள்', Vegetables, VEG_REPORTS],
-    ['/veg/sales-from-load', 'Sales from loads', 'சரக்கிலிருந்து விற்பனை', Vegetables, VEG_VIEW, 'more'], ['/veg/returns', 'Returns', 'திரும்பியவை', Vegetables, VEG_VIEW, 'more'], ['/veg/wastage', 'Wastage', 'வீண்', Vegetables, VEG_VIEW, 'more'],
-    ['/veg/dayend', 'Day-end & carryover', 'நாள் முடிவு', Vegetables, VEG_VIEW, 'more'], ['/veg/leftover', 'Leftover stock', 'மீதமுள்ள இருப்பு', Vegetables, VEG_VIEW, 'more'], ['/veg/stock-balance', 'Stock balance', 'இருப்பு நிலை', Vegetables, VEG_VIEW, 'more'], ['/veg/expenses', 'Expenses', 'செலவுகள்', Vegetables, VEG_VIEW, 'more'],
-    ['/veg/rates', "Today's rates", 'இன்றைய விலை', Vegetables, VEG_VIEW, 'more'],
-    // Masters: the lists everything else is entered against.
-    ['/veg/farmers', 'Farmers', 'விவசாயிகள்', Vegetables, VEG_VIEW, 'masters'], ['/veg/customers', 'Customers & shops', 'வாடிக்கையாளர் & கடைகள்', Vegetables, VEG_VIEW, 'masters'],
-    ['/veg/items', 'Vegetables', 'காய்கறிகள்', Vegetables, VEG_VIEW, 'masters'], ['/veg/vendors', 'Transport companies', 'போக்குவரத்து நிறுவனங்கள்', Vegetables, VEG_VIEW, 'masters'],
-    ['/veg/settings', 'Settings', 'அமைப்புகள்', Vegetables, VEG_VIEW, 'more']] },
   // The Chit menu: eight modules, each with its screens (chit/menu.js).
   { key: 'chit', en: 'Chit', ta: 'சீட்டு', hint: 'Groups and members', pages: MODULES.flatMap(m => m.pages).map(([path, en, ta]) => [path, en, ta, Chit, CHIT_VIEW]) },
   // Property management: shops and houses let daily or monthly, rent and maintenance, deposits, repairs and reports.
@@ -116,21 +95,7 @@ const BUSINESSES = [
 ];
 // The menu of each business in sections (menu → sub-menus). A page not listed stays at the top (the dashboard). The section of the page open is always shown;
 // the others open and close with a click, and that is remembered on this device.
-// Pages that still open (from links on other pages) but are not shown in the menu.
-const NOT_IN_MENU = ['/veg/loads', '/veg/distribution', '/veg/sales-from-load', '/veg/dayend', '/veg/leftover', '/veg/sales-entry', '/veg/credit-bill'];   // Day-end & carryover, Leftover stock: not used with load stock; Sales entry, Credit bill: off the menu (all still open by link, e.g. Recent arrivals)
-// Businesses hidden from the side menu (the business buttons and Approvals); their pages still open by address. Empty the list to show them again.
-// A login whose only business is a hidden one still sees it, so nobody is left without a menu.
-const HIDDEN_BUSINESSES = ['veg'];
 const MENU_GROUPS = {
-  veg: [
-    ['arrivals', 'Arrivals', 'வரவு', ['/veg/load-invoices', '/veg/load-stock', '/veg/load-invoice-report', '/veg/arrival-entry', '/veg/arrival-register', '/veg/arrival-report', '/veg/recent-arrivals', '/veg/arrival-billing', '/veg/change-requests']],
-    ['sales', 'Sales', 'விற்பனை', ['/veg/retail-bill', '/veg/retail-bills-report', '/veg/retail-bills-list', '/veg/order-bill', '/veg/order-bills-report', '/veg/invoices', '/veg/returns', '/veg/rates']],
-    ['patti', 'Patti', 'பட்டி', ['/veg/rate-fixing', '/veg/rate-fixing-report', '/veg/farmer-patti', '/veg/pending-pattis', '/veg/pattis']],
-    ['stock', 'Stock', 'இருப்பு', ['/veg/stock', '/veg/stock-balance', '/veg/trays', '/veg/wastage']],
-    ['money', 'Money', 'பணம்', ['/veg/payments', '/veg/farmer-payments', '/veg/dues', '/veg/farmer-dues', '/veg/vehicle-rent', '/veg/credit-stopped', '/veg/expenses']],
-    ['reports', 'Reports', 'அறிக்கைகள்', ['/veg/daily-summary', '/veg/collection-report', '/veg/farmer-statement', '/veg/farmer-summary', '/veg/customer-statement', '/veg/owner-sales', '/veg/farmer-status', '/veg/vyapari-status', '/veg/vyapari-daily', '/veg/all-pattis', '/veg/reports']],   // Split Patti report: in no section, so it stays on the main menu under Dashboard
-    ['masters', 'Masters', 'முதன்மை பட்டியல்கள்', ['/veg/farmers', '/veg/customers', '/veg/items', '/veg/vendors', '/veg/settings']]
-  ],
   property: [
     ['daily', 'Daily work', 'தினசரி பணி', ['/property/collect', '/property/agreements', '/property/expenses']],
     ['reports', 'Reports', 'அறிக்கைகள்', ['/property/deposits', '/property/expense-report', '/property/summary', '/property/statement']]
@@ -140,7 +105,7 @@ const MENU_GROUPS = {
     ['more', 'Reports & settings', 'அறிக்கைகள் & அமைப்புகள்', ['/finance/reports', '/finance/pl', '/finance/tds', '/finance/settings']]
   ]
 };
-const ROOTS = ['/veg', '/chit', '/finance', '/property', '/cash', '/expenses'];
+const ROOTS = ['/chit', '/finance', '/property', '/cash', '/expenses'];
 const inPath = (loc, path) => loc === path || (!ROOTS.includes(path) && loc.startsWith(path + '/'));
 const readOpen = () => { try { return JSON.parse(localStorage.getItem('nf-menu-open') || '{}') || {}; } catch (e) { return {}; } };
 const COMMON = [
@@ -151,14 +116,10 @@ const COMMON = [
   ['/account', 'My account', 'என் கணக்கு', Account, []]
 ];
 const HOME = ['/', 'Today', 'இன்று', Today, []];
-// The area (menu) of a page, as the server names them for home access (services/officeHours): Vegetables by its menu group, the other businesses whole,
+// The area (menu) of a page, as the server names them for home access (services/officeHours): each business whole,
 // the administration pages as admin. The Today page and My account are always open.
 function areaOfPage(path) {
   if (path === '/' || path === '/account' || path.startsWith('/approvals')) return 'common';
-  if (path === '/veg') return 'veg.dashboard';
-  const g = (MENU_GROUPS.veg || []).find(x => x[3].includes(path));
-  if (g) return 'veg.' + g[0];
-  if (path.startsWith('/veg/')) return /pattis|farmer-patti|rate-fixing/.test(path) ? 'veg.patti' : /stock|dayend|leftover|tray|wastage/.test(path) ? 'veg.stock' : 'veg.arrivals';
   if (path === '/reports' || path.startsWith('/chit') || path === '/cash' || path.startsWith('/cash/')) return 'chit';   // Cash Management: the Chit company's cash, the same office-hours area as on the server
   if (path === '/client-ledger') return 'ledger';
   for (const k of ['finance', 'investors', 'property', 'expenses']) if (path === '/' + k || path.startsWith('/' + k + '/')) return k;
@@ -188,10 +149,9 @@ export default function App() {
   // 'checking' while a saved token is verified, then the signed-in user or null.
   const [user, setUser] = useState(getToken() ? 'checking' : null);
   setSuperAdmin(!!(user && user.isAdmin));
-  setVegAdmin(!!(user && user !== 'checking' && (user.permissions || []).includes('vegapprove')));
-  const [waiting, setWaiting] = useState({});   // requests still to be answered, by business: { chit, veg }
+  const [waiting, setWaiting] = useState({});   // requests still to be answered, by business: { chit }
   useEffect(() => {
-    if (!user || user === 'checking' || !(user.isAdmin || ['auction', 'veg', 'vegapprove', 'vegsuperedit'].some(k => (user.permissions || []).includes(k)))) { setWaiting({}); return undefined; }
+    if (!user || user === 'checking' || !(user.isAdmin || (user.permissions || []).includes('auction'))) { setWaiting({}); return undefined; }
     const get = () => api('/date-unlocks?state=pending').then(r => setWaiting(r.rows.reduce((t, x) => ({ ...t, [x.business]: (t[x.business] || 0) + 1 }), {}))).catch(() => {});
     get(); window.addEventListener('approvals-changed', get); const t = setInterval(get, 60000);
     return () => { window.removeEventListener('approvals-changed', get); clearInterval(t); };
@@ -275,25 +235,21 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
   if (!data) return <div className="err">{error ? <><h2>Cannot load data</h2><p className="sub">{error}</p><div className="acts" style={{ justifyContent: 'center', marginTop: 12 }}><button className="btn pri" onClick={reload}>Try again</button><button className="btn" onClick={() => signOut()}>Sign out</button></div></> : <p className="sub">Loading…</p>}</div>;
 
   const can = key => (key === 'auctionview' ? CHIT_VIEW.some(k => user.permissions.includes(k)) : user.permissions.includes(key));
-  // A role with the Vegetables restriction 'no Pattis' (the Vegetable Collector) has no Patti menu or Patti report.
-  const NO_PATTI = ['/veg/pattis', '/veg/rate-fixing', '/veg/rate-fixing-report', '/veg/daily-summary', '/veg/farmer-patti', '/veg/pending-pattis', '/veg/farmer-status', '/veg/all-pattis', '/veg/split-pattis', '/veg/owner-sales', '/veg/farmer-statement', '/veg/farmer-summary'];
-  const rolePage = p => (!p[4].length || p[4].some(can)) && !(can('vegnopatti') && !user.isAdmin && NO_PATTI.includes(p[0]));
+  const rolePage = p => !p[4].length || p[4].some(can);
   // Outside office hours only the menus enabled for home access (the server checks the same: services/officeHours there).
-  const access = user.access || { open: true, homeAreas: [] }, homeOk = path => access.open || ['common'].includes(areaOfPage(path)) || (access.homeAreas || []).includes(areaOfPage(path)) || (access.homeAreas || []).includes('page:' + path);   // a whole menu, or the sub-menu alone
+  const access = user.access || { open: true, homeAreas: [] }, homeOk = path => access.open || ['common'].includes(areaOfPage(path)) || (access.homeAreas || []).includes(areaOfPage(path));
   const allowedPage = p => rolePage(p) && homeOk(p[0]);
   const allowed = PAGES.filter(allowedPage);
-  // Approvals (past dates of Chit and Vegetables): the Super Admin answers, the business admins ask. waiting: requests still to be answered (for the Super Admin, everyone's).
-  const canApprovals = !!(user && (user.isAdmin || ['auction', 'veg', 'vegapprove', 'vegsuperedit'].some(can)));
+  // Approvals (past dates of Chit): the Super Admin answers, the business admins ask. waiting: requests still to be answered (for the Super Admin, everyone's).
+  const canApprovals = !!(user && (user.isAdmin || can('auction')));
   const businesses = BUSINESSES.map(b => ({ ...b, pages: b.pages.filter(allowedPage) })).filter(b => b.pages.length);
-  const shown = businesses.filter(b => !HIDDEN_BUSINESSES.includes(b.key));
-  const menuBusinesses = shown.length ? shown : businesses;
   const common = COMMON.filter(p => p[0] !== '/account' && allowedPage(p));
   // The business being worked on: the one the page belongs to, or on a common page the last one used.
-  const here = BUSINESS_OF[location.pathname] || (location.pathname.startsWith('/chit/') ? 'chit' : location.pathname.startsWith('/finance/') ? 'finance' : location.pathname.startsWith('/veg/') ? 'veg' : location.pathname.startsWith('/property/') ? 'property' : undefined);
+  const here = BUSINESS_OF[location.pathname] || (location.pathname.startsWith('/chit/') ? 'chit' : location.pathname.startsWith('/finance/') ? 'finance' : location.pathname.startsWith('/property/') ? 'property' : undefined);
   // No business open (an employee outside office hours with no home menus, or a role with no business pages): an empty one, so the screen still has
   // its rail, Account and Sign out, and the Access denied notice.
-  const biz = businesses.find(b => b.key === here) || menuBusinesses.find(b => b.key === lastBiz) || menuBusinesses[0] || { key: 'none', en: 'No menus open', ta: 'பகுதிகள் இல்லை', hint: '', pages: [] };
-  const menuApprovals = canApprovals ? apprBiz(user).filter(b => !shown.length || !HIDDEN_BUSINESSES.includes(b)) : [];
+  const biz = businesses.find(b => b.key === here) || businesses.find(b => b.key === lastBiz) || businesses[0] || { key: 'none', en: 'No menus open', ta: 'பகுதிகள் இல்லை', hint: '', pages: [] };
+  const menuApprovals = canApprovals ? apprBiz(user) : [];
   // The Chit requests are answered on Reports & Cash Tally; a user who cannot open that page now (outside their office hours) keeps the page of the requests alone.
   const apprPath = b => (b === 'chit' && allowed.some(p => p[0] === REPORTS_PATH) ? reportsPath('approvals') : '/approvals/' + b), onAppr = b => (location.pathname + location.search).startsWith(apprPath(b)) ? 'page' : undefined;
   const ctx = { waiting, data, ...lookups(data), reload, act, toast, lang, setLang, L, navigate, openSheet: setSheet, closeSheet: () => setSheet(null), user, setUser, can, signOut };
@@ -301,14 +257,12 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
     {sheet && <div className="ov" data-in={here} onClick={e => { if (e.target === e.currentTarget) setSheet(null); }}><div className="sheet" role="dialog" aria-modal="true">{sheet}</div></div>}
     {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     <DeletePasswordHost />
-    <CreditOverrideHost />
   </>;
   if (user.collectorOnly) return <><ScreenLoadError><Suspense fallback={<p className="sub">Loading…</p>}><CollectorApp data={data} ctx={ctx} /></Suspense></ScreenLoadError>{overlays}</>;
   const name = data.settings.business;
-  const deskOnly = user.permissions.length > 0 && user.permissions.every(k => k === 'vegdesk');   // the front-desk login: no Today page, it opens on the arrival entry
   const initials = user.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const toggleMenu = (id, v) => setMenuOpen(o => { const n = { ...o, [id]: v }; try { localStorage.setItem('nf-menu-open', JSON.stringify(n)); } catch (e) { /* ignore */ } return n; });
-  const link = ([path, en, ta]) => <NavLink key={path} to={path} end={!['/property/agreements', '/finance/clients', '/finance/loans', '/veg/pattis', '/veg/stock', '/veg/distribution', '/veg/invoices', '/veg/returns'].includes(path)}><NavIcon path={path} />{L(en, ta)}</NavLink>;
+  const link = ([path, en, ta]) => <NavLink key={path} to={path} end={!['/property/agreements', '/finance/clients', '/finance/loans'].includes(path)}><NavIcon path={path} />{L(en, ta)}</NavLink>;
 
   return (
     <>
@@ -319,12 +273,12 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
             <div><b>{name}</b><small>{L(biz.en, biz.ta)}</small></div>
             <ThemeButton L={L} />
           </div>
-          {!deskOnly && <NavLink to="/" end className="home-link">{L('Today', 'இன்று')}<small>{L('All businesses at a glance', 'அனைத்து தொழில்களும் ஒரே பார்வையில்')}</small></NavLink>}
+          <NavLink to="/" end className="home-link">{L('Today', 'இன்று')}<small>{L('All businesses at a glance', 'அனைத்து தொழில்களும் ஒரே பார்வையில்')}</small></NavLink>
           {menuApprovals.length > 0 && <div className="appr-box"><span className="appr-title">{L('Approvals', 'அனுமதிகள்')}<small>{L('Past dates', 'பழைய தேதிகள்')}</small></span>
             {menuApprovals.map(b => <Link key={b} to={apprPath(b)} aria-current={onAppr(b)} className={'appr-link biz-' + b}>{L(APPR[b][0], APPR[b][1])}{waiting[b] > 0 && <span className="appr-count" aria-label={L(`${waiting[b]} waiting`, `${waiting[b]} காத்திருக்கிறது`)}>{waiting[b]}</span>}</Link>)}</div>}
-          {menuBusinesses.length > 1 && <div className="biz-switch" role="group" aria-label={L('Business', 'தொழில்')}>
+          {businesses.length > 1 && <div className="biz-switch" role="group" aria-label={L('Business', 'தொழில்')}>
             <span className="rail-label">{L('Business', 'தொழில்')}</span>
-            {menuBusinesses.map(b => (
+            {businesses.map(b => (
               <button key={b.key} className={'biz-' + b.key} aria-pressed={b.key === biz.key} title={b.hint}
                 onClick={() => { if (b.key !== biz.key || here !== b.key) navigate(b.pages[0][0]); }}>
                 <i aria-hidden="true" /><span>{L(b.en, b.ta)}</span>
@@ -334,14 +288,14 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
           <nav aria-label={L(biz.en, biz.ta)} data-in={here} data-quick={biz.key === 'chit' && here === 'chit' ? '' : undefined}>
             {biz.key === 'chit' && here === 'chit' && [['/', 'Today', 'இன்று'], ['/chit/home', 'Chit home', 'சீட்டு முகப்பு'], ['/chit/collect', 'Collect', 'வசூல்'], ['/chit/auction', 'Auction', 'ஏலம்'], ['/chit/payouts', 'Pay', 'வழங்கு'], ['/account', 'Account', 'கணக்கு']]
               .map(([to, en, ta]) => <NavLink key={'q' + to} to={to} end className="nav-phone">{L(en, ta)}</NavLink>)}
-            {!deskOnly && <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>}
+            <NavLink to="/" end className="nav-home">{L('Today', 'இன்று')}</NavLink>
             {menuApprovals.map(b => <Link key={b} to={apprPath(b)} aria-current={onAppr(b)} className="nav-home nav-appr">{L(`Approvals · ${APPR[b][0]}`, `அனுமதிகள் · ${APPR[b][1]}`)}{waiting[b] > 0 ? ` (${waiting[b]})` : ''}</Link>)}
             {biz.key !== 'chit' && <span className="rail-label">{L(biz.en, biz.ta)}</span>}
             {biz.key === 'chit' ? SECTIONS.map(([sk, en, ta]) => { const modules = MODULES.filter(m => m.section === sk && biz.pages.some(p => p[0] === m.pages[0][0]));
               return modules.length > 0 && <div key={sk} className="menu-section" role="group" aria-label={L(en, ta)}><span className="rail-label">{L(en, ta)}</span>
                 {modules.map(m => <Link key={m.key} to={m.pages[0][0]} aria-current={moduleOf(location.pathname) === m ? 'page' : undefined}><NavIcon path={m.pages[0][0]} />{L(m.en, m.ta)}</Link>)}</div>; })
             : MENU_GROUPS[biz.key] ? <>
-              {biz.pages.filter(p => !NOT_IN_MENU.includes(p[0]) && !MENU_GROUPS[biz.key].some(g => g[3].includes(p[0]))).map(link)}
+              {biz.pages.filter(p => !MENU_GROUPS[biz.key].some(g => g[3].includes(p[0]))).map(link)}
               {MENU_GROUPS[biz.key].map(([gk, en, ta, paths]) => { const pages = paths.map(x => biz.pages.find(p => p[0] === x)).filter(Boolean);
                 if (!pages.length) return null;
                 const id = biz.key + '.' + gk, here = pages.some(p => inPath(location.pathname, p[0])), open = here || !!menuOpen[id];
@@ -368,18 +322,14 @@ function Workspace({ user, setUser, signOut, L, lang, setLang, waiting = {} }) {
           <ScreenLoadError key={location.pathname}>
             <Suspense fallback={<p className="sub">Loading…</p>}>
               <Routes>
-                {deskOnly && <Route path="/" element={<Navigate to="/veg/arrival-entry" replace />} />}
                 {allowed.map(([path, , , Page]) => <Route key={path} path={path} element={<Page ctx={ctx} />} />)}
                 {canApprovals && <Route path="/approvals/:biz" element={<PastDates ctx={ctx} waiting={waiting} />} />}
                 {canApprovals && apprBiz(user).includes('chit') && apprPath('chit') !== '/approvals/chit' && <Route path="/approvals/chit" element={<Navigate to={apprPath('chit')} replace />} />}
                 {can('auctionview') && Object.keys(OLD_REPORTS).map(p => <Route key={p} path={p} element={<OldReport />} />)}
-                {canApprovals && [['/approvals', apprBiz(user)[0]], ['/chit/past-dates', 'chit'], ['/veg/past-dates', 'veg']].map(([p, b]) => <Route key={p} path={p} element={<Navigate to={'/approvals/' + b} replace />} />)}
+                {canApprovals && [['/approvals', apprBiz(user)[0]], ['/chit/past-dates', 'chit']].map(([p, b]) => <Route key={p} path={p} element={<Navigate to={'/approvals/' + b} replace />} />)}
                 {can('auction') && <Route path="/chit/new" element={<Chit ctx={ctx} />} />}
                 {can('auctionview') && <Route path="/chit/g/:id" element={<Chit ctx={ctx} />} />}
                 {PROP_VIEW.some(can) && <Route path="/property/agreements/:id" element={<Property ctx={ctx} />} />}
-                {can('vegcounter') && !VEG_VIEW.some(can) && !can('vegdesk') && <Route path="/veg/load-invoices/:id" element={<Vegetables ctx={ctx} />} />}
-                {can('vegdesk') && !VEG_VIEW.some(can) && ['/veg/invoices/:id', '/veg/load-invoices/:id'].map(p => <Route key={p} path={p} element={<Vegetables ctx={ctx} />} />)}
-                {VEG_VIEW.some(can) && ['/veg/pattis/new', '/veg/loads/new', '/veg/buy-deliver', '/veg/pattis/:id', '/veg/pattis/:id/edit', '/veg/stock/:id', '/veg/distribution/new', '/veg/distribution/:id', '/veg/invoices/new', '/veg/invoices/:id', '/veg/parties/:id', '/veg/returns/new', '/veg/returns/:id', '/veg/load-invoices/:id'].map(p => <Route key={p} path={p} element={<Vegetables ctx={ctx} />} />)}
                 {FIN_VIEW.some(can) && ['/finance/clients/:id', '/finance/loans/new', '/finance/loans/:id', '/finance/receipt/:id'].map(p => <Route key={p} path={p} element={<Finance ctx={ctx} />} />)}
                 {PAGES.filter(p => rolePage(p) && !homeOk(p[0])).map(([path]) => <Route key={'ooh' + path} path={path} element={<OutOfHours ctx={ctx} access={access} />} />)}
                 <Route path="*" element={<Navigate to="/" replace />} />

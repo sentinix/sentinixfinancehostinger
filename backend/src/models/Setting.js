@@ -25,13 +25,6 @@ const settingSchema = new Schema({
   propAgreementSeq: { type: Number, default: 0, min: 0 },
   propReceiptSeq: { type: Number, default: 0, min: 0 },
   propExpenseSeq: { type: Number, default: 0, min: 0 },
-  vegPartySeq: { type: Number, default: 0, min: 0 },   // Vegetables: last customer / supplier number (VP-0001…), lot (LOT-0001…), bill (VB-0001…), receipt (VR-0001…), supplier payment (VS-0001…)
-  vegLotSeq: { type: Number, default: 0, min: 0 },
-  vegBillSeq: { type: Number, default: 0, min: 0 },
-  vegReceiptSeq: { type: Number, default: 0, min: 0 },
-  vegPaySeq: { type: Number, default: 0, min: 0 },
-  vegSeq: { type: Schema.Types.Mixed, default: () => ({}) },     // Vegetables wholesale: the last number of each kind (Patti, batch, invoice…): services/vegStore.nextVegNo
-  veg: { type: Schema.Types.Mixed, default: () => ({}) },        // Vegetables wholesale settings: services/vegStore.vegSettings
   finance: { type: Schema.Types.Mixed, default: () => ({}) },   // Finance settings (defaults for new loans, grace days, allocation…): services/financeStore.js
   daybookSecond: { type: [String], default: [] },       // the chit groups kept under 02ND Chit on the Varavu & Outward report
   deletePwHash: { type: String, default: '' }           // bcrypt hash of the delete password ('' = none set); never sent to the browser

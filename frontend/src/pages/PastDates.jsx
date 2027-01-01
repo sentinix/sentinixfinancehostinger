@@ -3,14 +3,14 @@ import { Link, NavLink, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { dateText, localToday } from '../chit/chitBook.js';
 
-const BIZ = { chit: ['Chit', 'சீட்டு'], veg: ['Vegetables', 'காய்கறி'] };
+const BIZ = { chit: ['Chit', 'சீட்டு'] };
 const STATE = { pending: ['Waiting', 'காத்திருக்கிறது', ''], approved: ['Approved · usable today', 'அனுமதி · இன்று பயன்படுத்தலாம்', 'pos'], expired: ['Approved · expired', 'அனுமதி · காலாவதி', 'sub'], rejected: ['Rejected', 'நிராகரிப்பு', 'neg'] };
 const yesterday = () => { const d = new Date(localToday() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
-// Approvals (the highlighted box at the top of the menu): past-date requests, Chit and Vegetables each on its own tab (/approvals/chit, /approvals/veg). Only the Super Admin keys in or changes an earlier day freely. The business admin asks here for one date with a reason; the
+// Approvals (the highlighted box at the top of the menu): past-date requests of Chit (/approvals/chit). Only the Super Admin keys in or changes an earlier day freely. The business admin asks here for one date with a reason; the
 // Super Admin approves or rejects it on this same screen. An approval works for the one who asked, for that date, until the end of the day it was approved
 // (GET /date-unlocks, POST /date-unlocks, POST /date-unlocks/:id/approve | reject).
-export const approvalBusinesses = user => (user.isAdmin ? ['chit', 'veg'] : [...((user.permissions || []).includes('auction') ? ['chit'] : []), ...(['veg', 'vegapprove', 'vegsuperedit'].some(k => (user.permissions || []).includes(k)) ? ['veg'] : [])]);
+export const approvalBusinesses = user => (user.isAdmin || (user.permissions || []).includes('auction') ? ['chit'] : []);
 
 // only: one business, inside another page (the Chit Reports page), without the tabs.
 export default function PastDates({ ctx, waiting = {}, only = '' }) {
@@ -45,7 +45,7 @@ export default function PastDates({ ctx, waiting = {}, only = '' }) {
           <label style={{ flex: 1, minWidth: '14em' }}>{L('Reason', 'காரணம்')}<input value={f.reason} maxLength={200} placeholder={L('e.g. collection of that day not entered', 'எ.கா. அன்றைய வசூல் பதியவில்லை')} onChange={e => setF(v => ({ ...v, reason: e.target.value }))} /></label>
           <button className="btn pri" disabled={busy || !!bad} title={bad}>{L('Ask the Super Admin', 'சூப்பர் அட்மினிடம் கேள்')}</button>
         </form>}
-        {r && r.canApprove && <p className="note"><b>{!ctx.user.isAdmin ? L('You change Vegetables like the Super Admin: past dates are open to you. Approve or reject the Vegetables requests below.', 'நீங்கள் சூப்பர் அட்மின் போல் மாற்றலாம்: பழைய தேதிகள் உங்களுக்குத் திறந்திருக்கும். கீழே உள்ள கோரிக்கைகளை அனுமதிக்கவும் அல்லது மறுக்கவும்.') : L('You are the Super Admin: past dates are open to you. Approve or reject the requests below.', 'நீங்கள் சூப்பர் அட்மின்: பழைய தேதிகள் உங்களுக்குத் திறந்தவை. கீழே உள்ள கோரிக்கைகளை அனுமதிக்கவும் அல்லது நிராகரிக்கவும்.')}</b></p>}
+        {r && r.canApprove && <p className="note"><b>{L('You are the Super Admin: past dates are open to you. Approve or reject the requests below.', 'நீங்கள் சூப்பர் அட்மின்: பழைய தேதிகள் உங்களுக்குத் திறந்தவை. கீழே உள்ள கோரிக்கைகளை அனுமதிக்கவும் அல்லது நிராகரிக்கவும்.')}</b></p>}
       </div>
       {error && <div className="alert" role="alert">{error}</div>}
       {!r ? <p className="note">{L('Loading…', 'ஏற்றுகிறது…')}</p> : <>

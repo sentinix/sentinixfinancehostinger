@@ -39,20 +39,15 @@ export async function apiDownload(path, fallbackName) {
 let askDeletePassword = null;
 export const whenDeletePasswordNeeded = fn => { askDeletePassword = fn; };
 
-// The credit limit: when a bill would take a customer past it and the Vegetable admin may allow it, this asks for the reason (CreditOverrideHost)
-// and sends the bill again with it. The asker answers the reason, or null if the person cancels.
-let askCreditOverride = null;
-export const whenCreditOverrideNeeded = fn => { askCreditOverride = fn; };
-
 export async function api(path, method = 'GET', body) {
   const token = getToken();
-  let deletePassword = '', creditOverride = '';
+  let deletePassword = '';
   for (;;) {
     let res;
     try {
       res = await fetch(API_BASE + path, {
         method,
-        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(deletePassword ? { 'X-Delete-Password': deletePassword } : {}), ...(creditOverride ? { 'X-Credit-Override': encodeURIComponent(creditOverride) } : {}) },
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(deletePassword ? { 'X-Delete-Password': deletePassword } : {}) },
         body: body ? JSON.stringify(body) : undefined
       });
     } catch (e) {
@@ -65,10 +60,6 @@ export async function api(path, method = 'GET', body) {
       if (given == null) { const err = new Error('Nothing was deleted: the delete password was not entered'); err.status = 403; err.cancelled = true; throw err; }
       deletePassword = given;
       continue;
-    }
-    if (res.status === 409 && json.code === 'credit_limit' && json.canOverride && !creditOverride && askCreditOverride && method !== 'GET') {
-      const given = await askCreditOverride(json);
-      if (given != null) { creditOverride = given; continue; }
     }
     if (!res.ok) { const err = new Error(json.error || `Request failed (${res.status})`); err.status = res.status; err.data = json; throw err; }
     return json;

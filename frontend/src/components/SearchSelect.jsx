@@ -13,7 +13,7 @@ export default function SearchSelect({ value, options, onChange, emptyLabel, pla
   const s = squash(q);
   const shown = useMemo(() => {
     if (!s) return all;
-    // Ranking: an option whose code is exactly what was typed first ("9" → "9 · ULLZALA…" before "19 · …"), then those starting with it, then the rest. A leading ★ (a usual vegetable) is ignored.
+    // Ranking: an option whose code is exactly what was typed first ("9" → "9 · ULLZALA…" before "19 · …"), then those starting with it, then the rest. A leading ★ is ignored.
     const core = o => squash(o.label).replace(/^★/, ''), hit = all.filter(o => squash(o.label).includes(s)), rank = o => (core(o).startsWith(s + '·') ? 0 : core(o).startsWith(s) ? 1 : 2);
     return hit.map((o, i) => [o, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
   }, [all, s]);

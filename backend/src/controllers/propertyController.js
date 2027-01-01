@@ -4,7 +4,7 @@
 const { PropProperty, PropTenant: PropRenter, PropAgreement, PropPayment, PropExpense } = require('../models');
 const P = require('../services/propBook');
 const { nextNo } = require('../services/financeStore');
-const { text, strip, money, dateOf, modeOf, reasonOf, phoneOf, rangeOf } = require('../services/vegInput');
+const { text, strip, money, dateOf, modeOf, reasonOf, phoneOf, rangeOf } = require('../services/formInput');
 const { today, isDate, addDays } = require('../utils/dates');
 const { fail } = require('../utils/http');
 const stamp = () => new Date().toISOString();

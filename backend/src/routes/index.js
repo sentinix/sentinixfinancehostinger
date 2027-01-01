@@ -5,7 +5,6 @@ const { Router } = require('express');
 const { Setting } = require('../models');
 const { requireAuth, requirePermission: can, requireDeletePassword } = require('../middleware/auth');
 const { collectorGate } = require('../middleware/collectorGate');
-const { pattiGate } = require('../middleware/pattiGate');
 const { audit } = require('../middleware/audit');
 const { DEFAULT_TENANT_ID, runWithTenant } = require('../services/tenancy');
 const auth = require('../controllers/authController');
@@ -21,7 +20,7 @@ const payments = require('../controllers/paymentController');
 const settings = require('../controllers/settingsController');
 const chitBook = require('../controllers/chitBookController');
 const badDebt = require('../controllers/chitBadDebtController');
-const { bodyDate, superAdmin, superOf } = require('../services/pastDate');
+const { bodyDate, superAdmin } = require('../services/pastDate');
 const dateUnlock = require('../controllers/dateUnlockController');
 const chitCompany = require('../controllers/chitCompanyController');
 const activity = require('../controllers/auditController');
@@ -39,23 +38,14 @@ r.post('/auth/login', auth.login);
 // Before sign-in there is no organization to ask, so this is the first organization's name (there is only one until tenant sign-up exists).
 r.get('/brand', async (req, res) => {
   const s = await runWithTenant(DEFAULT_TENANT_ID, () => Setting.findOne().lean());
-  // The shop's name, address and logo as on the bills (Vegetables settings), for the sign-in page. Only what is printed on every bill: nothing private.
-  let shop = null; try { shop = await runWithTenant(DEFAULT_TENANT_ID, () => require('../services/vegStore').shopHeading()); } catch (e) { shop = null; }
-  res.json({ business: s ? s.business : 'Nellai Fruits', shop: shop && { name: shop.name, nameTa: shop.nameTa, shopNo: shop.shopNo, address: shop.address, phone: shop.phone, logo: shop.logo } });
+  res.json({ business: s ? s.business : 'Nellai Fruits' });
 }); // name on the sign-in page
-
-// The owner's Patti rate link (no sign-in: the link's secret opens one sale date's rows only). controllers/vegRateLinkController.
-const rateLink = require('../controllers/vegRateLinkController');
-r.get('/public/owner-rates/:token', rateLink.ownerGet);
-r.get('/public/owner-rates/:token/detail', rateLink.ownerDetail);   // one row's arrivals and sales, for the owner's link
-r.put('/public/owner-rates/:token', rateLink.ownerSave);
 
 // ---- Signed in from here on. Every successful change below is written to the activity log.
 r.use(requireAuth);
 r.use(audit);
 r.use(requireDeletePassword); // every delete asks for the delete password, once one is set
 r.use(collectorGate);         // a Field Collector login reaches only the collection screens
-r.use(pattiGate);             // a role with the Vegetables restriction 'no Pattis' reaches no Patti screen or report
 r.get('/auth/me', auth.me);
 r.post('/auth/password', auth.changePassword);
 r.post('/auth/logout-all', auth.logoutAll);
@@ -110,7 +100,7 @@ r.get('/collection-agents', can('auction', 'chitcollect', 'finance', 'financecol
 r.post('/collection-agents', agentsWrite, agents.create);
 r.put('/collection-agents/:id', agentsWrite, agents.update);
 
-// ---- Past-date approvals (Chit and Vegetables): an admin asks to work on an earlier day, the Super Admin answers (checked inside).
+// ---- Past-date approvals (Chit): an admin asks to work on an earlier day, the Super Admin answers (checked inside).
 r.get('/date-unlocks', dateUnlock.list);
 r.post('/date-unlocks', dateUnlock.create);
 r.post('/date-unlocks/:id/approve', superAdmin, dateUnlock.approve);
@@ -327,216 +317,6 @@ r.put('/finance/settings', can('settings', 'financesettings'), fin.updateSetting
 r.get('/finance/reports', fReports, finReports.list);
 r.get('/finance/reports/:key', fReports, finReports.report);
 
-// ---- Vegetables wholesale (controllers/veg*.js). A business of its own: nothing here needs, or gives, a Finance or Chit permission.
-// Reading needs any Vegetables permission. 'veg' runs everything day to day; 'vegpurchase' and 'vegsell' are the purchase and selling halves;
-// 'vegcollect' only takes money from customers; 'vegapprove' cancels, corrects and overrides; 'vegreports' sees the reports.
-const vegMaster = require('../controllers/vegMasterController'), vegBuy = require('../controllers/vegPurchaseController'), vegStock = require('../controllers/vegStockController');
-const vegSell = require('../controllers/vegSalesController'), vegMoney = require('../controllers/vegMoneyController'), vegRep = require('../controllers/vegReportController');
-const vegEntry = require('../controllers/vegEntryController'), vegFarmerPatti = require('../controllers/vegFarmerPattiController');
-const vRead = can('veg', 'vegview', 'vegapprove', 'vegreports', 'vegcollect', 'vegpurchase', 'vegsell'), vBuy = can('veg', 'vegpurchase'), vSell = can('veg', 'vegsell');
-const vOps = can('veg'), vApprove = can('vegapprove'), vAny = can('veg', 'vegpurchase', 'vegsell');
-// The counter enters arrivals; it reads only the vegetables, farmers and customers it needs for that (the parties without balances).
-const vEntry = can('veg', 'vegpurchase', 'vegcounter', 'vegdesk'), vEntryRead = can('veg', 'vegview', 'vegapprove', 'vegreports', 'vegcollect', 'vegpurchase', 'vegsell', 'vegcounter', 'vegdesk');
-const vDeskRead = can('veg', 'vegview', 'vegapprove', 'vegreports', 'vegcollect', 'vegpurchase', 'vegsell', 'vegdesk'), vRetail = can('veg', 'vegsell', 'vegdesk'), vCollect = can('veg', 'vegsell', 'vegcollect', 'vegdesk');   // the front desk (vegdesk) reaches only what its four jobs need
-r.get('/veg/dashboard', vRead, vegRep.dashboard);
-r.get('/veg/arrival-dashboard', vRead, vegRep.arrivalDashboard);   // the admin's figures for the counter's arrivals
-r.get('/veg/items/frequent', vEntryRead, vegMaster.frequentItems);
-r.get('/veg/items/farmers', vEntryRead, vegMaster.itemFarmers);
-r.get('/veg/items/images', vEntryRead, vegMaster.itemThumbs);   // every vegetable's thumbnail (before /veg/items/:id)
-r.get('/veg/items/:id/image', vEntryRead, vegMaster.itemImage);
-r.put('/veg/items/:id/image', vBuy, vegMaster.setItemImage);   // { image, thumb } as data URLs
-r.delete('/veg/items/:id/image', vBuy, vegMaster.removeItemImage);   // the farmers who brought each vegetable lately, for the Farmer choice on an arrival line   // the usual vegetables (most arrived and sold lately), for the vegetable choice (before /veg/items/:id)
-r.get('/veg/items', vEntryRead, vegMaster.listItems);
-r.post('/veg/items', can('veg', 'vegpurchase', 'vegcollect'), vegMaster.createItem);   // the Field Collector too (a vegetable new on a Load invoice)
-r.post('/veg/items/import', vBuy, vegMaster.importItems);   // from an Excel sheet: { rows, save? }
-r.put('/veg/items/:id', vBuy, vegMaster.updateItem);
-r.delete('/veg/items/:id', vBuy, vegMaster.deleteItem);   // only one never used
-r.get('/veg/parties', vEntryRead, vegMaster.listParties);
-r.get('/veg/stopped-customers', vEntryRead, vegRep.stoppedCustomers);   // customers who stopped buying, for the entry screens' warning
-r.post('/veg/parties', can('veg', 'vegpurchase', 'vegsell', 'vegcounterparty', 'vegdesk', 'vegcollect'), vegMaster.createParty);          // customers: selling; vendors and transport: purchase (checked inside)
-r.post('/veg/parties/import', vAny, vegMaster.importParties);   // customers or farmers from an Excel sheet: { kind, rows, save? }
-r.post('/veg/parties/opening-balances', vApprove, vegMaster.openingBalances);   // many opening balances at once (an approver)
-r.post('/veg/parties/credit-limits', vApprove, vegMaster.creditLimits);   // many customers' credit limits at once (the Vegetable admin)
-r.get('/veg/parties/:id', vDeskRead, vegMaster.getParty);
-r.put('/veg/parties/:id', vAny, vegMaster.updateParty);
-r.delete('/veg/parties/:id', vAny, vegMaster.deleteParty);   // only one with no history; the kind's own permission is checked inside
-r.get('/veg/rates', vDeskRead, vegMaster.getRates);
-r.put('/veg/rates', can('veg', 'vegsell', 'vegapprove'), vegMaster.setRates);
-r.get('/veg/settings', vDeskRead, vegMaster.getSettings);
-r.put('/veg/settings', vApprove, vegMaster.updateSettings);
-r.get('/veg/transports', vRead, vegBuy.listTransports);
-r.post('/veg/transports', vBuy, vegBuy.createTransport);
-r.get('/veg/transports/:id', vRead, vegBuy.getTransport);
-r.put('/veg/transports/:id', vBuy, vegBuy.updateTransport);
-r.post('/veg/transports/:id/cancel', vBuy, vegBuy.cancelTransport);
-// Arrival entry at the counter: drafts and submitted arrivals (no stock until approved).
-const vegArrive = require('../controllers/vegArrivalEntryController');
-const vegLoadInv = require('../controllers/vegLoadInvoiceController');   // the load invoice: farmer, vegetable and boxes, before the arrival
-r.get('/veg/load-invoices', vEntryRead, vegLoadInv.list);
-r.get('/veg/load-invoices/:id', vEntryRead, vegLoadInv.get);
-r.get('/veg/vehicle-rent', vEntryRead, vegLoadInv.vehicleRent);   // the Vehicle rent page: loads with their rent, paid and due, and the retail cash of a day
-r.post('/veg/vehicle-rent/pay', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegcollect', 'vegapprove'), vegLoadInv.payVehicleRent);   // a vehicle's rent due on all its loads, paid in one payment
-r.post('/veg/load-invoices/:id/rent', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegcollect', 'vegapprove'), vegLoadInv.setRent);   // the rent of a load set on its own
-r.get('/veg/load-invoices/:id/rent', vEntryRead, vegLoadInv.rent);   // the vehicle rent of a load, what is paid, and the retail cash sales of the day that can pay it
-r.post('/veg/load-invoices/:id/pay-rent', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegcollect', 'vegapprove'), vegLoadInv.payRent);   // the rent paid in cash out of the day's retail cash sales (an expense, Vehicle rent)
-r.get('/veg/load-stock', vEntryRead, vegLoadInv.stock);
-r.post('/veg/load-stock/wastage', vApprove, vegLoadInv.toWastage);
-r.post('/veg/load-stock/closing', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegsell', 'vegapprove'), vegLoadInv.closingStock);   // boxes / bags left weighed and kept as closing stock (sold the next day)   // unsold load stock moved to Wastage (the Vegetable admin)
-r.post('/veg/load-invoices/:id/lines/:lineId/open-bag', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegsell', 'vegapprove'), vegLoadInv.openBag);   // a bag split to sell by the kg
-r.post('/veg/load-invoices/:id/lines/:lineId/open-box', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegsell', 'vegapprove'), vegLoadInv.openBox);   // a box split to sell by the kg
-r.put('/veg/load-invoices/:id/lines/:lineId/opened', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegsell', 'vegapprove'), vegLoadInv.editOpened);   // correct the bags / boxes opened and their loose kg (with a reason)
-// Selling more of a load line than is left: the Vegetable admin asks, the Super Admin answers (used once, on the day approved).
-// (the Super Admin's oversell approval is gone: a load line is never sold beyond what is left)
-r.post('/veg/load-invoices', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegcollect', 'vegapprove'), vegLoadInv.create);
-r.put('/veg/load-invoices/:id', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegcollect', 'vegapprove'), vegLoadInv.update);
-r.post('/veg/load-invoices/:id/cancel', can('veg', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegcollect', 'vegapprove'), vegLoadInv.cancel);
-r.get('/veg/box-statement', vEntryRead, vegArrive.boxStatement);   // the Box statement for a date and time window: boxes received, issued, sold, remaining (boxes only, no prices)
-r.get('/veg/arrival-entries', vEntryRead, vegArrive.list);   // the counter sees only its own (checked inside)
-// Billing approved arrivals (before /:id): one invoice per buyer; the price changed or rejected kg billed only by an approver (checked inside).
-const vBill = can('veg', 'vegsell', 'vegapprove');
-r.get('/veg/arrival-entries/to-bill', vBill, vegArrive.toBill);
-r.post('/veg/arrival-entries/bill', vBill, vegArrive.bill);
-r.post('/veg/arrival-entries/check-customer', can('vegarrivalapprove'), vegArrive.checkCustomer);   // Check & approve by customer (before /:id routes)
-r.post('/veg/arrival-entries', vEntry, vegArrive.create);
-r.get('/veg/arrival-entries/:id', vEntryRead, vegArrive.get);
-r.put('/veg/arrival-entries/:id', vEntry, vegArrive.update);
-r.post('/veg/arrival-entries/:id/submit', vEntry, vegArrive.submit);
-r.post('/veg/arrival-entries/:id/discard', vEntry, vegArrive.discard);
-r.post('/veg/arrival-entries/:id/restore', vApprove, vegArrive.restore);   // the Vegetable Admin (or Super Admin) brings back a deleted arrival
-r.post('/veg/arrival-entries/:id/request-correction', vEntry, vegArrive.requestCorrection);   // the counter's own (checked inside)
-r.post('/veg/arrival-entries/:id/prices', can('vegarrivalapprove'), vegArrive.setPrices);                       // the admin enters the price of each vegetable on the counter's list
-r.post('/veg/arrival-entries/:id/approve', can('vegarrivalapprove'), vegArrive.approve);                        // makes the stock, once
-r.post('/veg/arrival-entries/:id/unapprove', vApprove, vegArrive.unapprove);                    // only while that stock is untouched
-r.post('/veg/arrival-entries/:id/correct', can('vegapprove', 'vegsuperedit', 'vegarrivalapprove', 'vegcounter', 'vegdesk'), vegArrive.correct);   // who may correct which arrival: checked inside
-r.post('/veg/arrival-entries/:id/dismiss-request', vApprove, vegArrive.dismissRequest);
-r.get('/veg/arrivals', vRead, vegEntry.listArrivals);
-r.post('/veg/arrivals', vBuy, vegEntry.createArrival);
-r.post('/veg/arrivals/close-due', vBuy, vegEntry.closeDue);
-r.get('/veg/arrivals/:id', vRead, vegEntry.getArrival);
-r.post('/veg/arrivals/:id/close', vBuy, vegEntry.closeArrival);
-r.post('/veg/arrivals/:id/cancel', vBuy, vegEntry.cancelArrival);
-// The day's sales sheet (Sales entry), Patti rate fixing and Credit bill (vegDaySheetController).
-const vegDay = require('../controllers/vegDaySheetController');
-r.get('/veg/day-sales', vRead, vegDay.list);
-r.post('/veg/day-sales', vSell, vegDay.create);
-r.put('/veg/day-sales/:id', vSell, vegDay.update);
-r.post('/veg/day-sales/:id/delete', vSell, vegDay.remove);
-r.get('/veg/rate-fixing', vRead, vegDay.rateFixing);
-r.get('/veg/rate-fixing/detail', vRead, vegDay.rateFixingDetail);   // one row's arrivals and sales of the day: every kg and price behind it
-r.post('/veg/rate-fixing', vBuy, vegDay.fixRates);
-r.post('/veg/rate-fixing/save', vBuy, vegDay.saveRates);   // Save rates: the weights and rates for the Farmer Patti, no Patti made
-r.get('/veg/rate-fixing/link', vBuy, rateLink.get);   // the owner's link of the sale date
-r.post('/veg/rate-fixing/link', vBuy, rateLink.create);
-r.post('/veg/rate-fixing/link/:id/revoke', vBuy, rateLink.revoke);
-r.post('/veg/rate-fixing/link/:id/reopen', vBuy, rateLink.reopen);
-r.get('/veg/day-bills', vRead, vegDay.dayBills);
-r.post('/veg/day-bills', vSell, vegDay.createBills);
-r.get('/veg/retail-bills/arrivals', vRetail, vegDay.retailArrivals);   // arrival lines with kg left to sell
-r.post('/veg/retail-bills', vRetail, vegDay.retailBill);   // one customer's sale with the farmer on each line, billed at once
-r.post('/veg/order-bills', vRetail, vegDay.orderBill);
-r.get('/veg/retail-bills/:id/lines', vRetail, vegDay.billLines);   // a Retail bill's lines, to change it
-r.put('/veg/retail-bills/:id', vRetail, vegDay.editRetailBill);   // change a Retail bill (same number; kg and boxes go back and are taken again)
-r.get('/veg/order-bills/:id/lines', vRetail, vegDay.billLines);
-r.put('/veg/order-bills/:id', vRetail, vegDay.editOrderBill);   // change an Order bill (same number)   // an order bill: vegetable, kg and price for a customer, with no arrival, no farmer, no boxes and no Patti
-r.get('/veg/farmer-stock', vRead, vegEntry.farmerStock);
-r.get('/veg/farmer-patti/queue', vBuy, vegFarmerPatti.queue);
-r.get('/veg/farmer-patti/overdue', vRead, vegFarmerPatti.overdue);   // earlier days' sales not yet in a Patti (the Dashboard banner)
-r.get('/veg/farmer-patti/prepare', vBuy, vegFarmerPatti.prepare);
-r.post('/veg/farmer-patti', vBuy, vegFarmerPatti.create);
-r.post('/veg/farmer-patti/cash-sale', vBuy, vegFarmerPatti.cashSale);
-r.get('/veg/farmer-patti/cash-sales', vBuy, vegFarmerPatti.cashSales);   // the farmer's cash sales not yet in a Patti
-r.put('/veg/farmer-patti/cash-sales/:id', vBuy, vegFarmerPatti.cashSaleEdit);   // correct the vegetable, kg or price of one
-r.post('/veg/farmer-patti/cash-sales/:id/delete', vBuy, vegFarmerPatti.cashSaleRemove);   // remove a wrong one   // a cash sale typed on the Patti page: made as a Sales entry line of the farmer
-r.get('/veg/pattis/:id/trace', vRead, vegFarmerPatti.trace);   // where a Patti's vegetables came from (a deleted one too)
-r.get('/veg/farmer-patti/:id/more', vBuy, vegFarmerPatti.more);               // the farmer's eligible sales and stock
-r.put('/veg/farmer-patti/:id', vBuy, vegFarmerPatti.update);                   // edit a saved Patti (date, kg, rates, commission, deductions, advance, note)
-r.post('/veg/farmer-patti/:id/add-sales', vBuy, vegFarmerPatti.addSales);
-r.post('/veg/farmer-patti/:id/add-leftover', vBuy, vegFarmerPatti.addLeftover);   // the farmer's load leftover paid on the open Patti      // add chosen sales to the open Patti
-r.post('/veg/farmer-patti/:id/split', vBuy, vegFarmerPatti.split);             // part of the Patti goes to other farmers' Pattis (one load, many farmers)
-r.post('/veg/farmer-patti/:id/close', vBuy, vegFarmerPatti.close);             // the user closes it, on purpose
-r.post('/veg/farmer-patti/:id/reopen', vApprove, vegFarmerPatti.reopen);       // an approver, with a reason
-r.post('/veg/sales-entry', vSell, vegEntry.salesEntry);
-r.get('/veg/pending-pattis/not-made', vRead, async (req, res) => res.json({ farmers: await require('../services/vegPendingPattis').notMade({ vendorId: String(req.query.vendorId || '') }) }));   // arrivals with no Patti made yet (billed or in stock)
-r.get('/veg/pending-pattis/double-entries', vRead, async (req, res) => res.json({ rows: await require('../services/vegPendingPattis').doubleEntries() }));   // arrival lines marked a double entry
-r.post('/veg/arrival-entries/:id/lines/:lineId/double-entry', can('veg', 'vegpurchase', 'vegapprove'), vegArrive.doubleEntry);   // mark / unmark a line entered twice
-r.get('/veg/pending-pattis', vRead, async (req, res) => res.json({ rows: await require('../services/vegPendingPattis').pendingPattis({ vendorId: String(req.query.vendorId || '') }) }));   // confirmed Pattis not fully paid, with the arrivals each pays for
-r.get('/veg/pattis', vRead, vegBuy.listPattis);
-r.post('/veg/pattis', vBuy, vegBuy.createPatti);
-r.get('/veg/pattis/:id', vRead, vegBuy.getPatti);
-r.put('/veg/pattis/:id', vBuy, vegBuy.updatePatti);
-r.post('/veg/pattis/:id/inspect', vBuy, vegBuy.inspectPatti);
-r.post('/veg/pattis/:id/confirm', vBuy, vegBuy.confirmPatti);
-r.post('/veg/pattis/:id/cancel', vBuy, vegBuy.cancelPatti);         // a confirmed Patti needs 'vegapprove' (checked inside)
-r.post('/veg/pattis/:id/restore', vBuy, vegBuy.restorePatti);       // bring a cancelled Patti back (draft, or a Patti made from sales)
-r.delete('/veg/pattis/:id', vBuy, vegBuy.removePatti);              // delete a cancelled Patti for good (asks for the delete password)
-r.post('/veg/pattis/:id/correct', vApprove, vegBuy.correctPatti);
-r.post('/veg/pattis/:id/approve-rejected', vApprove, vegBuy.approveRejected);
-r.get('/veg/quality', vRead, vegBuy.quality);
-r.get('/veg/stock', vRead, vegStock.stock);
-r.get('/veg/batches/:id', vRead, vegStock.getBatch);
-r.get('/veg/moves', vRead, vegStock.moves);
-r.post('/veg/opening', vApprove, vegStock.opening);
-r.post('/veg/transfers', vOps, vegStock.transfer);
-r.get('/veg/wastage', vRead, vegStock.listWastage);
-r.post('/veg/wastage', vOps, vegStock.createWastage);
-r.post('/veg/wastage/:id/reverse', vApprove, vegStock.reverseWastage);
-r.get('/veg/dayend', vRead, vegStock.dayEnd);
-r.post('/veg/dayend', can('veg', 'vegapprove'), vegStock.closeDay);
-r.get('/veg/carryover', vRead, vegStock.carryover);
-r.get('/veg/trays', vDeskRead, vegStock.trays);
-r.post('/veg/trays', can('veg', 'vegpurchase', 'vegsell', 'vegdesk'), vegStock.postTray);
-r.post('/veg/trays/office-count', vApprove, vegStock.officeCount);   // the office's own tray count set to what was counted (an approver)
-r.post('/veg/trays/opening-import', vApprove, vegStock.importOpeningTrays);
-r.get('/veg/trays/openings', vApprove, vegStock.openingTrays);   // each one's opening trays now, for the bulk entry
-r.post('/veg/trays/opening-bulk', vApprove, vegStock.openingTraysBulk);   // many opening trays at once (an approver)   // opening trays from an Excel sheet: { kind, rows, date?, save? }
-r.post('/veg/trays/:id/reverse', vApprove, vegStock.reverseTray);
-r.post('/veg/buy-deliver', vAny, require('../controllers/vegDirectController').buyDeliver);   // needs both halves (checked inside)
-r.post('/veg/buy-deliver/import', vAny, require('../controllers/vegDirectController').importBuyDeliver);   // loads from an Excel sheet: { date, rows, save? }
-r.get('/veg/distributions', vRead, vegSell.listDistributions);
-r.post('/veg/distributions', vSell, vegSell.createDistribution);
-r.get('/veg/distributions/:id', vRead, vegSell.getDistribution);
-r.post('/veg/distributions/:id/deliver', vSell, vegSell.deliver);
-r.post('/veg/distributions/:id/cancel', vSell, vegSell.cancelDistribution);
-r.post('/veg/distributions/:id/invoice', vSell, vegSell.invoiceDistribution);
-r.get('/veg/invoices', vDeskRead, vegSell.listInvoices);
-r.post('/veg/invoices', vSell, vegSell.createInvoice);
-r.post('/veg/invoices/merge', vApprove, vegSell.mergeInvoices);
-r.post('/veg/invoices/:id/split', vApprove, vegSell.splitInvoice);   // the vegetables chosen go to a new bill of the same customer and day   // a customer's bills of one day made into one (before /:id)
-r.get('/veg/invoices/:id', vDeskRead, vegSell.getInvoice);
-r.put('/veg/invoices/:id', can('veg', 'vegsell', 'vegapprove'), vegSell.editInvoice);   // an approver, or the one an approver allowed (checked inside)
-r.post('/veg/invoices/:id/date', superOf('veg'), vegSell.changeInvoiceDate);   // the Super Admin (or the head of Vegetables) corrects the date of any bill, of any day
-r.post('/veg/invoices/:id/cancel', can('veg', 'vegsell', 'vegapprove'), vegSell.cancelInvoice);
-r.get('/veg/returns', vRead, vegSell.listReturns);
-r.post('/veg/returns', vAny, vegSell.createReturn);                // customer: selling; vendor: purchase (checked inside)
-r.get('/veg/returns/:id', vRead, vegSell.getReturn);
-r.post('/veg/returns/:id/inspect', can('veg', 'vegsell'), vegSell.inspectReturn);
-r.post('/veg/returns/:id/cancel', vApprove, vegSell.cancelReturn);
-r.get('/veg/payments', vDeskRead, vegMoney.listPayments);
-r.get('/veg/collect-plan', vCollect, vegMoney.collectPlan);   // a customer's unpaid invoices and past balance, to collect against
-r.get('/veg/collect-summary', vCollect, vegMoney.collectSummary);   // one customer's account for the day: outstanding, collected today, deduction, pending, and the statement to print
-r.post('/veg/payments/collect', vCollect, vegMoney.collect);
-r.post('/veg/payments/day-collection', vCollect, vegMoney.dayCollection);   // the day's collection, customer by customer, in one go (before /:id routes)   // one receipt over several invoices and the past balance (before /:id routes)
-r.post('/veg/payments', can('veg', 'vegpurchase', 'vegsell', 'vegcollect', 'vegdesk'), vegMoney.createPayment);
-r.get('/veg/farmer-payout', can('veg', 'vegpurchase'), vegMoney.farmerPayoutPlan);   // farmers with Pattis to pay, oldest first
-r.post('/veg/payments/farmer-payout', can('veg', 'vegpurchase'), vegMoney.farmerPayout);   // one or many farmers paid over their Pattis in one save   // in / out checked inside
-r.get('/veg/parties/:id/advances', can('veg', 'vegpurchase', 'vegapprove'), vegMoney.advances);   // a farmer's advances: given, taken back by Pattis, pending
-r.post('/veg/parties/:id/advances/apply', vApprove, vegMoney.applyAdvanceNow);   // the farmer's advance set against their Pattis still to be paid (oldest first)
-r.put('/veg/payments/:id/advance', vApprove, vegMoney.editAdvance);   // an advance put right (amount, date, mode), with a reason
-r.put('/veg/payments/:id', can('veg', 'vegpurchase', 'vegsell', 'vegcollect', 'vegdesk', 'vegapprove'), vegMoney.editPayment);   // a payment to a farmer / transport put right in place, with a reason
-r.post('/veg/payments/:id/reverse', can('veg', 'vegpurchase', 'vegsell', 'vegcollect', 'vegdesk', 'vegapprove'), vegMoney.reversePayment);
-r.get('/veg/dues', vRead, vegMoney.dues);
-r.get('/veg/expenses', vRead, vegMoney.listExpenses);
-r.post('/veg/expenses', vOps, vegMoney.createExpense);
-r.post('/veg/expenses/:id/reverse', can('veg', 'vegapprove'), vegMoney.reverseExpense);
-// The front desk and the Field Collector (vegcollect) get the Load invoice reports only (no prices or money in them); everything else needs Vegetables: reports.
-const DESK_REPORTS = ['loadinvoices', 'loadinvoicetotals'];
-const vRep = (req, res, next) => { const p = req.user.permissions || [];
-  if (p.includes('vegreports') || ((p.includes('vegdesk') || p.includes('vegcollect')) && (!req.params.key || DESK_REPORTS.includes(req.params.key)))) return next();
-  return can('vegreports')(req, res, next); };
-r.get('/veg/reports', vRep, (req, res) => ((req.user.permissions || []).includes('vegreports') ? vegRep.list(req, res) : vegRep.list(req, res, DESK_REPORTS)));
-r.get('/veg/daily-statement', vRep, vegRep.dailyStatement);   // the owner's profit and loss of the dates, as a statement
-r.get('/veg/reports/:key', vRep, vegRep.report);
-
 // ---- Chit + Finance Ledger: one client over both businesses. Every answer holds only the business the user may see (checked inside); joining two records needs both.
 const ledger = require('../controllers/clientLedgerController'), CHIT_READ = ['auction', 'auctionread', 'auctioncollect', 'auctionpayout', 'chitcollect'], FIN_READ = ['finance', 'financeview', 'financecollect', 'financeapprove', 'financereverse', 'financereports', 'financesettings'];
 const lRead = can(...CHIT_READ, ...FIN_READ), lWrite = can('auction', 'finance', 'financeapprove');
@@ -601,15 +381,6 @@ r.get('/roles', can('roles', 'users'), roles.list);   // the Users screen needs 
 r.post('/roles', can('roles'), roles.create);
 r.put('/roles/:id', can('roles'), roles.update);
 r.delete('/roles/:id', can('roles'), roles.remove);
-
-// Requests to edit or delete a bill or an arrival: anyone who works on them asks (the collector at the desk, vegdesk, too: about their own); an approver answers.
-const vegChange = require('../controllers/vegChangeController'), vAsk = can('veg', 'vegsell', 'vegpurchase', 'vegcounter', 'vegdesk', 'vegapprove');
-r.get('/veg/change-requests', vAsk, vegChange.list);
-r.post('/veg/change-requests', vAsk, vegChange.create);
-r.post('/veg/change-requests/:id/approve', vApprove, vegChange.approve);
-r.post('/veg/change-requests/:id/reject', vApprove, vegChange.reject);
-r.get('/veg/delete-plan', vApprove, vegChange.deletePlan);   // what deleting an arrival, bill or Patti takes with it
-r.post('/veg/delete', vApprove, vegChange.deleteAll);        // a bill or a Patti alone; an arrival with its bills and Pattis (payments reversed)
 
 module.exports = r;
 

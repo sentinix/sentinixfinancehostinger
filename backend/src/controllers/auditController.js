@@ -7,11 +7,13 @@ const { fail } = require('../utils/http');
 const MAX_ROWS = 1000;
 const { BUSINESS_KEYS } = require('../config/permissions');
 
-// The businesses are kept apart in the activity log too: changes to a business (its routes start /finance, /veg or /chit) are shown only
+// The businesses are kept apart in the activity log too: changes to a business (its routes start /finance or /chit) are shown only
 // to someone who holds a permission of that business. The Super Admin sees everything; common changes (users, roles…) stay visible.
+// Vegetables was removed from the app: what was done in it before stays in the log, for the Super Admin only.
+const REMOVED_BUSINESSES = ['veg'];
 function hiddenBusinesses(user) {
   if (user.isAdmin) return [];
-  return Object.entries(BUSINESS_KEYS).filter(([, keys]) => !keys.some(k => user.permissions.includes(k))).map(([b]) => b);
+  return [...Object.entries(BUSINESS_KEYS).filter(([, keys]) => !keys.some(k => user.permissions.includes(k))).map(([b]) => b), ...REMOVED_BUSINESSES];
 }
 function scoped(user, find) {
   const hide = hiddenBusinesses(user);

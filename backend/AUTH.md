@@ -185,106 +185,28 @@ the date is a real date, today or earlier; the amount is more than 0; `mode` mus
 `PUT /api/expenses/:id` changes it (the old values go to the activity log). `DELETE /api/expenses/:id` removes it for
 good, asks for the delete password like every delete, and keeps the whole expense in the activity log.
 
-## Two modules kept apart: Super Admin, Admins, Managers and Collectors
-The app holds two separate modules, run by separate people: **Finance and Chit** together, and **Vegetables**. Each has its own roles
-(created on start when missing):
+## Super Admin, Admins, Managers and Collectors
+These roles are created on start when missing:
 - Finance and Chit: **Finance & Chit Admin** (every Finance and Chit permission, **Finance: settings**, Expenses, Reports, Users, Roles,
   Activity log), **Finance Manager**, and **Finance & Chit Collector** (`financeview`, `financecollect`, `auctioncollect`, `chitcollect`).
-- Vegetables: **Vegetable Admin** (every Vegetables permission, Users, Roles, Activity log), **Vegetable Manager** (`veg`, `vegview`,
-  `vegreports`), **Vegetable Purchase Staff** (`vegview`, `vegpurchase`), **Vegetable Sales Staff** (`vegview`, `vegsell`, `vegcollect`)
-  and **Vegetable Collector** (`vegview`, `vegcollect`).
-Neither module's roles hold a permission of the other, so the server refuses the other module's routes (403). Only the
-**Super Admin** sees both.
 - **Chit: record collections** (`chitcollect`) lets a collector record Chit payments (`POST /api/chit/groups/:id/collection/:month/payments`,
   `POST /api/chit/members/:id/collect`) without the full **Chit** permission; correcting, moving or reversing them still needs **Chit**.
-- **Vegetables: receive payments** (`vegcollect`) lets a collector record money received from a customer (`POST /api/veg/payments` with
-  `kind: in`) and reverse their own receipt the same day; selling needs `vegsell`, buying and paying vendors `vegpurchase` (or `veg`).
 - The version that brought this changes the **Finance Admin** role made by the release before, once: it gets the Chit permissions,
   Expenses and Reports, and is renamed **Finance & Chit Admin** (unless the owner had renamed it). Sign-in is the same page for everyone; what a user sees after it is decided by their role.
 - **Users** (`GET /api/users`) lists only the people whose role the signed-in user could give (permissions they hold themselves), plus
-  themselves; the Super Admin sees everyone. So a Vegetable Admin sees and manages only vegetable staff, a Finance Admin only Finance staff.
+  themselves; the Super Admin sees everyone.
 - **Roles** (`GET /api/roles`) lists only the roles inside the user's own permissions, with only those permissions as checkboxes.
-- **Activity log** (`/api/audit*`): a change to a business (route `/finance…`, `/veg…`, `/chit…`) is shown only to someone holding a
+- **Activity log** (`/api/audit*`): a change to a business (route `/finance…`, `/chit…`) is shown only to someone holding a
   permission of that business. Common changes stay visible as before.
 - **Finance: settings** (`financesettings`) lets a Finance Admin change the Finance defaults (`PUT /api/finance/settings`) without the
   **Business settings** permission, which covers the whole app (business name, delete password).
 
-## Vegetables wholesale API
-A wholesale vegetable business: buy from vendors / farmers (Patti), receive through transport, inspect, keep stock in batches, deliver
-to bulk customers, invoice at the day's rates, manage trays, carry unsold stock to the next day, take back returns, write off wastage,
-and keep every rupee owed and paid. Quantities are sent in kg (at most 3 decimals) and kept in thousandths; money is sent in rupees
-and kept in paise; every product is rounded once, half up (`services/vegBook.js`). Dates are business dates (`TZ_NAME`).
-
-Permissions: any Vegetables permission reads. `veg` runs everything day to day; `vegpurchase` is the purchase half (vendors, transport,
-Patti, quality, vendor returns, paying vendors and transport); `vegsell` the selling half (customers, distribution, invoices, customer
-returns, the day's rates, taking money); `vegcollect` only takes money from customers; `vegapprove` cancels confirmed Pattis, corrects
-Patti rates, lets rejected produce in, enters opening stock and balances, reverses wastage, returns and tray entries, cancels anyone's
-invoice or payment, changes closed days, overrides negative stock (when allowed) and changes settings; `vegreports` sees the reports.
-Default roles: Vegetable Admin, Vegetable Manager, Vegetable Purchase Staff, Vegetable Sales Staff, Vegetable Collector.
-
-- **Masters**: `GET/POST /api/veg/items`, `PUT /api/veg/items/:id` (vegetable + variety, unique; local name; low-stock warning; no prices).
-  `GET/POST /api/veg/parties`, `GET/PUT /api/veg/parties/:id`: `kind` customer (shop number unique when given, address, delivery
-  details), supplier (vendor / farmer) or transport; opening balance (+ owed to us by a customer, + owed by us to a vendor or transport;
-  changing it later needs `vegapprove`) and opening trays. `GET /api/veg/parties/:id` gives the balance, the statement with running
-  balance, the tray ledger and, for a customer, invoices, deliveries, returns and purchases by vegetable.
-- **Transport**: `GET/POST /api/veg/transports`, `GET/PUT /api/veg/transports/:id`, `POST …/cancel { reason }`: company, LR number,
-  vehicle, dispatch and arrival dates, freight and other charges (owed to the transport company), trays, shortage and damage notes;
-  dispatched → arrived → received (its Patti confirmed).
-- **Patti**: `POST /api/veg/pattis { vendorId, date, transportId?, lines: [{ itemId, grade, billed?, received, rejected?, rate, trays?,
-  inspection? }], charges: [{ label, type: our_expense|vendor_expense|commission, amount, transportId? }], traysIn, traysBack, note }`
-  makes a numbered draft (PT-0001…); `PUT` edits a draft; `POST …/inspect { lines: [{ lineId, status: passed|partial|rejected,
-  rejected?, condition?, reason }] }` records quality (a rejection needs a reason); `POST …/confirm` (every line inspected when Settings
-  require it; a rate on every accepted line, never assumed) turns each line's accepted weight into a batch at its share of the landed
-  cost, owes the vendor the net payable, enters the trays and marks the consignment received, in one claimed step (a double tap confirms
-  once; a failure part-way is undone). Shortage = vendor's weight − received; accepted = received − rejected; the vendor is paid on the
-  accepted (or, in Settings, the received) weight; net payable = goods − commission − vendor expenses; landed cost = goods − commission +
-  our expenses. `POST …/correct { lines: [{ lineId, rate }], charges?, reason }` (approver) corrects a confirmed Patti: the vendor's due
-  and the batches' cost follow, sales keep their prices, `history` keeps every change. `POST …/approve-rejected { lineId, qty, reason }`
-  (approver) lets rejected weight into stock as its own batch (grade Rejected, no cost); otherwise rejected produce never becomes stock.
-  `POST …/cancel { reason }`: a draft by its makers; a confirmed Patti by an approver while none of its stock has moved and nothing was
-  paid or returned against it (the purchase is reversed, never deleted). `GET /api/veg/quality` is the inspection history and rejection
-  rate by vendor and vegetable.
-- **Stock**: batches (`VegBatch`) keep their purchase date, Patti, grade, location and cost; every change is a signed movement
-  (`VegMove`: opening, purchase, return_in, transfer_in, adjust_in, dispatch, sale, vendor_return, wastage, transfer_out, adjust_out,
-  reversal), written with the batch's running total in one conditional step, so stock never goes below zero unless Settings allow it and
-  an approver overrides with a reason (the movement is marked). Nothing is deleted: a mistake is reversed by a movement that names the one
-  it undoes. Available = the sum of the batch's movements. `GET /api/veg/stock`, `/api/veg/batches/:id` (movements with running stock),
-  `/api/veg/moves`; `POST /api/veg/opening` (approver); `POST /api/veg/transfers { batchId, qty, toLocation }` (same date, Patti, cost).
-- **Distribution**: `POST /api/veg/distributions { customerId, lines: [{ itemId, grade?, batchId?, qty, trays? }] }` takes the stock out
-  (FIFO unless a batch is chosen; Settings can require choosing) and issues the trays; `POST …/deliver { lines: [{ lineId, received,
-  returned? }], trays? }` records what arrived: returned goes to a customer return awaiting inspection, short is put back and written off
-  (transit); `POST …/invoice { lines: [{ lineId, rate, discount? }], … }` bills the received weight without moving stock again, claiming
-  the delivery atomically so it is billed once; `POST …/cancel` (not yet delivered) puts stock and trays back.
-- **Invoices**: `POST /api/veg/invoices { customerId, lines: [{ itemId, grade?, batchId?, qty, rate, discount? }], discount?, charges?,
-  trays?, paid?, mode?, reference?, requestId? }` (INV-0001…): each line keeps the rate this customer was charged; tax when switched on;
-  round-off to the rupee when switched on; stock leaves FIFO; `requestId` makes a retry return the first invoice. `GET /api/veg/rates`,
-  `PUT /api/veg/rates` keep the day's rate board (it only fills new lines). `POST …/cancel { reason }` (its maker the same day, or an
-  approver; not while a return is posted against it) puts a direct invoice's stock back or frees its delivery, and reverses its payments.
-- **Returns**: `POST /api/veg/returns { kind: customer|vendor, partyId, invoiceId?|pattiId?, lines, reason, trays? }`. A customer return
-  is credited at the billed rate (never more than was billed, less earlier returns) and waits for `POST …/inspect { lines: [{ lineId,
-  saleable, damaged }] }`, which puts the saleable weight back into its batch and writes the damaged off; a vendor return leaves its
-  batch at once and comes off what we owe at the Patti rate. `POST …/cancel` (approver) undoes both.
-- **Wastage**: `POST /api/veg/wastage { batchId, qty, reason: spoilage|damage|transit|other, note }` writes off at the batch's cost;
-  `POST …/reverse` (approver). Day-end shortfalls, delivery shortages and damaged returns are wastage too.
-- **Day-end**: `GET /api/veg/dayend?date=`, `POST /api/veg/dayend { date, counts: [{ batchId, physical }] }`: less than the system is
-  written off (reason count), more needs an approver; what is left carries to the next day as it is (`GET /api/veg/carryover`), same
-  batch and cost. Days close in order; after that, stock dated on a closed day changes only through an approver.
-- **Trays**: `GET /api/veg/trays`, `POST /api/veg/trays { type, partyId?, toPartyId?, qty, date?, note? }` (types: opening, purchased,
-  from_vendor, to_vendor, to_customer, from_customer, transfer between customers (two linked entries), damaged, missing, written_off),
-  `POST …/reverse` (approver). Physical stock and every party's balance are the sum of the ledger, never stored. Pattis, deliveries,
-  invoices and returns enter their trays here too.
-- **Money**: `POST /api/veg/payments { kind: in|out, partyId, invoiceId?|pattiId?|transportId?, amount, mode: cash|upi|bank|other }`
-  (VR-… / VS-…), never more than owed or than the invoice's balance unless an approver records an advance; `POST …/reverse`. Balances
-  are always worked out: customer = opening + invoices − received − returns; vendor = opening + Pattis' net payable − paid − returns;
-  transport = opening + consignment charges − paid (`services/vegAccounts.js`). `GET /api/veg/dues`. Expenses: `GET/POST
-  /api/veg/expenses`, `POST …/reverse` (categories in Settings; Patti charges are already in the stock's cost, not entered again).
-- **Reports**: `GET /api/veg/reports` lists them; `GET /api/veg/reports/:key?from&to&itemId&vendorId&companyId&customerId&shopNo&grade&status`
-  returns `{ title, columns, rows, totals }`: purchases, vendors, transport, quality, stock, valuation, carryover, wastage, distribution,
-  sales, collections, outstanding, trays, trayledger, margin (sales − returns − cost of goods sold − wastage, by vegetable), pnl (by day,
-  with expenses). `GET /api/veg/dashboard`.
-- **Settings**: `GET /api/veg/settings`, `PUT` (approver): name on invoices, footer, tax (label, rate), round-off, negative stock
-  allowed, FIFO or manual batches, pay vendors on accepted or received weight, inspection required, locations, grades, expense categories.
-
-Every change is in the activity log. On upgrade, lots and bills made with the first Vegetables screens are carried over once to Pattis,
-batches, movements and invoices with the same stock and balances (`services/vegMigration.js`); a walk-in bill goes to a customer
-"Walk-in". The old records are left as they were.
+## Vegetables: removed
+The Vegetables business (screens, `/api/veg…`, its permissions and its eight roles) was removed. On the first start of that version
+(`removeVegetablesOnce` in `services/dataService.js`), once:
+- the Vegetables roles are deleted, and any other role loses only its Vegetables permissions;
+- nobody's login is deleted: a person who held a Vegetables role shows **No role** on Users and can open nothing until given another role;
+- a Field Collector no longer collects for Vegetables;
+- the Vegetables records are **kept** in the database (the `veg…` collections) and in the full backup; no screen shows them;
+- the roles and user settings taken away are kept in the `removedvegetables` collection.
+Old Vegetables entries in the activity log are shown to the Super Admin only.
