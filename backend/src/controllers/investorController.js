@@ -61,7 +61,7 @@ function peopleOf(borrowings) {
 exports.transactions = async (req, res) => {
   const { from, to } = rangeOf(req.query), date = { $gte: from, $lte: to }, [all, pays] = await Promise.all([InvestorBorrowing.find({}).sort({ _id: 1 }).lean(), InvestorPayment.find({ date }).sort({ _id: 1 }).lean()]);
   const people = [...peopleOf(all).values()], who = new Map(people.flatMap(p => p.list.map(b => [b.id, p.id]))), names = new Map(all.map(b => [b.id, b.name]));   // the name as it is now, after a correction
-  const line = (x, bid, o) => ({ borrowingId: bid, paymentId: x.borrowingId ? x.id : '', edited: x.editedBy || '', id: `${x.id}:${o.type}`, who: who.get(bid), name: names.get(bid) || x.name, reference: '', mode: '', note: x.note, by: x.by, reversed: x.status === 'reversed', reason: x.status === 'reversed' ? x.reverseReason : '', inPaise: 0, outPaise: 0, tdsPaise: 0, grossPaise: 0, ...o });
+  const line = (x, bid, o) => ({ borrowingId: bid, paymentId: x.borrowingId ? x.id : '', edited: x.editedByName || x.editedBy || '', id: `${x.id}:${o.type}`, who: who.get(bid), name: names.get(bid) || x.name, reference: '', mode: '', note: x.note, by: x.by, reversed: x.status === 'reversed', reason: x.status === 'reversed' ? x.reverseReason : '', inPaise: 0, outPaise: 0, tdsPaise: 0, grossPaise: 0, ...o });
   const rows = all.filter(b => b.startDate >= from && b.startDate <= to).map(b => line(b, b.id, { type: 'borrowed', date: b.startDate, ref: b.no, no: b.no, mode: b.mode, reference: b.reference, inPaise: b.principalPaise }));
   for (const p of pays) {
     const at = { date: p.date, ref: p.voucherNo, no: p.borrowingNo }, how = { ...at, mode: p.mode, reference: p.reference };
@@ -133,7 +133,9 @@ exports.create = async (req, res) => {
 const CHANGES = {};
 const ROUTE = { borrowing_edit: 'PUT /investors/borrowings/:id', borrowing_delete: 'POST /investors/borrowings/:id/reverse', payment_edit: 'PUT /investors/payments/:id', payment_delete: 'POST /investors/payments/:id/reverse' };
 const locked = (id, dry, fn) => (dry ? one(id).then(fn) : withLock(String(id), fn, InvestorBorrowing, 'No such investor borrowing'));
-const gone = (by, reason) => ({ status: 'reversed', reverseReason: reason, reversedBy: by, reversedDate: today() });
+// by: { username, id, name } of the one whose change it is. Written out in full, because after an approval that is not the one signed in (services/actor.js).
+const mark = (k, by) => ({ [k]: by.username, [k + 'Id']: by.id || '', [k + 'Name']: by.name || '' });
+const gone = (by, reason) => ({ status: 'reversed', reverseReason: reason, ...mark('reversedBy', by), reversedDate: today() });
 
 // { name, phone, pan, senior, security, securityDetails, note, and when sent: amount, startDate, mode, reference, rate, rateUnit, payoutFrequency, termsFrom (the day a new rate or schedule begins; V.termStarts) }
 CHANGES.borrowing_edit = (id, q, by, dry) => locked(id, dry, async b => {
@@ -259,11 +261,11 @@ CHANGES.payment_edit = async (id, q, by, dry) => { const found = await paid(id);
       if (!p.tdsPaise) set.tdsEntryId = '';
     } else if (p.tdsPaise) {
       set.tdsEntryId = newId('td');
-      await TdsEntry.create({ id: set.tdsEntryId, ...entryOf(b, p, old.voucherNo, key), sourced: true, by }).catch(clash);
+      await TdsEntry.create({ id: set.tdsEntryId, ...entryOf(b, p, old.voucherNo, key), sourced: true, ...mark('by', by) }).catch(clash);
       undo = () => TdsEntry.deleteOne({ id: set.tdsEntryId });
     }
   }
-  try { if (!(await InvestorPayment.updateOne({ id: old.id, status: 'posted' }, { $set: { ...set, editedBy: by, editedDate: today() } })).matchedCount) fail('This payment is already reversed', 409); }
+  try { if (!(await InvestorPayment.updateOne({ id: old.id, status: 'posted' }, { $set: { ...set, ...mark('editedBy', by), editedDate: today() } })).matchedCount) fail('This payment is already reversed', 409); }
   catch (e) { await undo(); throw e; }
   return { ...out, done: { payment: strip({ ...old, ...set }), borrowing: b, pays: await paysOf(b.id) } };
 }); };
@@ -283,7 +285,7 @@ CHANGES.payment_delete = async (id, q, by, dry) => { const reason = reasonOf(q),
 const MIN_REASON = 3;
 // Makes the change at once for the Owner, for an entry of today, or for a day the Owner opened. Anyone else who may ask sends it to Approvals with what it was and what it will be, and a reason.
 const change = action => async (req, res) => {
-  const q = req.body || {}, u = req.user, d = await CHANGES[action](req.params.id, q, u.username, true), shut = [];
+  const q = req.body || {}, u = req.user, d = await CHANGES[action](req.params.id, q, u, true), shut = [];
   for (const day of d.dates) if (!(await dateAllowed(u, 'investors', day))) shut.push(day);
   if (shut.length) {
     const date = shut.sort()[0], reason = text(q.reason, 200);
@@ -294,7 +296,7 @@ const change = action => async (req, res) => {
     res.locals.audit = { as: 'POST /date-unlocks', entityId: x.id, reason, previous: d.previous, next: d.next };
     return res.status(202).json({ asked: true });
   }
-  const r = await CHANGES[action](req.params.id, q, u.username, false), done = r.done || {};
+  const r = await CHANGES[action](req.params.id, q, u, false), done = r.done || {};
   res.locals.audit = { entityId: r.id, reason: text(q.reason, 200), previous: r.previous, next: r.next };
   return res.json({ ok: true, alsoIn: r.alsoIn || '', ...(done.payment ? { payment: done.payment } : {}), ...(done.borrowing ? { borrowing: view(req, done.borrowing, done.pays, today()) } : {}) });
 };
@@ -309,5 +311,5 @@ exports.applyChange = async (c, askedBy, owner) => {
   const same = (a, b) => Object.keys({ ...a, ...b }).every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
   if (!same(d.previous, c.previous)) fail('This entry was changed after the request was sent. Reject it, and ask for the change again', 409);
   const r = await CHANGES[c.action](c.id, c.body, askedBy, false);
-  return { as: ROUTE[c.action], entityId: r.id, previous: r.previous, next: r.next, approval: { by: owner, requestedBy: askedBy } };
+  return { as: ROUTE[c.action], entityId: r.id, previous: r.previous, next: r.next, approval: { by: owner, requestedBy: askedBy.username } };
 };

@@ -52,7 +52,7 @@ const answer = status => async (req, res) => {
     fail('This request has already been answered', 409);
   }
   if (done.change && status === 'approved') {
-    try { res.locals.audit = { ...(await applyChange(done.change, done.requestedBy, req.user.username)), reason: done.reason }; }
+    try { res.locals.audit = { ...(await applyChange(done.change, { username: done.requestedBy, id: done.requestedById, name: done.requestedByName || done.requestedName }, req.user.username)), reason: done.reason }; }
     catch (e) { await DateUnlock.updateOne({ id: done.id, status: 'approved' }, { $set: { status: 'pending', answeredBy: '', answeredOn: '', answer: '' } }); throw e; }
     return res.json(view(done, t));
   }
