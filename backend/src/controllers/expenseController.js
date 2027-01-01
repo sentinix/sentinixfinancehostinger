@@ -1,5 +1,5 @@
 // Expenses: what the business spends. Every route needs the 'expenses' permission.
-const { Expense, PaymentMode, ChitGroup, Setting } = require('../models');
+const { Expense, CashTxn, PaymentMode, ChitGroup, Setting } = require('../models');
 const D = require('../services/daybook');
 const OH = require('../services/officeHours');
 const { loadMoves } = require('./cashController');
@@ -57,7 +57,7 @@ exports.update = async (req, res) => {
   const e = (await Expense.findOne({ id: String(req.params.id || '') })) || fail('Expense not found', 404);
   assertMine(req, e);
   res.locals.audit = { before: { date: e.date, category: e.category, module: e.module, code: e.code, amount: e.amount, mode: e.mode, payee: e.payee, note: e.note } };
-  e.set(await fields(req.body));
+  e.set({ ...(await fields(req.body)), updatedBy: req.user.username });
   await e.save();
   res.json(e.toJSON());
 };
@@ -79,12 +79,20 @@ const has = (req, ...keys) => keys.some(k => req.user.permissions.includes(k));
 const seesAll = req => has(req, ...CASH) && OH.allowed(req.user.access, 'GET', '/cash/overview').ok;
 
 // GET /api/expenses/daybook?from&to: the lines of the dates, newest first, and the money in and out of each module.
+// Who typed in each entry made by hand, who approved it and who corrected it last: their name as it was then (services/actor.js), or the username on entries from before.
+async function addWho(list) {
+  const ids = source => list.filter(l => l.source === source).map(l => l.sourceId), name = (x, k) => x[k + 'Name'] || x[k] || '';
+  const [ex, cash] = await Promise.all([Expense.find({ id: { $in: ids('expense') } }).select('id by byName updatedBy updatedByName').lean(), CashTxn.find({ id: { $in: ids('cash_txn') } }).select('id createdBy createdByName approvedBy approvedByName edits').lean()]);
+  const who = new Map([...ex.map(x => ['expense:' + x.id, { by: name(x, 'by'), edited: name(x, 'updatedBy') }]), ...cash.map(x => { const e = (x.edits || []).at(-1); return ['cash_txn:' + x.id, { by: name(x, 'createdBy'), approved: name(x, 'approvedBy'), edited: e ? name(e, 'by') : '' }]; })]);
+  for (const l of list) { const w = who.get(l.source + ':' + l.sourceId); if (w) l.who = w; }
+}
 exports.daybook = async (req, res) => {
   const { from, to } = req.query;
   if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates');
   if (from > to) fail('The from date is after the to date');
   const all = seesAll(req), [data, setting] = await Promise.all([loadMoves(to, req.user), Setting.findOne().select('daybookSecond').lean()]), second = (setting && setting.daybookSecond) || [];
   const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense' || (counter(req) && m.source === 'cash_txn' && !m.transfer))), new Set(second)).filter(l => !counter(req) || D.counterHead(l.code));
+  await addWho(list);
   const may = { expense: has(req, 'expenses'), cash: (all && has(req, 'cashentry', 'cashapprove')) || has(req, 'varavu'), partners: has(req, 'partners'), counter: counter(req), correct: all && has(req, 'cashcorrect'), second: all && has(req, 'auction') };
   res.json({ from, to, today: today(), all, may, lines: list, ...D.summary(list), ...(may.second ? { second, groups: data.groups.map(g => ({ id: g.id, name: g.name, number: g.number })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) } : {}) });
 };

@@ -32,6 +32,9 @@ function SecondChit({ ctx, groups, second, onSaved }) {
     <div className="acts"><button className="btn pri" disabled={busy}>{L('Save', 'சேமி')}</button><button type="button" className="btn fquiet" onClick={ctx.closeSheet}>{L('Cancel', 'ரத்து')}</button></div></form>;
 }
 
+// Who typed it in, who approved it (when someone else did) and who corrected it last.
+const whoText = (L, w) => [L(`Entered by ${w.by}`, `பதிந்தவர் ${w.by}`), w.approved && w.approved !== w.by && L(`approved by ${w.approved}`, `ஒப்புதல் ${w.approved}`), w.edited && L(`corrected by ${w.edited}`, `திருத்தியவர் ${w.edited}`)].filter(Boolean).join(' · ');
+
 // Varavu (Inwards) & Outward Report (/expenses): all the money in and out under the office's ledger heads (GET /expenses/daybook), and the entries typed here.
 export default function Daybook({ ctx }) {
   setFinLang(ctx.lang); setBusiness(ctx.data.settings.business);
@@ -70,7 +73,7 @@ export default function Daybook({ ctx }) {
   const cols = [
     { key: 'date', label: L('Date', 'தேதி'), type: 'date' },
     { key: 'code', label: L('Ledger head & module', 'தலைப்பு & பிரிவு'), render: l => <><b className="db-code">{l.code || '–'}</b><div><span className={'cm-tag m-' + (l.module || 'none')}>{moduleText(L, l.module)}</span></div></> },
-    { key: 'party', label: L('Particulars', 'விவரம்'), wide: true, render: l => { const [a, b] = particulars(L, l), t = tag(l); return <><b>{a}</b>{b && <div className="sub">{b}</div>}{t && <span className="fbadge mute">{t}</span>}</>; } },
+    { key: 'party', label: L('Particulars', 'விவரம்'), wide: true, render: l => { const [a, b] = particulars(L, l), t = tag(l); return <><b>{a}</b>{b && <div className="sub">{b}</div>}{l.who && l.who.by && <div className="sub">{whoText(L, l.who)}</div>}{t && <span className="fbadge mute">{t}</span>}</>; } },
     { key: 'mode', label: L('Mode', 'முறை'), render: l => modeText(L, l.mode) },
     { key: 'inPaise', label: L('Varavu (in)', 'வரவு'), type: 'money', render: l => (l.inPaise == null ? '–' : l.counts ? <b className="pos">{inr(l.inPaise)}</b> : <span className="sub">{inr(l.inPaise)}</span>) },
     { key: 'outPaise', label: L('Outward', 'செலவு'), type: 'money', render: l => (l.outPaise == null ? '–' : l.counts ? <b className="neg">{inr(l.outPaise)}</b> : <span className="sub">{inr(l.outPaise)}</span>) },

@@ -105,6 +105,22 @@ function ResetSheet({ ctx, user, onDone }) {
   );
 }
 
+// One Owner turns off the other's authenticator app when that phone is lost; it asks for the password of the one who does it.
+function ResetTwoFactor({ ctx, user, onDone }) {
+  const { L, toast, closeSheet } = ctx, [pw, setPw] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const submit = async e => {
+    e.preventDefault(); setError(''); setBusy(true);
+    try { await api(`/users/${user.id}/2fa/reset`, 'POST', { password: pw }); toast(L(`Authenticator reset for ${user.name}`, `${user.name}: அங்கீகாரம் மீட்டமைக்கப்பட்டது`)); onDone(); closeSheet(); } catch (err) { setError(err.message); setBusy(false); }
+  };
+  return <form className="grid" style={{ gap: 12 }} onSubmit={submit}>
+    <div><h2>{L('Reset authenticator', 'அங்கீகாரத்தை மீட்டமை')}</h2><p className="sub">{user.name} · {user.identifier || user.username}</p></div>
+    {error && <div className="alert" role="alert">{error}</div>}
+    <p>{L('Use this when they have lost their phone. Their old codes and recovery codes stop working and they are signed out. They then sign in with their password and set up the new phone under My account.', 'போன் தொலைந்தால் பயன்படுத்தவும். பழைய குறியீடுகளும் மீட்புக் குறியீடுகளும் செயல்படாது; அவர் வெளியேற்றப்படுவார். பின் கடவுச்சொல்லால் நுழைந்து, என் கணக்கில் புதிய போனை அமைப்பார்.')}</p>
+    <PasswordInput label={L('Your own password', 'உங்கள் சொந்தக் கடவுச்சொல்')} value={pw} onChange={e => setPw(e.target.value)} required autoComplete="current-password" />
+    <div className="acts"><button className="btn pri" style={{ flex: 1 }} disabled={busy || !pw}>{L('Reset authenticator', 'அங்கீகாரத்தை மீட்டமை')}</button><button type="button" className="btn" onClick={closeSheet}>{L('Cancel', 'ரத்து')}</button></div>
+  </form>;
+}
+
 // Employee access control: office hours and home access (the server keeps and checks these: services/officeHours). During office hours the employee
 // uses every menu the role allows; outside them only the menus ticked here. Nothing looks at the network or the place: only the time. A temporary
 // exception (hours, reason) opens everything the role allows until it runs out. All of it is in the activity log.
@@ -183,7 +199,7 @@ function Users({ ctx }) {
   const active = list.filter(u => u.active).length;
   return (
     <>
-      <div className="ur-top"><p className="sub" style={{ margin: 0 }}>{`${active} active of ${list.length}. Each person signs in with their own ID, so every receipt shows who entered it.`}</p><div className="acts">
+      <div className="ur-top"><div><h2 style={{ margin: 0 }}>{L('Staff Logins & Roles', 'பணியாளர் உள்நுழைவு & பங்குகள்')}</h2><p className="sub" style={{ margin: 0 }}>{`${active} active of ${list.length}. Each person signs in with their own ID, so every receipt shows who entered it.`}</p></div><div className="acts">
         {roles.some(r => r.id === FIELD_COLLECTOR) && <button className="btn" onClick={() => openSheet(<UserSheet ctx={ctx} roles={roles} roleId={FIELD_COLLECTOR} onDone={load} />)}>{L('Add collector', 'வசூலிப்பவரைச் சேர்')}</button>}
         <button className="btn pri" onClick={() => openSheet(<UserSheet ctx={ctx} roles={roles} onDone={load} />)}>{L('Add user', 'பயனரைச் சேர்')}</button>
       </div></div>
@@ -196,15 +212,17 @@ function Users({ ctx }) {
             <tr key={u.id}>
               <td><b>{u.name}</b>{self && <span className="chip gold" style={{ marginLeft: 6 }}>You</span>}<br /><span className="sub">{u.identifier || u.username}{u.collector ? ' · collects for ' + u.collector : ''}{u.roleId === FIELD_COLLECTOR ? ' · collects: ' + (collectForText(u.collectFor) || 'nothing chosen') : ''}</span></td>
               <td><span className={'chip' + (u.roleId === 'admin' ? ' gold' : '')}>{u.roleName}</span></td>
-              <td>{!u.active ? <span className="chip bad">Disabled</span> : u.locked ? <span className="chip bad">Locked</span> : u.mustChangePassword ? <span className="chip gold">New password pending</span> : <span className="chip good">Active</span>}{u.twoFactorEnabled && <> <span className="chip good" title={L('Authenticator app', 'அங்கீகாரச் செயலி')}>2FA</span></>}
+              <td>{!u.active ? <span className="chip bad">Disabled</span> : u.locked ? <span className="chip bad">Locked</span> : u.mustChangePassword ? <span className="chip gold">New password pending</span> : <span className="chip good">Active</span>}{(u.roleId === 'admin' || u.twoFactorEnabled) && <><br /><span className={'chip' + (u.twoFactorEnabled ? ' good' : '')}>{u.twoFactorEnabled ? L('Authenticator Active', 'அங்கீகாரம் இயக்கத்தில்') : L('Not Enabled', 'அங்கீகாரம் இல்லை')}</span></>}
                 {u.roleId !== 'admin' && u.accessNow && !u.accessNow.restricted && <><br /><span className="chip good">{L('Full day access', 'முழு நாள் அனுமதி')}</span></>}{u.accessNow && u.accessNow.restricted && <><br /><span className={'chip' + (u.accessNow.open ? ' good' : ' gold')} title={`${u.accessNow.start}–${u.accessNow.end} ${u.accessNow.tz}`}>{u.accessNow.exception ? L('Exception running', 'விதிவிலக்கு') : u.accessNow.inHours ? L('Office hours: in', 'அலுவலக நேரம்') : L('Home menus only now', 'வீட்டு அனுமதி மட்டும்')}</span></>}</td>
               <td className="num">{when(u.lastLoginAt)}</td>
-              <td className="r"><div className="acts" style={{ justifyContent: 'flex-end' }}>
+              <td className="r"><div className="acts" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                 {confirm === u.id ? <><span className="sub">Delete {u.username}?</span>
                   <button className="btn sm pri" onClick={() => run(() => api('/users/' + u.id, 'DELETE'), 'User deleted')}>Delete</button>
                   <button className="btn sm" onClick={() => setConfirm('')}>Cancel</button></> : <>
                   <button className="btn sm" onClick={() => openSheet(<UserSheet ctx={ctx} user={u} roles={roles} onDone={load} />)}>Edit</button>
                   {u.roleId !== 'admin' && <button className="btn sm" onClick={() => openSheet(<AccessSheet ctx={ctx} user={u} meta={meta} onDone={load} />)}>{L('Office hours', 'அலுவலக நேரம்')}</button>}
+                  {self && me.isAdmin && !u.twoFactorEnabled && <Link className="btn sm" to="/account">{L('Enable Authenticator 2FA', 'அங்கீகாரக் குறியீட்டை இயக்கு')}</Link>}
+                  {!self && me.isAdmin && u.twoFactorEnabled && <button className="btn sm" onClick={() => openSheet(<ResetTwoFactor ctx={ctx} user={u} onDone={load} />)}>{L('Reset authenticator', 'அங்கீகாரத்தை மீட்டமை')}</button>}
                   {!self && <button className="btn sm" onClick={() => openSheet(<ResetSheet ctx={ctx} user={u} onDone={load} />)}>Reset password</button>}
                   {!self && <button className="btn sm" onClick={() => run(() => api('/users/' + u.id, 'PUT', { active: !u.active }), u.active ? `${u.username} disabled and signed out` : `${u.username} enabled`)}>{u.active ? 'Disable' : 'Enable'}</button>}
                   {!self && <button className="btn sm ghost" onClick={() => setConfirm(u.id)}>Delete</button>}

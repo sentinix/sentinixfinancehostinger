@@ -38,7 +38,7 @@ async function requireAuth(req, res, next) {
   req.user.access = access;
   const ok = OH.allowed(access, req.method, req.path);
   if (!ok.ok) throw new HttpError(`Access denied: outside your office hours (${access.start}–${access.end}, ${access.tz}) only the menus enabled for home access are open. Ask your administrator.`, 403, { code: 'out_of_hours', area: ok.area || '' });
-  runWithTenant(tenantId, next); // everything after this, including the controllers, runs for this tenant only
+  runWithTenant(tenantId, next, { id: req.user.id, username: req.user.username, name: req.user.name || req.user.username }); // everything after this, including the controllers, runs for this tenant only
 }
 
 // requirePermission('masters') or requirePermission('settings', 'data'): any one of them is enough.

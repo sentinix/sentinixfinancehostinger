@@ -25,11 +25,13 @@ Owner, Manager and Cashier are fixed. The Owner gives people logins under **User
 ## Authenticator app for the Owner
 
 1. Install Google Authenticator on your phone.
-2. Open **My account → Authenticator app → Set up** and scan the QR code.
+2. Open **My account → Enable Authenticator 2FA** and scan the QR code.
 3. Type the 6-digit code and choose **Turn on**.
 4. Save the 8 recovery codes on paper, away from the phone. Each one works once if the phone is lost.
 
 From then on, signing in asks for the password and then the code.
+
+Each Owner does this in their own login with their own phone. If one Owner loses the phone and the recovery codes, the other opens **Users & Roles → Reset authenticator** beside their name. Always use your own login: approvals, payouts and partner entries show the name of the Owner who made them.
 
 ## Light and dark colours
 

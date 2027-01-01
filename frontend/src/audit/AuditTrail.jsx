@@ -60,7 +60,7 @@ export default function AuditTrail({ toast }) {
             : res.rows.length ? res.rows.map(r => (
               <React.Fragment key={r.id}>
                 <tr onClick={() => setOpen(open === r.id ? '' : r.id)} style={{ cursor: 'pointer' }} aria-expanded={open === r.id}>
-                  <td className="num">{when(r.at)}</td><td><b>{r.by}</b></td>
+                  <td className="num">{when(r.at)}</td><td><b title={r.userId}>{r.userName || r.by}</b>{r.userName && r.userName !== r.by && <div className="sub">{r.by}</div>}</td>
                   <td><span className={'chip' + (/reversed|deleted|voided|cancel|cleared/.test(r.action) ? ' bad' : '')}>{labelOf(r, actions)}</span>{r.approval ? <span className="chip good" style={{ marginLeft: 6 }}>approved</span> : null}</td>
                   <td>{r.entityType}{r.entityId ? <span className="sub"> · {r.entityId}</span> : null}</td>
                   <td>{r.reason}</td>

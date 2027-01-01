@@ -19,12 +19,14 @@ const inside = (ctx, fn) => store.run(ctx, () => {
   const out = fn();
   return out && typeof out.then === 'function' ? (async () => out)() : out;
 });
-const runWithTenant = (tenantId, fn) => {
+// actor: the signed-in person, { id, username, name }, kept for the length of the request (services/actor.js writes it on the records they change).
+const currentActor = () => (store.getStore() || {}).actor || null;
+const runWithTenant = (tenantId, fn, actor) => {
   if (!tenantId || typeof tenantId !== 'string') throw new TenancyError('A tenant id is required');
-  return inside({ tenantId, bypass: false }, fn);
+  return inside({ tenantId, bypass: false, actor: actor || currentActor() }, fn);
 };
 // Explicitly outside any tenant: for migrations, backups, platform administration and tests. Never call it for a user's request.
-const withoutTenant = fn => inside({ tenantId: '', bypass: true }, fn);
+const withoutTenant = fn => inside({ tenantId: '', bypass: true, actor: currentActor() }, fn);
 const currentTenantId = () => (store.getStore() || {}).tenantId || '';
 const hasTenantContext = () => !!currentTenantId() || isBypassed(); // for tests: is anything scoping this code?
 const isBypassed = () => !!(store.getStore() || {}).bypass;
@@ -88,4 +90,4 @@ function tenantPlugin(schema) {
   });
 }
 
-module.exports = { DEFAULT_TENANT_ID, TenancyError, runWithTenant, withoutTenant, currentTenantId, tenantPlugin, hasTenantContext };
+module.exports = { DEFAULT_TENANT_ID, TenancyError, runWithTenant, withoutTenant, currentTenantId, currentActor, tenantPlugin, hasTenantContext };

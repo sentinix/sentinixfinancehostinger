@@ -10,6 +10,7 @@ const auditLogSchema = new Schema({
   date: { type: String, required: true, match: DATE },  // India date, for the day filter
   by: { type: String, required: true },                 // username
   userId: { type: String, default: '' },                // the user's id (usernames can be reused after a delete, ids cannot)
+  userName: { type: String, default: '' },              // their name at that moment
   action: { type: String, default: '', index: true },   // stable code, e.g. payment_reversed (see services/auditCatalog.js)
   entityType: { type: String, default: '' },            // group, member, payment, auction_event, payout, user, role…
   entityId: { type: String, default: null },
