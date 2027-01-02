@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import SearchSelect from '../components/SearchSelect.jsx';
+import { Tile, Tiles } from './Tiles.jsx';
 import { paiseINR, parsePaise } from './shared.js';
-import { bpText, dateText, timeText, collectionPath, sameDividendAsBefore } from './chitBook.js';
+import { bpText, dateText, timeText, collectionPath, interestText, sameDividendAsBefore } from './chitBook.js';
 import { payoutsPath } from './tasks.js';
 import GuarantorCheck from './GuarantorCheck.jsx';
 import { roomMonth, bidders, highest, bidProblem, commissionOf, bidTime, savedRoom, keepRoom } from './auctionRoom.js';
@@ -95,12 +96,17 @@ export default function AuctionRoom({ L, group, data, month: asked, toast, onSav
           <section className="ar-sums">
             <h3>{L('Dividend and payout', 'ஈவு மற்றும் வழங்கல்')}</h3>
             {fg && !fg.ok && <p className="neg" role="alert">{fg.error}</p>}
-            <div className="ar-card">{line(L('Winning bid', 'வெற்றி ஏலம்'), top ? whole(top.paise) : '—')}{line(L(`Less commission (${pct || '—'}%)`, `கமிஷன் கழித்து (${pct || '—'}%)`), F ? '−' + paiseINR(F.commissionPaise) : '—', 'gold')}{line(L('To share as dividend', 'ஈவாகப் பகிர்வது'), F ? paiseINR(F.differencePaise) : '—', 'total')}
-              <div className="ar-div"><div><b>{L(`Dividend for each member (÷ ${data.group.months} months)`, `ஒரு உறுப்பினருக்கு ஈவு (÷ ${data.group.months} மாதங்கள்)`)}</b><span className="sub">{L(`Each pays for month ${month}:`, `மாதம் ${month}-க்கு ஒவ்வொருவரும்:`)} {F ? paiseINR(F.contributionPaise) : '—'}</span></div><strong>{F ? paiseINR(F.dividendPaise) : '—'}</strong></div></div>
-            <div className="ar-card">{line(L('Chit value', 'சீட்டு மதிப்பு'), whole(value))}{line(L('Less winning bid', 'வெற்றி ஏலம் கழித்து'), top ? '−' + whole(top.paise) : '—', 'neg')}{line(L('Prize amount', 'பரிசுத் தொகை'), F ? paiseINR(F.netPayablePaise) : '—', 'total')}
+            <Tiles>{[[L('Auction amount', 'ஏலத் தொகை'), top && whole(top.paise)], [L(`Commission (${pct || '—'}%)`, `கமிஷன் (${pct || '—'}%)`), F && paiseINR(F.commissionPaise)], [L('Net payable', 'நிகர வழங்கல்'), F && paiseINR(F.netPayablePaise), 'pos'],
+              [L('Interest (INT) / month', 'வட்டி (INT) / மாதம்'), F && interestText(F.interestHundredths), 'gold'], [L('Profit (dividend) each', 'லாபம் (ஈவு) ஒருவருக்கு'), F && paiseINR(F.dividendPaise), 'pos'], [L(`Month ${month} payable each`, `மாதம் ${month} ஒருவர் செலுத்துவது`), F && paiseINR(F.contributionPaise)]]
+              .map(([k, v, tone]) => <Tile key={k} label={k} value={v || '—'} className={v && v !== '—' ? tone : ''} />)}</Tiles>
+            {F && <details className="ar-how"><summary>{L('How this is worked out', 'இது எப்படி கணக்கிடப்பட்டது')}</summary><div className="ar-card">
+              {line(L('Winning bid', 'வெற்றி ஏலம்'), whole(top.paise))}{line(L(`Less commission (${pct}%)`, `கமிஷன் கழித்து (${pct}%)`), '−' + paiseINR(F.commissionPaise), 'gold')}{line(L('To share as dividend', 'ஈவாகப் பகிர்வது'), paiseINR(F.differencePaise), 'total')}
+              {line(L(`Dividend for each member (÷ ${data.group.months} months)`, `ஒரு உறுப்பினருக்கு ஈவு (÷ ${data.group.months} மாதங்கள்)`), paiseINR(F.dividendPaise), 'pos')}
+              {F.interestHundredths != null && <p className="sub">{L(`Interest: ${paiseINR(F.differencePaise)} ÷ net payable ${paiseINR(F.netPayablePaise)} ÷ ${F.remainingMonths} months left = ${interestText(F.interestHundredths)} a month`, `வட்டி: ${paiseINR(F.differencePaise)} ÷ நிகர வழங்கல் ${paiseINR(F.netPayablePaise)} ÷ மீதி ${F.remainingMonths} மாதங்கள் = மாதம் ${interestText(F.interestHundredths)}`)}</p>}</div></details>}
+            <div className="ar-card">{line(L('Chit value', 'சீட்டு மதிப்பு'), whole(value))}{line(L('Less winning bid', 'வெற்றி ஏலம் கழித்து'), top ? '−' + whole(top.paise) : '—', 'neg')}{line(L('Net payable', 'நிகர வழங்கல்'), F ? paiseINR(F.netPayablePaise) : '—', 'total')}
               {top && dues && owes > 0 && <label className="check ar-owes"><input type="checkbox" checked={deduct} onChange={e => setDeduct(e.target.checked)} /> <span>{L(`Take off what ${top.name} owes in ${group.name}`, `${group.name}-இல் ${top.name} பாக்கியைக் கழி`)}</span><b className="neg">{deduct ? '−' + paiseINR(off) : whole(owes)}</b></label>}
               {top && dues && !owes && <p className="sub">{L(`${top.name} owes nothing in this group.`, `${top.name}-க்கு இந்த குழுவில் பாக்கி இல்லை.`)}</p>}
-              <div className="ar-net"><div><b>{L('Net payout', 'நிகர வழங்கல்')}</b><span className="sub">{top ? L(`to ${top.name}`, top.name) : ''}</span></div><strong>{F ? paiseINR(F.netPayablePaise - off) : '—'}</strong></div></div>
+              <div className="ar-net"><div><b>{L('Net payout', 'கையில் கொடுப்பது')}</b><span className="sub">{top ? L(`to ${top.name}`, top.name) : ''}</span></div><strong>{F ? paiseINR(F.netPayablePaise - off) : '—'}</strong></div></div>
             {error && <p className="neg" role="alert">{error}</p>}
             <button type="button" className="btn pri ar-declare" disabled={!F || !dues || busy} onClick={declare}>{busy ? L('Saving…', 'சேமிக்கிறது…') : top ? L(`Declare ${top.name} the winner`, `${top.name}-ஐ வெற்றியாளராக அறிவி`) : L('Declare the winner', 'வெற்றியாளரை அறிவி')}</button>
             <p className="sub">{L('Records the auction and the dividend. The money is then paid in Pay winners.', 'ஏலமும் ஈவும் பதிவாகும். பணம் பின்னர் "வெற்றியாளர்களுக்கு வழங்கு" பகுதியில் வழங்கப்படும்.')}</p>
