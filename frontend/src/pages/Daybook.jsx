@@ -44,7 +44,7 @@ export default function Daybook({ ctx }) {
   const rows = useMemo(() => (each ? match : gather(match)).map(l => ({ ...l, inPaise: l.dir === 'in' ? l.amountPaise : null, outPaise: l.dir === 'out' ? l.amountPaise : null })), [match, each]);
   const filtered = module !== 'all' || !!code, allBy = useMemo(() => split(data ? data.lines : []), [data]), by = useMemo(() => split(match), [match]);
   const add = f => match.filter(f).reduce((t, l) => t + l.amountPaise, 0), totals = { inPaise: add(l => l.counts && l.dir === 'in'), outPaise: add(l => l.counts && l.dir === 'out') };
-  const moved = add(l => l.transfer && !l.pending), waiting = add(l => l.pending), chits = match.filter(l => l.auto && ['V-CHIT', '02ND Chit'].includes(l.code)).length > 1;
+  const moved = add(l => l.transfer && !l.pending), waiting = add(l => l.pending), chits = match.filter(l => l.auto && !l.gross && ['V-CHIT', '02ND Chit'].includes(l.code)).length > 1;
   const open = (dir, edit, expense) => ctx.openSheet(<EntryForm ctx={ctx} dir={dir} may={may} edit={edit} expense={expense} onSaved={reload} />);
   const change = async l => {
     if (l.source === 'cash_txn') { open(l.dir, l); return; }
@@ -56,7 +56,7 @@ export default function Daybook({ ctx }) {
   // Paper and CSV, in English as the other reports. What is not in the totals has its own column, so each column adds up to its total.
   const about = [`${dateText(range.from)} to ${dateText(range.to)}`, module !== 'all' && moduleText(x => x, module), code && (code === NONE ? 'No ledger head' : code)].filter(Boolean).join(' · '), title = 'Varavu (Inwards) & Outward Report', off = rows.some(l => !l.counts);
   const report = () => ({ title, columns: [{ key: 'date', label: 'Date' }, { key: 'code', label: 'Ledger head' }, { key: 'module', label: 'Module' }, { key: 'party', label: 'Party' }, { key: 'details', label: 'Details' }, { key: 'mode', label: 'Mode' }, { key: 'inPaise', label: 'Varavu', type: 'money' }, { key: 'outPaise', label: 'Outward', type: 'money' }, ...(off ? [{ key: 'offPaise', label: 'Not in total', type: 'money' }] : [])],
-    totals, rows: rows.map(l => { const en = x => x, [party, details] = particulars(en, l); return { date: dateText(l.date), code: l.code || 'No head', module: moduleText(en, l.module), party, details: [details, l.pending && 'waiting for approval'].filter(Boolean).join(' · '), mode: modeText(en, l.mode), inPaise: l.counts ? l.inPaise : null, outPaise: l.counts ? l.outPaise : null, offPaise: l.counts ? null : l.amountPaise }; }) });
+    totals, rows: rows.map(l => { const en = x => x, [a, b] = particulars(en, l), [party, details] = l.gross ? [l.party, `${a} · ${b}`] : [a, b]; return { date: dateText(l.date), code: l.code || 'No head', module: moduleText(en, l.module), party, details: [details, l.pending && 'waiting for approval'].filter(Boolean).join(' · '), mode: modeText(en, l.mode), inPaise: l.counts ? l.inPaise : null, outPaise: l.counts ? l.outPaise : null, offPaise: l.counts ? null : l.amountPaise }; }) });
   const partRows = s => [...s.rows.map(r => [r.en, r.inPaise, r.outPaise, r.netPaise]), ...(s.after || []).map(([en, , p]) => [en, null, null, p])];
   // The CSV ends with the same split, under the total's own columns.
   const csv = () => { const r = report(), at = r.columns.findIndex(c => c.key === 'inPaise'), blank = Array(at - 1).fill(''), rs = p => (p == null ? '' : (p / 100).toFixed(2));

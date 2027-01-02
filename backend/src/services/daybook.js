@@ -57,12 +57,31 @@ function headsOf(m, second) {
   return one(code === 'V-CHIT' && second.has(m.groupId) ? '02ND Chit' : code);
 }
 
+// A winner's payout that kept back their dues, in full: the prize settled goes out and the dues come in, so the collections and the prizes are whole and the net is the money really paid.
+// adjustedPaise: the part of a line that moved no money; Cash Management never counts it. pay: the payout's move (undefined when all of it went to the dues), kept: its deduction's.
+// The dues are one line; two only when some are of a 02ND Chit group and some are not.
+function settlement(pay, kept, second) {
+  const ded = kept.amountPaise, paid = pay ? pay.amountPaise : 0, who = kept.memberName + (kept.groupName ? ` (${kept.groupName})` : ''), by = new Map(), add = (groupId, p) => { const c = second.has(groupId) ? '02ND Chit' : 'V-CHIT'; if (p > 0) by.set(c, (by.get(c) || 0) + p); };
+  let left = ded;
+  for (const x of (kept.book || {}).dues || []) { const p = Math.min(left, x.amountPaise); add(x.groupId, p); left -= p; }
+  add(kept.groupId, left);
+  const base = { module: 'chit', date: kept.date, party: kept.memberName || '', groupId: kept.groupId || '', groupName: kept.groupName || '', ref: '', sourceId: kept.sourceId, auto: true, transfer: false, pending: false, counts: true, note: '', gross: true };
+  return [{ ...base, id: pay ? pay.key : kept.key + ':out', dir: 'out', code: 'CHIT-SET', amountPaise: paid + ded, adjustedPaise: ded, mode: pay ? pay.mode : 'none', what: `Gross Prize Settlement — ${who}`, source: 'chit_payout' },
+    ...[...by].map(([code, p], i) => ({ ...base, id: kept.key + (i ? ':' + i : ''), dir: 'in', code, amountPaise: p, adjustedPaise: p, mode: 'none', what: `Shortage/Dues adjusted from Winner Payout — ${who}`, source: 'chit_payout_deduction' }))];
+}
+
 // The lines of the report, newest day first. moves: allMoves(); second: Set of the ids of the groups kept under 02ND Chit. counts false: waiting for approval, or a cash ↔ bank transfer
-// (the same money in another place). A move settled without money is not in the report.
-function lines(moves, second = new Set()) {
-  return moves.filter(m => m.mode !== 'none').flatMap(m => headsOf(m, second).map(([code, module, amountPaise], i) => ({
+// (the same money in another place). A move settled without money is not in the report,
+// but with `gross` (the report itself; the Today page shows only money that moved) the dues kept back from a prize are (settlement).
+function lines(moves, second = new Set(), gross = false) {
+  const of = source => new Map(gross ? moves.filter(m => m.source === source).map(m => [m.sourceId, m]) : []), paid = of('chit_payout'), kept = of('chit_payout_deduction');
+  return moves.flatMap(m => {
+    const k = ['chit_payout', 'chit_payout_deduction'].includes(m.source) && kept.get(m.sourceId);
+    if (k) return m === k && paid.has(m.sourceId) ? [] : settlement(paid.get(m.sourceId), k, second);
+    return m.mode === 'none' ? [] : headsOf(m, second).map(([code, module, amountPaise], i) => ({
     id: m.key + (i ? ':' + i : ''), date: m.date, dir: m.dir, code, module, amountPaise, mode: m.mode, party: m.memberName || '', what: m.what, groupId: m.groupId || '', groupName: m.groupName || '', ref: m.ref || '',
-    source: m.source, sourceId: m.sourceId, auto: !['expense', 'cash_txn'].includes(m.source) || !!m.transfer, transfer: !!m.transfer, pending: !!m.pending, counts: !m.pending && !m.transfer, note: (m.book || {}).note || '' }))).reverse();
+    source: m.source, sourceId: m.sourceId, auto: !['expense', 'cash_txn'].includes(m.source) || !!m.transfer, transfer: !!m.transfer, pending: !!m.pending, counts: !m.pending && !m.transfer, note: (m.book || {}).note || '' }));
+  }).reverse();
 }
 
 // Money in, out and the difference for each module, and a row for the lines of no module when there are any, so the rows always add up to the total.
