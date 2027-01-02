@@ -1822,11 +1822,16 @@ exports.profitAndLoss = async (req, res) => {
 
 // What the Chit earned between two dates, for the Chit + Finance Ledger: the income of the Profit report (services/chitReport.chitFlow) and the excess members' money of the months
 // auctioned in the dates. Over all dates it comes to the Profit report's total.
+// The income of the auctions held in the dates and the late fees and refunds' cuts of those dates, without the excess members' money (earnedBetween adds it).
+const incomeBetween = async (from, to) => {
+  const held = { status: 'held' }, date = { $gte: from, $lte: to };
+  const [payments, exits, auctions] = await Promise.all([ChitPayment.find({ ...held, date, kind: { $in: ['payment', 'advance'] }, lateFeePaise: { $gt: 0 } }).lean(),
+    ChitExit.find({ ...held, refundStatus: 'paid', refundDate: date }).lean(), ChitAuction.find({ ...held, date }).lean()]);
+  return chitFlow({ payments, exits, auctions }).income;
+};
+exports.incomeBetween = incomeBetween;
 exports.earnedBetween = async (from, to) => {
-  const held = { status: 'held' }, inDates = d => !!d && d >= from && d <= to;
-  const [payments, exits, auctions, groups] = await Promise.all([ChitPayment.find({ ...held, date: { $gte: from, $lte: to }, kind: { $in: ['payment', 'advance'] }, lateFeePaise: { $gt: 0 } }).lean(),
-    ChitExit.find({ ...held, refundStatus: 'paid', refundDate: { $gte: from, $lte: to } }).lean(), ChitAuction.find(held).lean(), ChitGroup.find().lean()]);
-  const { income } = chitFlow({ payments, exits, auctions: auctions.filter(a => inDates(a.date)) });
+  const inDates = d => !!d && d >= from && d <= to, [income, auctions, groups] = await Promise.all([incomeBetween(from, to), ChitAuction.find({ status: 'held' }).lean(), ChitGroup.find().lean()]);
   let excessPaise = 0;
   for (const raw of groups) {
     if (raw.memberIds.length <= shape(raw).months) continue;

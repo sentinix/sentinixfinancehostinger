@@ -80,15 +80,35 @@ function lines(moves, second = new Set(), gross = false) {
     if (k) return m === k && paid.has(m.sourceId) ? [] : settlement(paid.get(m.sourceId), k, second);
     return m.mode === 'none' ? [] : headsOf(m, second).map(([code, module, amountPaise], i) => ({
     id: m.key + (i ? ':' + i : ''), date: m.date, dir: m.dir, code, module, amountPaise, mode: m.mode, party: m.memberName || '', what: m.what, groupId: m.groupId || '', groupName: m.groupName || '', ref: m.ref || '',
-    source: m.source, sourceId: m.sourceId, auto: !['expense', 'cash_txn'].includes(m.source) || !!m.transfer, transfer: !!m.transfer, pending: !!m.pending, counts: !m.pending && !m.transfer, note: (m.book || {}).note || '' }));
+    source: m.source, sourceId: m.sourceId, auto: !['expense', 'cash_txn'].includes(m.source) || !!m.transfer, transfer: !!m.transfer, pending: !!m.pending, counts: !m.pending && !m.transfer, note: (m.book || {}).note || '',
+      ...((m.book || {}).business ? { business: m.book.business } : {}), ...((m.book || {}).tdsPaise ? { tdsPaise: m.book.tdsPaise } : {}), ...((m.book || {}).kind === 'rentback' ? { rentBack: true } : {}) }));
   }).reverse();
 }
 
-// Money in, out and the difference for each module, and a row for the lines of no module when there are any, so the rows always add up to the total.
+// Money in, out and the difference for each ledger head with any (one row for a head, whatever screen its money came from), and the total: the rows add up to it. adjustedPaise: the part of a
+// head's money that only set dues against a prize. off: a cash ↔ bank transfer, shown but in no total. module: the head's own; '' for the money no head fits.
 function summary(list) {
-  const of = f => { const l = list.filter(x => x.counts && f(x)), add = d => l.filter(x => x.dir === d).reduce((t, x) => t + x.amountPaise, 0), inPaise = add('in'), outPaise = add('out'); return { inPaise, outPaise, netPaise: inPaise - outPaise }; };
-  const rows = MODULES.map(module => ({ module, ...of(x => x.module === module) })), rest = of(x => !x.module);
-  return { rows: rest.inPaise || rest.outPaise ? [...rows, { module: '', ...rest }] : rows, total: of(() => true) };
+  const add = (l, f) => l.filter(f).reduce((t, x) => t + x.amountPaise, 0), of = l => { const inPaise = add(l, x => x.dir === 'in'), outPaise = add(l, x => x.dir === 'out'); return { inPaise, outPaise, netPaise: inPaise - outPaise }; };
+  const shown = list.filter(x => x.counts || (x.transfer && !x.pending));
+  return { rows: [...new Set(shown.map(x => x.code))].map(code => { const l = shown.filter(x => x.code === code); return { code, module: (HEADS[code] || {}).module || '', ...of(l), adjustedPaise: l.reduce((t, x) => t + (x.adjustedPaise || 0), 0), ...(l.every(x => !x.counts) ? { off: true } : {}) }; }),
+    total: of(list.filter(x => x.counts)) };
 }
 
-module.exports = { isPartner, hidePartners, counterHead, IN, OUT, HEADS, MODULES, EXPENSE_CODES, fitsTxn, expenseCode, headsOf, lines, summary };
+// The true profit or loss of each business: only income and expense, never the pool's or a borrowed or lent principal. As the owner set it out:
+//   chit: commission of the auctions held − its expenses; finance: interest and charges collected − its expenses; investor: other interest received − interest paid to investors, before TDS
+//   (the TDS is the investor's tax, as on the Profit & Loss page); property: rent, less rent paid back − every other office and property expense. Partner accounts and capital are in none.
+// An expense is the business's it was marked for (Expenses menu, For: Chit or Finance; a Finance expense is Finance's). lines: lines(); commissionPaise: chitBook.incomeBetween; interestPaise,
+// chargesPaise: what the receipts settled, which is more than V-INT when interest was settled by an advance or by the borrower's TDS (noCashPaise).
+function profit(list, { commissionPaise = 0, interestPaise = 0, chargesPaise = 0 }) {
+  const live = list.filter(x => x.counts), sum = (f, g = x => x.amountPaise) => live.filter(f).reduce((t, x) => t + g(x), 0), head = code => sum(x => x.code === code);
+  const spent = live.filter(x => x.dir === 'out' && (EXPENSE_CODES.includes(x.code) || x.code === 'EX-OTHER-INT')), owner = x => (x.code === 'EX-OTHER-INT' ? 'investor' : ['chit', 'finance'].includes(x.business) ? x.business : 'property');
+  const income = { chit: [['commission', commissionPaise]], finance: [['interest', interestPaise], ['charges', chargesPaise]], investor: [['EX-OTHER-INT-E', head('EX-OTHER-INT-E')]], property: [['V-RENT', head('V-RENT')], ['rentback', -sum(x => x.rentBack)]] };
+  const rows = Object.entries(income).map(([key, parts]) => {
+    const mine = spent.filter(x => owner(x) === key), cost = code => mine.filter(x => x.code === code).reduce((t, x) => t + x.amountPaise + (x.tdsPaise || 0), 0), list = l => l.filter(p => p[1]).map(([k, amountPaise]) => ({ key: k, amountPaise }));
+    const costs = [...EXPENSE_CODES, 'EX-OTHER-INT'].map(c => [c, cost(c)]), incomePaise = parts.reduce((t, p) => t + p[1], 0), costPaise = costs.reduce((t, p) => t + p[1], 0);
+    return { key, income: list(parts), costs: list(costs), incomePaise, costPaise, netPaise: incomePaise - costPaise };
+  }), all = k => rows.reduce((t, r) => t + r[k], 0);
+  return { rows, total: { incomePaise: all('incomePaise'), costPaise: all('costPaise'), netPaise: all('netPaise') }, tdsPaise: sum(x => x.tdsPaise, x => x.tdsPaise), noCashPaise: interestPaise + chargesPaise - head('V-INT') };
+}
+
+module.exports = { isPartner, hidePartners, counterHead, IN, OUT, HEADS, MODULES, EXPENSE_CODES, fitsTxn, expenseCode, headsOf, lines, summary, profit };

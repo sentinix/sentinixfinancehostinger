@@ -42,7 +42,7 @@ async function loadAll(to) {
     ChitExit.find({ ...held, refundStatus: 'paid', refundDate: upTo }).select('id groupId memberName refundMode refundDate refundPaise keptPaise refundStatus status').lean(),
     ChitExcessPayback.find({ ...held, date: upTo }).select('id groupId memberId mode date amountPaise status').lean(),
     ChitCompanyEntry.find({ ...held, date: upTo }).select('id ref kind mode date cashPaise status allocations.groupId').lean(),
-    Expense.find({ date: upTo }).select('id date category amount mode payee note code').lean(),
+    Expense.find({ date: upTo }).select('id date category amount mode payee note code module').lean(),
     CashTxn.find({ date: upTo }).lean(),
     CashDay.find({ date: upTo }).lean(),
     ChitGroup.find().select('id name number valuePaise months memberIds settledAt startDate').lean(),
