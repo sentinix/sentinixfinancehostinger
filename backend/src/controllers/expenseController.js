@@ -91,7 +91,7 @@ exports.daybook = async (req, res) => {
   if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates');
   if (from > to) fail('The from date is after the to date');
   const all = seesAll(req), [data, setting] = await Promise.all([loadMoves(to, req.user), Setting.findOne().select('daybookSecond').lean()]), second = (setting && setting.daybookSecond) || [];
-  const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense' || (counter(req) && m.source === 'cash_txn' && !m.transfer))), new Set(second)).filter(l => !counter(req) || D.counterHead(l.code));
+  const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense' || (counter(req) && m.source === 'cash_txn' && !m.transfer))), new Set(second), true).filter(l => !counter(req) || D.counterHead(l.code));
   await addWho(list);
   const may = { expense: has(req, 'expenses'), cash: (all && has(req, 'cashentry', 'cashapprove')) || has(req, 'varavu'), partners: has(req, 'partners'), counter: counter(req), correct: all && has(req, 'cashcorrect'), second: all && has(req, 'auction') };
   res.json({ from, to, today: today(), all, may, lines: list, ...D.summary(list), ...(may.second ? { second, groups: data.groups.map(g => ({ id: g.id, name: g.name, number: g.number })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) } : {}) });

@@ -1,3 +1,5 @@
+import { inr } from '../finance/fin.js';
+
 // The ledger heads of the Varavu & Outward report in words, from the office's own two sheets, in their order. How the server uses them: backend/src/services/daybook.js.
 // [code, English, Tamil, where it comes from by itself (English, Tamil)]: a head with a place is never typed in by hand.
 export const VARAVU = [
@@ -20,13 +22,14 @@ export const MODULES = [['chit', 'Chit', 'சீட்டு'], ['finance', 'Fin
   ['partner', 'Partner Accounts', 'பங்குதாரர் கணக்குகள்'], ['office', 'Share Capital & Advances', 'மூலதனம் & முன்பணம்'], ['', 'No ledger head', 'கணக்குத் தலைப்பு இல்லை']];
 export const moduleText = (L, k) => { const m = MODULES.find(x => x[0] === k) || MODULES[MODULES.length - 1]; return L(m[1], m[2]); };
 const MODE = { cash: ['Cash', 'ரொக்கம்'], upi: ['UPI', 'UPI'], bank: ['Bank', 'வங்கி'] };
-export const modeText = (L, m) => (MODE[m] ? L(...MODE[m]) : L('Not noted', 'குறிக்கவில்லை'));
+// 'none': set against the member's dues, no money moved.
+export const modeText = (L, m) => (m === 'none' ? L('Adjusted', 'சரிக்கட்டல்') : MODE[m] ? L(...MODE[m]) : L('Not noted', 'குறிக்கவில்லை'));
 
 // Chit receipts of one day, group, mode and head as one line: a daily collection has hundreds. Everything else stays as it is.
 export function gather(lines) {
   const out = [], seen = new Map();
   for (const l of lines) {
-    const id = l.auto && ['V-CHIT', '02ND Chit'].includes(l.code) ? ['chit', l.date, l.code, l.groupId, l.mode].join('|') : '', g = id && seen.get(id);
+    const id = l.auto && !l.gross && ['V-CHIT', '02ND Chit'].includes(l.code) ? ['chit', l.date, l.code, l.groupId, l.mode].join('|') : '', g = id && seen.get(id);
     if (g) { g.amountPaise += l.amountPaise; if (!g.refs.has(l.ref || l.id)) { g.refs.add(l.ref || l.id); g.count++; } continue; }
     const row = id ? { ...l, id, count: 1, refs: new Set([l.ref || l.id]) } : l;
     if (id) seen.set(id, row);
@@ -38,17 +41,23 @@ export function gather(lines) {
 // Who and what, for the screen, the paper and the CSV: [name, details].
 export function particulars(L, l) {
   if (l.transfer) return [l.dir === 'in' ? L('Bank → Cash', 'வங்கி → ரொக்கம்') : L('Cash → Bank', 'ரொக்கம் → வங்கி'), [l.note, l.ref].filter(Boolean).join(' · ')];
+  if (l.gross) {
+    const who = l.party + (l.groupName ? ` (${l.groupName})` : ''), paid = l.amountPaise - l.adjustedPaise;
+    return l.dir === 'in' ? [L(l.what, `பரிசுத் தொகையில் பிடித்த நிலுவை — ${who}`), L('No money moved', 'பணம் கைமாறவில்லை')]
+      : [L(l.what, `மொத்தப் பரிசுத் தொகை — ${who}`), paid ? L(`${inr(paid)} paid, ${inr(l.adjustedPaise)} adjusted for dues`, `${inr(paid)} கொடுத்தது, ${inr(l.adjustedPaise)} நிலுவைக்கு`) : L('All adjusted for dues, no money paid', 'முழுவதும் நிலுவைக்கு, பணம் கொடுக்கவில்லை')];
+  }
   if (l.count > 1) return [l.groupName || L('Chit collections, no group', 'சீட்டு வசூல், குழு இல்லை'), L(`${l.count} receipts`, `${l.count} ரசீதுகள்`)];
   const what = l.source === 'cash_txn' && l.code && l.what.startsWith(l.code) ? l.note : l.what;
   return [l.party || l.groupName || what, [l.party && l.groupName, l.party || l.groupName ? what : '', l.source === 'expense' ? l.note : '', l.ref].filter(Boolean).join(' · ')];
 }
 
-// The totals by how the money moved: [key, English, Tamil, in, out], cash and bank / UPI always, money with no mode noted only when there is some. They add up to the total of the lines. A
-// cash ↔ bank transfer is in neither, so `after` gives what the cash drawer and the account really changed by; null when there was no transfer.
+// The totals by how the money moved: [key, English, Tamil, in, out], cash and bank / UPI always, money with no mode noted and dues adjusted only when there is some. They add up to the total of the lines. The dues
+// kept back from a prize moved no money and have their own row, so cash and bank stay what really moved. A cash ↔ bank transfer is in neither, so `after` gives what the cash drawer and the account really changed by; null when there was no transfer.
 export function split(lines) {
-  const add = f => lines.filter(f).reduce((t, l) => t + l.amountPaise, 0), at = m => (m === 'cash' ? 'cash' : m === 'upi' || m === 'bank' ? 'bank' : 'none');
-  const rows = [['cash', 'Cash', 'ரொக்கம்'], ['bank', 'Bank / UPI', 'வங்கி / UPI'], ['none', 'Mode not noted', 'முறை குறிக்கவில்லை']].map(([k, en, ta]) => { const inPaise = add(l => l.counts && at(l.mode) === k && l.dir === 'in'), outPaise = add(l => l.counts && at(l.mode) === k && l.dir === 'out'); return { key: k, en, ta, inPaise, outPaise, netPaise: inPaise - outPaise }; })
-    .filter(r => r.key !== 'none' || r.inPaise || r.outPaise);
+  const add = (f, g = l => l.amountPaise) => lines.filter(f).reduce((t, l) => t + g(l), 0), at = m => (m === 'cash' ? 'cash' : m === 'upi' || m === 'bank' ? 'bank' : 'none'), adj = l => l.adjustedPaise || 0;
+  const side = (k, dir) => (k === 'adjusted' ? add(l => l.counts && l.dir === dir, adj) : add(l => l.counts && l.dir === dir && at(l.mode) === k, l => l.amountPaise - adj(l)));
+  const rows = [['cash', 'Cash', 'ரொக்கம்'], ['bank', 'Bank / UPI', 'வங்கி / UPI'], ['none', 'Mode not noted', 'முறை குறிக்கவில்லை'], ['adjusted', 'Adjusted from prize, no cash', 'பரிசில் சரிக்கட்டியது, ரொக்கம் இல்லை']]
+    .map(([key, en, ta]) => { const inPaise = side(key, 'in'), outPaise = side(key, 'out'); return { key, en, ta, inPaise, outPaise, netPaise: inPaise - outPaise }; }).filter(r => r.key === 'cash' || r.key === 'bank' || r.inPaise || r.outPaise);
   const moved = l => l.transfer && !l.pending, toCash = add(l => moved(l) && l.dir === 'in') - add(l => moved(l) && l.dir === 'out');
   return { rows, after: lines.some(moved) ? [['Cash drawer change, with transfers', 'ரொக்கப் பெட்டி மாற்றம், வங்கி மாற்றம் சேர்த்து', rows[0].netPaise + toCash], ['Bank / UPI change, with transfers', 'வங்கி / UPI மாற்றம், ரொக்க மாற்றம் சேர்த்து', rows[1].netPaise - toCash]] : null };
 }

@@ -44,8 +44,9 @@ const refundMoneyPaise = x => Math.max(0, (x.refundPaise || 0) - (x.keptPaise ||
 
 // Every money movement in the existing records, as moves: { key, source, sourceId, date, head, dir, mode, amountPaise, groupId, groupName, memberName, what, ref }.
 // book: what only the Varavu & Outward report reads (services/daybook.js): the ledger head typed in, or what chooses it.
+// deductions: the winners' dues entered as paid from a payout (ChitPayment kind 'deduction', linkId = the payout): only which groups they were for.
 // key ('<source>:<id>') names the record once, for verification links and drill-down. Lists hold the records as stored (reversed ones are left out here).
-function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], loans = [], finPayments = [], finExpenses = [], propPayments = [], propExpenses = [], borrowings = [], investorPayments = [], groupNames = {}, memberNames = {}, clientNames = {}, loanNos = {}, renterNames = {}, propertyNames = {} }) {
+function sourceMoves({ payments = [], deductions = [], deposits = [], badDebts = [], payouts = [], exits = [], paybacks = [], companyEntries = [], expenses = [], loans = [], finPayments = [], finExpenses = [], propPayments = [], propExpenses = [], borrowings = [], investorPayments = [], groupNames = {}, memberNames = {}, clientNames = {}, loanNos = {}, renterNames = {}, propertyNames = {} }) {
   const out = [], held = list => list.filter(x => x.status === 'held');
   const add = (source, id, x) => { if (x.amountPaise > 0 && x.date) out.push({ key: `${source}:${id}`, source, sourceId: id, dir: HEADS[x.head].dir, groupName: groupNames[x.groupId] || '', ...x, mode: x.mode === 'none' ? 'none' : modeOf(x.mode) }); };
   for (const p of held(payments)) if (p.kind === 'payment' || p.kind === 'advance') {
@@ -62,7 +63,7 @@ function sourceMoves({ payments = [], deposits = [], badDebts = [], payouts = []
     add('chit_payout', p.id, { ...base, mode: p.mode, amountPaise: payoutMoneyPaise(p), what: `Paid to auction winner · month ${p.month}` });
     // Settled without money moving: shown so the payout can be traced in full, never counted (mode 'none').
     if (p.mode === 'company') add('chit_payout_kept', p.id, { ...base, mode: 'none', amountPaise: p.amountPaise, what: `Payout kept by the company (no money out) · month ${p.month}` });
-    else if (p.deductionPaise > 0) add('chit_payout_deduction', p.id, { ...base, mode: 'none', amountPaise: p.deductionPaise, what: `Deducted from the payout for the winner's dues (no money out) · month ${p.month}` });
+    else if (p.deductionPaise > 0) add('chit_payout_deduction', p.id, { ...base, mode: 'none', amountPaise: p.deductionPaise, what: `Deducted from the payout for the winner's dues (no money out) · month ${p.month}`, book: { dues: held(deductions).filter(x => x.linkId === p.id).map(x => ({ groupId: x.groupId, amountPaise: x.amountPaise })) } });
   }
   for (const x of held(exits)) if (x.refundStatus === 'paid')
     add('chit_refund', x.id, { date: x.refundDate, head: 'payout', mode: x.refundMode, amountPaise: refundMoneyPaise(x), groupId: x.groupId, memberName: x.memberName || '', what: 'Refund to a member who left', ref: '' });

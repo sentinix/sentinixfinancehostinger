@@ -33,8 +33,9 @@ async function load(to, user) {
 }
 async function loadAll(to) {
   const held = { status: 'held' }, upTo = { $lte: to };
-  const [payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups, loans, finPayments, finExpenses, propPayments, propExpenses, fin, borrowings, investorPayments] = await Promise.all([
+  const [payments, deductions, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, txns, days, groups, loans, finPayments, finExpenses, propPayments, propExpenses, fin, borrowings, investorPayments] = await Promise.all([
     ChitPayment.find({ ...held, date: upTo, kind: { $in: ['payment', 'advance'] } }).select('id kind mode date amountPaise lateFeePaise status groupId memberId month receiptNo').lean(),
+    ChitPayment.find({ ...held, date: upTo, kind: 'deduction' }).select('status groupId amountPaise linkId').lean(),
     ChitWallet.find({ ...held, date: upTo, kind: 'deposit' }).select('id kind mode date amountPaise status memberId receiptNo').lean(),
     ChitBadDebt.find({ 'entries.0': { $exists: true } }).select('id name entries').lean(),
     ChitPayout.find({ ...held, date: upTo }).select('id mode date amountPaise deductionPaise status groupId memberId memberName month').lean(),
@@ -58,7 +59,7 @@ async function loadAll(to) {
   const memberIds = [...new Set([...payments, ...deposits, ...payouts, ...paybacks].map(x => x.memberId).filter(Boolean))];
   const memberNames = Object.fromEntries((await ChitMember.find({ id: { $in: memberIds } }).select('id name').lean()).map(m => [m.id, m.name]));
   const groupNames = Object.fromEntries(groups.map(g => [g.id, g.name]));
-  const sources = C.sourceMoves({ payments, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, loans, finPayments, finExpenses, propPayments, propExpenses, borrowings, investorPayments, groupNames, memberNames, clientNames, loanNos, renterNames, propertyNames });
+  const sources = C.sourceMoves({ payments, deductions, deposits, badDebts, payouts, exits, paybacks, companyEntries, expenses, loans, finPayments, finExpenses, propPayments, propExpenses, borrowings, investorPayments, groupNames, memberNames, clientNames, loanNos, renterNames, propertyNames });
   const moves = C.settleOldDays(C.allMoves({ sources, txns }), days);
   const startDay = days.find(d => d.start) || (await CashDay.findOne({ start: true }).lean());
   const start = startDay ? { date: startDay.date, openingPaise: startDay.startOpeningPaise, verifiedBy: startDay.startVerifiedBy, by: startDay.startBy, note: startDay.startNote || '' } : null;
