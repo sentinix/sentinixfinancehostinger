@@ -21,6 +21,24 @@ export const EXPENSE_HEADS = { 'EX-EMI': 'EMI', 'EX-OFFICE': 'Office expense', '
 export const MODULES = [['chit', 'Chit', 'சீட்டு'], ['finance', 'Finance', 'நிதி'], ['investor', 'Investor Borrowings', 'முதலீட்டாளர் கடன்கள்'], ['property', 'Property', 'சொத்து'], ['expense', 'Office & EMI Expenses', 'அலுவலகம் & EMI செலவுகள்'],
   ['partner', 'Partner Accounts', 'பங்குதாரர் கணக்குகள்'], ['office', 'Share Capital & Advances', 'மூலதனம் & முன்பணம்'], ['', 'No ledger head', 'கணக்குத் தலைப்பு இல்லை']];
 export const moduleText = (L, k) => { const m = MODULES.find(x => x[0] === k) || MODULES[MODULES.length - 1]; return L(m[1], m[2]); };
+
+// The heads in the order of the ledger-head table, under the module each belongs to.
+const TABLE = [['chit', ['V-CHIT', '02ND Chit', 'OTHER-CHIT', 'CHIT-SET', 'CHIT-EXCE RTN', 'EX-COMPANY-CHIT', 'EX-OTHER-CHIT']], ['finance', ['V-INT', 'FINANCE-RE', 'FINANCE']], ['investor', ['OTHER-FINANCE', 'EX-OTHER-INT-E', 'INV-RETURN', 'EX-OTHER-INT', 'OTHER-FINANCE-RTN', 'INV']],
+  ['property', ['V-RENT']], ['expense', ['EX-EMI', 'EX-OFFICE', 'EX-SALARY', 'EX-GIFT']], ['office', ['V-SHARE', 'TRANSFER-A', 'ADVANCE']], ['partner', ['EX-ANNI', 'EX-ANNA', 'EX-ANNA HOUSE', 'COM- VEG CASH', 'PARTNER']], ['', ['']]];
+const WORDS = Object.fromEntries([...VARAVU, ...OUTWARD].map(([c, en, ta]) => [c, [en, ta]]));
+export const headText = (L, c) => (WORDS[c] ? L(...WORDS[c]) : c ? L('Partner accounts', 'பங்குதாரர் கணக்குகள்') : L('Money no ledger head fits', 'தலைப்பு பொருந்தாத பணம்'));
+// rows: the heads with money (GET /expenses/daybook). Answers [[module, rows]], modules with none left out. all: every head this login may see, those without money too.
+export function headRows(rows, all, may) {
+  const by = new Map(rows.map(r => [r.code, r])), seen = new Set([...headsFor(may, VARAVU), ...headsFor(may, OUTWARD)].map(h => h[0])), zero = code => ({ code, inPaise: 0, outPaise: 0, netPaise: 0, adjustedPaise: 0, off: code === 'TRANSFER-A' });
+  return TABLE.map(([m, codes]) => [m, codes.filter(c => by.has(c) || (all && seen.has(c))).map(c => by.get(c) || zero(c))]).filter(x => x[1].length);
+}
+
+// The profit and loss by business: its name, and what its income and expenses are made of.
+const PL = { chit: ['Chit', 'சீட்டு'], finance: ['Finance', 'நிதி'], investor: ['Investor Borrowings', 'முதலீட்டாளர் கடன்கள்'], property: ['Property & Office', 'சொத்து & அலுவலகம்'],
+  commission: ['Commission earned', 'கமிஷன்'], interest: ['Interest collected', 'பெற்ற வட்டி'], charges: ['Charges and fees', 'கட்டணங்கள்'], rentback: ['Rent paid back', 'திருப்பிய வாடகை'], 'V-RENT': ['Rent (V-RENT)', 'வாடகை (V-RENT)'], 'EX-OTHER-INT-E': ['Other interest in (EX-OTHER-INT-E)', 'பிற வட்டி வரவு (EX-OTHER-INT-E)'], 'EX-OTHER-INT': ['Interest to investors (EX-OTHER-INT)', 'முதலீட்டாளர் வட்டி (EX-OTHER-INT)'] };
+export const plText = (L, k) => (PL[k] ? L(...PL[k]) : k);
+export const plParts = (L, list) => list.map(p => `${plText(L, p.key)} ${p.amountPaise < 0 ? '−' : ''}${inr(Math.abs(p.amountPaise))}`).join(' · ');
+
 const MODE = { cash: ['Cash', 'ரொக்கம்'], upi: ['UPI', 'UPI'], bank: ['Bank', 'வங்கி'] };
 // 'none': set against the member's dues, no money moved.
 export const modeText = (L, m) => (m === 'none' ? L('Adjusted', 'சரிக்கட்டல்') : MODE[m] ? L(...MODE[m]) : L('Not noted', 'குறிக்கவில்லை'));

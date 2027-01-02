@@ -73,7 +73,7 @@ function sourceMoves({ payments = [], deductions = [], deposits = [], badDebts =
     add('chit_company', e.id, { date: e.date, head: e.kind === 'disbursement' ? 'other_out' : 'other_in', mode: e.mode, amountPaise: e.cashPaise, groupId: e.groupId || ((e.allocations || [])[0] || {}).groupId || '', memberName: '',
       what: e.kind === 'disbursement' ? 'Company auction money given out' : 'Company auction money received back', ref: e.ref || '' });
   for (const x of expenses)   // the Expenses menu keeps no status (a wrong one is changed or deleted there); amount in rupees
-    add('expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: Math.round(Number(x.amount || 0) * 100), groupId: '', memberName: x.payee || '', what: `Expense · ${x.category || ''}`.trim(), ref: '', book: { code: x.code || '', category: x.category || '', note: x.note || '' } });
+    add('expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: Math.round(Number(x.amount || 0) * 100), groupId: '', memberName: x.payee || '', what: `Expense · ${x.category || ''}`.trim(), ref: '', book: { code: x.code || '', category: x.category || '', note: x.note || '', business: x.module || '' } });
   // Finance: a reversed entry is left out, as everywhere here. An advance used for interest moves no money (its amount is 0).
   for (const l of loans) { const d = l.disbursement || {}; if (d.date && !d.reversedDate)
     add('fin_loan', l.id, { date: d.date, head: 'other_out', mode: d.mode, amountPaise: l.principalPaise, groupId: '', memberName: clientNames[l.clientId] || '', what: `Loan given · ${l.loanNo}`, ref: d.reference || '' }); }
@@ -81,7 +81,7 @@ function sourceMoves({ payments = [], deductions = [], deposits = [], badDebts =
     add('fin_payment', p.id, { date: p.date, head: p.kind === 'refund' ? 'other_out' : 'other_in', mode: p.mode, amountPaise: Math.abs(p.amountPaise), groupId: '', memberName: clientNames[p.clientId] || '',
       what: `${p.kind === 'refund' ? 'Loan advance paid back' : 'Loan collection'} · ${loanNos[p.loanId] || ''}`, ref: p.receiptNo || '', book: { interestPaise: (p.interestPaise || 0) + (p.chargesPaise || 0), principalPaise: p.principalPaise || 0 } });
   for (const x of finExpenses) if (x.status === 'posted')
-    add('fin_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.payee || '', what: `Finance expense · ${x.category}`, ref: '', book: { category: x.category, note: x.note || '' } });
+    add('fin_expense', x.id, { date: x.date, head: 'expense', mode: x.mode, amountPaise: x.amountPaise, groupId: '', memberName: x.payee || '', what: `Finance expense · ${x.category}`, ref: '', book: { category: x.category, note: x.note || '', business: 'finance' } });
   // Property: a part of the deposit used for dues or damages moves no money.
   for (const p of propPayments) if (p.status === 'posted' && PROP_WHAT[p.kind])
     add('prop_payment', p.id, { date: p.date, head: p.kind === 'refund' || p.kind === 'rentback' ? 'other_out' : 'other_in', mode: p.mode, amountPaise: p.amountPaise, groupId: '', memberName: renterNames[p.renterId] || '',
@@ -93,7 +93,7 @@ function sourceMoves({ payments = [], deductions = [], deposits = [], badDebts =
     add('inv_borrowing', b.id, { date: b.startDate, head: 'other_in', mode: b.mode, amountPaise: b.principalPaise, groupId: '', memberName: b.name, what: `Borrowed from investor · ${b.no}`, ref: b.reference || '' });
   for (const p of investorPayments) if (p.status === 'posted') {
     const x = { date: p.date, mode: p.mode, groupId: '', memberName: p.name, ref: p.voucherNo };
-    add('inv_interest', p.id, { ...x, head: 'expense', amountPaise: p.interestPaise - p.tdsPaise, what: `Interest paid to investor · ${p.borrowingNo}${p.tdsPaise ? ' (after TDS)' : ''}` });
+    add('inv_interest', p.id, { ...x, head: 'expense', amountPaise: p.interestPaise - p.tdsPaise, what: `Interest paid to investor · ${p.borrowingNo}${p.tdsPaise ? ' (after TDS)' : ''}`, book: { tdsPaise: p.tdsPaise || 0 } });
     add('inv_principal', p.id, { ...x, head: 'other_out', amountPaise: p.principalPaise, what: `Principal returned to investor · ${p.borrowingNo}` });
   }
   return out;

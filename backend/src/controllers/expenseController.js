@@ -1,8 +1,9 @@
 // Expenses: what the business spends. Every route needs the 'expenses' permission.
-const { Expense, CashTxn, PaymentMode, ChitGroup, Setting } = require('../models');
+const { Expense, CashTxn, FinPayment, PaymentMode, ChitGroup, Setting } = require('../models');
 const D = require('../services/daybook');
 const OH = require('../services/officeHours');
 const { loadMoves } = require('./cashController');
+const { incomeBetween } = require('./chitBookController');
 const { PUBLIC, findOr404, isActive } = require('../services/dataService');
 const { today, isDate } = require('../utils/dates');
 const { str, fail, need } = require('../utils/http');
@@ -86,6 +87,11 @@ async function addWho(list) {
   const who = new Map([...ex.map(x => ['expense:' + x.id, { by: name(x, 'by'), edited: name(x, 'updatedBy') }]), ...cash.map(x => { const e = (x.edits || []).at(-1); return ['cash_txn:' + x.id, { by: name(x, 'createdBy'), approved: name(x, 'approvedBy'), edited: e ? name(e, 'by') : '' }]; })]);
   for (const l of list) { const w = who.get(l.source + ':' + l.sourceId); if (w) l.who = w; }
 }
+// The profit or loss of each business in the dates (services/daybook.js profit), for a login that may see profit. other: the chit income the owner's formula leaves out, told beside it.
+async function profitOf(list, from, to) {
+  const [chit, receipts] = await Promise.all([incomeBetween(from, to), FinPayment.find({ status: 'posted', date: { $gte: from, $lte: to } }).select('interestPaise chargesPaise').lean()]), add = k => receipts.reduce((t, p) => t + (p[k] || 0), 0);
+  return { ...D.profit(list, { commissionPaise: chit.commissionPaise, interestPaise: add('interestPaise'), chargesPaise: add('chargesPaise') }), lateFeePaise: chit.lateFeePaise, otherChitPaise: chit.interestPaise + chit.leftoverPaise + chit.extraWinnersPaise + chit.refundKeptPaise };
+}
 exports.daybook = async (req, res) => {
   const { from, to } = req.query;
   if (!isDate(from) || !isDate(to)) fail('Choose valid from and to dates');
@@ -94,7 +100,8 @@ exports.daybook = async (req, res) => {
   const list = D.lines(data.moves.filter(m => m.date >= from && (all || m.source === 'expense' || (counter(req) && m.source === 'cash_txn' && !m.transfer))), new Set(second), true).filter(l => !counter(req) || D.counterHead(l.code));
   await addWho(list);
   const may = { expense: has(req, 'expenses'), cash: (all && has(req, 'cashentry', 'cashapprove')) || has(req, 'varavu'), partners: has(req, 'partners'), counter: counter(req), correct: all && has(req, 'cashcorrect'), second: all && has(req, 'auction') };
-  res.json({ from, to, today: today(), all, may, lines: list, ...D.summary(list), ...(may.second ? { second, groups: data.groups.map(g => ({ id: g.id, name: g.name, number: g.number })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) } : {}) });
+  const pl = all && has(req, 'plview') ? await profitOf(list, from, to) : null;
+  res.json({ from, to, today: today(), all, may, lines: list, ...D.summary(list), pl, ...(may.second ? { second, groups: data.groups.map(g => ({ id: g.id, name: g.name, number: g.number })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) } : {}) });
 };
 
 // PUT /api/expenses/daybook/second { groupIds }: the chit groups whose collections go under 02ND Chit instead of V-CHIT. It changes this report only, for every date.
